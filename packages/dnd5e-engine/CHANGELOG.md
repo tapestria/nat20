@@ -64,6 +64,9 @@ handle the new reasons above: every refusal of a `use_feature` now emits one
 casts with a slot created by Font of Magic reads it from
 `LiveCombatView.spell_slots_by_entity`; the slot is combat state like any
 other, and SRD 5.2 says it "vanishes when you finish a Long Rest".
+`nat20-bridge` needs no change: an intent response carries every engine event
+as it is, so its HTTP clients receive the refusal as a `cast_failed` event with
+the new `reason`, in the events and the narration, under status 200.
 
 ## [0.8.4]
 

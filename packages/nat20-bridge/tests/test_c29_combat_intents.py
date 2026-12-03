@@ -223,3 +223,14 @@ def test_c29_a_summon_narrates_by_its_name(client: TestClient) -> None:
     turn = client.post(f"/v1/combat/{cid}/advance-monster", json={}).json()
     assert "Draconic Spirit attempts dodge." in turn["narration"].splitlines()
     assert spirit not in cast["narration"] + turn["narration"]
+
+
+def test_c29_a_refused_feature_reaches_the_client_with_its_reason(client: TestClient) -> None:
+    """A ``use_feature`` the engine refuses answers 200 with one ``cast_failed``
+    event carrying its reason, in the events and the narration alike."""
+    cid = _start(client, _CLERIC, seed=5)  # seed 5: Ilse first
+    body = _act(client, cid, "char:ilse", intent_type="use_feature", feature_id="rage")
+    assert [(e["type"], e["reason"]) for e in body["events"]] == [
+        ("cast_failed", "feature_not_granted")
+    ]
+    assert "feature_not_granted" in body["narration"]
