@@ -21,6 +21,7 @@ import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader
 
 from dnd5e_engine import PlayerIntent
+from dnd5e_engine.events import CastFailed
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import (
     _get_live,
@@ -161,21 +162,24 @@ def test_wizard_invoking_rage_is_rejected(caplog, monkeypatch):
 # ── (b2) species-granted feature is accepted via the repertoire gate ────────
 
 
-def test_orc_species_feature_resolves_single_activity(caplog, monkeypatch):
+def test_orc_species_feature_passes_the_repertoire_gate(caplog, monkeypatch):
     """The parser routes class AND species features through USE_FEATURE. An Orc
     PC invoking its species feature ``adrenaline-rush`` (in the orc species
-    ``granted_features``) must be ACCEPTED — its single typed activity routes
-    into ``resolve_activity``, not rejected as out-of-repertoire."""
+    ``granted_features``) passes the repertoire gate on the species grant. The
+    engine does not resolve Adrenaline Rush's Dash, so it is then refused as
+    ``unsupported_activity``, not as out of repertoire."""
     # A wizard (no class grant for adrenaline-rush) whose species is orc: the
     # feature must be admitted purely on the species grant.
     party = _party(class_slug="wizard", species_slug="orc", strength=10)
     with caplog.at_level(logging.WARNING):
-        _live, _pre, routed = _run_use_feature(party, "adrenaline-rush", monkeypatch=monkeypatch)
+        live, pre, routed = _run_use_feature(party, "adrenaline-rush", monkeypatch=monkeypatch)
 
-    assert len(routed) == 1, f"species feature must route its single activity, got {routed!r}"
+    assert routed == []
+    assert [e.reason for e in live.event_log[pre:] if isinstance(e, CastFailed)] == [
+        "unsupported_activity"
+    ]
     assert "feature_not_in_repertoire" not in caplog.text
-    assert "feature_multi_activity_selection_deferred" not in caplog.text
-    assert "class_feature_no_typed_activities" not in caplog.text
+    assert "feature_activity_unsupported" in caplog.text
 
 
 # ── (c) multi-activity feature without a selection defers ───────────────────

@@ -82,7 +82,6 @@ _CLERIC = {
     "build": {
         "species_slug": "human",
         "class_slug": "cleric",
-        "subclass_slug": "life",
         "level": 3,
         "ability_scores": {"wis": 16, "dex": 12, "con": 14},
     },
@@ -90,18 +89,31 @@ _CLERIC = {
 }
 
 
-def test_a_refused_intent_leaves_nothing_for_the_next_response(client: TestClient) -> None:
+def test_a_refused_intent_leaves_nothing_for_the_next_response(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An engine call that queues events and then raises answers 422, and what
+    it queued does not leak into the next response. The engine resolves the
+    Bonus Action cast for real; the stub raises after it, as an activity the
+    engine cannot resolve would."""
+    real = routes_combat.submit_player_intent
+
+    async def _raise_after_a_cast(handle: Any, actor_id: str, intent: PlayerIntent) -> None:
+        await real(handle, actor_id, intent)
+        if intent.intent_type == "cast_spell":
+            raise ValueError("cannot resolve")
+
+    monkeypatch.setattr(routes_combat, "submit_player_intent", _raise_after_a_cast)
     cid = _start(client, _CLERIC, seed=5)  # seed 5: Ilse first
     url = f"/v1/combat/{cid}/intent"
-    # Disciple of Life on its own queues its intent_submitted, then the engine
-    # raises (its healing formula reads a token only a spell's healing sets).
     raised = client.post(
         url,
         json={
             "actor_id": "char:ilse",
-            "intent_type": "use_feature",
-            "feature_id": "disciple-of-life",
-            "target_id": "char:ilse",
+            "intent_type": "cast_spell",
+            "spell_id": "spiritual-weapon",
+            "target_zone_id": "2,0",
+            "target_id": "mon:goblin-warrior-1",
         },
     )
     assert raised.status_code == 422

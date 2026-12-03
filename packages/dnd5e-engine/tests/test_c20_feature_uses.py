@@ -63,28 +63,6 @@ def test_feature_use_cap_reads_prof_ability_and_class_level_maxes() -> None:
     ] == [3, 3, 1, 10]
 
 
-@pytest.mark.parametrize(("spent", "refused"), [(1, False), (2, True)])
-def test_a_prof_capped_trait_stops_at_the_proficiency_bonus(spent: int, refused: bool) -> None:
-    """Adrenaline Rush: "You can use this trait a number of times equal to your
-    Proficiency Bonus". PB 2 at level 1."""
-    handle, live = start(
-        [
-            pc(
-                class_slug="fighter",
-                species_slug="orc",
-                custom_counters={"feature_use:adrenaline-rush": {"spent": spent}},
-            )
-        ],
-        seed=1,
-    )
-    act(handle, "char:hero", intent_type="use_feature", feature_id="adrenaline-rush")
-    assert [e.reason for e in events(live, CastFailed)] == (
-        ["no_uses_remaining"] if refused else []
-    )
-    assert _counter(live, "char:hero", "adrenaline-rush") == {"spent": 2}
-    assert combatant(live).bonus_action_available is refused
-
-
 @pytest.mark.parametrize(
     ("charisma", "spent", "refused"), [(16, 2, False), (16, 3, True), (8, 0, False), (8, 1, True)]
 )
@@ -146,42 +124,6 @@ def test_activity_costs_follow_their_own_pool_consumption(
     assert _feature_activity_cost(doc.activities, activity, scaling_value=scaling_value) == cost
 
 
-def _monk_2(spent: int):
-    counters = {"feature_use:monks-focus": {"spent": spent}}
-    return start([pc(class_slug="monk", character_level=2, custom_counters=counters)], seed=1)
-
-
-def test_free_patient_defense_spends_no_focus_point() -> None:
-    """Patient Defense: "You can take the Disengage action as a Bonus Action.
-    Alternatively, you can expend 1 Focus Point to take both the Disengage and
-    the Dodge actions as a Bonus Action." Both points spent: the free option
-    still works and spends nothing."""
-    handle, live = _monk_2(spent=2)
-    act(
-        handle,
-        "char:hero",
-        intent_type="use_feature",
-        feature_id="monks-focus",
-        activity_id=PATIENT_DEFENSE,
-    )
-    assert not events(live, CastFailed)
-    assert _counter(live, "char:hero", "monks-focus") == {"spent": 2}
-    assert combatant(live).bonus_action_available is False
-
-
-def test_paid_patient_defense_needs_a_focus_point() -> None:
-    handle, live = _monk_2(spent=2)
-    act(
-        handle,
-        "char:hero",
-        intent_type="use_feature",
-        feature_id="monks-focus",
-        activity_id=PATIENT_DEFENSE_FOCUS,
-    )
-    assert [e.reason for e in events(live, CastFailed)] == ["no_uses_remaining"]
-    assert combatant(live).bonus_action_available is True
-
-
 @pytest.mark.parametrize(("spent", "refused"), [(5, False), (6, True)])
 def test_remove_poison_costs_five_points_of_the_pool(spent: int, refused: bool) -> None:
     """Lay on Hands: "You can also expend 5 Hit Points from the pool of healing
@@ -235,14 +177,6 @@ def test_remove_poison_refuses_a_creature_that_is_not_poisoned() -> None:
     assert [e.reason for e in events(live, CastFailed)] == ["target_invalid"]
     assert _counter(live, "char:paladin", "lay-on-hands") is None
     assert combatant(live, "char:paladin").bonus_action_available is True
-
-
-def test_a_lone_activity_with_no_declared_cost_still_spends_a_use() -> None:
-    """Indomitable (Fighter 9: one use per Long Rest): Foundry's only activity
-    declares no consumption, but the SRD caps the feature."""
-    handle, live = start([pc(class_slug="fighter", character_level=9)], seed=1)
-    act(handle, "char:hero", intent_type="use_feature", feature_id="indomitable")
-    assert _counter(live, "char:hero", "indomitable") == {"spent": 1}
 
 
 # ── Lay on Hands' pool ───────────────────────────────────────────────────────

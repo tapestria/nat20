@@ -810,12 +810,13 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Action." Step of the Wind: "You can take the Dash action as a Bonus Action.
   Alternatively, you can expend 1 Focus Point to take both the Disengage and
   Dash actions as a Bonus Action, and your jump distance is doubled for the
-  turn." Both spend the right Focus Points (C20), but their corpus effects are
-  markers (a "Disengaged" effect, a `dodging` status) that never set
-  `Combatant.disengaging_this_turn` or `dodging`; Step of the Wind adds no
-  movement, and the corpus ships only its Focus Point version. Stunning
-  Strike's Focus Point isn't spent either: its cost names the Monk's Focus
-  pool — another feature's — which `_feature_activity_cost` never charges.
+  turn." Their corpus effects are markers (a "Disengaged" effect, a `dodging`
+  status) that never set `Combatant.disengaging_this_turn` or `dodging`, Step
+  of the Wind adds no movement, and the corpus ships only its Focus Point
+  version, so `use_feature` refuses both (`unsupported_activity`) before
+  anything is spent (amended 2026-12-03). Stunning Strike's Focus Point is
+  another feature's pool (see "Feature options that spend another feature's
+  use").
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`)
 - **A one-attack actor's turn still ends with its Attack action (2026-09-24,
   C20 scope cut).** C14 ends the turn of an actor with one attack per Attack
@@ -879,9 +880,9 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   type dealt by the weapon or Unarmed Strike, and you can cause one Brutal
   Strike effect of your choice." The corpus carries it as a
   `special`-activation damage activity, and Reckless Attack has no activity,
-  so nothing binds it to an attack roll: `use_feature brutal-strike` costs the
-  Action like any feature use and deals its damage with no attack roll, no
-  Reckless Attack and no hit.
+  so nothing binds it to an attack roll: `use_feature brutal-strike` is
+  refused (`unsupported_activity`) before anything is spent (amended
+  2026-12-03).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_feature_invocation`,
   `packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/features/brutal-strike.json`)
 - **Bardic Inspiration applies to weapon attack rolls only (2026-09-24, C20
@@ -890,8 +891,8 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   rolled to the d20". `redeem_granted_die` rides only an `attack` intent:
   `cast_spell` ignores it, so a spell attack roll never uses the die. Saves and
   ability checks have no intent field to carry the holder's choice, so the die
-  never helps them either. The grant isn't gated on "within 60 feet of yourself
-  who can see or hear you", and a die whose bard isn't in the combat can't be
+  never helps them either. The grant is gated on 60 feet but not on "who can see or hear
+  you" (amended 2026-12-03), and a die whose bard isn't in the combat can't be
   redeemed (its size is read from that bard's `@scale.bard.inspiration`).
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/attack.py`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_redeemed_die`)
@@ -908,64 +909,92 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   at Initiative.
   (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/features/bardic-inspiration.json`,
   `packages/dnd5e-engine/src/dnd5e_engine/rest.py::recover_feature_uses`)
-- **Some feature activities are refused rather than resolved (2026-12-03).**
-  `use_feature` refuses these before anything is spent, because the engine
-  has no mechanic for them yet. `unsupported_activity`: Steady Aim ("You can
-  use this feature only if you haven't moved during this turn ... your Speed
-  is 0 until the end of the current turn": no per-turn movement record, no
-  self-granted Advantage on the next attack roll); Tactical Mind ("When you
-  fail an ability check, you can expend a use of your Second Wind": no hook
-  on a failed check); Wild Companion ("cast the Find Familiar spell": no
-  familiar summon). `not_in_combat`: Magical Cunning ("an esoteric rite for 1
-  minute") and Arcane Recovery ("When you finish a Short Rest"), and any
-  other activity that takes a minute or longer or happens at a rest; a host
-  applies them between combats.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_UNSUPPORTED_FEATURES`,
-  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_OUT_OF_COMBAT_ACTIVATIONS`)
-- **A feature cost on another feature's pool is not charged (2026-12-03).**
-  Land's Aid ("you can expend a use of your Wild Shape") and Sear Undead
-  (a use of Channel Divinity) name another feature's pool in their
-  `consumption.targets`; `_feature_activity_cost` charges only the feature's
-  own pool, so each resolves without spending that use. Stunning Strike's
-  Focus Point is the same gap (see Monk's Focus above).
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`)
-- **Uncanny Metabolism is an Action on the monk's turn (2026-12-03).** SRD
-  5.2: "When you roll Initiative, you can regain all expended Focus Points."
-  `use_feature uncanny-metabolism` regains them and heals, but it takes the
-  Action whenever it is used: no Initiative-time choice exists
-  (`start_combat` runs no feature), the same gap as Persistent Rage's
-  recovery above.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::start_combat`)
-- **Features that ride a hit or another activity are invocable on their own
-  (2026-12-03).** Sneak Attack, Hunter's Prey, Frenzy, Open Hand Technique,
-  Stunning Strike and Cunning Strike add to a hit ("Once per turn, you can
-  deal an extra 1d6 damage to one creature you hit with an attack roll");
-  Land's Aid's healing is part of its save activity ("One creature of your
-  choice in that area regains"). Their corpus activities carry no activation,
-  so `use_feature` resolves each on its own: it takes the Action and deals
-  the damage, or rolls the save, with no hit.
+- **`use_feature` resolves only an allowlist of feature activities
+  (2026-12-03).** Every other feature activity is refused before anything is
+  spent, with `unsupported_activity` (or `not_in_combat`, below), because the
+  engine cannot yet do what its SRD 5.2 text says. The allowlist, and the
+  group each refused activity belongs to, are pinned activity by activity in
+  `packages/dnd5e-engine/tests/test_feature_activity_conformance.py`; the
+  groups follow.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_RESOLVED_FEATURE_ACTIVITIES`)
+- **Features that ride a hit, a spell or another activity (2026-12-03).**
+  Sneak Attack ("Once per turn, you can deal an extra 1d6 damage to one
+  creature you hit with an attack roll"), Cunning Strike, Devious Strikes,
+  Hunter's Prey, Superior Hunter's Prey, Foe Slayer, Frenzy, Brutal Strike and
+  Improved Brutal Strike, Stunning Strike, Open Hand Technique, Quivering
+  Palm's Instill Vibrations, Empowered Strikes, Heightened Focus, Hurl Through
+  Hell ("Once per turn when you hit a creature with an attack roll"),
+  Elemental Affinity, Empowered Evocation, Overchannel, Disciple of Life,
+  Blessed Healer, Improved Blessed Strikes, Dark One's Blessing and Land's
+  Aid's healing add to a hit, a spell or another activity. Their corpus
+  activities carry no such link, so they are refused rather than resolved on
+  their own; several also use formula shapes the activity layer cannot
+  evaluate (see "Feature formula shapes" below).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_feature_invocation`)
-- **Reaction features are not an off-turn decision (2026-12-03).** Cutting
-  Words ("When a creature that you can see within 60 feet of yourself makes a
-  damage roll or succeeds on an ability check or attack roll, you can take a
-  Reaction") and Deflect Attacks ("When an attack roll hits you") need a
-  trigger and a choice off the user's turn; `use_feature` takes them on the
-  user's own turn, which they end (see "Reactions are not data-driven").
+- **Reaction and triggered features have no trigger (2026-12-03).** Cutting
+  Words, Countercharm, Deflect Attacks, Deflect Energy, Slow Fall, Uncanny
+  Dodge, Retaliation, Superior Hunter's Defense, Multiattack Defense,
+  Relentless Rage, Relentless Endurance, Tactical Mind ("When you fail an
+  ability check, you can expend a use of your Second Wind"), Indomitable,
+  Stroke of Luck, Dark One's Own Luck, Peerless Skill, Survivor and
+  Disciplined Survivor act on an event (a hit, a failed save or check, a drop
+  to 0 Hit Points) that `use_feature` on the user's own turn cannot name. They
+  are refused (see "Reactions are not data-driven").
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_classify_action_cost`)
-- **Marker-only feature effects (2026-12-03).** Divine Sense ("you know the
-  location of any creature within 60 feet of you that is a Celestial, Fiend,
-  or Undead") and the attack-roll half of Innate Sorcery ("you have Advantage
-  on the attack roll of any Sorcerer spell you cast") apply a corpus effect
-  with no mechanical change; Patient Defense and Step of the Wind are the same
-  gap (see Monk's Focus above).
+- **Activities that regain or convert a resource (2026-12-03).** Uncanny
+  Metabolism ("When you roll Initiative, you can regain all expended Focus
+  Points"), Persistent Rage, Archdruid, Font of Inspiration's recharge, Intimidating Presence's, Holy Nimbus's, Dragon
+  Wings' and Hurl Through Hell's use restores, Wild Resurgence, Natural
+  Recovery, Sorcerous Restoration, Sorcery Incarnate, Signature Spells'
+  expended casts and Eldritch Master restore a use, a slot or a point, often
+  at Initiative or at a cost no `use_feature` field carries. They are refused,
+  and no event reports a regained slot or point (see "Event stream
+  observability"); Font of Magic is the one resolved conversion.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_feature_resources`)
+- **Enchantments other than Magic Weapon (2026-12-03).** Sacred Weapon ("you
+  can imbue one Melee weapon that you are holding with positive energy"),
+  Martial Arts' Master weapons, Spell Mastery's and Signature Spells' choices
+  change a weapon or a spell list the engine does not change mid-combat; they
+  are refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py`)
-- **Favored Enemy casts Hunter's Mark and deals its damage at once
-  (2026-12-03).** SRD 5.2 Favored Enemy: "You always have the Hunter's Mark
-  spell prepared. You can cast it twice without expending a spell slot". Its
-  `cast` activity resolves the spell's damage activity on the cast, so the
-  target takes the mark's 1d6 then, rather than "whenever you hit it with an
-  attack roll".
+- **Features that cast a spell (2026-12-03).** Favored Enemy ("You always
+  have the Hunter's Mark spell prepared. You can cast it twice without
+  expending a spell slot"), Wild Companion ("cast the Find Familiar spell"),
+  Dragon Companion, Natural Recovery's cast, Divine Intervention and Greater
+  Divine Intervention cast a spell on the feature's use. The cast does not run
+  through the spell's own rules (a free cast's damage rides the cast, not a
+  later hit; Find Familiar has no summon), so they are refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py`)
+- **Feature options that spend another feature's use (2026-12-03).** Sear
+  Undead and Preserve Life (a use of Channel Divinity), Abjure Foes ("expend
+  one use of this class's Channel Divinity") and Land's Aid ("expend a use of
+  your Wild Shape") name another feature's pool in their
+  `consumption.targets`; `_feature_activity_cost` charges only the feature's
+  own pool, so they are refused rather than resolved for free. Sear Undead
+  also needs "a minimum of 1d8" on a Wisdom modifier of 0 or less.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`)
+- **Feature effects the engine does not apply (2026-12-03).** Turn Undead
+  ("Each Undead of your choice within 30 feet of you": the activity hits one
+  named creature of any type), Divine Sense, Innate Sorcery, Steady Aim ("You
+  can use this feature only if you haven't moved during this turn"), Aura of
+  Protection, Aura of Courage, Holy Nimbus, Nature's Sanctuary, Nature's Veil,
+  Tireless, Wholeness of Body, Restoring Touch, Superior Defense, Quivering
+  Palm's End Vibrations, Intimidating Presence, Dragon Wings, Fast Hands, and
+  the species' Adrenaline Rush, Draconic Flight, Stonecunning and Large Form
+  apply a marker effect, an aura, movement, a check or a condition change the
+  engine does not model for a feature. They are refused.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py`)
+- **Activities that take a minute or a rest (2026-12-03).** Magical Cunning
+  ("an esoteric rite for 1 minute") and Arcane Recovery ("When you finish a
+  Short Rest"), and any other activity that takes a minute or longer or
+  happens at a rest, are refused `not_in_combat`; a host applies them between
+  combats.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_OUT_OF_COMBAT_ACTIVATIONS`)
+- **A Font of Magic slot and a regained point emit no event (2026-12-03).**
+  Creating a slot or converting one into Sorcery Points changes
+  `LiveCombatView.spell_slots_by_entity` and the feature's use counter, but no
+  event reports either, so a host following only the event stream misses them.
+  (`packages/dnd5e-engine/src/dnd5e_engine/events.py`)
 - **No read model of what a creature can do now (2026-12-03).** A host
   learns that a feature, an item or an action is unavailable only by
   submitting it and reading the refusal; nothing lists the features,
@@ -979,12 +1008,12 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   `use_feature` rejects it as out of repertoire. Fighting Style picks ride
   `PartyMemberSpec.feats` and do apply.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_granted_feature_slugs`)
-- **23 feature activities raise `ValueError` out of `submit_player_intent`
-  after their cost is spent (2026-09-25; predates C20; the six with a
-  `spellcasting` save DC resolve it from their class since 0.8.5).** Each uses a formula
-  shape the activity layer can't evaluate yet, and the raise comes after the
-  invocation's Action, Bonus Action or Reaction, and any use, is spent, so the
-  host gets an exception and a half-paid turn. By cause:
+- **Feature formula shapes the activity layer cannot evaluate (2026-09-25;
+  predates C20; amended 2026-12-03).** Until 0.8.5 these 23 feature
+  activities raised `ValueError` out of `submit_player_intent` after their
+  cost was spent; `use_feature` now refuses them before anything is spent
+  (they are outside its allowlist), but each needs its formula shape before
+  it can resolve. By cause:
   - a save DC by ability (`save.dc.calculation` `wis`, `dex` or empty), which
     `activities/save.py::_resolve_dc` refuses — SRD 5.2 Monk's Focus: "Some
     features that use Focus Points require your target to make a saving
@@ -1004,9 +1033,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   - a dice expression `activities/dice.py` can't parse: `*` in Relentless
     Rage's heal, Preserve Life, Improved Blessed Strikes and Slow Fall,
     `max(…)` in Tireless and Dark One's Blessing.
-  A check that refuses these before anything is spent would end the half-paid
-  state until each shape is supported. Over HTTP the bridge answers such an
-  intent 422, its half-paid turn included (amended 2026-10-07, C29).
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/save.py`,
   `packages/dnd5e-engine/src/dnd5e_engine/activities/formula.py`,
   `packages/dnd5e-engine/src/dnd5e_engine/activities/dice.py`,

@@ -9081,13 +9081,28 @@ _OUT_OF_COMBAT_ACTIVATIONS: Final[frozenset[str]] = frozenset(
     {"minute", "hour", "day", "shortRest", "longRest"}
 )
 
-# Features the engine cannot resolve yet, refused before anything is spent
-# rather than taking their cost for nothing; each has a BACKLOG.md entry.
-# SRD 5.2 Steady Aim: "You can use this feature only if you haven't moved during
-# this turn" and grants Advantage on the next attack roll; Tactical Mind: "When
-# you fail an ability check"; Wild Companion casts Find Familiar.
-_UNSUPPORTED_FEATURES: Final[frozenset[str]] = frozenset(
-    {"steady-aim", "tactical-mind", "wild-companion"}
+# The feature activities ``use_feature`` resolves, as (feature, Foundry
+# activity id): each one does what its SRD 5.2 text says, which
+# ``tests/test_feature_activity_conformance.py`` proves against SRD values.
+# Every other feature activity is refused, with ``unsupported_activity``,
+# before anything is spent; ``BACKLOG.md`` records why for each group.
+_RESOLVED_FEATURE_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
+    {
+        ("action-surge", "jtpVG47zPBUI0CZ5"),
+        ("bardic-inspiration", "dnd5eactivity000"),  # Inspire
+        ("breath-weapon", "dxCRYmNSSGp6L2yh"),  # Cone
+        ("breath-weapon", "iyK44COq6gbdbkc2"),  # Line
+        ("channel-divinity-cleric", "UdbUwbvrWwgDuNy9"),  # Divine Spark: Heal
+        ("channel-divinity-cleric", "OY9UrTXvlRL0JUoI"),  # Divine Spark: Save
+        ("font-of-magic", "rYDgagyWjp6f3jtO"),  # Regain Spell Slot
+        ("font-of-magic", "qAphJay1yKd7VWxH"),  # Regain Sorcery Points
+        ("lay-on-hands", "gXZh9aGHcywV9huC"),  # Heal
+        ("lay-on-hands", "K6UeXQwTyDHWvis8"),  # Remove Poison
+        ("monks-focus", "2ghJTBhilLrFn9xT"),  # Flurry of Blows
+        ("rage", "dnd5eactivity000"),
+        ("second-wind", "zumaUC11cpntqme1"),
+        ("wild-shape", "FsDnynyqno8XNHgf"),
+    }
 )
 
 
@@ -9112,15 +9127,6 @@ def _feature_spellcasting_ability(caster: Combatant, feature_id: str) -> str | N
         if cls is not None and cls.spellcasting.ability:
             return cls.spellcasting.ability
     return None
-
-
-def _needs_spellcasting_dc(activity: Any) -> bool:
-    """Whether ``activity`` sets its save or check DC from a spellcasting ability."""
-    return any(
-        getattr(getattr(getattr(activity, block, None), "dc", None), "calculation", "")
-        == "spellcasting"
-        for block in ("save", "check")
-    )
 
 
 def _resolve_feature_invocation(
@@ -9149,9 +9155,8 @@ def _resolve_feature_invocation(
     refuse (``activity_not_selected``; never guess).
 
     An activity no combat round holds (``_OUT_OF_COMBAT_ACTIVATIONS``) refuses
-    ``not_in_combat``; a feature the engine cannot resolve yet
-    (``_UNSUPPORTED_FEATURES``), or a spellcasting-DC activity of a class with
-    no Spellcasting, refuses ``unsupported_activity``.
+    ``not_in_combat``; any other activity outside ``_RESOLVED_FEATURE_ACTIVITIES``
+    refuses ``unsupported_activity``.
 
     Rage / Second Wind activate as a Bonus Action (``activation.type ==
     "bonus"``); that does NOT end the turn, so the actor may rage then swing on
@@ -9196,10 +9201,7 @@ def _resolve_feature_invocation(
     activation = getattr(selected.activation, "type", None)
     if activation in _OUT_OF_COMBAT_ACTIVATIONS:
         return "not_in_combat"
-    spellcasting_ability = _feature_spellcasting_ability(caster, feature_id)
-    if feature_id in _UNSUPPORTED_FEATURES or (
-        spellcasting_ability is None and _needs_spellcasting_dc(selected)
-    ):
+    if (feature_id, selected.id) not in _RESOLVED_FEATURE_ACTIVITIES:
         _LOGGER.warning(
             "feature_activity_unsupported feature_id=%s activity_id=%s", feature_id, selected.id
         )
@@ -9221,7 +9223,7 @@ def _resolve_feature_invocation(
         use_cap=_feature_use_cap(feature, _uses_roll_data(caster, scale_values)),
         use_cost=_feature_activity_cost(all_activities, selected, scaling_value=scaling_value),
         scaling_value=scaling_value,
-        spellcasting_ability=spellcasting_ability,
+        spellcasting_ability=_feature_spellcasting_ability(caster, feature_id),
     )
     if (feature_id, selected.id) == _FONT_OF_MAGIC_CREATE:
         # A slot the table refuses costs nothing here: ``_feature_activity_failure``
@@ -11486,10 +11488,6 @@ _FONT_OF_MAGIC_SLOTS: Final[Mapping[int, tuple[int, int]]] = {
 # SRD 5.2 Lay on Hands: "You can also expend 5 Hit Points from the pool of
 # healing power to remove the Poisoned condition from the creature".
 _LAY_ON_HANDS_REMOVE_POISON: Final = ("lay-on-hands", "K6UeXQwTyDHWvis8")
-# SRD 5.2 Uncanny Metabolism: "When you roll Initiative, you can regain all
-# expended Focus Points."
-_UNCANNY_METABOLISM: Final = "uncanny-metabolism"
-_MONKS_FOCUS: Final = "monks-focus"
 
 
 def _font_of_magic_slot_cost(caster: Combatant, slot_level: int | None) -> int | None:
@@ -11524,11 +11522,52 @@ def _feature_activity_failure(
             reason = "nothing_to_regain"
     elif selected == _LAY_ON_HANDS_REMOVE_POISON:
         target = _find_combatant(live, intent.target_id) if intent.target_id else None
-        if target is None or "poisoned" not in _condition_names(target):
+        if (
+            target is None
+            or not target.is_alive
+            or target.hp_current < 1
+            or "poisoned" not in _condition_names(target)
+        ):
             reason = "target_invalid"
     if reason is None:
         return None
     return CastFailed(actor_id=current.entity_id, spell_id="", reason=reason)
+
+
+# SRD 5.2 Lay on Hands: "you can touch a creature". Its corpus activities give
+# a Self range with a creature target, so the touch is read from the feature.
+_TOUCH_FEATURES: Final[frozenset[str]] = frozenset({"lay-on-hands"})
+
+
+def _feature_out_of_range_failure(
+    live: _LiveCombat,
+    actor_id: str,
+    intent: PlayerIntent,
+    feature_invocation: _FeatureInvocation | None,
+) -> CombatEvent | None:
+    """``CastFailed(reason="out_of_range")`` when a feature activity's named
+    target, another creature, lies beyond the activity's range: its feet, or 5
+    feet for Touch (SRD 5.2 Lay on Hands: "you can touch a creature"; Divine
+    Spark: "another creature you can see within 30 feet of yourself"). Self and
+    area activities carry no such range. ``None`` otherwise."""
+    if feature_invocation is None or intent.target_id is None or intent.target_id == actor_id:
+        return None
+    activity_range = feature_invocation.activities[0].range
+    if activity_range.units == "touch" or intent.feature_id in _TOUCH_FEATURES:
+        range_ft = 5
+    elif activity_range.units == "ft" and _literal_int(activity_range.value or "") is not None:
+        range_ft = int(activity_range.value or 0)
+    else:
+        return None
+    origin = live.actor_zone.get(actor_id)
+    target = live.actor_zone.get(intent.target_id)
+    if (
+        origin is None
+        or target is None
+        or _in_range_with_los(live.topology, origin, target, range_ft)
+    ):
+        return None
+    return CastFailed(actor_id=actor_id, spell_id="", reason="out_of_range")
 
 
 def _apply_feature_resources(live: _LiveCombat, current: Combatant, intent: PlayerIntent) -> None:
@@ -11538,8 +11577,6 @@ def _apply_feature_resources(live: _LiveCombat, current: Combatant, intent: Play
     * Font of Magic: a created slot joins the Spellcasting pool (its points were
       the invocation's ``use_cost``); a converted slot is expended, and its
       level in Sorcery Points is regained, no more than were expended.
-    * Uncanny Metabolism: every expended Focus Point is regained (its healing
-      is the activity's own).
     * Lay on Hands, Remove Poison: the target's Poisoned condition ends.
     """
     actor_id = current.entity_id
@@ -11551,9 +11588,6 @@ def _apply_feature_resources(live: _LiveCombat, current: Combatant, intent: Play
         _take_spell_slot(live, actor_id, intent.slot_level)
         spent = _feature_use_spent(live, actor_id, _FONT_OF_MAGIC)
         _increment_feature_use(live, actor_id, _FONT_OF_MAGIC, -min(spent, intent.slot_level))
-    elif intent.feature_id == _UNCANNY_METABOLISM:
-        spent = _feature_use_spent(live, actor_id, _MONKS_FOCUS)
-        _increment_feature_use(live, actor_id, _MONKS_FOCUS, -spent)
     elif selected == _LAY_ON_HANDS_REMOVE_POISON and intent.target_id:
         _remove_condition(live, intent.target_id, "poisoned")
 
@@ -12354,6 +12388,11 @@ def _resolve_targets(
             if expanded is not None
             else [c for c in live.initiative if c.entity_id == intent.target_id]
         )
+        # A feature activity whose own text names no other creature (Second
+        # Wind: "you ... regain Hit Points") affects its user, whatever
+        # ``target_id`` names.
+        if intent.feature_id and activities and _activities_target_self(activities):
+            targets = [current]
         # SRD §Range: Self — an effect-bearing self/targetless buff (Shield,
         # Mirror Image, Disguise Self) names no foe, so the named-target filter
         # above yields []. Its riders would then apply to nobody and the buff
@@ -13129,6 +13168,7 @@ async def submit_player_intent(
         lambda: _granted_die_failure(live, current, intent),
         lambda: _conjuration_gate_failure(live, current, intent),
         lambda: _feature_activity_failure(live, current, intent),
+        lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13262,8 +13302,8 @@ async def submit_player_intent(
     # for every other intent).
     _grant_action_surge(live, actor_id, intent)
 
-    # Font of Magic's slots and points, Uncanny Metabolism's Focus Points, Lay
-    # on Hands' Remove Poison (no-op for every other intent).
+    # Font of Magic's slots and points, Lay on Hands' Remove Poison (no-op for
+    # every other intent).
     _apply_feature_resources(live, current, intent)
 
     # SRD §Item Charges — the item-charge gate above has passed; commit the

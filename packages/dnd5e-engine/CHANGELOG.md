@@ -10,8 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.5]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.5 and `nat20-bridge` 0.8.5.
-A `use_feature` intent now either does what the SRD 5.2 feature says or is
-refused with a reason before any Action, Bonus Action, use or slot is spent.
+`use_feature` resolves only the feature activities the engine can do as their
+SRD 5.2 text says, and refuses every other one with a `CastFailed` reason
+before any Action, Bonus Action, use or slot is spent. Every activity of every
+class and subclass at levels 1 to 20, and of every species, is pinned as one or
+the other by `tests/test_feature_activity_conformance.py`.
 
 ### Added
 
@@ -28,6 +31,24 @@ refused with a reason before any Action, Bonus Action, use or slot is spent.
 - `use_feature cunning-action` with its Dash, Disengage or Hide `activity_id`
   takes that action as the `dash`, `disengage` or `hide` intent does with
   `use_bonus_action=True`.
+- A feature activity that names another creature is refused with
+  `out_of_range` when that creature is beyond the activity's range: 30 feet
+  for Divine Spark, 60 feet for Bardic Inspiration, and 5 feet for Lay on
+  Hands ("you can touch a creature").
+
+### Changed
+
+- `use_feature` resolves these activities and refuses every other one with
+  `unsupported_activity` (or `not_in_combat` for one that takes a minute or
+  longer or happens at a rest): Rage, Second Wind, Action Surge, Bardic
+  Inspiration, Channel Divinity's Divine Spark (Heal and Save), Lay on Hands
+  (Heal and Remove Poison), Flurry of Blows, Wild Shape, Font of Magic (both
+  conversions), Cunning Action (Dash, Disengage, Hide) and Breath Weapon
+  (Cone and Line). The activities now refused either spent their cost and did
+  nothing, raised `ValueError` after spending, or resolved something the SRD
+  does not say (a hit rider with no hit, a Channel Divinity option without its
+  use, Turn Undead on a creature that is not Undead); `BACKLOG.md` lists them
+  by group. A host that invoked one of them gets the `CastFailed` instead.
 
 ### Fixed
 
@@ -37,36 +58,35 @@ refused with a reason before any Action, Bonus Action, use or slot is spent.
   species do not grant at its level (or one absent from the data),
   `no_feature_activity` for a feature with no activity, `activity_not_selected`
   for a feature with several activities and no valid `activity_id`.
-- A feature save whose DC is the spell save DC (Channel Divinity's Divine
-  Spark and Turn Undead, Sear Undead, Land's Aid, Abjure Foes, Hurl Through
-  Hell) raised `ValueError` after its Action and use were spent. It now uses
-  the spell save DC of the class that grants the feature.
+- Divine Spark's save raised `ValueError` after its Action and use were
+  spent. Its DC is now the spell save DC of the class that grants the feature
+  ("the DC equals the spell save DC from this class's Spellcasting feature").
 - Lay on Hands' Remove Poison spent 5 points and left Poisoned in place. It
   now ends Poisoned, and is refused with `target_invalid`, nothing spent, on a
-  creature that is not Poisoned.
-- Uncanny Metabolism healed but regained no Focus Point. It now regains every
-  expended Focus Point.
+  creature that is not Poisoned or is at 0 Hit Points.
+- A self-only feature activity (Second Wind, Rage) applied to the creature
+  `target_id` named. It now always affects its user.
 - `use_feature cunning-action` spent the Bonus Action and did nothing; see
   Added.
-- Activities that take a minute or longer or happen at a rest (Magical
-  Cunning, Arcane Recovery) spent the Action and their use for nothing. They
-  are refused with `not_in_combat`.
-- Steady Aim, Tactical Mind and Wild Companion spent the Action or Bonus
-  Action (and Wild Companion's Wild Shape use or slot) and did nothing. The
-  engine cannot resolve them yet, so they are refused with
-  `unsupported_activity` (see `BACKLOG.md`).
 
 ### Migration
 
 A host that treated a `use_feature` with no `CastFailed` as a success must
-handle the new reasons above: every refusal of a `use_feature` now emits one
-`CastFailed`, with the turn, the budget and every pool unchanged. A host that
-casts with a slot created by Font of Magic reads it from
-`LiveCombatView.spell_slots_by_entity`; the slot is combat state like any
-other, and SRD 5.2 says it "vanishes when you finish a Long Rest".
-`nat20-bridge` needs no change: an intent response carries every engine event
-as it is, so its HTTP clients receive the refusal as a `cast_failed` event with
-the new `reason`, in the events and the narration, under status 200.
+handle the new reasons above, and must expect `unsupported_activity` for the
+feature activities listed under Changed. A refusal on the `use_feature` path
+emits one `CastFailed`, with the turn, the budget and every pool unchanged.
+Two refusals are not `CastFailed`, as before: an intent from a creature whose
+turn it is not, or one that is Incapacitated, raises `IntentRejectedError`
+like any other intent, and Cunning Action's Dash, Disengage and Hide, which
+run as the `dash`, `disengage` and `hide` intents, keep those intents'
+`IntentRejectedError` refusals (for example `no_action_economy` once the Bonus
+Action is spent). A host that casts with a slot created by Font of Magic reads
+it from `LiveCombatView.spell_slots_by_entity`; no event reports the new slot
+or regained points (`BACKLOG.md`). The slot is combat state like any other,
+and SRD 5.2 says it "vanishes when you finish a Long Rest". `nat20-bridge`
+needs no change: an intent response carries every engine event as it is, so
+its HTTP clients receive the refusal as a `cast_failed` event with the new
+`reason`, in the events and the narration, under status 200.
 
 ## [0.8.4]
 
