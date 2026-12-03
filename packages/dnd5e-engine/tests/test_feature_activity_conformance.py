@@ -30,6 +30,7 @@ from dnd5e_engine import (
 )
 from dnd5e_engine.events import (
     CastFailed,
+    CheckRolled,
     ConditionApplied,
     ConditionRemoved,
     DashTaken,
@@ -136,6 +137,15 @@ def _spent(feature: str, amount: int) -> Check:
     return check
 
 
+def _took_bonus_action(live: _LiveCombat, action: str) -> None:
+    """Cunning Action: "you can take one of the following actions as a Bonus
+    Action: Dash, Disengage, or Hide" — the action's own intent ran."""
+    assert any(isinstance(e, IntentSubmitted) and e.intent_type == action for e in live.event_log)
+    if action == "disengage":
+        assert _hero(live).disengaging_this_turn
+        assert not _hero(live).bonus_action_available
+
+
 SELF = {"target_id": HERO}
 RIDES = Gap("Features that ride a hit or another activity")
 REACTION = Gap("Reaction features are not an off-turn decision")
@@ -222,11 +232,12 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses | Gap] = {
         (DashTaken,), check=lambda live: not _hero(live).bonus_action_available
     ),
     ("cunning-action", "AeCciDTvw3kS583a"): Resolves(  # Disengage
-        check=lambda live: _hero(live).disengaging_this_turn
+        check=lambda live: _took_bonus_action(live, "disengage")
     ),
     ("cunning-action", "NiI5qEhg9TepZxMh"): Resolves(  # Hide
+        (CheckRolled,),
         scene={"cover_cells": {cell_id(0, 0): "three_quarters"}},
-        check=lambda live: _hero(live).hide_attempted_this_turn,
+        check=lambda live: _took_bonus_action(live, "hide"),
     ),
     ("fast-hands", "G2QVu7o56FSQvuhy"): Gap("`search`/`study`/`influence`/`utilize`"),
     ("fast-hands", "g6OUYMMm32iPjgCB"): Gap("`search`/`study`/`influence`/`utilize`"),
