@@ -2360,11 +2360,13 @@ def _wielded(weapon: Weapon, wielder: Combatant) -> Weapon:
     """``weapon`` as ``wielder`` swings it. SRD 5.2 Attunement: "Without
     becoming attuned to an item that requires Attunement, you gain only its
     nonmagical benefits". Unattuned, the weapon is the mundane weapon it is
-    made from: no ``magical_bonus``, not magical, and its attacks keep their
-    range and ability but lose their extra damage parts, attack bonus, critical
-    overrides and riders; an activity that is not an attack (a rider the hit
-    triggers, an ability the wielder activates) is dropped. A weapon left with
-    no attack swings its base damage (``_synthesize_attack_from_weapon``)."""
+    made from: no ``magical_bonus``, not magical, only the first of its own
+    ``damage_parts`` (the dataset names no base weapon, so a part past the first
+    is the item's magic), and its attacks keep their range and ability but lose
+    their extra damage parts, attack bonus, critical overrides and riders; an
+    activity that is not an attack (a rider the hit triggers, an ability the
+    wielder activates) is dropped. A weapon left with no attack swings its base
+    damage (``_synthesize_attack_from_weapon``)."""
     if _attuned_to(weapon, wielder):
         return weapon
     attacks = [
@@ -2382,6 +2384,7 @@ def _wielded(weapon: Weapon, wielder: Combatant) -> Weapon:
         update={
             "magical_bonus": 0,
             "magical": False,
+            "damage_parts": weapon.damage_parts[:1],
             "activities": attacks,
             "passive_effects": [],
         }
