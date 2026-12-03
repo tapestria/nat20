@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4]
+
+Lockstep patch release with `dnd5e-srd-data` 0.8.4 and `nat20-bridge` 0.8.4.
+Closes the remaining path of the 0.8.3 attunement fix.
+
+### Fixed
+
+- An attack with a weapon that requires attunement, by a creature not attuned
+  to it, now deals only the first entry of the weapon's own `damage_parts`.
+  0.8.3 removed the extra parts on the weapon's attack but kept every entry of
+  `Weapon.damage_parts`, so a host-defined weapon with a second part there
+  (1d6 Piercing plus 1d6 Lightning, say) still dealt it to an unattuned
+  wielder, on its turn and on an opportunity attack. An attuned wielder, and a
+  weapon that does not require attunement, deal every part as before. No
+  corpus weapon has more than one damage part.
+
 ## [0.8.3]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.3 and `nat20-bridge` 0.8.3.
