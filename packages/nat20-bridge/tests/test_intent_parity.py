@@ -82,6 +82,7 @@ _CLERIC = {
     "build": {
         "species_slug": "human",
         "class_slug": "cleric",
+        "subclass_slug": "life",
         "level": 3,
         "ability_scores": {"wis": 16, "dex": 12, "con": 14},
     },
@@ -92,18 +93,18 @@ _CLERIC = {
 def test_a_refused_intent_leaves_nothing_for_the_next_response(client: TestClient) -> None:
     cid = _start(client, _CLERIC, seed=5)  # seed 5: Ilse first
     url = f"/v1/combat/{cid}/intent"
-    # Divine Spark: Save queues its intent_submitted, then the engine raises.
-    save = client.post(
+    # Disciple of Life on its own queues its intent_submitted, then the engine
+    # raises (its healing formula reads a token only a spell's healing sets).
+    raised = client.post(
         url,
         json={
             "actor_id": "char:ilse",
             "intent_type": "use_feature",
-            "feature_id": "channel-divinity-cleric",
-            "activity_id": "OY9UrTXvlRL0JUoI",
-            "target_id": "mon:goblin-warrior-1",
+            "feature_id": "disciple-of-life",
+            "target_id": "char:ilse",
         },
     )
-    assert save.status_code == 422
+    assert raised.status_code == 422
     passed = client.post(url, json={"actor_id": "char:ilse", "intent_type": "pass"})
     submitted = [e for e in passed.json()["events"] if e["type"] == "intent_submitted"]
     assert [(e["actor_id"], e["intent_type"]) for e in submitted] == [("char:ilse", "pass")]
