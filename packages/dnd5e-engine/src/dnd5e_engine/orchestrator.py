@@ -13112,7 +13112,9 @@ async def submit_player_intent(
     # on a turn") -> a Bardic
     # Inspiration with no other creature to inspire -> an attack redeeming a
     # die it cannot roll -> an allowlisted conjuration's own refusals
-    # (``_conjuration_gate_failure``). The first gate whose failure-builder
+    # (``_conjuration_gate_failure``) -> a feature activity's own refusals
+    # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
+    # on Hands' Remove Poison target). The first gate whose failure-builder
     # returns a non-``None`` event wins; that event is emitted and the intent
     # is rejected.
     pre_resolution_gates: tuple[Callable[[], CombatEvent | None], ...] = (
