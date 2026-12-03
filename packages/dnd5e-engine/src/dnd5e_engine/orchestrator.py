@@ -5714,9 +5714,13 @@ def _apply_zero_hp_to_character(
 def _emit_apply_healing(live: _LiveCombat, event: HealingApplied) -> None:
     """Fold a ``HealingApplied`` into running state: HP tracking (capped at
     max), initiative sync, and the 0→positive revive (clear death saves +
-    unconscious condition), which also wakes a knocked-out creature."""
+    unconscious condition), which also wakes a knocked-out creature.
+
+    A dead creature (``live.dead_ids``) regains nothing: SRD 5.2 Death Saving
+    Throws revives only "a creature with 0 Hit Points" that is dying, and no
+    activity the engine resolves returns the dead to life."""
     tracked = live.tracked_hp.get(event.target_id)
-    if tracked is None:
+    if tracked is None or event.target_id in live.dead_ids:
         return
     cap = _hp_max_for(live, event.target_id)
     new_hp = min(cap, tracked + event.amount)
@@ -9101,6 +9105,7 @@ _RESOLVED_FEATURE_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("monks-focus", "2ghJTBhilLrFn9xT"),  # Flurry of Blows
         ("rage", "dnd5eactivity000"),
         ("second-wind", "zumaUC11cpntqme1"),
+        ("wholeness-of-body", "CoatPmjognJHbfZ6"),
         ("wild-shape", "FsDnynyqno8XNHgf"),
     }
 )
@@ -9305,19 +9310,13 @@ def _granted_die_failure(
 def _bardic_inspiration_target_failure(
     live: _LiveCombat, actor_id: str, intent: PlayerIntent
 ) -> CombatEvent | None:
-    """``CastFailed(reason="target_invalid")`` for a Bardic Inspiration with no
-    creature to inspire — SRD 5.2: "you can inspire another creature … A
-    creature can have only one Bardic Inspiration die at a time": no target in
-    this combat, the bard itself, or a creature already holding a die. Range
-    and sight are not modelled. ``None`` otherwise."""
-    if intent.feature_id != _BARDIC_INSPIRATION:
+    """``CastFailed(reason="target_invalid")`` for a Bardic Inspiration on a
+    creature already holding a die — SRD 5.2: "A creature can have only one
+    Bardic Inspiration die at a time." ``_feature_target_failure`` refuses a
+    missing, absent, dead or self target first. ``None`` otherwise."""
+    if intent.feature_id != _BARDIC_INSPIRATION or intent.target_id is None:
         return None
-    target = _find_combatant(live, intent.target_id) if intent.target_id else None
-    if (
-        target is not None
-        and target.entity_id != actor_id
-        and _inspiration_effect(live, target.entity_id) is None
-    ):
+    if _inspiration_effect(live, intent.target_id) is None:
         return None
     return CastFailed(actor_id=actor_id, spell_id="", reason="target_invalid")
 
@@ -11202,10 +11201,30 @@ def _cast_target_invalid_failure(
 # SRD 5.2 Magic action: "When you take the Magic action, you cast a spell that
 # has a casting time of an action or use a feature or magic item that requires
 # a Magic action to be activated." The corpus does not mark which features or
-# items need it, so every Action-costed cast, item use and feature use counts.
+# items need it, so every Action-costed cast, item use and feature use counts,
+# except a feature activity that replaces an attack (``_economy_intent_type``).
+# Of the resolved feature activities only Divine Spark costs an Action, and it
+# is "a Magic action".
 _MAGIC_ACTION_INTENTS: Final[frozenset[IntentType]] = frozenset(
     {"cast_spell", "use_item", "use_feature"}
 )
+
+# SRD 5.2 Breath Weapon: "When you take the Attack action on your turn, you can
+# replace one of your attacks with an exhalation". The exhalation is one swing
+# of the Attack action: it starts that action if none is under way, and an
+# Extra Attack swing remains after it.
+_ATTACK_REPLACING_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("breath-weapon", "dxCRYmNSSGp6L2yh"), ("breath-weapon", "iyK44COq6gbdbkc2")}
+)
+
+
+def _economy_intent_type(intent: PlayerIntent) -> IntentType:
+    """The intent kind the action economy charges: ``attack`` for a feature
+    activity that replaces one attack of the Attack action
+    (``_ATTACK_REPLACING_ACTIVITIES``), the intent's own kind otherwise."""
+    if (intent.feature_id, intent.activity_id) in _ATTACK_REPLACING_ACTIVITIES:
+        return "attack"
+    return intent.intent_type
 
 
 def _extra_action_funds(c: Combatant, intent_type: IntentType) -> bool:
@@ -11309,9 +11328,14 @@ def _action_economy_gate_failure(
                 reason="no_action_economy",
             )
         return None
-    extra_action = _extra_action_funds(current, intent.intent_type)
-    if intent.intent_type == "attack":
+    intent_type = _economy_intent_type(intent)
+    extra_action = _extra_action_funds(current, intent_type)
+    if intent_type == "attack":
         if current.attacks_remaining <= 0 and not extra_action:
+            if intent.intent_type == "use_feature":
+                return CastFailed(
+                    actor_id=current.entity_id, spell_id="", reason="no_action_economy"
+                )
             return AttackFailed(
                 actor_id=current.entity_id,
                 target_id=intent.target_id,
@@ -11324,6 +11348,10 @@ def _action_economy_gate_failure(
         # (``attack_action_engaged`` True) skip this: the Action was
         # already paid for, or soft-consumed, by the first swing.
         if not current.attack_action_engaged and not current.action_available and not extra_action:
+            if intent.intent_type == "use_feature":
+                return CastFailed(
+                    actor_id=current.entity_id, spell_id="", reason="no_action_economy"
+                )
             raise IntentRejectedError(
                 "no_action_economy",
                 f"actor_id={current.entity_id!r} has no Action remaining this turn",
@@ -11521,13 +11549,9 @@ def _feature_activity_failure(
         elif _feature_use_spent(live, current.entity_id, _FONT_OF_MAGIC) == 0:
             reason = "nothing_to_regain"
     elif selected == _LAY_ON_HANDS_REMOVE_POISON:
+        # ``_feature_target_failure`` already refused a missing or dead target.
         target = _find_combatant(live, intent.target_id) if intent.target_id else None
-        if (
-            target is None
-            or not target.is_alive
-            or target.hp_current < 1
-            or "poisoned" not in _condition_names(target)
-        ):
+        if target is not None and "poisoned" not in _condition_names(target):
             reason = "target_invalid"
     if reason is None:
         return None
@@ -11537,6 +11561,50 @@ def _feature_activity_failure(
 # SRD 5.2 Lay on Hands: "you can touch a creature". Its corpus activities give
 # a Self range with a creature target, so the touch is read from the feature.
 _TOUCH_FEATURES: Final[frozenset[str]] = frozenset({"lay-on-hands"})
+
+# The resolved feature activities that act on one creature the intent names,
+# mapped to whether that creature may be the user. SRD 5.2 Divine Spark: "you
+# point your Holy Symbol at another creature"; Bardic Inspiration: "you can
+# inspire another creature"; Lay on Hands: "you can touch a creature (which
+# could be yourself)". Flurry of Blows names its creatures with each strike.
+_CREATURE_TARGET_ACTIVITIES: Final[Mapping[tuple[str, str], bool]] = {
+    ("bardic-inspiration", "dnd5eactivity000"): False,
+    ("channel-divinity-cleric", "UdbUwbvrWwgDuNy9"): False,
+    ("channel-divinity-cleric", "OY9UrTXvlRL0JUoI"): False,
+    ("lay-on-hands", "gXZh9aGHcywV9huC"): True,
+    _LAY_ON_HANDS_REMOVE_POISON: True,
+}
+# SRD 5.2 Bardic Inspiration: "another creature within 60 feet of yourself who
+# can see or hear you": a creature that hears the bard needs no line of sight.
+_HEARD_FEATURES: Final[frozenset[str]] = frozenset({_BARDIC_INSPIRATION})
+
+
+def _feature_target_failure(
+    live: _LiveCombat,
+    actor_id: str,
+    intent: PlayerIntent,
+    feature_invocation: _FeatureInvocation | None,
+) -> CombatEvent | None:
+    """``CastFailed(reason="target_invalid")`` when a resolved feature activity
+    that acts on one named creature (``_CREATURE_TARGET_ACTIVITIES``) names
+    none, one not in this combat, a dead one, or its user where the SRD says
+    "another creature". ``None`` otherwise."""
+    if feature_invocation is None or intent.feature_id is None:
+        return None
+    allows_self = _CREATURE_TARGET_ACTIVITIES.get(
+        (intent.feature_id, feature_invocation.activities[0].id)
+    )
+    if allows_self is None:
+        return None
+    target_id = intent.target_id
+    if (
+        target_id is None
+        or _find_combatant(live, target_id) is None
+        or target_id in live.dead_ids
+        or (target_id == actor_id and not allows_self)
+    ):
+        return CastFailed(actor_id=actor_id, spell_id="", reason="target_invalid")
+    return None
 
 
 def _feature_out_of_range_failure(
@@ -11548,8 +11616,10 @@ def _feature_out_of_range_failure(
     """``CastFailed(reason="out_of_range")`` when a feature activity's named
     target, another creature, lies beyond the activity's range: its feet, or 5
     feet for Touch (SRD 5.2 Lay on Hands: "you can touch a creature"; Divine
-    Spark: "another creature you can see within 30 feet of yourself"). Self and
-    area activities carry no such range. ``None`` otherwise."""
+    Spark: "another creature you can see within 30 feet of yourself"), in line
+    of sight, except for a creature that need only hear the user
+    (``_HEARD_FEATURES``). Self and area activities carry no such range.
+    ``None`` otherwise."""
     if feature_invocation is None or intent.target_id is None or intent.target_id == actor_id:
         return None
     activity_range = feature_invocation.activities[0].range
@@ -11561,11 +11631,12 @@ def _feature_out_of_range_failure(
         return None
     origin = live.actor_zone.get(actor_id)
     target = live.actor_zone.get(intent.target_id)
-    if (
-        origin is None
-        or target is None
-        or _in_range_with_los(live.topology, origin, target, range_ft)
-    ):
+    if origin is None or target is None:
+        return None
+    if intent.feature_id in _HEARD_FEATURES:
+        if live.topology.within_range(origin, target, range_ft):
+            return None
+    elif _in_range_with_los(live.topology, origin, target, range_ft):
         return None
     return CastFailed(actor_id=actor_id, spell_id="", reason="out_of_range")
 
@@ -11681,10 +11752,11 @@ def _consume_intent_budget(
 ) -> Combatant:
     """Spend what pays for ``intent`` and return the refreshed current actor
     (``current`` is a stale snapshot). A non-attack intent spends its classified
-    Action / Bonus Action / Reaction; an attack spends what ``funding`` names:
+    Action / Bonus Action / Reaction; an attack, or a feature activity that
+    replaces one (``_economy_intent_type``), spends what ``funding`` names:
     the Attack action's soft-consume, the Light extra attack's Bonus Action
     (none with Nick), one owed Flurry strike, or the Bonus Action."""
-    if intent.intent_type != "attack":
+    if _economy_intent_type(intent) != "attack":
         return _consume_action_budget(live, actor_id, cost, intent.intent_type)
     if funding == "action":
         return _consume_attack_budget(live, actor_id, current)
@@ -13148,8 +13220,9 @@ async def submit_player_intent(
     # §Hellish Rebuke) -> an area's own refusals (``_area_target_failure``: an
     # unaimed Cone/Line/Cube, an exclusion where there is no choice, a counted
     # area's bad names) -> a second Action Surge this turn (SRD 5.2 "only once
-    # on a turn") -> a Bardic
-    # Inspiration with no other creature to inspire -> an attack redeeming a
+    # on a turn") -> a feature activity's named creature missing, absent, dead
+    # or its user where the SRD says "another" (``_feature_target_failure``) ->
+    # a Bardic Inspiration on a creature holding a die -> an attack redeeming a
     # die it cannot roll -> an allowlisted conjuration's own refusals
     # (``_conjuration_gate_failure``) -> a feature activity's own refusals
     # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
@@ -13164,6 +13237,7 @@ async def submit_player_intent(
         lambda: _cast_target_invalid_failure(current, actor_id, intent),
         lambda: _area_target_failure(live, current, actor_id, intent, feature_invocation),
         lambda: _action_surge_failure(current, intent),
+        lambda: _feature_target_failure(live, actor_id, intent, feature_invocation),
         lambda: _bardic_inspiration_target_failure(live, actor_id, intent),
         lambda: _granted_die_failure(live, current, intent),
         lambda: _conjuration_gate_failure(live, current, intent),
@@ -13596,7 +13670,7 @@ async def submit_player_intent(
     # SRD §Extra Attack — a main-hand attack keeps the turn while
     # swings remain this Action, OR a two-weapon-fighting off-hand window
     # is still open (``_attack_action_is_spent``).
-    if intent.intent_type == "attack" and not _attack_action_is_spent(live, current):
+    if _economy_intent_type(intent) == "attack" and not _attack_action_is_spent(live, current):
         _keep_turn(live)
         return
     # An Action intent ends the turn unless an Action Surge extra action is left.

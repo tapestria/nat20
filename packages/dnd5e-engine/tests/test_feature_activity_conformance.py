@@ -31,6 +31,8 @@ from dnd5e_engine import (
 )
 from dnd5e_engine.build_spec import AbilityScores
 from dnd5e_engine.events import (
+    AttackFailed,
+    AttackRolled,
     CastFailed,
     CheckRolled,
     ConditionApplied,
@@ -54,7 +56,7 @@ from dnd5e_engine.orchestrator import (
     submit_player_intent,
 )
 from dnd5e_engine.spatial import cell_id
-from dnd5e_engine.specs import EncounterMemberSpec, GridScene, PartyMemberSpec
+from dnd5e_engine.specs import EncounterMemberSpec, GridScene, PartyMemberSpec, WallSegment
 
 LOADER = BundledAssetLoader()
 HERO = "char:hero"
@@ -157,12 +159,12 @@ def _paid(budget: str) -> Check:
     return check
 
 
-def _healed(low: int, high: int) -> Check:
-    """One heal, on the hero, of ``low`` to ``high`` Hit Points rolled."""
+def _healed(low: int, high: int, target: str = HERO) -> Check:
+    """One heal, on ``target``, of ``low`` to ``high`` Hit Points rolled."""
 
     def check(live: _LiveCombat) -> None:
         [heal] = [e for e in live.event_log if isinstance(e, HealingApplied)]
-        assert heal.target_id == HERO
+        assert heal.target_id == target
         assert low <= heal.amount <= high
 
     return check
@@ -192,6 +194,15 @@ def _took_action(action: str, budget: str) -> Check:
         _paid(budget)(live)
 
     return check
+
+
+def _one_swing_left(live: _LiveCombat) -> None:
+    """One attack of an Attack action with two (Extra Attack) was spent."""
+    hero = _hero(live)
+    assert live.current_actor_id == HERO
+    assert (hero.attack_action_engaged, hero.attacks_remaining) == (True, 1)
+    assert not hero.action_available
+    assert hero.bonus_action_available
 
 
 SELF = {"target_id": HERO}
@@ -246,10 +257,10 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     # Divine Spark: "Roll 1d8 and add your Wisdom modifier. You either restore
     # Hit Points to the creature equal to that total or force the creature to
     # make a Constitution saving throw" against "the spell save DC from this
-    # class's Spellcasting feature" (8 + WIS 3 + PB 2), as a Magic action.
+    # class's Spellcasting feature" (8 + WIS 3 + PB 2), as a Magic action, on
+    # "another creature": the foe here; the cleric itself is refused below.
     ("channel-divinity-cleric", "UdbUwbvrWwgDuNy9"): Resolves(
-        intent=SELF,
-        check=_all(_healed(4, 11), _paid("action"), _spent("channel-divinity-cleric", 1)),
+        check=_all(_healed(4, 11, FOE), _paid("action"), _spent("channel-divinity-cleric", 1)),
     ),
     ("channel-divinity-cleric", "OY9UrTXvlRL0JUoI"): Resolves(
         check=_all(_saved(13, 11), _paid("action"), _spent("channel-divinity-cleric", 1))
@@ -313,14 +324,16 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
         scene={"cover_cells": {cell_id(0, 0): "three_quarters"}},
         check=_took_action("hide", "none"),
     ),
-    # Breath Weapon: "a Dexterity saving throw (DC 8 plus your Constitution
-    # modifier and Proficiency Bonus) ... 1d10 damage ... increases by 1d10 when
-    # you reach character levels 5 (2d10)": a Fighter 5, DC 8 + 2 + 3 = 13.
+    # Breath Weapon: "When you take the Attack action on your turn, you can
+    # replace one of your attacks with an exhalation ... a Dexterity saving
+    # throw (DC 8 plus your Constitution modifier and Proficiency Bonus) ...
+    # 1d10 damage ... increases by 1d10 when you reach character levels 5
+    # (2d10)": a Fighter 5, DC 8 + 2 + 3 = 13, with its Extra Attack left.
     ("breath-weapon", "dxCRYmNSSGp6L2yh"): Resolves(
-        check=_all(_saved(13, 20), _paid("action"), _spent("breath-weapon", 1))
+        check=_all(_saved(13, 20), _one_swing_left, _spent("breath-weapon", 1))
     ),
     ("breath-weapon", "iyK44COq6gbdbkc2"): Resolves(
-        check=_all(_saved(13, 20), _paid("action"), _spent("breath-weapon", 1))
+        check=_all(_saved(13, 20), _one_swing_left, _spent("breath-weapon", 1))
     ),
     ("frenzy", "myPBq8xozti108Mc"): RIDES,
     ("brutal-strike", "nN5gsB6AcSQ4uQPN"): RIDES,  # Brutal Strike
@@ -373,7 +386,12 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     ("slow-fall", "cWpSb7kUmzdpFoc4"): TRIGGER,  # Reduce
     ("stunning-strike", "Xto99a8Zt46VLwaR"): RIDES,
     ("empowered-strikes", "fBW26ceybofkx8Ua"): RIDES,  # Empowered Strike
-    ("wholeness-of-body", "CoatPmjognJHbfZ6"): EFFECT,
+    # Wholeness of Body: "As a Bonus Action, you can roll your Martial Arts die.
+    # You regain a number of Hit Points equal to the number rolled plus your
+    # Wisdom modifier": Monk 6, a d8 plus 3. Scaling and the use cap are below.
+    ("wholeness-of-body", "CoatPmjognJHbfZ6"): Resolves(
+        check=_all(_healed(4, 11), _paid("bonus_action"), _spent("wholeness-of-body", 1))
+    ),
     ("heightened-focus", "XLma1NEOJNEBD6mH"): RIDES,  # Flurry of Blows
     ("heightened-focus", "x5fBC7ybAnr79AxK"): RIDES,  # Patient Defense
     ("deflect-energy", "F7NbTRmkUTDDZxj7"): TRIGGER,  # Reduce
@@ -686,12 +704,116 @@ def test_a_self_heal_heals_its_user_whatever_target_it_names() -> None:
     assert [e.target_id for e in live.event_log if isinstance(e, HealingApplied)] == [HERO]
 
 
-def test_remove_poison_refuses_a_dead_creature() -> None:
+def _kill_foe(live: _LiveCombat) -> None:
+    _emit(
+        live,
+        DamageApplied(target_id=FOE, amount=500, damage_type="force", is_overkill=True),
+        dealer_id=HERO,
+    )
+    assert FOE in live.dead_ids
+
+
+DIVINE_SPARK_HEAL = ("cleric", 2, "channel-divinity-cleric", "UdbUwbvrWwgDuNy9")
+DIVINE_SPARK_SAVE = ("cleric", 2, "channel-divinity-cleric", "OY9UrTXvlRL0JUoI")
+LAY_ON_HANDS_HEAL = ("paladin", 1, "lay-on-hands", "gXZh9aGHcywV9huC")
+REMOVE_POISON = ("paladin", 1, "lay-on-hands", "K6UeXQwTyDHWvis8")
+INSPIRE = ("bard", 1, "bardic-inspiration", "dnd5eactivity000")
+
+
+@pytest.mark.parametrize(
+    "case", [DIVINE_SPARK_HEAL, DIVINE_SPARK_SAVE, LAY_ON_HANDS_HEAL, REMOVE_POISON, INSPIRE]
+)
+@pytest.mark.parametrize("target", ["none", "absent", "dead"])
+def test_a_feature_that_acts_on_a_creature_refuses_a_missing_or_dead_one(
+    case: tuple[str, int, str, str], target: str
+) -> None:
+    """An activity on one creature names none, one not in the combat, or one
+    that is dead: refused ``target_invalid`` with nothing spent, and no heal
+    reaches the dead."""
+    class_slug, level, feature_slug, activity_id = case
+    handle, live = _start(_member(class_slug, level), {})
+    _emit(live, ConditionApplied(target_id=FOE, condition="poisoned"))
+    if target == "dead":
+        _kill_foe(live)
+    before = _state(live)
+    mark = len(live.event_log)
+    target_id = {"none": None, "absent": "mon:nobody", "dead": FOE}[target]
+    _invoke(handle, feature_id=feature_slug, activity_id=activity_id, target_id=target_id)
+    new = live.event_log[mark:]
+    assert [e.reason for e in new if isinstance(e, CastFailed)] == ["target_invalid"]
+    assert not any(isinstance(e, (IntentSubmitted, HealingApplied)) for e in new)
+    assert _state(live) == before
+
+
+@pytest.mark.parametrize("case", [DIVINE_SPARK_HEAL, DIVINE_SPARK_SAVE, INSPIRE])
+def test_a_feature_on_another_creature_refuses_its_user(case: tuple[str, int, str, str]) -> None:
+    """Divine Spark: "you point your Holy Symbol at another creature"; Bardic
+    Inspiration: "you can inspire another creature"."""
+    class_slug, level, feature_slug, activity_id = case
+    handle, live = _start(_member(class_slug, level), {})
+    before = _state(live)
+    _invoke(handle, feature_id=feature_slug, activity_id=activity_id, target_id=HERO)
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["target_invalid"]
+    assert _state(live) == before
+
+
+def test_lay_on_hands_may_touch_its_user() -> None:
+    """Lay on Hands: "you can touch a creature (which could be yourself)"."""
+    handle, live = _start(_member("paladin", 1), {})
+    _invoke(handle, feature_id="lay-on-hands", activity_id=LAY_ON_HANDS_HEAL[3], target_id=HERO)
+    _healed(1, 1)(live)
+
+
+def test_remove_poison_cures_a_dying_creature() -> None:
+    """Remove Poison names no Hit Point limit: a creature at 0 Hit Points that
+    is not dead is cured, and those points "don't also restore Hit Points"."""
     handle, live = _start(_member("paladin", 1), {}, _foe(hp_current=0))
     _emit(live, ConditionApplied(target_id=FOE, condition="poisoned"))
+    assert FOE not in live.dead_ids
+    _invoke(handle, feature_id="lay-on-hands", activity_id=REMOVE_POISON[3], target_id=FOE)
+    assert not [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert "poisoned" not in {c.condition for c in _combatant(live, FOE).conditions}
+    assert _counter(live, "lay-on-hands") == 5
+
+
+def _combatant(live: _LiveCombat, entity_id: str) -> Any:
+    return next(c for c in live.initiative if c.entity_id == entity_id)
+
+
+def test_a_dead_creature_regains_no_hit_points() -> None:
+    """Healing folds into a dead creature's state as nothing: it stays dead at
+    0 Hit Points with no condition removed (a dying creature at 0 Hit Points
+    still revives; see the death-save tests)."""
+    _, live = _start(_member("fighter", 1), {})
+    _kill_foe(live)
+    before = _combatant(live, FOE).model_dump()
+    mark = len(live.event_log)
+    _emit(live, HealingApplied(target_id=FOE, amount=10))
+    assert _combatant(live, FOE).model_dump() == before
+    assert live.tracked_hp[FOE] == 0
+    assert FOE in live.dead_ids
+    assert not any(isinstance(e, ConditionRemoved) for e in live.event_log[mark:])
+
+
+def test_bardic_inspiration_reaches_a_creature_that_hears_but_cannot_see() -> None:
+    """ "another creature within 60 feet of yourself who can see or hear you":
+    a wall between them blocks sight, not hearing."""
+    wall = {"wall_segments": [WallSegment(x1=1, y1=0, x2=1, y2=5)]}
+    handle, live = _start(_member("bard", 1), wall, _foe((2, 0)))
+    _invoke(handle, feature_id="bardic-inspiration", target_id=FOE)
+    assert not [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert _live_effect(live, FOE, "effect:inspired") is not None
+
+
+def test_divine_spark_needs_sight_of_its_target() -> None:
+    """ "another creature you can see within 30 feet of yourself"."""
+    wall = {"wall_segments": [WallSegment(x1=1, y1=0, x2=1, y2=5)]}
+    handle, live = _start(_member("cleric", 2), wall, _foe((2, 0)))
     before = _state(live)
-    _invoke(handle, feature_id="lay-on-hands", activity_id="K6UeXQwTyDHWvis8", target_id=FOE)
-    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["target_invalid"]
+    _invoke(
+        handle, feature_id=DIVINE_SPARK_SAVE[2], activity_id=DIVINE_SPARK_SAVE[3], target_id=FOE
+    )
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["out_of_range"]
     assert _state(live) == before
 
 
@@ -783,3 +905,124 @@ def test_font_of_magic_refuses_a_conversion_that_buys_nothing(
     _font(handle, CONVERT_SLOT, slot_level)
     assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == [reason]
     assert _state(live) == before
+
+
+def _pass_round(handle: CombatHandle, live: _LiveCombat) -> None:
+    """End the hero's turn and the foe's, so the hero acts again."""
+    asyncio.run(
+        submit_player_intent(handle, actor_id=HERO, intent=PlayerIntent(intent_type="pass"))
+    )
+    asyncio.run(submit_player_intent(handle, actor_id=FOE, intent=PlayerIntent(intent_type="pass")))
+    assert live.current_actor_id == HERO
+
+
+WHOLENESS = {"feature_id": "wholeness-of-body", "target_id": FOE}
+
+
+@pytest.mark.parametrize(("level", "die"), [(6, 8), (11, 10), (17, 12)])
+def test_wholeness_of_body_heals_the_martial_arts_die_plus_wisdom(level: int, die: int) -> None:
+    """SRD 5.2 Wholeness of Body: "As a Bonus Action, you can roll your Martial
+    Arts die. You regain a number of Hit Points equal to the number rolled plus
+    your Wisdom modifier". The die is a d8 at Monk 5, d10 at 11, d12 at 17;
+    WIS 16 adds 3. Over many seeds every face shows."""
+    amounts = set()
+    for seed in range(80):
+        result = asyncio.run(
+            start_combat(
+                session_id="conformance",
+                party=[_member("monk", level)],
+                encounter=[_foe()],
+                grid_scene=GridScene(width=20, height=5),
+                rng_seed=seed,
+            )
+        )
+        live = _get_live(result.handle)
+        _invoke(result.handle, **WHOLENESS)
+        [heal] = [e for e in live.event_log if isinstance(e, HealingApplied)]
+        assert heal.target_id == HERO
+        amounts.add(heal.amount)
+        _paid("bonus_action")(live)
+    assert amounts == set(range(1 + 3, die + 3 + 1))
+
+
+def test_wholeness_of_body_has_uses_equal_to_the_wisdom_modifier() -> None:
+    """ "You can use this feature a number of times equal to your Wisdom
+    modifier (minimum of once)": WIS 16, three uses; the fourth is refused."""
+    handle, live = _start(_member("monk", 6), {})
+    for _ in range(3):
+        _invoke(handle, **WHOLENESS)
+        _pass_round(handle, live)
+    before = _state(live)
+    _invoke(handle, **WHOLENESS)
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["no_uses_remaining"]
+    assert _state(live) == before
+    assert _counter(live, "wholeness-of-body") == 3
+
+
+BREATH_CONE = {"feature_id": "breath-weapon", "activity_id": "dxCRYmNSSGp6L2yh", "target_id": FOE}
+
+
+def _strike(handle: CombatHandle) -> None:
+    asyncio.run(
+        submit_player_intent(
+            handle,
+            actor_id=HERO,
+            intent=PlayerIntent(intent_type="attack", weapon_id="unarmed-strike", target_id=FOE),
+        )
+    )
+
+
+def _dragonborn(level: int) -> tuple[CombatHandle, _LiveCombat]:
+    return _start(_member("fighter", level, "dragonborn"), {})
+
+
+def test_breath_weapon_then_the_extra_attack() -> None:
+    """ "When you take the Attack action on your turn, you can replace one of
+    your attacks with an exhalation": a Fighter 5 breathes, then makes its
+    second attack; a third is refused."""
+    handle, live = _dragonborn(5)
+    _invoke(handle, **BREATH_CONE)
+    _strike(handle)
+    assert any(isinstance(e, AttackRolled) for e in live.event_log)
+    assert _hero(live).attacks_remaining == 0
+    _strike(handle)
+    assert [e.reason for e in live.event_log if isinstance(e, AttackFailed)] == [
+        "no_action_economy"
+    ]
+
+
+def test_an_attack_then_breath_weapon() -> None:
+    """The exhalation may replace the second attack as well as the first."""
+    handle, live = _dragonborn(5)
+    _strike(handle)
+    _invoke(handle, **BREATH_CONE)
+    assert not [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert any(isinstance(e, SaveRolled) for e in live.event_log)
+    assert _hero(live).attacks_remaining == 0
+    before = _state(live)
+    _invoke(handle, **BREATH_CONE)
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["no_action_economy"]
+    assert _state(live) == before
+
+
+def test_breath_weapon_ends_the_turn_of_a_character_with_one_attack() -> None:
+    """A Fighter 4 has one attack: the exhalation is the whole Attack action."""
+    handle, live = _dragonborn(4)
+    _invoke(handle, **BREATH_CONE)
+    assert any(isinstance(e, SaveRolled) for e in live.event_log)
+    assert live.current_actor_id != HERO
+
+
+def test_action_surge_pays_for_another_attack_action_with_breath_weapon() -> None:
+    """Action Surge: "you can take one additional action, except the Magic
+    action". The exhalation replaces an attack of an Attack action, so the
+    extra action can be that Attack action."""
+    handle, live = _dragonborn(5)
+    _strike(handle)
+    _strike(handle)
+    _invoke(handle, feature_id="action-surge")
+    _invoke(handle, **BREATH_CONE)
+    assert not [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert _counter(live, "breath-weapon") == 1
+    hero = _hero(live)
+    assert (hero.extra_actions_remaining, hero.attacks_remaining) == (0, 1)

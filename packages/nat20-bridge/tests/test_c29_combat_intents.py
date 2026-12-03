@@ -137,8 +137,8 @@ def test_c29_a_feature_activity_is_picked_by_its_id(client: TestClient) -> None:
         "char:ilse",
         intent_type="use_feature",
         feature_id="channel-divinity-cleric",
-        activity_id="UdbUwbvrWwgDuNy9",  # Divine Spark: Heal
-        target_id="char:ilse",
+        activity_id="UdbUwbvrWwgDuNy9",  # Divine Spark: Heal, on "another creature"
+        target_id=_GOBLIN,
     )
     assert "healing_applied" in _types(heal)
     # Divine Spark: Save, against the Cleric's spell save DC (8 + WIS 3 + PB 2).
