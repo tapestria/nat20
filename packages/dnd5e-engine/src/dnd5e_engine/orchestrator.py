@@ -170,6 +170,7 @@ from dnd5e_engine.events import (
     ConditionRemoved,
     ConditionType,
     DamageApplied,
+    DamageType,
     DashTaken,
     Death,
     EffectApplied,
@@ -401,6 +402,14 @@ class PlayerIntent(BaseModel):
     # reach, a multiattack with a ranged part. A save-based rider after the hit
     # is not pulled. Ignored by other intent types.
     knock_out: bool = False
+    # SRD 5.2 Divine Spark: "the creature takes Necrotic or Radiant damage (your
+    # choice)". The damage type a ``use_feature`` activity deals when its damage
+    # offers several; it must be one of them, or the intent is refused with
+    # ``CastFailed(reason="invalid_damage_type")`` before anything is spent.
+    # ``None`` takes the first type the data lists. Breath Weapon deals "the
+    # type determined by your Draconic Ancestry trait": the user's
+    # ``chosen_traits`` decide it when they hold one. Ignored by other intents.
+    damage_type: DamageType | None = None
 
     @field_validator("direction")
     @classmethod
@@ -7897,6 +7906,8 @@ def _build_pc_combatants(
                 classes=dict(pc.classes),
                 fighting_styles=styles_from_feats(pc.feats, pc.fighting_style),
                 feats=tuple(pc.feats),
+                chosen_features=tuple(pc.chosen_features),
+                chosen_traits=tuple(pc.chosen_traits),
                 attuned_items=tuple(pc.attuned_items),
                 spell_abilities=dict(pc.spell_abilities),
                 slotless_casts=tuple(pc.slotless_casts),
@@ -8527,7 +8538,9 @@ def _scale_values_of(c: Combatant) -> dict[str, int | str]:
 
 def _granted_feature_slugs(caster: Combatant) -> frozenset[str]:
     """Feature slugs the caster's class(es) (+ subclass) + species grants at/below
-    each source's own level.
+    each source's own level, plus the options picked from their feature-choice
+    pools (``Combatant.chosen_features``: an Eldritch Invocation, a Metamagic
+    option, a Giant Ancestry boon).
 
     The USE_FEATURE repertoire gate: a PC may only invoke a feature its
     class, subclass, or species ``granted_features`` list grants at a level no
@@ -8545,7 +8558,8 @@ def _granted_feature_slugs(caster: Combatant) -> frozenset[str]:
         level=caster.character_level,
         loader=get_lib_loader(),
     )
-    return frozenset(leveled_feature_slugs([(doc, level) for _, doc, level in owners]))
+    leveled = leveled_feature_slugs([(doc, level) for _, doc, level in owners])
+    return frozenset(leveled) | frozenset(caster.chosen_features)
 
 
 # The kinds of a ``special``-activation activity that costs nothing: it only
@@ -11213,6 +11227,10 @@ _MAGIC_ACTION_INTENTS: Final[frozenset[IntentType]] = frozenset(
 # replace one of your attacks with an exhalation". The exhalation is one swing
 # of the Attack action: it starts that action if none is under way, and an
 # Extra Attack swing remains after it.
+# The Foundry trait key a damage resistance choice carries, as in the
+# Dragonborn's "Damage Resistance" pool (``dr:fire``): the Draconic Ancestry.
+_DAMAGE_RESISTANCE_TRAIT: Final = "dr:"
+
 _ATTACK_REPLACING_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
     {("breath-weapon", "dxCRYmNSSGp6L2yh"), ("breath-weapon", "iyK44COq6gbdbkc2")}
 )
@@ -11577,6 +11595,66 @@ _CREATURE_TARGET_ACTIVITIES: Final[Mapping[tuple[str, str], bool]] = {
 # SRD 5.2 Bardic Inspiration: "another creature within 60 feet of yourself who
 # can see or hear you": a creature that hears the bard needs no line of sight.
 _HEARD_FEATURES: Final[frozenset[str]] = frozenset({_BARDIC_INSPIRATION})
+
+
+def _offered_damage_types(activity: Any) -> tuple[str, ...]:
+    """The types a feature activity's damage offers a choice between (Divine
+    Spark's Necrotic or Radiant, Breath Weapon's five); empty when it deals one
+    type or none."""
+    damage = getattr(activity, "damage", None)
+    for part in getattr(damage, "parts", None) or ():
+        if len(part.types) > 1:
+            return tuple(part.types)
+    return ()
+
+
+def _feature_damage_type(
+    current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> str | None | Literal[False]:
+    """The damage type a feature activity deals when its damage offers a choice:
+    the Draconic Ancestry in ``current.chosen_traits`` for Breath Weapon ("the
+    type determined by your Draconic Ancestry trait"), else
+    ``intent.damage_type``; ``None`` for the data's first type. ``False`` when
+    the intent names a type the activity does not offer or one other than the
+    ancestry."""
+    if feature_invocation is None:
+        return None
+    offered = _offered_damage_types(feature_invocation.activities[0])
+    if not offered:
+        return None if intent.damage_type is None else False
+    ancestry = None
+    if (intent.feature_id, intent.activity_id) in _ATTACK_REPLACING_ACTIVITIES:
+        ancestry = next(
+            (t for t in offered if f"{_DAMAGE_RESISTANCE_TRAIT}{t}" in current.chosen_traits),
+            None,
+        )
+    if intent.damage_type is not None and (
+        intent.damage_type not in offered or ancestry not in (None, intent.damage_type)
+    ):
+        return False
+    return ancestry or intent.damage_type
+
+
+def _feature_damage_type_choices(
+    current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> dict[str, str]:
+    """``ActivityResolutionContext.damage_type_choices`` for a feature activity:
+    its id to ``_feature_damage_type``'s type; empty otherwise."""
+    chosen = _feature_damage_type(current, intent, feature_invocation)
+    if feature_invocation is None or not isinstance(chosen, str):
+        return {}
+    return {feature_invocation.activities[0].id: chosen}
+
+
+def _feature_damage_type_failure(
+    current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> CombatEvent | None:
+    """``CastFailed(reason="invalid_damage_type")`` when ``intent.damage_type``
+    is not a type the feature activity offers, or not the user's Draconic
+    Ancestry for Breath Weapon. ``None`` otherwise."""
+    if _feature_damage_type(current, intent, feature_invocation) is not False:
+        return None
+    return CastFailed(actor_id=current.entity_id, spell_id="", reason="invalid_damage_type")
 
 
 def _feature_target_failure(
@@ -13243,6 +13321,7 @@ async def submit_player_intent(
         lambda: _conjuration_gate_failure(live, current, intent),
         lambda: _feature_activity_failure(live, current, intent),
         lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
+        lambda: _feature_damage_type_failure(current, intent, feature_invocation),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13543,6 +13622,7 @@ async def submit_player_intent(
             # own ``attack`` only (``_reject_knock_out_not_melee`` vetted it).
             knock_out=intent.knock_out and intent.intent_type == "attack",
             knock_out_exempt_ids=frozenset(live.summons),
+            damage_type_choices=_feature_damage_type_choices(current, intent, feature_invocation),
             **_pc_attack_context_kwargs(
                 live,
                 current,

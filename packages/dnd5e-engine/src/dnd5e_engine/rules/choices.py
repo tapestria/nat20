@@ -14,6 +14,8 @@ them against the dataset. One token per choice:
 * ``magic-initiate:<list>:<ability>:<cantrip>,<cantrip>:<spell>`` — one Magic
   Initiate's choices: the Cleric, Druid or Wizard list, its spellcasting
   ability (Intelligence, Wisdom or Charisma), two cantrips and a level 1 spell;
+* ``dr:<damage type>`` — a damage resistance picked from a species trait
+  choice (the Dragonborn's Draconic Ancestry);
 * ``<slug>`` — a pick from a class, subclass or species feature-choice pool.
 
 Abilities are long names or 3-letter codes.
@@ -75,6 +77,7 @@ class ParsedChoices:
     feats: tuple[FeatPick, ...] = ()
     picks: tuple[str, ...] = ()
     magic_initiate: tuple[MagicInitiatePick, ...] = ()
+    traits: tuple[str, ...] = ()
 
 
 def _skill(raw: str, token: str) -> Skill:
@@ -152,6 +155,7 @@ def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
     feats: list[FeatPick] = []
     picks: list[str] = []
     magic_initiate: list[MagicInitiatePick] = []
+    traits: list[str] = []
     background: dict[AbilityName, int] | None = None
     for token in tokens:
         kind, sep, rest = token.partition(":")
@@ -184,6 +188,10 @@ def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
                 feats.append(FeatPick(class_slug, level, parts[3]))
         elif kind == "magic-initiate":
             magic_initiate.append(_magic_initiate(token))
+        elif kind == "dr":
+            if not _SLUG.match(rest):
+                raise ValueError(f"selected_choices token {token!r}: {rest!r} is not a type")
+            traits.append(token)
         else:
             raise ValueError(f"selected_choices token {token!r}: unknown kind {kind!r}")
     # SRD 5.2 Magic Initiate, Repeatable: "you must choose a different spell
@@ -211,6 +219,7 @@ def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
         tuple(feats),
         tuple(picks),
         tuple(magic_initiate),
+        tuple(traits),
     )
 
 

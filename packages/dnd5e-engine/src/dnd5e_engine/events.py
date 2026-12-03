@@ -159,8 +159,12 @@ CastFailedReason = Literal[
     "invalid_slot_level",
     # SRD 5.2 Font of Magic: "You can't have more Sorcery Points than the
     # number shown in the table for your level" — none are expended, so a slot
-    # converted now would buy nothing:
+    # converted now would buy nothing (the SRD does not forbid the conversion;
+    # the engine refuses it because it would only waste the slot):
     "nothing_to_regain",
+    # ``PlayerIntent.damage_type`` names a type the activity's damage does not
+    # offer, or one other than the user's Draconic Ancestry for Breath Weapon:
+    "invalid_damage_type",
 ]
 
 IntentType = Literal[

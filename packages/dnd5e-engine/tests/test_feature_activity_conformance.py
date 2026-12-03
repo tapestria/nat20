@@ -479,13 +479,20 @@ def _subclass_of(class_slug: str) -> str:
     raise AssertionError(f"no subclass for {class_slug}")
 
 
-def _member(class_slug: str, level: int, species_slug: str = "human") -> PartyMemberSpec:
+def _member(
+    class_slug: str,
+    level: int,
+    species_slug: str = "human",
+    choices: tuple[str, ...] = (),
+    subclass_slug: str | None = None,
+) -> PartyMemberSpec:
     spec = CharacterBuildSpec(
         species_slug=species_slug,
         class_slug=class_slug,
         level=level,
-        subclass_slug=_subclass_of(class_slug) if level >= 3 else None,
+        subclass_slug=subclass_slug or (_subclass_of(class_slug) if level >= 3 else None),
         ability_scores=SCORES,
+        selected_choices=choices,
     )
     instance = CombatInstance(
         entity_id=HERO, name="Hero", zone_id=cell_id(0, 0), initiative=20, hp_current=5
@@ -1026,3 +1033,77 @@ def test_action_surge_pays_for_another_attack_action_with_breath_weapon() -> Non
     assert _counter(live, "breath-weapon") == 1
     hero = _hero(live)
     assert (hero.extra_actions_remaining, hero.attacks_remaining) == (0, 1)
+
+
+def _damage_types(live: _LiveCombat) -> list[str]:
+    return [e.damage_type for e in live.event_log if isinstance(e, DamageApplied)]
+
+
+@pytest.mark.parametrize("ancestry", ["acid", "cold", "fire", "lightning", "poison"])
+def test_breath_weapon_deals_the_draconic_ancestry_type(ancestry: str) -> None:
+    """Breath Weapon: "a creature takes 1d10 damage of the type determined by
+    your Draconic Ancestry trait"; Damage Resistance: "You have Resistance to
+    the damage type determined by your Draconic Ancestry trait"."""
+    member = _member("fighter", 5, "dragonborn", (f"dr:{ancestry}",))
+    assert ancestry in member.damage_resistances
+    handle, live = _start(member, {})
+    _invoke(handle, **BREATH_CONE)
+    assert _damage_types(live) == [ancestry]
+
+
+def test_breath_weapon_refuses_a_type_other_than_the_ancestry() -> None:
+    handle, live = _start(_member("fighter", 5, "dragonborn", ("dr:fire",)), {})
+    before = _state(live)
+    _invoke(handle, **BREATH_CONE, damage_type="cold")
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == [
+        "invalid_damage_type"
+    ]
+    assert _state(live) == before
+
+
+def test_breath_weapon_without_an_ancestry_takes_the_type_the_intent_names() -> None:
+    """A host that builds no ancestry names the type on the intent; naming none
+    keeps the data's first type (Acid), as 0.8.4 did."""
+    handle, live = _dragonborn(5)
+    _invoke(handle, **BREATH_CONE, damage_type="lightning")
+    assert _damage_types(live) == ["lightning"]
+    handle, live = _dragonborn(5)
+    _invoke(handle, **BREATH_CONE)
+    assert _damage_types(live) == ["acid"]
+
+
+@pytest.mark.parametrize(
+    ("chosen", "dealt"), [(None, "necrotic"), ("necrotic", "necrotic"), ("radiant", "radiant")]
+)
+def test_divine_spark_deals_the_damage_type_chosen(chosen: str | None, dealt: str) -> None:
+    """Divine Spark: "the creature takes Necrotic or Radiant damage (your
+    choice)". With no choice named the first, Necrotic."""
+    handle, live = _start(_member("cleric", 2), {})
+    _invoke(
+        handle,
+        feature_id=DIVINE_SPARK_SAVE[2],
+        activity_id=DIVINE_SPARK_SAVE[3],
+        target_id=FOE,
+        **({} if chosen is None else {"damage_type": chosen}),
+    )
+    assert _damage_types(live) == [dealt]
+
+
+@pytest.mark.parametrize("case", [DIVINE_SPARK_SAVE, DIVINE_SPARK_HEAL])
+def test_a_damage_type_the_activity_does_not_offer_is_refused(
+    case: tuple[str, int, str, str],
+) -> None:
+    handle, live = _start(_member("cleric", 2), {})
+    before = _state(live)
+    _invoke(handle, feature_id=case[2], activity_id=case[3], target_id=FOE, damage_type="fire")
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == [
+        "invalid_damage_type"
+    ]
+    assert _state(live) == before
+
+
+def test_a_trait_choice_the_species_lacks_is_refused() -> None:
+    with pytest.raises(ValueError, match="not a trait choice"):
+        _member("fighter", 1, "human", ("dr:fire",))
+    with pytest.raises(ValueError, match="allows 1"):
+        _member("fighter", 1, "dragonborn", ("dr:fire", "dr:cold"))

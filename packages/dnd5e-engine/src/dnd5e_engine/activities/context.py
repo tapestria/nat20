@@ -80,7 +80,8 @@ class ActivityResolutionContext:
     # CHOICE of damage type (``DamagePartBlock.types`` with >1 entry — e.g.
     # Chromatic Orb's [acid, cold, fire, ...]). Keyed by activity id; the chosen
     # value must be one of the part's listed types. Absent → the first listed
-    # type is used (logged at INFO). Supplied by the player intent.
+    # type is used (logged at INFO). Filled for a feature activity: the user's
+    # Draconic Ancestry for Breath Weapon, else ``PlayerIntent.damage_type``.
     damage_type_choices: dict[str, str] = field(default_factory=dict)
     # Reuse the engine's EXISTING passive-damage sidecar shape
     # (entity_id -> {"resistances","immunities","vulnerabilities"}). Do NOT invent a separate

@@ -13,7 +13,7 @@ arrives on the context, which is what keeps them pure and testable.
 from __future__ import annotations
 
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 from dnd5e_engine.activities.actor_stats import ability_modifier_of, proficiency_bonus_of
@@ -248,6 +248,7 @@ def build_activity_context(
     is_opportunity_attack: bool = False,
     knock_out: bool = False,
     knock_out_exempt_ids: frozenset[str] = frozenset(),
+    damage_type_choices: Mapping[str, str] | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -545,6 +546,7 @@ def build_activity_context(
         scale_values=scale_values or {},
         class_levels=class_levels or {},
         cast_level_override=cast_level_override,
+        damage_type_choices=dict(damage_type_choices or {}),
         suppress_positive_ability_damage_mod=suppress_positive_ability_damage_mod,
         use_versatile_damage=use_versatile_damage,
         # SRD 5.2 §Weapon Mastery — Vex / Sap: PRE-RESOLVED
