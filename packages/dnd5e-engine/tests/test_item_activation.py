@@ -108,7 +108,8 @@ def test_a_swing_still_fires_a_rider_the_hit_triggers() -> None:
 
 
 def test_a_mace_of_disruption_swing_still_forces_its_save() -> None:
-    handle, live = start([pc(equipment=("mace-of-disruption",))], seed=1)
+    hero = pc(equipment=("mace-of-disruption",), attuned_items=("mace-of-disruption",))
+    handle, live = start([hero], seed=1)
     act(
         handle,
         "char:hero",
@@ -142,7 +143,8 @@ def test_a_trident_of_fish_command_swing_casts_nothing_and_spends_no_charge() ->
 def test_using_a_trident_of_fish_command_casts_its_spell_and_spends_a_charge() -> None:
     """SRD 5.2 Trident of Fish Command: "you can expend 1 charge to cast
     Dominate Beast (save DC 15) from it" — a use of the item, not a swing."""
-    handle, live = start([pc(equipment=("trident-of-fish-command",))], seed=1)
+    trident = ("trident-of-fish-command",)
+    handle, live = start([pc(equipment=trident, attuned_items=trident)], seed=1)
     act(
         handle,
         "char:hero",

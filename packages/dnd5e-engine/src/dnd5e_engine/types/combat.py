@@ -210,6 +210,10 @@ class Combatant(BaseModel):
     # the attack resolver applies Savage Attacker and Grappler from it. Empty
     # for monsters.
     feats: tuple[str, ...] = ()
+    # SRD 5.2 Attunement: the items this creature is attuned to
+    # (``PartyMemberSpec.attuned_items``). An item that requires attunement
+    # gives only its nonmagical benefits to anyone else. Empty for monsters.
+    attuned_items: tuple[str, ...] = ()
     # SRD 5.2 armor worn and Shield wielded, from ``PartyMemberSpec.equipment``
     # (armor and Shields listed there are worn). Martial Arts needs neither.
     worn_armor: WornArmor | None = None

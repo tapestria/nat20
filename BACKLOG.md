@@ -1519,6 +1519,17 @@ now calls the engine rather than standing in for it. Residual gaps:
   `PlayerIntent.two_handed`). Magic-item charges are the one other equipment
   mechanic that is real.
   (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py`)
+- **Attunement has no item-specific exceptions (2026-12-03).** SRD 5.2
+  Attunement: "Without becoming attuned to an item that requires Attunement,
+  you gain only its nonmagical benefits unless its description states
+  otherwise." Combat applies the rule to every item that requires attunement
+  (`PartyMemberSpec.attuned_items`): an unattuned weapon swings as the mundane
+  weapon it is made from, and `use_item` refuses the item. No item field
+  records a property its description grants without attunement, so the
+  "unless its description states otherwise" clause is not modelled. Nor are
+  attunement prerequisites (`attunement_constraint`) or the Short Rest it
+  takes to attune: the host decides what `attuned_items` lists.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_wielded`)
 - **No Heroic Inspiration** (reroll) anywhere; XP is summed at `end_combat`
   but no threshold table / level-up path exists (host concern; noting the hook).
 
@@ -1977,6 +1988,16 @@ translator/dataset.
 (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/dwarven-plate.json`,
 `elven-chain.json`, `demon-armor.json`, `plate-armor-of-etherealness.json`,
 `armor-1-2-or-3.json`, `adamantine-armor.json`, `mithral-armor.json`)
+
+## Unattuned weapon damage types (2026-12-03)
+
+An unattuned weapon that requires attunement swings its `damage_parts`
+without its magic. The corpus gives a few such weapons magical base dice: the
+Sun Blade ships `1d8` Radiant, so unattuned it still deals Radiant damage
+where a mundane Longsword deals Slashing. The dataset has no field naming the
+mundane weapon an item is made from, so the engine cannot recover its base
+damage type.
+(`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/sun-blade.json`)
 
 ## Feature-choice pools (2026-09-24, C20)
 

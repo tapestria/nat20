@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3]
+
+Lockstep patch release with `dnd5e-srd-data` 0.8.3 and `nat20-bridge` 0.8.3.
+An item that requires attunement now gives its magic in combat only to a
+creature attuned to it (SRD 5.2 Attunement: "Without becoming attuned to an
+item that requires Attunement, you gain only its nonmagical benefits").
+
+### Added
+
+- `PartyMemberSpec.attuned_items` (default `()`) and `Combatant.attuned_items`:
+  the slugs of the items a character is attuned to. `build_party_member` fills
+  it from `CharacterBuildSpec.attuned_items`.
+- `CastFailedReason` gains `"not_attuned"`.
+
+### Fixed
+
+- An attack with a weapon that requires attunement, by a creature not attuned
+  to it, now swings the mundane weapon: no `magical_bonus` on the attack roll
+  or damage, no extra damage parts, attack bonus or riders from the weapon's
+  own attack, and its damage is not magical. This applies on the creature's
+  turn and to its opportunity attacks, for corpus and host-defined weapons
+  alike. A magic weapon that does not require attunement is unchanged.
+- A `use_item` of an item that requires attunement, by a creature not attuned
+  to it, is refused with `CastFailed(reason="not_attuned")` before any Action,
+  Bonus Action or charge is spent.
+
+### Migration
+
+A host that builds `PartyMemberSpec` itself must list the attuned items in
+`attuned_items`; otherwise a character loses the magic of every item it carries
+that requires attunement (a Sun Blade's +2, a Wand of Fireballs' Fireball). A
+host that uses `build_party_member` passes them in
+`CharacterBuildSpec.attuned_items`, which `derive_sheet` already validates.
+
 ## [0.8.2]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.2 and `nat20-bridge` 0.8.2.

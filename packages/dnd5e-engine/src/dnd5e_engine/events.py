@@ -136,6 +136,10 @@ CastFailedReason = Literal[
     # or cast spells" — a shape-shifted caster's cast is refused, and so is a
     # summoned creature's, whose stat block has no Spellcasting. (C21)
     "no_spellcasting",
+    # SRD 5.2 Attunement: "Without becoming attuned to an item that requires
+    # Attunement, you gain only its nonmagical benefits" — a ``use_item`` of
+    # an item that requires attunement, by a creature not attuned to it.
+    "not_attuned",
 ]
 
 IntentType = Literal[

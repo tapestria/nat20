@@ -61,6 +61,7 @@ from typing import Any, Final, Literal
 from dnd5e_srd_data.schema.common import (
     ActivationBlock,
     AttackActivity,
+    AttackBlock,
     AttackDamageBlock,
     CastActivity,
     DamageActivity,
@@ -69,7 +70,7 @@ from dnd5e_srd_data.schema.common import (
     HealActivity,
     SaveActivity,
 )
-from dnd5e_srd_data.schema.item import ArmorCategory, Weapon, WeaponProperty
+from dnd5e_srd_data.schema.item import ArmorCategory, Item, Weapon, WeaponProperty
 from dnd5e_srd_data.schema.monster import Monster, MonsterAction, MonsterTraitMechanic
 from dnd5e_srd_data.schema.spell import (
     CastingTimeUnit,
@@ -2344,6 +2345,46 @@ def _synthesize_attack_from_weapon(weapon: Weapon) -> AttackActivity:
     return AttackActivity(
         id=f"synth:{weapon.slug}",
         activation=ActivationBlock(type="action", value=1),
+    )
+
+
+def _attuned_to(item: Item, wielder: Combatant) -> bool:
+    """SRD 5.2 Attunement: "Some magic items require a creature to form a
+    bond—called Attunement—with them before the creature can use an item's
+    magical properties." True unless ``item`` requires attunement and
+    ``wielder`` is not attuned to it."""
+    return not item.requires_attunement or item.slug in wielder.attuned_items
+
+
+def _wielded(weapon: Weapon, wielder: Combatant) -> Weapon:
+    """``weapon`` as ``wielder`` swings it. SRD 5.2 Attunement: "Without
+    becoming attuned to an item that requires Attunement, you gain only its
+    nonmagical benefits". Unattuned, the weapon is the mundane weapon it is
+    made from: no ``magical_bonus``, not magical, and its attacks keep their
+    range and ability but lose their extra damage parts, attack bonus, critical
+    overrides and riders; an activity that is not an attack (a rider the hit
+    triggers, an ability the wielder activates) is dropped. A weapon left with
+    no attack swings its base damage (``_synthesize_attack_from_weapon``)."""
+    if _attuned_to(weapon, wielder):
+        return weapon
+    attacks = [
+        AttackActivity(
+            id=activity.id,
+            activation=ActivationBlock(type="action", value=1),
+            range=activity.range,
+            target=activity.target,
+            attack=AttackBlock(ability=activity.attack.ability, type=activity.attack.type),
+        )
+        for activity in weapon.activities
+        if isinstance(activity, AttackActivity)
+    ]
+    return weapon.model_copy(
+        update={
+            "magical_bonus": 0,
+            "magical": False,
+            "activities": attacks,
+            "passive_effects": [],
+        }
     )
 
 
@@ -7819,6 +7860,7 @@ def _build_pc_combatants(
                 classes=dict(pc.classes),
                 fighting_styles=styles_from_feats(pc.feats, pc.fighting_style),
                 feats=tuple(pc.feats),
+                attuned_items=tuple(pc.attuned_items),
                 spell_abilities=dict(pc.spell_abilities),
                 slotless_casts=tuple(pc.slotless_casts),
                 worn_armor=worn_armor,
@@ -8953,7 +8995,25 @@ def _gate_feature_and_item_uses(
         )
     ):
         return True
-    return _item_charge_gate(live, actor_id, intent)
+    return _item_attunement_gate(live, actor_id, intent) or _item_charge_gate(
+        live, actor_id, intent
+    )
+
+
+def _item_attunement_gate(live: _LiveCombat, actor_id: str, intent: PlayerIntent) -> bool:
+    """True (after emitting ``CastFailed(reason="not_attuned")``) when a
+    ``use_item`` names an item that requires attunement and the user is not
+    attuned to it. SRD 5.2 Attunement: without it "you gain only its
+    nonmagical benefits", and an ability the user activates is a magical
+    property. Rejects before any budget or charge is spent."""
+    if intent.intent_type != "use_item" or not intent.item_id:
+        return False
+    item = get_lib_loader().get_item(intent.item_id)
+    user = _find_combatant(live, actor_id)
+    if item is None or user is None or _attuned_to(item, user):
+        return False
+    _emit(live, CastFailed(actor_id=actor_id, spell_id="", reason="not_attuned"))
+    return True
 
 
 def _record_item_charge_spend(live: _LiveCombat, actor_id: str, intent: PlayerIntent) -> None:
@@ -11818,6 +11878,7 @@ def _resolve_intent_activities(
     if intent.intent_type == "attack" and intent.weapon_id:
         fetched_weapon = get_lib_loader().get_weapon(intent.weapon_id)
         if fetched_weapon is not None:
+            fetched_weapon = _wielded(fetched_weapon, caster)
             activities = [a for a in fetched_weapon.activities if _rides_the_swing(a)]
             # SRD §Weapon Attacks — most mundane weapons ship the AttackActivity
             # on ``Weapon.activities``; a handful of magic weapons whose attack
@@ -13462,6 +13523,7 @@ def _opportunity_attack_of(live: _LiveCombat, creature: Combatant) -> _Opportuni
         else None
     )
     if weapon is not None:
+        weapon = _wielded(weapon, creature)
         attack = next((a for a in weapon.activities if isinstance(a, AttackActivity)), None)
         return _OpportunityAttack(
             activities=(attack or _synthesize_attack_from_weapon(weapon),),

@@ -165,6 +165,14 @@ class PartyMemberSpec(BaseModel):
     # reaches the spec. Empty for a PC a host builds itself (its equipment's
     # mechanics can reach the engine as enchantment effects instead).
     equipment: tuple[str, ...] = ()
+    # SRD 5.2 Attunement: "Without becoming attuned to an item that requires
+    # Attunement, you gain only its nonmagical benefits unless its description
+    # states otherwise." The slugs of the items this PC is attuned to
+    # (``CharacterBuildSpec.attuned_items``; ``build_party_member`` fills it).
+    # A weapon that requires attunement and is not listed swings as the mundane
+    # weapon it is made from, and ``use_item`` refuses an item that requires
+    # attunement and is not listed. Empty by default.
+    attuned_items: tuple[str, ...] = ()
     # SRD 5.2 feats the PC has (``DerivedSheet.feats``; ``build_party_member``
     # fills it). In combat the engine applies Alert (an engine-rolled
     # Initiative), Savage Attacker, Grappler's Advantage and the Fighting Style

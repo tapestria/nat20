@@ -263,6 +263,19 @@ def test_build_party_member_carries_equipment_through_seam():
     assert spec.equipment == ("longsword", "shield")
 
 
+def test_build_party_member_carries_attuned_items_through_seam():
+    """SRD 5.2 Attunement: the items the build is attuned to reach combat,
+    which gives an attunement weapon its magic only for them."""
+    bs = make_build_spec(
+        species_slug="dwarf",
+        class_slug="barbarian",
+        equipment=("sun-blade",),
+        attuned_items=("sun-blade",),
+    )
+    spec = build_party_member(bs, _INST, loader=_LOADER)
+    assert spec.attuned_items == ("sun-blade",)
+
+
 def test_build_party_member_validates_subclass_ownership():
     # berserker belongs to barbarian — ok
     ok = build_party_member(

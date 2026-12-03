@@ -227,7 +227,7 @@ def test_a_multiattack_with_a_ranged_part_is_refused_with_nothing_spent() -> Non
 def test_a_magic_weapon_with_no_attack_of_its_own_is_refused() -> None:
     """The Flame Tongue's activities only enchant a weapon: an ``attack``
     naming it resolves no attack, so there is no melee attack to pull."""
-    handle, _ = _scripted([pc()], [_frail()])
+    handle, _ = _scripted([pc(attuned_items=("flame-tongue",))], [_frail()])
     reason = _refused(
         handle,
         "char:hero",

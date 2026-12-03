@@ -72,14 +72,18 @@ def test_a_necklace_bead_detonates_as_a_fireball_sphere() -> None:
 
 
 def test_a_wand_of_fireballs_casts_a_fireball_sphere_for_one_charge() -> None:
-    handle, live = start([pc()], seed=3, encounter=_three_foes())
+    handle, live = start(
+        [pc(attuned_items=("wand-of-fireballs",))], seed=3, encounter=_three_foes()
+    )
     _use(handle, "wand-of-fireballs", target_id="mon:a")
     _fireball_lands_on_a_and_b(live, "wand-of-fireballs")
     assert _item_charges_spent(live, _HERO, "wand-of-fireballs") == 1
 
 
 def test_an_upcast_wand_of_fireballs_still_places_its_sphere() -> None:
-    handle, live = start([pc()], seed=3, encounter=_three_foes())
+    handle, live = start(
+        [pc(attuned_items=("wand-of-fireballs",))], seed=3, encounter=_three_foes()
+    )
     _use(handle, "wand-of-fireballs", target_id="mon:a", charges_to_spend=3)
     _fireball_lands_on_a_and_b(live, "wand-of-fireballs")
     assert _item_charges_spent(live, _HERO, "wand-of-fireballs") == 3
@@ -113,7 +117,7 @@ def test_a_robe_star_casts_the_level_5_magic_missile() -> None:
     """SRD 5.2 Robe of Stars: "you can take a Magic action to remove one of
     the stars and expend it to cast the level 5 version of Magic Missile":
     seven darts, all at a lone target."""
-    handle, live = start([pc()], seed=3, encounter=_three_foes())
+    handle, live = start([pc(attuned_items=("robe-of-stars",))], seed=3, encounter=_three_foes())
     _use(handle, "robe-of-stars", target_id="mon:a")
     assert _darts(live) == Counter({"mon:a": 7})
 
@@ -173,7 +177,9 @@ def test_a_multi_activity_item_with_no_activity_chosen_never_places_an_area() ->
 
 
 def test_a_chosen_fireball_on_a_multi_activity_item_places_its_sphere() -> None:
-    handle, live = start([pc()], seed=3, encounter=_three_foes())
+    handle, live = start(
+        [pc(attuned_items=("hat-of-many-spells",))], seed=3, encounter=_three_foes()
+    )
     _use(handle, "hat-of-many-spells", target_id="mon:a", activity_id="1Oov0JtLLqUAI5g2")
     _fireball_lands_on_a_and_b(live, "hat-of-many-spells")
 
