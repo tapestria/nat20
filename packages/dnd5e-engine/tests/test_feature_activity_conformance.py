@@ -211,7 +211,7 @@ OUT = Refuses("not_in_combat", "Activities that take a minute or a rest")
 # activity's name in the dataset. The hero has the SCORES above and 5 Hit
 # Points; the foe is 5 feet away.
 EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
-    # SRD 5.2 Rage: "you can imbue yourself with a primal power called Rage"
+    # SRD 5.2 Rage: "You can imbue yourself with a primal power called Rage"
     # as a Bonus Action; the foe named is not the one raging.
     ("rage", "dnd5eactivity000"): Resolves(
         check=_all(

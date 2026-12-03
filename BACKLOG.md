@@ -951,8 +951,8 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   and no event reports a regained slot or point (see "Event stream
   observability"); Font of Magic is the one resolved conversion.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_feature_resources`)
-- **Enchantments other than Magic Weapon (2026-12-03).** Sacred Weapon ("you
-  can imbue one Melee weapon that you are holding with positive energy"),
+- **Enchantments other than Magic Weapon (2026-12-03).** Sacred Weapon ("imbue
+  one Melee weapon that you are holding with positive energy"),
   Martial Arts' Master weapons, Spell Mastery's and Signature Spells' choices
   change a weapon or a spell list the engine does not change mid-combat; they
   are refused.
@@ -971,7 +971,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   your Wild Shape") name another feature's pool in their
   `consumption.targets`; `_feature_activity_cost` charges only the feature's
   own pool, so they are refused rather than resolved for free. Sear Undead
-  also needs "a minimum of 1d8" on a Wisdom modifier of 0 or less.
+  also needs its "minimum of 1d8" on a Wisdom modifier of 0 or less.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`)
 - **Feature effects the engine does not apply (2026-12-03).** Turn Undead
   ("Each Undead of your choice within 30 feet of you": the activity hits one
