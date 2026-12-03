@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5]
+
+Lockstep patch release with `dnd5e-srd-data` 0.8.5 and `nat20-bridge` 0.8.5.
+A `use_feature` intent now either does what the SRD 5.2 feature says or is
+refused with a reason before any Action, Bonus Action, use or slot is spent.
+
+### Added
+
+- `CastFailedReason` gains `"feature_not_granted"`, `"no_feature_activity"`,
+  `"activity_not_selected"`, `"not_in_combat"`, `"unsupported_activity"`,
+  `"invalid_slot_level"` and `"nothing_to_regain"`.
+- Font of Magic resolves. Creating Spell Slots (a Bonus Action) spends the
+  Sorcery Points the SRD table gives for `PlayerIntent.slot_level` and adds a
+  slot of that level, refused with `invalid_slot_level` above level 5 or below
+  the table's minimum Sorcerer level. Converting Spell Slots (no action)
+  expends a slot of `slot_level` and regains that many Sorcery Points, no more
+  than were expended; it is refused with `no_slot` without such a slot and
+  with `nothing_to_regain` when no point is expended.
+- `use_feature cunning-action` with its Dash, Disengage or Hide `activity_id`
+  takes that action as the `dash`, `disengage` or `hide` intent does with
+  `use_bonus_action=True`.
+
+### Fixed
+
+- A `use_feature` refused at the feature gate emitted nothing, so a host
+  reading events saw no refusal. It now emits `CastFailed`:
+  `feature_not_granted` for a feature the creature's classes, subclass and
+  species do not grant at its level (or one absent from the data),
+  `no_feature_activity` for a feature with no activity, `activity_not_selected`
+  for a feature with several activities and no valid `activity_id`.
+- A feature save whose DC is the spell save DC (Channel Divinity's Divine
+  Spark and Turn Undead, Sear Undead, Land's Aid, Abjure Foes, Hurl Through
+  Hell) raised `ValueError` after its Action and use were spent. It now uses
+  the spell save DC of the class that grants the feature.
+- Lay on Hands' Remove Poison spent 5 points and left Poisoned in place. It
+  now ends Poisoned, and is refused with `target_invalid`, nothing spent, on a
+  creature that is not Poisoned.
+- Uncanny Metabolism healed but regained no Focus Point. It now regains every
+  expended Focus Point.
+- `use_feature cunning-action` spent the Bonus Action and did nothing; see
+  Added.
+- Activities that take a minute or longer or happen at a rest (Magical
+  Cunning, Arcane Recovery) spent the Action and their use for nothing. They
+  are refused with `not_in_combat`.
+- Steady Aim, Tactical Mind and Wild Companion spent the Action or Bonus
+  Action (and Wild Companion's Wild Shape use or slot) and did nothing. The
+  engine cannot resolve them yet, so they are refused with
+  `unsupported_activity` (see `BACKLOG.md`).
+
+### Migration
+
+A host that treated a `use_feature` with no `CastFailed` as a success must
+handle the new reasons above: every refusal of a `use_feature` now emits one
+`CastFailed`, with the turn, the budget and every pool unchanged. A host that
+casts with a slot created by Font of Magic reads it from
+`LiveCombatView.spell_slots_by_entity`; the slot is combat state like any
+other, and SRD 5.2 says it "vanishes when you finish a Long Rest".
+
 ## [0.8.4]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.4 and `nat20-bridge` 0.8.4.
