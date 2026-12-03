@@ -140,6 +140,27 @@ CastFailedReason = Literal[
     # Attunement, you gain only its nonmagical benefits" — a ``use_item`` of
     # an item that requires attunement, by a creature not attuned to it.
     "not_attuned",
+    # ``use_feature`` refusals, each emitted before anything is spent. The
+    # feature is not one the creature's classes, subclass or species grant at
+    # its level (or is absent from the data):
+    "feature_not_granted",
+    # the feature has no activity to resolve:
+    "no_feature_activity",
+    # the feature has several alternative activities and ``activity_id`` names
+    # none of them:
+    "activity_not_selected",
+    # the activity takes a minute or longer, or happens at a rest (Magical
+    # Cunning's 1-minute rite, Arcane Recovery "When you finish a Short Rest"):
+    "not_in_combat",
+    # the engine does not resolve this activity yet; see BACKLOG.md:
+    "unsupported_activity",
+    # SRD 5.2 Font of Magic: the slot level is outside the Creating Spell Slots
+    # table, or above what the Sorcerer level allows:
+    "invalid_slot_level",
+    # SRD 5.2 Font of Magic: "You can't have more Sorcery Points than the
+    # number shown in the table for your level" — none are expended, so a slot
+    # converted now would buy nothing:
+    "nothing_to_regain",
 ]
 
 IntentType = Literal[

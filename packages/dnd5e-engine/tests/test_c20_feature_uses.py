@@ -12,9 +12,14 @@ from dnd5e_srd_data.loader import BundledAssetLoader
 
 from dnd5e_engine.activities.context import ActivityResolutionContext
 from dnd5e_engine.activities.formula import resolve_roll_data
-from dnd5e_engine.events import CastFailed, HealingApplied
+from dnd5e_engine.events import CastFailed, ConditionApplied, HealingApplied
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
-from dnd5e_engine.orchestrator import _feature_activity_cost, _feature_use_cap
+from dnd5e_engine.orchestrator import (
+    _condition_names,
+    _emit,
+    _feature_activity_cost,
+    _feature_use_cap,
+)
 from dnd5e_engine.rules.uses import UsesRollData
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.types.combat import Combatant
@@ -193,6 +198,7 @@ def test_remove_poison_costs_five_points_of_the_pool(spent: int, refused: bool) 
         ],
         seed=1,
     )
+    _emit(live, ConditionApplied(target_id="char:ally", condition="poisoned"))
     act(
         handle,
         "char:paladin",
@@ -205,6 +211,30 @@ def test_remove_poison_costs_five_points_of_the_pool(spent: int, refused: bool) 
         ["no_uses_remaining"] if refused else []
     )
     assert _counter(live, "char:paladin", "lay-on-hands") == {"spent": spent if refused else 10}
+    assert ("poisoned" in _condition_names(combatant(live, "char:ally"))) is refused
+
+
+def test_remove_poison_refuses_a_creature_that_is_not_poisoned() -> None:
+    """Lay on Hands removes "the Poisoned condition from the creature": with none
+    to remove, the 5 points are not spent."""
+    handle, live = start(
+        [
+            pc("char:paladin", class_slug="paladin", character_level=2),
+            pc("char:ally", initiative=10, zone_id=cell_id(0, 1)),
+        ],
+        seed=1,
+    )
+    act(
+        handle,
+        "char:paladin",
+        intent_type="use_feature",
+        feature_id="lay-on-hands",
+        activity_id=REMOVE_POISON,
+        target_id="char:ally",
+    )
+    assert [e.reason for e in events(live, CastFailed)] == ["target_invalid"]
+    assert _counter(live, "char:paladin", "lay-on-hands") is None
+    assert combatant(live, "char:paladin").bonus_action_available is True
 
 
 def test_a_lone_activity_with_no_declared_cost_still_spends_a_use() -> None:

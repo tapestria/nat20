@@ -908,24 +908,69 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   at Initiative.
   (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/features/bardic-inspiration.json`,
   `packages/dnd5e-engine/src/dnd5e_engine/rest.py::recover_feature_uses`)
-- **Lay on Hands' Remove Poison spends 5 points but leaves Poisoned in place
-  (2026-09-24, C20 scope cut).** SRD 5.2: "You can also expend 5 Hit Points
-  from the pool of healing power to remove the Poisoned condition from the
-  creature". The corpus activity (`K6UeXQwTyDHWvis8`) carries no effect —
-  Foundry leaves the removal to the table — so the engine charges the pool and
-  removes nothing.
-  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/features/lay-on-hands.json`,
-  `packages/dnd5e-engine/src/dnd5e_engine/activities/resolver.py`)
-- **`use_feature cunning-action` does nothing mechanical (2026-09-24, C20
-  scope cut).** Dash's and Disengage's corpus activities carry no effect
-  rider, so invoking either by `activity_id` spends the Bonus Action and
-  resolves nothing; Hide's carries one, but it points at an inert "Hiding"
-  marker (no `changes`, no `duration`, and `hiding` isn't a recognized SRD
-  condition), so it only emits a cosmetic `EffectApplied`. None of the three
-  runs the real mechanic — the feature works through the `dash` and
-  `disengage` intents with `use_bonus_action=True`; Hide charges no budget at
-  all (see "Hide costs no Action").
+- **Some feature activities are refused rather than resolved (2026-12-03).**
+  `use_feature` refuses these before anything is spent, because the engine
+  has no mechanic for them yet. `unsupported_activity`: Steady Aim ("You can
+  use this feature only if you haven't moved during this turn ... your Speed
+  is 0 until the end of the current turn": no per-turn movement record, no
+  self-granted Advantage on the next attack roll); Tactical Mind ("When you
+  fail an ability check, you can expend a use of your Second Wind": no hook
+  on a failed check); Wild Companion ("cast the Find Familiar spell": no
+  familiar summon). `not_in_combat`: Magical Cunning ("an esoteric rite for 1
+  minute") and Arcane Recovery ("When you finish a Short Rest"), and any
+  other activity that takes a minute or longer or happens at a rest; a host
+  applies them between combats.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_UNSUPPORTED_FEATURES`,
+  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_OUT_OF_COMBAT_ACTIVATIONS`)
+- **A feature cost on another feature's pool is not charged (2026-12-03).**
+  Land's Aid ("you can expend a use of your Wild Shape") and Sear Undead
+  (a use of Channel Divinity) name another feature's pool in their
+  `consumption.targets`; `_feature_activity_cost` charges only the feature's
+  own pool, so each resolves without spending that use. Stunning Strike's
+  Focus Point is the same gap (see Monk's Focus above).
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`)
+- **Uncanny Metabolism is an Action on the monk's turn (2026-12-03).** SRD
+  5.2: "When you roll Initiative, you can regain all expended Focus Points."
+  `use_feature uncanny-metabolism` regains them and heals, but it takes the
+  Action whenever it is used: no Initiative-time choice exists
+  (`start_combat` runs no feature), the same gap as Persistent Rage's
+  recovery above.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::start_combat`)
+- **Features that ride a hit or another activity are invocable on their own
+  (2026-12-03).** Sneak Attack, Hunter's Prey, Frenzy, Open Hand Technique,
+  Stunning Strike and Cunning Strike add to a hit ("Once per turn, you can
+  deal an extra 1d6 damage to one creature you hit with an attack roll");
+  Land's Aid's healing is part of its save activity ("One creature of your
+  choice in that area regains"). Their corpus activities carry no activation,
+  so `use_feature` resolves each on its own: it takes the Action and deals
+  the damage, or rolls the save, with no hit.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_feature_invocation`)
+- **Reaction features are not an off-turn decision (2026-12-03).** Cutting
+  Words ("When a creature that you can see within 60 feet of yourself makes a
+  damage roll or succeeds on an ability check or attack roll, you can take a
+  Reaction") and Deflect Attacks ("When an attack roll hits you") need a
+  trigger and a choice off the user's turn; `use_feature` takes them on the
+  user's own turn, which they end (see "Reactions are not data-driven").
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_classify_action_cost`)
+- **Marker-only feature effects (2026-12-03).** Divine Sense ("you know the
+  location of any creature within 60 feet of you that is a Celestial, Fiend,
+  or Undead") and the attack-roll half of Innate Sorcery ("you have Advantage
+  on the attack roll of any Sorcerer spell you cast") apply a corpus effect
+  with no mechanical change; Patient Defense and Step of the Wind are the same
+  gap (see Monk's Focus above).
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py`)
+- **Favored Enemy casts Hunter's Mark and deals its damage at once
+  (2026-12-03).** SRD 5.2 Favored Enemy: "You always have the Hunter's Mark
+  spell prepared. You can cast it twice without expending a spell slot". Its
+  `cast` activity resolves the spell's damage activity on the cast, so the
+  target takes the mark's 1d6 then, rather than "whenever you hit it with an
+  attack roll".
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py`)
+- **No read model of what a creature can do now (2026-12-03).** A host
+  learns that a feature, an item or an action is unavailable only by
+  submitting it and reading the refusal; nothing lists the features,
+  activities and resources a creature can use this turn.
+  (`packages/dnd5e-engine/src/dnd5e_engine/views.py`)
 - **Picked features never reach the live feature gate (2026-09-24, C20 scope
   cut).** `_granted_feature_slugs` walks each class's, the subclass's and the
   species' fixed grants at their own levels, but a feature-choice pick — an
@@ -934,8 +979,9 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   `use_feature` rejects it as out of repertoire. Fighting Style picks ride
   `PartyMemberSpec.feats` and do apply.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_granted_feature_slugs`)
-- **29 feature activities raise `ValueError` out of `submit_player_intent`
-  after their cost is spent (2026-09-25; predates C20).** Each uses a formula
+- **23 feature activities raise `ValueError` out of `submit_player_intent`
+  after their cost is spent (2026-09-25; predates C20; the six with a
+  `spellcasting` save DC resolve it from their class since 0.8.5).** Each uses a formula
   shape the activity layer can't evaluate yet, and the raise comes after the
   invocation's Action, Bonus Action or Reaction, and any use, is spent, so the
   host gets an exception and a half-paid turn. By cause:
@@ -952,13 +998,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
     this feature after the first, the DC increases by 5."; and Intimidating
     Presence: "a Wisdom saving throw (DC 8 plus your Strength modifier and
     Proficiency Bonus)";
-  - a `spellcasting` save DC, which `use_feature` can't meet because it never
-    threads the class's spellcasting ability into the context
-    (`orchestrator.py::_resolve_intent_activities`) — SRD 5.2 Channel
-    Divinity: "If a Channel Divinity effect requires a saving throw, the DC
-    equals the spell save DC from this class's Spellcasting feature.":
-    Channel Divinity (Cleric, 2), Sear Undead, Land's Aid, Abjure Foes and
-    Hurl Through Hell;
   - an unhandled roll-data token in `activities/formula.py`: `@scaling` in
     Disciple of Life, Blessed Healer and Cunning Strike, `@item.uses.spent` in
     Overchannel;
@@ -1303,7 +1342,9 @@ zone + apply logic:
   Action item already spends the Bonus Action.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_classify_action_cost`)
 - **`search`/`study`/`influence`/`utilize` do not exist as `IntentType`
-  values at all** (`dodge`, `help`'s assist-an-attack-roll flavor and `hide`
+  values at all, and neither does stabilising a creature (amended
+  2026-12-03: Fast Hands' Sleight of Hand, Thieves' Tools and Utilize
+  activities resolve as bare checks through `use_feature`)** (`dodge`, `help`'s assist-an-attack-roll flavor and `hide`
   closed in C14, 2026-09-01; Help's ability-check flavor is still open, no
   check-advantage producer exists). Deliberately deferred from C14 in full:
   none of the four has an agreed intent shape or acceptance scenario yet.
@@ -1507,10 +1548,7 @@ now calls the engine rather than standing in for it. Residual gaps:
   expending a spell slot, but you must finish a Long Rest before you can cast
   it in this way again") has no activity. `metamagic.json`, its option
   features, `eldritch-invocations.json` and the invocation features carry no
-  activities. Font of Magic's two conversions price Sorcery Points with
-  formulas (`1 + @scaling + floor(@scaling / 3)`, `0 - @scaling`) the engine
-  doesn't evaluate, so each spends one point. None of these has an approved
-  scenario.
+  activities. None of these has an approved scenario.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`,
   `packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/features/paladins-smite.json`)
 - **Equipment:** ammunition decrement, shield don/doff and encumbrance are
