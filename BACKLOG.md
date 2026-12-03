@@ -1524,7 +1524,8 @@ now calls the engine rather than standing in for it. Residual gaps:
   you gain only its nonmagical benefits unless its description states
   otherwise." Combat applies the rule to every item that requires attunement
   (`PartyMemberSpec.attuned_items`): an unattuned weapon swings as the mundane
-  weapon it is made from, and `use_item` refuses the item. No item field
+  weapon it is made from (its first `damage_parts` entry, without its magic),
+  and `use_item` refuses the item. No item field
   records a property its description grants without attunement, so the
   "unless its description states otherwise" clause is not modelled. Nor are
   attunement prerequisites (`attunement_constraint`) or the Short Rest it
@@ -1991,13 +1992,24 @@ translator/dataset.
 
 ## Unattuned weapon damage types (2026-12-03)
 
-An unattuned weapon that requires attunement swings its `damage_parts`
-without its magic. The corpus gives a few such weapons magical base dice: the
+An unattuned weapon that requires attunement swings the first entry of its
+`damage_parts` without its magic. The corpus gives a few such weapons magical
+base dice: the
 Sun Blade ships `1d8` Radiant, so unattuned it still deals Radiant damage
 where a mundane Longsword deals Slashing. The dataset has no field naming the
 mundane weapon an item is made from, so the engine cannot recover its base
 damage type.
 (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/sun-blade.json`)
+
+## Versatile grip on a weapon with extra damage parts (2026-12-03)
+
+A two-handed swing of a Versatile weapon rolls `versatile_damage` instead of
+every entry of `damage_parts`, so a host-defined Versatile weapon whose
+`damage_parts` carry a second part (1d8 Slashing plus 1d6 Fire, say) loses
+that part when held in two hands. The schema has one `versatile_damage` part
+and no rule for which parts it replaces. No corpus weapon has more than one
+damage part.
+(`packages/dnd5e-engine/src/dnd5e_engine/activities/attack.py::_roll_base_weapon_damage`)
 
 ## Feature-choice pools (2026-09-24, C20)
 

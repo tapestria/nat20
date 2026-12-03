@@ -7,8 +7,9 @@ Attunement provides the benefits of a normal Shield if you aren't attuned to
 it, but none of its magical properties."
 
 A weapon's magic is its ``magical_bonus`` (to the attack roll and to damage),
-the extra damage parts and riders on its own attack, and the abilities a
-wielder activates through ``use_item``. Unattuned, the weapon is the mundane
+the damage parts past its first (on the weapon or on its own attack), the
+riders on its attack, and the abilities a wielder activates through
+``use_item``. Unattuned, the weapon is the mundane
 weapon it is made from.
 """
 
@@ -19,12 +20,14 @@ from typing import Any
 
 import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader, MemoryAssetLoader, OverlayAssetLoader
-from dnd5e_srd_data.schema.common import DamagePartBlock
+from dnd5e_srd_data.schema.common import DamagePart, DamagePartBlock
 
 from dnd5e_engine.events import AttackRolled, CastFailed, DamageApplied, SaveRolled
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
+from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.specs import PartyMemberSpec
 from tests.c20_support import act, events, pc, start
+from tests.test_opportunity_attack_context import _act, _hero, _monster, _start
 
 SRD = BundledAssetLoader()
 SEED = 3
@@ -59,6 +62,32 @@ def _swing(hero: PartyMemberSpec, weapon_id: str) -> tuple[AttackRolled, Counter
     for event in events(live, DamageApplied):
         damage[event.damage_type] += event.amount
     return roll, damage
+
+
+def _thunder_spear(*, requires_attunement: bool) -> Any:
+    """A Spear whose own ``damage_parts`` add 1d6 Lightning to its 1d6 Piercing;
+    its attack rolls the weapon's parts and carries no magic of its own."""
+    spear = SRD.get_weapon("spear")
+    assert spear is not None
+    return spear.model_copy(
+        update={
+            "slug": "thunder-spear",
+            "magical": True,
+            "requires_attunement": requires_attunement,
+            "damage_parts": [*spear.damage_parts, DamagePart(dice="1d6", damage_type="lightning")],
+        }
+    )
+
+
+def _carry_thunder_spear(*, requires_attunement: bool) -> None:
+    set_lib_loader_for_tests(
+        OverlayAssetLoader(
+            base=SRD,
+            overlay=MemoryAssetLoader(
+                items=[_thunder_spear(requires_attunement=requires_attunement)]
+            ),
+        )
+    )
 
 
 @pytest.fixture
@@ -183,3 +212,58 @@ def test_a_potion_needs_no_attunement() -> None:
         target_id="char:hero",
     )
     assert events(live, CastFailed) == []
+
+
+def test_an_unattuned_wielder_deals_only_the_base_damage_part(
+    mundane: tuple[AttackRolled, Counter[str]],
+) -> None:
+    _carry_thunder_spear(requires_attunement=True)
+    _, damage = _swing(pc(equipment=("thunder-spear",)), "thunder-spear")
+    assert damage == mundane[1]
+    assert "lightning" not in damage
+
+
+def test_an_attuned_wielder_deals_every_damage_part(
+    mundane: tuple[AttackRolled, Counter[str]],
+) -> None:
+    _carry_thunder_spear(requires_attunement=True)
+    hero = pc(equipment=("thunder-spear",), attuned_items=("thunder-spear",))
+    _, damage = _swing(hero, "thunder-spear")
+    assert damage["piercing"] == mundane[1]["piercing"]
+    assert damage["lightning"] >= 1
+
+
+def test_a_weapon_without_attunement_deals_every_damage_part(
+    mundane: tuple[AttackRolled, Counter[str]],
+) -> None:
+    _carry_thunder_spear(requires_attunement=False)
+    _, damage = _swing(pc(equipment=("thunder-spear",)), "thunder-spear")
+    assert damage["piercing"] == mundane[1]["piercing"]
+    assert damage["lightning"] >= 1
+
+
+def _reaction_damage(**hero: Any) -> Counter[str]:
+    """The foe walks off the hero's reach; the damage of the hero's
+    opportunity attack, by type."""
+    handle, live = _start([_hero(**hero)], [_monster()])
+    _act(handle, "mon:foe", intent_type="move", target_zone_id=cell_id(3, 0))
+    [reaction] = [e for e in events(live, AttackRolled) if e.is_opportunity_attack]
+    assert (reaction.attacker_id, reaction.is_hit) == ("char:hero", True)
+    damage: Counter[str] = Counter()
+    for event in events(live, DamageApplied):
+        damage[event.damage_type] += event.amount
+    return damage
+
+
+def test_an_unattuned_opportunity_attack_deals_only_the_base_damage_part() -> None:
+    """The reaction swings the same gated weapon as the wielder's own turn."""
+    _carry_thunder_spear(requires_attunement=True)
+    damage = _reaction_damage(equipment=("thunder-spear",))
+    assert damage == _reaction_damage(equipment=("spear",))
+    assert "lightning" not in damage
+
+
+def test_an_attuned_opportunity_attack_deals_every_damage_part() -> None:
+    _carry_thunder_spear(requires_attunement=True)
+    damage = _reaction_damage(equipment=("thunder-spear",), attuned_items=("thunder-spear",))
+    assert damage["lightning"] >= 1
