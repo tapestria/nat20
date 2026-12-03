@@ -112,6 +112,15 @@ def test_a_character_with_no_melee_weapon_makes_an_unarmed_strike() -> None:
     assert (damage.source_id, damage.damage_type) == ("unarmed-strike", "bludgeoning")
 
 
+def test_an_unattuned_sun_blade_strikes_without_its_bonus() -> None:
+    """SRD 5.2 Attunement: "Without becoming attuned to an item that requires
+    Attunement, you gain only its nonmagical benefits". The Sun Blade's +2 to
+    damage counts for an attuned wielder only."""
+    unattuned = _hero_strike(equipment=("sun-blade",))
+    attuned = _hero_strike(equipment=("sun-blade",), attuned_items=("sun-blade",))
+    assert attuned.amount == unattuned.amount + 2
+
+
 @pytest.mark.parametrize("slug", ["longbow", "chain-mail", "no-such-weapon"])
 def test_an_opportunity_attack_weapon_must_be_a_melee_weapon(slug: str) -> None:
     with pytest.raises(ValueError, match="char:hero opportunity_attack_weapon_id"):

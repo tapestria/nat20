@@ -109,7 +109,7 @@ def test_an_item_cast_without_a_fixed_dc_keeps_the_users_spell_dc() -> None:
     """Hat of Many Spells' Fireball names no challenge DC, so the delegated
     spell's ``spellcasting`` DC is the user's (no spellcasting class here:
     8 + 2 + the attack-bonus-derived modifier 4)."""
-    handle, live = start([pc(attack_bonus=6)], seed=1)
+    handle, live = start([pc(attack_bonus=6, attuned_items=("hat-of-many-spells",))], seed=1)
     _use(handle, "hat-of-many-spells", activity_id="1Oov0JtLLqUAI5g2")
     saves = events(live, SaveRolled)
     assert saves
@@ -209,7 +209,7 @@ def test_an_item_cast_still_applies_the_spells_own_rider() -> None:
     [hold_monster] = [
         a for a in staff.activities if a.kind == "cast" and "HoldMonste" in a.spell.uuid
     ]
-    handle, live = start([pc()], seed=1)
+    handle, live = start([pc(attuned_items=("staff-of-power",))], seed=1)
     _use(handle, "staff-of-power", activity_id=hold_monster.id)
     [save] = events(live, SaveRolled)
     assert not save.succeeded

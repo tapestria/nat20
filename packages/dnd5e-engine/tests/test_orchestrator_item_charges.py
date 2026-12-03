@@ -304,7 +304,7 @@ def test_multi_activity_item_usable_at_full_pool():
     async def _run():
         start = await start_combat(
             session_id="sess-staff-full-pool",
-            party=_party(),
+            party=_party(attuned_items=("staff-of-frost",)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -391,7 +391,7 @@ def test_activity_id_selects_invocation_and_cost():
     async def _run():
         start = await start_combat(
             session_id="sess-cube-of-force",
-            party=_party(),
+            party=_party(attuned_items=("cube-of-force",)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -461,7 +461,7 @@ def test_charges_to_spend_over_scaling_max_rejected():
     async def _run():
         start = await start_combat(
             session_id="sess-wand-over-scaling-max",
-            party=_party(),
+            party=_party(attuned_items=(WAND_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -501,7 +501,7 @@ def test_charges_to_spend_spends_that_many():
     async def _run():
         start = await start_combat(
             session_id="sess-wand-spends-requested",
-            party=_party(),
+            party=_party(attuned_items=(WAND_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -619,7 +619,7 @@ def test_wand_cast_delegates_to_spell(caplog):
     async def _run():
         start = await start_combat(
             session_id="sess-wand-cast-delegates",
-            party=_party(),
+            party=_party(attuned_items=(WAND_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -668,7 +668,7 @@ def test_wand_upcast_spends_and_scales():
     async def _run():
         start = await start_combat(
             session_id="sess-wand-upcast-scales",
-            party=_party(),
+            party=_party(attuned_items=(WAND_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -752,7 +752,7 @@ def test_item_cast_without_challenge_override_resolves():
     async def _run():
         start = await start_combat(
             session_id="sess-staff-of-fire-no-override",
-            party=_party(),
+            party=_party(attuned_items=(STAFF_OF_FIRE_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -801,7 +801,7 @@ def test_unselected_multi_cast_item_resolves_single_activity():
     async def _run():
         start = await start_combat(
             session_id="sess-wand-of-binding-unselected",
-            party=_party(),
+            party=_party(attuned_items=(WAND_OF_BINDING_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,
@@ -841,7 +841,7 @@ def test_charges_to_spend_on_non_cast_activity_rejected():
     async def _run():
         start = await start_combat(
             session_id="sess-staff-of-striking-charges",
-            party=_party(),
+            party=_party(attuned_items=(STAFF_OF_STRIKING_SLUG,)),
             encounter=_encounter(),
             grid_scene=_topology(),
             rng_seed=1,

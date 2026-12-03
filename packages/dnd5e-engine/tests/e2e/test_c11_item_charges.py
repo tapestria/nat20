@@ -179,6 +179,7 @@ def test_c11_s02_wand_of_lightning_bolts_full_story():
                     hp_current=20,
                     hp_max=20,
                     zone_id=adjacent_cells(2)[0],
+                    attuned_items=(WAND_SLUG,),
                 )
             ],
             encounter=[
