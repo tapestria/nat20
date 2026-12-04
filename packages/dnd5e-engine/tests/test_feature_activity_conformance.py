@@ -967,6 +967,33 @@ def _combatant(live: _LiveCombat, entity_id: str) -> Any:
     return next(c for c in live.initiative if c.entity_id == entity_id)
 
 
+def test_a_dying_creature_healed_by_a_spell_regains_hit_points() -> None:
+    """A creature at 0 Hit Points that is dying, not dead, is still healed:
+    "If a creature with 0 hit points regains any hit points, it becomes
+    conscious again". A Cure Wounds on a dying ally reports the heal, restores
+    Hit Points and ends the dying state."""
+    cleric = pc(class_slug="cleric", wisdom=16, spell_slots={1: 2}, spells_known=["cure-wounds"])
+    ally = pc(ALLY, initiative=15, zone_id=cell_id(0, 1))
+    handle, live = start([cleric, ally], seed=1)
+    _emit(
+        live,
+        DamageApplied(target_id=ALLY, amount=30, damage_type="force", is_overkill=False),
+        dealer_id=FOE,
+    )
+    assert live.tracked_hp[ALLY] == 0
+    assert ALLY not in live.dead_ids
+    assert "unconscious" in {c.condition for c in _combatant(live, ALLY).conditions}
+    act(handle, "char:hero", intent_type="cast_spell", spell_id="cure-wounds", target_id=ALLY)
+    [heal] = [e for e in live.event_log if isinstance(e, HealingApplied)]
+    assert heal.target_id == ALLY
+    assert heal.amount > 0
+    healed = _combatant(live, ALLY)
+    assert live.tracked_hp[ALLY] == healed.hp_current == heal.amount
+    assert healed.is_alive
+    assert healed.death_saves == {}
+    assert "unconscious" not in {c.condition for c in healed.conditions}
+
+
 def test_a_dead_creature_regains_no_hit_points() -> None:
     """A Cure Wounds cast on a dead ally reports no heal and changes nothing:
     the ally stays dead at 0 Hit Points with no condition removed (a dying
@@ -1575,3 +1602,20 @@ def test_action_surge_attack_action_may_hold_another_exhalation() -> None:
     _invoke(handle, **BREATH_CONE)
     assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["no_action_economy"]
     assert _state(live) == before
+
+
+def test_each_attack_action_holds_its_own_exhalation() -> None:
+    """ "When you take the Attack action on your turn, you can replace one of
+    your attacks with an exhalation": the limit is per Attack action. A
+    Fighter 5 breathes on turn 1; on turn 2 it attacks, then breathes in the
+    same Attack action; on turn 3 its first exhalation resolves too."""
+    handle, live = _dragonborn(5)
+    _invoke(handle, **BREATH_CONE)
+    _pass_round(handle, live)
+    _strike(handle)
+    _invoke(handle, **BREATH_CONE)
+    _pass_round(handle, live)
+    _invoke(handle, **BREATH_CONE)
+    assert not [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert _counter(live, "breath-weapon") == 3
+    assert sum(isinstance(e, SaveRolled) for e in live.event_log) == 3
