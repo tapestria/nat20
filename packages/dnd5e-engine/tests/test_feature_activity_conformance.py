@@ -205,6 +205,21 @@ def _one_swing_left(live: _LiveCombat) -> None:
     assert hero.bonus_action_available
 
 
+def _rage_bonus(bonus: int) -> Check:
+    """The hero's Rage adds ``bonus`` to melee weapon damage and resists
+    Bludgeoning, Piercing and Slashing damage."""
+
+    def check(live: _LiveCombat) -> None:
+        [rage] = [e for e in live.active_effects[HERO] if e.name == "Rage"]
+        assert ("system.bonuses.mwak.damage", f"+{bonus}") in {
+            (c.key, c.value) for c in rage.changes
+        }
+        resisted = {c.value for c in rage.changes if c.key == "system.traits.dr.value"}
+        assert {"bludgeoning", "piercing", "slashing"} <= resisted
+
+    return check
+
+
 SELF = {"target_id": HERO}
 
 # Refusal groups: the BACKLOG.md entry each one names.
@@ -226,7 +241,7 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     # as a Bonus Action; the foe named is not the one raging.
     ("rage", "dnd5eactivity000"): Resolves(
         check=_all(
-            lambda live: live.active_effects.get(HERO),
+            _rage_bonus(2),
             lambda live: not live.active_effects.get(FOE),
             _paid("bonus_action"),
             _spent("rage", 1),
@@ -296,7 +311,10 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     ("wild-shape", "FsDnynyqno8XNHgf"): Resolves(
         intent={"form_id": "wolf"},
         check=_all(
-            lambda live: HERO in live.transforms, _paid("bonus_action"), _spent("wild-shape", 1)
+            lambda live: HERO in live.transforms,
+            lambda live: live.tracked_temp_hp[HERO] == 2,  # "equal to your Druid level"
+            _paid("bonus_action"),
+            _spent("wild-shape", 1),
         ),
     ),
     # Font of Magic, Creating Spell Slots: a level 1 slot costs 2 points, as a
@@ -461,6 +479,80 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     ("large-form", "5jJ0wfYo2b4k26Em"): EFFECT,  # Enlarge
     ("adrenaline-rush", "jN5Zo6mDXll3c4Cz"): EFFECT,  # Adrenaline Rush: Dash
     ("relentless-endurance", "DULUqgjDy0u99UKM"): TRIGGER,  # Relentlessly Endure
+    # Feature-choice picks, built through ``selected_choices``.
+    # Blessed Strikes: "when you hit a creature with an attack roll using a
+    # weapon"; "Add your Wisdom modifier to the damage you deal with any Cleric
+    # cantrip". Elemental Fury's Primal Strike: "when you hit a creature".
+    ("blessed-strikes-divine-strike", "uYVz8MBW0EZ2X0zD"): RIDES,  # Necrotic
+    ("blessed-strikes-divine-strike", "MbCGfaQAeW2rzNWb"): RIDES,  # Radiant
+    ("blessed-strikes-potent-spellcasting", "2ADklkzUUW3aAeOt"): RIDES,
+    ("elemental-fury-primal-strike", "lHdiTksQmeJBFrf7"): RIDES,
+    # Metamagic: each option changes a spell "When you cast" it.
+    ("careful-spell", "jD3THRjOL2ILRYuM"): RIDES,
+    ("distant-spell", "WMoNZCe0IyHlRLM4"): RIDES,
+    ("empowered-spell", "NkEwJOEFigqsdbZy"): RIDES,
+    ("extended-spell", "WGQHGHweOlSpZDHp"): RIDES,
+    ("heightened-spell", "uHwIuPfMDD9sxVa9"): RIDES,
+    ("quickened-spell", "leFbHb9SZwDix2TU"): RIDES,
+    ("seeking-spell", "vudKvHh2PbAiDXSE"): RIDES,
+    ("subtle-spell", "9jWUnfRzs0TqKWC2"): RIDES,
+    ("transmuted-spell", "FT1V43gRA47fCA51"): RIDES,
+    ("twinned-spell", "WsG9JmGU7gRGiTRq"): RIDES,
+    # Eldritch Invocations. Those that read "You can cast <spell> ... without
+    # expending a spell slot" are SPELL.
+    ("armor-of-shadows", "XKx7cpBQ8AvRs6Kl"): SPELL,  # Mage Armor
+    ("ascendant-step", "9TIykaE656Kb0blI"): SPELL,  # Levitate
+    ("fiendish-vigor", "fORgQlbeidLbJ4lv"): SPELL,  # False Life
+    ("gift-of-the-depths", "cfps5v1q7nFqc2EO"): SPELL,  # Water Breathing
+    ("mask-of-many-faces", "RgprqPZmHBQwULjl"): SPELL,  # Disguise Self
+    ("master-of-myriad-forms", "dnd5eactivity000"): SPELL,  # Alter Self: Aquatic Adaptation
+    ("master-of-myriad-forms", "wQGpfux8qzcvwsDo"): SPELL,  # Change Appearance
+    ("master-of-myriad-forms", "dQnMvyjoGqhgl9wP"): SPELL,  # Natural Weapons
+    ("master-of-myriad-forms", "SEwXqOHdPCyejSYR"): SPELL,  # Attack: Claws
+    ("master-of-myriad-forms", "osceJQzUOQPJ9CLn"): SPELL,  # Attack: Fangs/Horns
+    ("master-of-myriad-forms", "eHtpASAnamFUc69H"): SPELL,  # Attack: Hooves
+    ("misty-visions", "dnd5eactivity000"): SPELL,  # Silent Image
+    ("one-with-shadows", "dnd5eactivity000"): SPELL,  # Invisibility
+    ("otherworldly-leap", "dnd5eactivity000"): SPELL,  # Jump
+    ("visions-of-distant-realms", "dnd5eactivity000"): SPELL,  # Arcane Eye
+    ("whispers-of-the-grave", "dnd5eactivity000"): SPELL,  # Speak with Dead
+    # Pact of the Chain: "You learn the Find Familiar spell and can cast it".
+    ("pact-of-the-chain", "uehA2kfgOCKRIqAs"): SPELL,  # Find Familiar
+    ("pact-of-the-chain", "5W78W2Opzhax0Jcf"): SPELL,  # Find Familiar (Expanded Options)
+    # Eldritch Smite and Lifedrinker: "when you hit a creature with your pact
+    # weapon".
+    ("eldritch-smite", "CXJlzDUkMYU9w9i9"): RIDES,  # Smite
+    ("lifedrinker", "LDIKT3JVs25qBVuL"): RIDES,
+    ("lifedrinker", "emx17h6kO4xmSqC6"): RIDES,  # Heal (Largest Hit Die)
+    ("lifedrinker", "oMHxbcnQh38wZEKU"): RIDES,  # Heal (Smallest Hit Die)
+    # Eldritch Spear and Repelling Blast change a chosen cantrip; Pact of the
+    # Blade conjures or bonds a weapon, and its attack is that weapon's.
+    ("eldritch-spear", "8MSXmrGSgc6xHotB"): ENCHANT,  # Increase Range
+    ("repelling-blast", "OXhI1TDQxORrGAgc"): ENCHANT,  # Make Repelling
+    ("pact-of-the-blade", "8MSXmrGSgc6xHotB"): ENCHANT,  # Forge Pact Weapon
+    ("pact-of-the-blade", "UTEfakL3rBtTIu1K"): ENCHANT,  # Spellcasting Attack
+    # Gaze of Two Minds: "perceive through its senses"; Gift of the
+    # Protectors' page: a name is written or erased.
+    ("gaze-of-two-minds", "TqjZeWzJpT25ZX8s"): EFFECT,
+    ("gift-of-the-protectors", "OpTVpSocFQtVBROc"): EFFECT,  # Write Name
+    ("gift-of-the-protectors", "cRjGFIPOcDcUcsjl"): EFFECT,  # Erase Name
+    # "When any creature whose name is on the page is reduced to 0 Hit Points".
+    ("gift-of-the-protectors", "HAifNbM6tCWfgkgk"): TRIGGER,  # Protect
+    # Investment of the Chain Master: "When you cast Find Familiar" (an hour's
+    # activation in the dataset); its Resistance is a Reaction "When the
+    # familiar takes damage".
+    ("investment-of-the-chain-master", "wk5D1U5DnMRJ40KK"): OUT,  # with Flight
+    ("investment-of-the-chain-master", "uehA2kfgOCKRIqAs"): OUT,  # with Swimming
+    ("investment-of-the-chain-master", "fHEY2QcPTBaT4lBF"): TRIGGER,  # Invest with Resistance
+    # Goliath Giant Ancestry. Cloud's Jaunt: "As a Bonus Action, you magically
+    # teleport up to 30 feet"; Fire's Burn, Frost's Chill, Hill's Tumble: "When
+    # you hit"; Stone's Endurance, Storm's Thunder: "When you take damage".
+    ("clouds-jaunt", "t4npBWLqABsnPZwL"): EFFECT,
+    ("fires-burn", "002cv19dj8WGzSl2"): RIDES,  # Burn
+    ("frosts-chill", "6goWQaWLexUqgig8"): RIDES,  # Chill
+    ("hills-tumble", "I2wKOUDxhIb5hHb7"): RIDES,
+    ("stones-endurance", "vrWhAQ6Bj4gznxHq"): TRIGGER,
+    ("storms-thunder", "3eWfDnXfYJVJqT1z"): TRIGGER,
 }
 
 
@@ -543,24 +635,60 @@ def _builds() -> Iterator[tuple[str, int, str]]:
         yield "fighter", 5, species_path.stem
 
 
+def _picks() -> Iterator[tuple[str, int, str, str | None, str]]:
+    """(class, level, species, subclass, feature): each option of a class,
+    subclass or species feature-choice pool that has activities (an Eldritch
+    Invocation, a Metamagic option, a Blessed Strikes or Elemental Fury option,
+    a Pact, a Goliath's Giant Ancestry), picked through ``selected_choices`` at
+    the first level its pool opens."""
+    owners: list[tuple[Any, str, int, str, str | None]] = []
+    for path in sorted((CANONICAL / "classes").glob("*.json")):
+        owners.append((LOADER.get_class(path.stem), path.stem, 1, "human", None))
+    for path in sorted((CANONICAL / "subclasses").glob("*.json")):
+        subclass = LOADER.get_subclass(path.stem)
+        assert subclass is not None
+        owners.append((subclass, subclass.class_identifier, 3, "human", path.stem))
+    for path in sorted((CANONICAL / "species").glob("*.json")):
+        owners.append((LOADER.get_species(path.stem), "fighter", 5, path.stem, None))
+    for doc, class_slug, floor, species_slug, subclass_slug in owners:
+        for choice in doc.feature_choices:
+            opens = min(step.level for step in choice.schedule if step.count > 0)
+            for option in choice.pool:
+                feature = LOADER.get_feature(option.slug)
+                if option.ref_type == "feature" and feature is not None and feature.activities:
+                    level = max(opens, floor)
+                    yield class_slug, level, species_slug, subclass_slug, option.slug
+
+
+def _param(
+    build: tuple[str, int, str, tuple[str, ...], str | None], feature_slug: str
+) -> Iterator[Any]:
+    class_slug, level, species_slug, choices, _ = build
+    feature = LOADER.get_feature(feature_slug)
+    for activity in feature.activities if feature is not None else []:
+        yield pytest.param(
+            *build,
+            feature_slug,
+            activity.id,
+            id=f"{species_slug}-{class_slug}{level}-{'+'.join(choices) or feature_slug}-"
+            f"{activity.name or activity.id}",
+        )
+
+
 def _cases() -> Iterator[Any]:
-    """Each (build, feature, activity), at the first build that has the feature."""
+    """Each (build, feature, activity), at the first build that has the feature,
+    then each feature-choice pick, on a build that picked it."""
     seen: set[str] = set()
     for class_slug, level, species_slug in _builds():
         _, live = _start(_member(class_slug, level, species_slug), {})
         for feature_slug in sorted(_granted_feature_slugs(_hero(live)) - seen):
             seen.add(feature_slug)
-            feature = LOADER.get_feature(feature_slug)
-            for activity in feature.activities if feature is not None else []:
-                yield pytest.param(
-                    class_slug,
-                    level,
-                    species_slug,
-                    feature_slug,
-                    activity.id,
-                    id=f"{species_slug}-{class_slug}{level}-{feature_slug}-"
-                    f"{activity.name or activity.id}",
-                )
+            yield from _param((class_slug, level, species_slug, (), None), feature_slug)
+    for class_slug, level, species_slug, subclass_slug, feature_slug in _picks():
+        if feature_slug not in seen:
+            seen.add(feature_slug)
+            build = (class_slug, level, species_slug, (feature_slug,), subclass_slug)
+            yield from _param(build, feature_slug)
 
 
 CASES = list(_cases())
@@ -589,17 +717,33 @@ def _invoke(handle: CombatHandle, **intent: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    ("class_slug", "level", "species_slug", "feature_slug", "activity_id"), CASES
+    (
+        "class_slug",
+        "level",
+        "species_slug",
+        "choices",
+        "subclass_slug",
+        "feature_slug",
+        "activity_id",
+    ),
+    CASES,
 )
 def test_feature_activity_resolves_or_refuses_before_spending(
-    class_slug: str, level: int, species_slug: str, feature_slug: str, activity_id: str
+    class_slug: str,
+    level: int,
+    species_slug: str,
+    choices: tuple[str, ...],
+    subclass_slug: str | None,
+    feature_slug: str,
+    activity_id: str,
 ) -> None:
     expected = EXPECTED.get((feature_slug, activity_id))
     assert expected is not None, (
         f"unclassified feature activity {feature_slug}/{activity_id}: add it to EXPECTED"
     )
     scene = expected.scene if isinstance(expected, Resolves) else {}
-    handle, live = _start(_member(class_slug, level, species_slug), scene)
+    member = _member(class_slug, level, species_slug, choices, subclass_slug)
+    handle, live = _start(member, scene)
     if isinstance(expected, Resolves) and expected.setup is not None:
         expected.setup(live)
     before = _state(live)
@@ -626,12 +770,26 @@ def test_feature_activity_resolves_or_refuses_before_spending(
         expected.check(live)
 
 
+def _corpus_activities() -> set[tuple[str, str]]:
+    """Every (feature, activity) in the dataset's feature files, read apart
+    from the engine's feature gate."""
+    universe = set()
+    for path in (CANONICAL / "features").glob("*.json"):
+        feature = LOADER.get_feature(path.stem)
+        assert feature is not None
+        universe |= {(path.stem, activity.id) for activity in feature.activities}
+    return universe
+
+
 def test_every_corpus_activity_is_classified_and_the_engine_agrees() -> None:
-    """The table names exactly the corpus's listable activities, and the
-    activities it says resolve are the engine's own list (Cunning Action's
-    three run as their standard actions before that list is read)."""
-    listed = {(p.values[3], p.values[4]) for p in CASES}
-    assert set(EXPECTED) == listed
+    """The table names exactly the activities of the dataset's feature files,
+    every one of them reached by a build above (a granted feature or a pick),
+    and the activities it says resolve are the engine's own list (Cunning
+    Action's three run as their standard actions before that list is read)."""
+    universe = _corpus_activities()
+    assert set(EXPECTED) == universe
+    listed = {(p.values[5], p.values[6]) for p in CASES}
+    assert listed == universe
     resolved = {key for key, value in EXPECTED.items() if isinstance(value, Resolves)}
     cunning = {key for key in resolved if key[0] == "cunning-action"}
     assert resolved - cunning == _RESOLVED_FEATURE_ACTIVITIES
@@ -1107,3 +1265,148 @@ def test_a_trait_choice_the_species_lacks_is_refused() -> None:
         _member("fighter", 1, "human", ("dr:fire",))
     with pytest.raises(ValueError, match="allows 1"):
         _member("fighter", 1, "dragonborn", ("dr:fire", "dr:cold"))
+
+
+def _uses_refused(handle: CombatHandle, live: _LiveCombat, **intent: Any) -> None:
+    before = _state(live)
+    _invoke(handle, **intent)
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["no_uses_remaining"]
+    assert _state(live) == before
+
+
+@pytest.mark.parametrize(
+    ("species_slug", "pick", "feature_slug"),
+    [("goliath", "clouds-jaunt", "clouds-jaunt"), ("human", None, "armor-of-shadows")],
+)
+def test_a_picked_feature_is_granted(
+    species_slug: str, pick: str | None, feature_slug: str
+) -> None:
+    """A feature-choice pick (a Goliath's Giant Ancestry, an Eldritch
+    Invocation) reaches the feature gate: refused for what it does, never as
+    ``feature_not_granted``; the same build without the pick is refused it."""
+    class_slug = "fighter" if species_slug == "goliath" else "warlock"
+    for choices, reason in (
+        ((pick or feature_slug,), "unsupported_activity"),
+        ((), "feature_not_granted"),
+    ):
+        handle, live = _start(_member(class_slug, 5, species_slug, choices), {})
+        _invoke(handle, feature_id=feature_slug)
+        assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == [reason]
+
+
+@pytest.mark.parametrize(("level", "bonus"), [(1, 2), (9, 3), (16, 4)])
+def test_rage_damage_and_resistance_scale_with_the_barbarian_level(level: int, bonus: int) -> None:
+    """Rage: "Damage Resistance. You have Resistance to Bludgeoning, Piercing,
+    and Slashing damage. Rage Damage. When you make an attack using Strength
+    ... you gain a bonus to the damage that increases as you gain levels as a
+    Barbarian, as shown in the Rage Damage column": +2, +3 at 9, +4 at 16."""
+    handle, live = _start(_member("barbarian", level), {})
+    _invoke(handle, feature_id="rage")
+    _rage_bonus(bonus)(live)
+
+
+@pytest.mark.parametrize(("level", "uses"), [(1, 2), (3, 3), (6, 4)])
+def test_rage_has_the_uses_of_the_rages_column(level: int, uses: int) -> None:
+    """ "You can enter your Rage the number of times shown for your Barbarian
+    level in the Rages column": the dataset's column, 2 at 1, 3 at 3, 4 at 6.
+    The last use resolves; with none left the next is refused."""
+    handle, live = _start(_member("barbarian", level), {})
+    _spend("rage", uses - 1)(live)
+    _invoke(handle, feature_id="rage")
+    assert _counter(live, "rage") == uses
+    handle, live = _start(_member("barbarian", level), {})
+    _spend("rage", uses)(live)
+    _uses_refused(handle, live, feature_id="rage")
+
+
+ALLY = "char:ally"
+
+
+@pytest.mark.parametrize(("level", "die"), [(1, 6), (5, 8), (10, 10), (15, 12)])
+def test_bardic_inspiration_die_grows_with_the_bard_level(level: int, die: int) -> None:
+    """ "your Bardic Inspiration die, which starts as a d6" and grows with the
+    Bard level (d8 at 5, d10 at 10, d12 at 15). The inspired ally fails an
+    attack roll against AC 30 and adds the die: over many seeds every face
+    shows, and no other."""
+    ally_spec = CharacterBuildSpec(
+        species_slug="human", class_slug="fighter", level=1, ability_scores=SCORES
+    )
+    faces = set()
+    for seed in range(60):
+        ally = build_party_member(
+            ally_spec,
+            CombatInstance(entity_id=ALLY, name="Ally", zone_id=cell_id(0, 1), initiative=15),
+            loader=LOADER,
+        )
+        result = asyncio.run(
+            start_combat(
+                session_id="conformance",
+                party=[_member("bard", level), ally],
+                encounter=[_foe(ac=30)],
+                grid_scene=GridScene(width=20, height=5),
+                rng_seed=seed,
+            )
+        )
+        handle, live = result.handle, _get_live(result.handle)
+        _invoke(handle, feature_id="bardic-inspiration", target_id=ALLY)
+        asyncio.run(
+            submit_player_intent(handle, actor_id=HERO, intent=PlayerIntent(intent_type="pass"))
+        )
+        asyncio.run(
+            submit_player_intent(
+                handle,
+                actor_id=ALLY,
+                intent=PlayerIntent(
+                    intent_type="attack",
+                    weapon_id="unarmed-strike",
+                    target_id=FOE,
+                    redeem_granted_die="feature_grant:bardic-inspiration",
+                ),
+            )
+        )
+        [attack] = [e for e in live.event_log if isinstance(e, AttackRolled)]
+        assert attack.natural is not None and attack.modifier is not None
+        # A natural 1 or 20 is a miss or a hit whatever is added: no die rolled.
+        if 1 < attack.natural < 20:
+            faces.add(attack.roll_total - attack.natural - attack.modifier)
+    assert faces == set(range(1, die + 1))
+
+
+def test_bardic_inspiration_has_uses_equal_to_the_charisma_modifier() -> None:
+    """ "You can use this feature a number of times equal to your Charisma
+    modifier (minimum of once)": CHA 13, one use."""
+    handle, live = _start(_member("bard", 1), {})
+    _spend("bardic-inspiration", 1)(live)
+    _uses_refused(handle, live, feature_id="bardic-inspiration", target_id=FOE)
+
+
+@pytest.mark.parametrize(("level", "uses"), [(2, 2), (6, 3), (17, 4)])
+def test_wild_shape_temporary_hit_points_and_uses_scale(level: int, uses: int) -> None:
+    """Wild Shape: "When you assume a Wild Shape form, you gain a number of
+    Temporary Hit Points equal to your Druid level"; "You can use Wild Shape
+    twice", more at the Druid levels of the dataset's Wild Shape column (3 at
+    6, 4 at 17). The last use resolves; with none left the next is refused."""
+    handle, live = _start(_member("druid", level), {})
+    _spend("wild-shape", uses - 1)(live)
+    _invoke(handle, feature_id="wild-shape", form_id="wolf")
+    assert live.tracked_temp_hp[HERO] == level
+    assert _counter(live, "wild-shape") == uses
+    handle, live = _start(_member("druid", level), {})
+    _spend("wild-shape", uses)(live)
+    _uses_refused(handle, live, feature_id="wild-shape", form_id="wolf")
+
+
+@pytest.mark.parametrize(("level", "uses"), [(2, 1), (17, 2)])
+def test_action_surge_has_one_use_then_two_from_level_17(level: int, uses: int) -> None:
+    """Action Surge: "Once you use this feature, you can't do so again until
+    you finish a Short or Long Rest. Starting at level 17, you can use it twice
+    before a rest". (Its "except the Magic action" and "only once on a turn"
+    are pinned in ``test_c20_action_surge.py``.)"""
+    handle, live = _start(_member("fighter", level), {})
+    _spend("action-surge", uses - 1)(live)
+    _invoke(handle, feature_id="action-surge")
+    assert _hero(live).extra_actions_remaining == 1
+    assert _counter(live, "action-surge") == uses
+    handle, live = _start(_member("fighter", level), {})
+    _spend("action-surge", uses)(live)
+    _uses_refused(handle, live, feature_id="action-surge")
