@@ -4640,7 +4640,9 @@ def _dispatch_simple_turn_ending_intent(
 _CUNNING_ACTION: Final = "cunning-action"
 
 
-def _require_cunning_action(current: Combatant, action: Literal["Dash", "Disengage"]) -> None:
+def _require_cunning_action(
+    current: Combatant, action: Literal["Dash", "Disengage", "Hide"]
+) -> None:
     """SRD 5.2 Cunning Action (Rogue 2): "On your turn, you can take one of the
     following actions as a Bonus Action: Dash, Disengage, or Hide." Taking
     ``action`` as a Bonus Action needs the feature among the granted ones —
@@ -4670,8 +4672,8 @@ _CUNNING_ACTION_ACTIVITIES: Final[Mapping[str, Literal["dash", "disengage", "hid
 def _cunning_action_intent(current: Combatant, intent: PlayerIntent) -> PlayerIntent | None:
     """A ``use_feature`` of a granted Cunning Action's Dash, Disengage or Hide
     activity, as the ``dash`` / ``disengage`` / ``hide`` intent with
-    ``use_bonus_action``: the same handlers, gates and events as those intents
-    (Hide costs no budget in this engine; see ``_handle_hide``). ``None`` for
+    ``use_bonus_action``: the same handlers, gates and events as those intents,
+    each paid with the Bonus Action. ``None`` for
     every other intent, and for a Cunning Action the actor lacks, which the
     ``use_feature`` path refuses."""
     if intent.intent_type != "use_feature" or intent.feature_id != _CUNNING_ACTION:
@@ -4774,7 +4776,7 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     you must be out of any enemy's line of sight... On a successful
     check, you have the Invisible condition while hidden."*
 
-    Hide costs NO Action-economy budget at all — the same zero-cost,
+    The plain Hide costs NO Action-economy budget at all — the same zero-cost,
     turn-keeping shape as ``_handle_drop_concentration``. The SRD actually
     costs an Action; this divergence is deliberately UNENFORCED pending
     strict Attack-action accounting (an Action-consuming Hide would make a
@@ -4805,6 +4807,13 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     (the SRD's "an enemy finds you" break clause) is a host concern out
     of this engine's scope.
 
+    Cunning Action's Hide (``intent.use_bonus_action``, which a
+    ``use_feature`` of its Hide activity sets) spends the Bonus Action once the
+    gates pass: SRD 5.2 Cunning Action, "you can take one of the following
+    actions as a Bonus Action: Dash, Disengage, or Hide". Without Cunning
+    Action or with the Bonus Action spent it raises
+    ``IntentRejectedError("no_action_economy")`` before any draw.
+
     One Hide attempt per turn. Zero-cost + turn-
     keeping with no repeat gate would otherwise let a host loop ``hide``
     against the DC 15 check until it lands. A SECOND attempt this turn
@@ -4812,6 +4821,8 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     gate even runs — zero draws either way.
     """
     actor_id = current.entity_id
+    if intent.use_bonus_action:
+        _require_cunning_action(current, "Hide")
     if current.hide_attempted_this_turn:
         raise IntentRejectedError(
             "no_action_economy",
@@ -4854,6 +4865,8 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     # rolling; record it BEFORE the roll so a same-turn retry (success or
     # failure) is rejected regardless of this attempt's outcome.
     _set_hide_attempted(live, actor_id)
+    if intent.use_bonus_action:
+        _update_combatant(live, actor_id, bonus_action_available=False)
 
     _emit(
         live,

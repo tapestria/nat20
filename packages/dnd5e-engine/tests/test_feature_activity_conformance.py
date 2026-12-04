@@ -47,6 +47,7 @@ from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import (
     _RESOLVED_FEATURE_ACTIVITIES,
     FEATURE_USE_COUNTER_PREFIX,
+    IntentRejectedError,
     _emit,
     _get_live,
     _granted_feature_slugs,
@@ -341,8 +342,8 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
         setup=_spend("font-of-magic", 2),
         check=_all(_spent("font-of-magic", 1), _slots(1, 2), _paid("none")),
     ),
-    # Cunning Action: Dash and Disengage as a Bonus Action. Hide runs the
-    # engine's Hide, which charges no budget (BACKLOG.md "Hide costs no Action").
+    # Cunning Action: "you can take one of the following actions as a Bonus
+    # Action: Dash, Disengage, or Hide" — each runs that action's own intent.
     ("cunning-action", "NtS3iThuWWwm8O62"): Resolves((DashTaken,), check=_paid("bonus_action")),
     ("cunning-action", "AeCciDTvw3kS583a"): Resolves(
         check=_all(
@@ -353,7 +354,7 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     ("cunning-action", "NiI5qEhg9TepZxMh"): Resolves(
         (CheckRolled,),
         scene={"cover_cells": {cell_id(0, 0): "three_quarters"}},
-        check=_took_action("hide", "none"),
+        check=_took_action("hide", "bonus_action"),
     ),
     # Breath Weapon: "When you take the Attack action on your turn, you can
     # replace one of your attacks with an exhalation ... a Dexterity saving
@@ -1383,7 +1384,8 @@ def test_bardic_inspiration_die_grows_with_the_bard_level(level: int, die: int) 
             )
         )
         [attack] = [e for e in live.event_log if isinstance(e, AttackRolled)]
-        assert attack.natural is not None and attack.modifier is not None
+        assert attack.natural is not None
+        assert attack.modifier is not None
         # A natural 1 or 20 is a miss or a hit whatever is added: no die rolled.
         if 1 < attack.natural < 20:
             faces.add(attack.roll_total - attack.natural - attack.modifier)
@@ -1447,3 +1449,27 @@ def test_fast_hands_sleight_of_hand_adds_the_proficiency_bonus(
     handle, live = _start(_member("rogue", 3, choices=choices), {})
     _invoke(handle, feature_id="fast-hands", activity_id="G2QVu7o56FSQvuhy")
     _all(_checked("dex", "slt", modifier), _paid("bonus_action"))(live)
+
+
+CUNNING_HIDE = {"feature_id": "cunning-action", "activity_id": "NiI5qEhg9TepZxMh"}
+CUNNING_DASH = {"feature_id": "cunning-action", "activity_id": "NtS3iThuWWwm8O62"}
+
+
+def test_cunning_action_hide_takes_the_bonus_action() -> None:
+    """Cunning Action: "you can take one of the following actions as a Bonus
+    Action: Dash, Disengage, or Hide". After the Hide, a Dash on the same
+    Bonus Action is refused; with the Bonus Action already spent, the Hide is
+    refused before any check is rolled."""
+    cover = {"cover_cells": {cell_id(0, 0): "three_quarters"}}
+    handle, live = _start(_member("rogue", 2), cover)
+    _invoke(handle, **CUNNING_HIDE)
+    assert not _hero(live).bonus_action_available
+    with pytest.raises(IntentRejectedError, match="no Bonus Action"):
+        _invoke(handle, **CUNNING_DASH)
+    handle, live = _start(_member("rogue", 2), cover)
+    _invoke(handle, **CUNNING_DASH)
+    mark = len(live.event_log)
+    with pytest.raises(IntentRejectedError, match="no Bonus Action"):
+        _invoke(handle, **CUNNING_HIDE)
+    assert not any(isinstance(e, CheckRolled) for e in live.event_log[mark:])
+    assert not _hero(live).hide_attempted_this_turn

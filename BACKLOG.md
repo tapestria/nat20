@@ -1392,9 +1392,9 @@ zone + apply logic:
   approved S02 catalog script requires a hide-then-attack sequence inside
   one turn, and the first attack swing hard-requires the Action — an
   Action-consuming Hide would make that script unsatisfiable. Tighten once
-  strict Attack-action accounting lands. Cunning Action's Bonus-Action Hide is
-  just as free (2026-09-24, C20): Dash and Disengage charge the Bonus Action,
-  Hide charges nothing.
+  strict Attack-action accounting lands. Cunning Action's Hide
+  (`use_bonus_action`, or its `use_feature` activity) charges the Bonus Action
+  (amended 2026-12-04).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_hide`)
 - **Help's ability-check flavor is unimplemented.** No check-advantage
   producer exists on the check-resolution path, so a helper cannot grant
