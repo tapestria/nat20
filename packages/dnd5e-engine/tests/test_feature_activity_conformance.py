@@ -42,6 +42,7 @@ from dnd5e_engine.events import (
     HealingApplied,
     IntentSubmitted,
     SaveRolled,
+    SpellCast,
 )
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import (
@@ -58,6 +59,7 @@ from dnd5e_engine.orchestrator import (
 )
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.specs import EncounterMemberSpec, GridScene, PartyMemberSpec, WallSegment
+from tests.c20_support import act, pc, start
 
 LOADER = BundledAssetLoader()
 HERO = "char:hero"
@@ -596,13 +598,14 @@ def _member(
     species_slug: str = "human",
     choices: tuple[str, ...] = (),
     subclass_slug: str | None = None,
+    scores: AbilityScores = SCORES,
 ) -> PartyMemberSpec:
     spec = CharacterBuildSpec(
         species_slug=species_slug,
         class_slug=class_slug,
         level=level,
         subclass_slug=subclass_slug or (_subclass_of(class_slug) if level >= 3 else None),
-        ability_scores=SCORES,
+        ability_scores=scores,
         selected_choices=choices,
     )
     instance = CombatInstance(
@@ -965,18 +968,26 @@ def _combatant(live: _LiveCombat, entity_id: str) -> Any:
 
 
 def test_a_dead_creature_regains_no_hit_points() -> None:
-    """Healing folds into a dead creature's state as nothing: it stays dead at
-    0 Hit Points with no condition removed (a dying creature at 0 Hit Points
-    still revives; see the death-save tests)."""
-    _, live = _start(_member("fighter", 1), {})
-    _kill_foe(live)
-    before = _combatant(live, FOE).model_dump()
+    """A Cure Wounds cast on a dead ally reports no heal and changes nothing:
+    the ally stays dead at 0 Hit Points with no condition removed (a dying
+    creature at 0 Hit Points still revives; see the death-save tests)."""
+    cleric = pc(class_slug="cleric", wisdom=16, spell_slots={1: 2}, spells_known=["cure-wounds"])
+    ally = pc(ALLY, initiative=15, zone_id=cell_id(0, 1))
+    handle, live = start([cleric, ally], seed=1)
+    _emit(
+        live,
+        DamageApplied(target_id=ALLY, amount=60, damage_type="force", is_overkill=True),
+        dealer_id=FOE,
+    )
+    assert ALLY in live.dead_ids
+    before = _combatant(live, ALLY).model_dump()
     mark = len(live.event_log)
-    _emit(live, HealingApplied(target_id=FOE, amount=10))
-    assert _combatant(live, FOE).model_dump() == before
-    assert live.tracked_hp[FOE] == 0
-    assert FOE in live.dead_ids
-    assert not any(isinstance(e, ConditionRemoved) for e in live.event_log[mark:])
+    act(handle, "char:hero", intent_type="cast_spell", spell_id="cure-wounds", target_id=ALLY)
+    new = live.event_log[mark:]
+    assert any(isinstance(e, SpellCast) for e in new)
+    assert not any(isinstance(e, (HealingApplied, ConditionRemoved, CastFailed)) for e in new)
+    assert _combatant(live, ALLY).model_dump() == before
+    assert live.tracked_hp[ALLY] == 0
 
 
 def test_bardic_inspiration_reaches_a_creature_that_hears_but_cannot_see() -> None:
@@ -1473,3 +1484,94 @@ def test_cunning_action_hide_takes_the_bonus_action() -> None:
         _invoke(handle, **CUNNING_HIDE)
     assert not any(isinstance(e, CheckRolled) for e in live.event_log[mark:])
     assert not _hero(live).hide_attempted_this_turn
+
+
+LOW_WISDOM = {6: -2, 8: -1}
+
+
+@pytest.mark.parametrize("wisdom", [6, 8])
+def test_wholeness_of_body_restores_at_least_one_hit_point(wisdom: int) -> None:
+    """Wholeness of Body: "You regain a number of Hit Points equal to the
+    number rolled plus your Wisdom modifier (minimum of 1 Hit Point
+    regained)." A Monk 6 (a d8) with WIS 6 or 8 rolls d8 - 2 or d8 - 1: every
+    total below 1 regains 1, and the monk never loses a Hit Point."""
+    scores = SCORES.model_copy(update={"wisdom": wisdom})
+    amounts = set()
+    for seed in range(60):
+        result = asyncio.run(
+            start_combat(
+                session_id="conformance",
+                party=[_member("monk", 6, scores=scores)],
+                encounter=[_foe()],
+                grid_scene=GridScene(width=20, height=5),
+                rng_seed=seed,
+            )
+        )
+        live = _get_live(result.handle)
+        _invoke(result.handle, **WHOLENESS)
+        [heal] = [e for e in live.event_log if isinstance(e, HealingApplied)]
+        amounts.add(heal.amount)
+        assert live.tracked_hp[HERO] == 5 + heal.amount
+    assert amounts == set(range(1, 8 + LOW_WISDOM[wisdom] + 1))
+
+
+def test_a_heal_with_a_negative_total_restores_nothing() -> None:
+    """Divine Spark's heal, "Roll 1d8 and add your Wisdom modifier", names no
+    minimum: a WIS 6 cleric's 1d8 - 2 can total -1 or 0, which restores no
+    Hit Points and never takes any away."""
+    scores = SCORES.model_copy(update={"wisdom": 6})
+    amounts = set()
+    for seed in range(60):
+        result = asyncio.run(
+            start_combat(
+                session_id="conformance",
+                party=[_member("cleric", 2, scores=scores)],
+                encounter=[_foe(hp_current=10)],
+                grid_scene=GridScene(width=20, height=5),
+                rng_seed=seed,
+            )
+        )
+        live = _get_live(result.handle)
+        _invoke(
+            result.handle,
+            **dict(zip(("feature_id", "activity_id"), DIVINE_SPARK_HEAL[2:], strict=True)),
+            target_id=FOE,
+        )
+        [heal] = [e for e in live.event_log if isinstance(e, HealingApplied)]
+        amounts.add(heal.amount)
+        assert live.tracked_hp[FOE] == 10 + heal.amount
+    assert amounts == set(range(0, 7))
+
+
+def test_one_exhalation_per_attack_action() -> None:
+    """Breath Weapon: "you can replace one of your attacks with an exhalation".
+    A Fighter 5's second exhalation in the same Attack action is refused with
+    nothing spent; its second attack is still a weapon attack."""
+    handle, live = _dragonborn(5)
+    _invoke(handle, **BREATH_CONE)
+    before = _state(live)
+    mark = len(live.event_log)
+    _invoke(handle, **BREATH_CONE)
+    assert [e.reason for e in live.event_log[mark:] if isinstance(e, CastFailed)] == [
+        "no_action_economy"
+    ]
+    assert _state(live) == before
+    _strike(handle)
+    assert any(isinstance(e, AttackRolled) for e in live.event_log[mark:])
+
+
+def test_action_surge_attack_action_may_hold_another_exhalation() -> None:
+    """Action Surge: "you can take one additional action". That action can be
+    another Attack action, whose own attacks one exhalation may replace: one
+    exhalation in each, and a second in the surged one is refused."""
+    handle, live = _dragonborn(5)
+    _invoke(handle, feature_id="action-surge")
+    _invoke(handle, **BREATH_CONE)
+    _strike(handle)
+    _invoke(handle, **BREATH_CONE)
+    assert not [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert _counter(live, "breath-weapon") == 2
+    before = _state(live)
+    _invoke(handle, **BREATH_CONE)
+    assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == ["no_action_economy"]
+    assert _state(live) == before

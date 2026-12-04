@@ -24,6 +24,7 @@ from dnd5e_engine.events import (
     EffectApplied,
     EffectExpired,
     SaveRolled,
+    SpellCast,
 )
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _emit
@@ -262,3 +263,28 @@ def test_a_raging_barbarian_cannot_cast(intent_type: str) -> None:
     hero = combatant(live, "char:hero")
     assert (hero.action_available, live.spell_slots_by_entity["char:hero"]) == (True, {1: 2})
     assert live.current_actor_id == "char:hero"
+
+
+def test_entering_rage_drops_a_readied_spell() -> None:
+    """ "You can't maintain Concentration, and you can't cast spells": a Shield
+    readied before the Rage is not released while raging, and its slot is
+    kept."""
+    caster = _barbarian(wisdom=16, spell_slots={1: 2}, spells_known=["shield"])
+    handle, live = start([caster], seed=1)
+    act(
+        handle,
+        "char:hero",
+        intent_type="ready",
+        spell_id="shield",
+        slot_level=1,
+        reaction_trigger="hit_by_attack",
+    )
+    assert [r.owner_id for r in live.pending_reactions] == ["char:hero"]
+    act(handle, "mon:foe", intent_type="pass")
+    act(handle, "char:hero", intent_type="use_feature", feature_id="rage")
+    assert live.pending_reactions == []
+    act(handle, "char:hero", intent_type="pass")
+    mark = len(live.event_log)
+    monster_turn(handle)
+    assert not any(isinstance(e, SpellCast) for e in live.event_log[mark:])
+    assert live.spell_slots_by_entity["char:hero"] == {1: 2}

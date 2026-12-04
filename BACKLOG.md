@@ -788,8 +788,10 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   `Combatant.worn_armor` and armor is never donned in combat. The corpus
   effect's `rounds: 10` (one minute) stays the outer cap, because `rounds`
   wins over its `seconds: 600`. Its "No Concentration or Spells" rule applies
-  (2026-12-04): entering Rage ends Concentration, and a cast or a readied
-  spell while raging is refused `no_spellcasting`.
+  (2026-12-04): entering Rage ends Concentration and removes any spell the
+  barbarian readied from the pending reactions, and a `cast_spell` or a
+  `ready` of a spell while raging is refused `no_spellcasting`. A
+  `use_item` that casts a spell is not checked.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_hook_rage_extension`)
 - **Persistent Rage's Rage recovery on rolling Initiative is not applied
   (2026-09-25).** SRD 5.2 Persistent Rage (Barbarian 15): "When you roll
@@ -1393,7 +1395,9 @@ zone + apply logic:
   Action-consuming Hide would make that script unsatisfiable. Tighten once
   strict Attack-action accounting lands. Cunning Action's Hide
   (`use_bonus_action`, or its `use_feature` activity) charges the Bonus Action
-  (amended 2026-12-04).
+  (amended 2026-12-04), as SRD 5.2 Cunning Action says, so until the plain
+  Hide costs its Action, Cunning Action's Hide costs a Bonus Action that the
+  plain Hide, with the same check, does not.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_hide`)
 - **Help's ability-check flavor is unimplemented.** No check-advantage
   producer exists on the check-resolution path, so a helper cannot grant
@@ -1468,7 +1472,9 @@ zone + apply logic:
   activities do not bring it back (Revivify's healing is carried as a damage
   part of type "healing", which is rejected; Raise Dead's heal now changes
   nothing, where it used to set the creature alive while it stayed among the
-  dead). A host returns a creature to life between combats.
+  dead). A resolution reports no `HealingApplied` on a dead creature, but a
+  heal spell cast on one still spends its slot. A host returns a creature to
+  life between combats.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_emit_apply_healing`)
 - **A spell's turn-boundary activities resolve at cast time (2026-10-04,
   C26a).** Every activity a spell carries resolves when it is cast, including
@@ -1591,6 +1597,16 @@ now calls the engine rather than standing in for it. Residual gaps:
   refused (`unsupported_activity`) before anything is spent (amended
   2026-12-04).
   (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py`)
+- **Feature-choice picks ignore their prerequisites (2026-12-04).** SRD 5.2
+  Lifedrinker: "Prerequisite: Level 9+ Warlock, Pact of the Blade
+  Invocation"; Ascendant Step, Gift of the Protectors, Investment of the Chain
+  Master and Master of Myriad Forms name a level or another pick too.
+  `derive_sheet` checks only that a pick is an option of a pool the build has
+  reached, so a Warlock 1 may pick Lifedrinker, and `use_feature` treats the
+  pick as granted. Every pick with an activity is refused today, so no pick
+  resolves on a build that could not have it; the conformance test builds
+  each pick at the level its pool opens.
+  (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py::_split_picks`)
 - **Divine Smite is prose-only in the corpus (amended 2026-12-04).** Nothing
   ties a Divine Smite cast to the Melee weapon or Unarmed Strike hit it rides,
   and Paladin's Smite's free cast ("you can cast it without expending a spell

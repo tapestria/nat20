@@ -3554,6 +3554,10 @@ class _LiveCombat:
     # extensions (an attack roll against an enemy, an enemy's saving throw)
     # are read from ``event_log``.
     rage_bonus_extensions: set[str] = field(default_factory=set)
+    # SRD 5.2 Breath Weapon: "you can replace one of your attacks with an
+    # exhalation". The creatures whose Attack action under way already holds
+    # an exhalation; cleared when a new Attack action starts.
+    exhalations: set[str] = field(default_factory=set)
     # SRD 5.2 §Weapon Mastery — Sap: *"If you hit a creature
     # with this weapon, that creature has Disadvantage on its next attack
     # roll before the start of your next turn."* Keyed SAPPED-entity
@@ -5209,7 +5213,16 @@ def _resolution_emitter(live: _LiveCombat, dealer: Combatant) -> Callable[[Comba
     the creature that resolved it (an opportunity attack's reactor, a
     legendary action's monster), not whoever's turn it is."""
     dealer_id = dealer.entity_id
-    return lambda event: _emit(live, event, dealer_id=dealer_id)
+
+    def emit(event: CombatEvent) -> None:
+        # A dead creature regains nothing (``_emit_apply_healing``), so a
+        # resolution reports no heal or Temporary Hit Points on one: a host
+        # that folds the events would otherwise show the dead healed.
+        if isinstance(event, HealingApplied | TempHpApplied) and event.target_id in live.dead_ids:
+            return
+        _emit(live, event, dealer_id=dealer_id)
+
+    return emit
 
 
 def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None) -> None:
@@ -8756,13 +8769,16 @@ def _end_concentration_on_rage(
     """SRD 5.2 Rage: "No Concentration or Spells. You can't maintain
     Concentration, and you can't cast spells." A committed Rage that starts
     (not one that extends a Rage already running) ends the barbarian's
-    Concentration; a no-op for every other intent."""
+    Concentration, and with it any spell it readied: Concentration holds a
+    readied spell, and every armed reaction releases a spell, which a raging
+    creature can't cast. A no-op for every other intent."""
     if (
         intent.feature_id == _RAGE_FEATURE
         and feature_invocation is not None
         and not feature_invocation.extends_rage
     ):
         _drop_concentration(live, actor_id)
+        live.pending_reactions[:] = [r for r in live.pending_reactions if r.owner_id != actor_id]
 
 
 def _leave_wild_shape(
@@ -9595,6 +9611,7 @@ def _purge_entity_state(live: _LiveCombat, entity_id: str) -> None:
         state.pop(entity_id, None)
     live.hidden_entities.discard(entity_id)
     live.rage_bonus_extensions.discard(entity_id)
+    live.exhalations.discard(entity_id)
     by_identity: tuple[dict[tuple[str, str, str], Any], ...] = (
         live.conditions_by_effect,
         live.repeat_save_on_turn_end,
@@ -11275,14 +11292,16 @@ _MAGIC_ACTION_INTENTS: Final[frozenset[IntentType]] = frozenset(
     {"cast_spell", "use_item", "use_feature"}
 )
 
-# SRD 5.2 Breath Weapon: "When you take the Attack action on your turn, you can
-# replace one of your attacks with an exhalation". The exhalation is one swing
-# of the Attack action: it starts that action if none is under way, and an
-# Extra Attack swing remains after it.
 # The Foundry trait key a damage resistance choice carries, as in the
 # Dragonborn's "Damage Resistance" pool (``dr:fire``): the Draconic Ancestry.
 _DAMAGE_RESISTANCE_TRAIT: Final = "dr:"
 
+# SRD 5.2 Breath Weapon: "When you take the Attack action on your turn, you can
+# replace one of your attacks with an exhalation". The exhalation is one swing
+# of the Attack action: it starts that action if none is under way, and an
+# Extra Attack swing remains after it. One per Attack action
+# (``_second_exhalation_failure``); Action Surge's extra action is another
+# Attack action, which may hold one more.
 _ATTACK_REPLACING_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
     {("breath-weapon", "dxCRYmNSSGp6L2yh"), ("breath-weapon", "iyK44COq6gbdbkc2")}
 )
@@ -11441,6 +11460,22 @@ def _action_economy_gate_failure(
     return None
 
 
+def _second_exhalation_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """``CastFailed(reason="no_action_economy")`` for a Breath Weapon
+    exhalation in an Attack action that already holds one: SRD 5.2, "you can
+    replace one of your attacks with an exhalation". An exhalation that starts
+    a new Attack action (none under way, or its attacks spent and an Action
+    Surge extra action left) passes. ``None`` otherwise."""
+    if (intent.feature_id, intent.activity_id) not in _ATTACK_REPLACING_ACTIVITIES:
+        return None
+    same_action = current.attack_action_engaged and current.attacks_remaining > 0
+    if same_action and current.entity_id in live.exhalations:
+        return CastFailed(actor_id=current.entity_id, spell_id="", reason="no_action_economy")
+    return None
+
+
 def _consume_attack_budget(live: _LiveCombat, actor_id: str, current: Combatant) -> Combatant:
     """SRD §Extra Attack — soft-consume the Action for a main-hand attack:
     the Action is spent only on the FIRST swing of a multi-attack
@@ -11454,6 +11489,9 @@ def _consume_attack_budget(live: _LiveCombat, actor_id: str, current: Combatant)
     turn)."""
     for idx, c in enumerate(live.initiative):
         if c.entity_id == actor_id:
+            if not c.attack_action_engaged or c.attacks_remaining <= 0:
+                # A new Attack action: it holds no exhalation yet.
+                live.exhalations.discard(actor_id)
             if not c.attack_action_engaged:
                 update: dict[str, Any] = {
                     **_action_payment(c, "attack"),
@@ -11698,6 +11736,26 @@ def _feature_damage_type_choices(
     return {feature_invocation.activities[0].id: chosen}
 
 
+# Feature heals with a floor in their SRD 5.2 text, as (feature, activity id)
+# -> the fewest Hit Points regained. Wholeness of Body: "(minimum of 1 Hit
+# Point regained)".
+_FEATURE_HEALING_MINIMUMS: Final[Mapping[tuple[str, str], int]] = {
+    ("wholeness-of-body", "CoatPmjognJHbfZ6"): 1,
+}
+
+
+def _feature_healing_minimums(
+    intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> dict[str, int]:
+    """``ActivityResolutionContext.healing_minimums`` for a feature activity
+    with a floor in ``_FEATURE_HEALING_MINIMUMS``; empty otherwise."""
+    if feature_invocation is None or intent.feature_id is None:
+        return {}
+    activity_id = feature_invocation.activities[0].id
+    minimum = _FEATURE_HEALING_MINIMUMS.get((intent.feature_id, activity_id))
+    return {} if minimum is None else {activity_id: minimum}
+
+
 def _feature_damage_type_failure(
     current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
 ) -> CombatEvent | None:
@@ -11889,7 +11947,10 @@ def _consume_intent_budget(
     if _economy_intent_type(intent) != "attack":
         return _consume_action_budget(live, actor_id, cost, intent.intent_type)
     if funding == "action":
-        return _consume_attack_budget(live, actor_id, current)
+        refreshed = _consume_attack_budget(live, actor_id, current)
+        if (intent.feature_id, intent.activity_id) in _ATTACK_REPLACING_ACTIVITIES:
+            live.exhalations.add(actor_id)
+        return refreshed
     if funding == "light_offhand":
         return _consume_offhand_attack_budget(live, actor_id, current, weapon)
     if funding == "flurry":
@@ -13354,6 +13415,7 @@ async def submit_player_intent(
         lambda: _feature_activity_failure(live, current, intent),
         lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
         lambda: _feature_damage_type_failure(current, intent, feature_invocation),
+        lambda: _second_exhalation_failure(live, current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13656,6 +13718,7 @@ async def submit_player_intent(
             knock_out=intent.knock_out and intent.intent_type == "attack",
             knock_out_exempt_ids=frozenset(live.summons),
             damage_type_choices=_feature_damage_type_choices(current, intent, feature_invocation),
+            healing_minimums=_feature_healing_minimums(intent, feature_invocation),
             **_pc_attack_context_kwargs(
                 live,
                 current,

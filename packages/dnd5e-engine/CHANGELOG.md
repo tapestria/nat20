@@ -40,7 +40,9 @@ included; the deviations that remain are named in `docs/capabilities.md` and
   the Dragonborn's Draconic Ancestry. It grants that resistance, and Breath
   Weapon deals that type. A token outside the species' trait choices, or more
   than the choice allows, raises `ValueError`.
-- `build_activity_context` takes an optional `damage_type_choices`.
+- `build_activity_context` takes optional `damage_type_choices` and
+  `healing_minimums` (`ActivityResolutionContext.healing_minimums`: the fewest
+  Hit Points a heal activity restores, by activity id).
 - Font of Magic resolves. Creating Spell Slots (a Bonus Action) spends the
   Sorcery Points the SRD table gives for `PlayerIntent.slot_level` and adds a
   slot of that level, refused with `invalid_slot_level` above level 5 or below
@@ -78,20 +80,30 @@ included; the deviations that remain are named in `docs/capabilities.md` and
   ("When you take the Attack action on your turn, you can replace one of your
   attacks with an exhalation"): it starts the Attack action if none is under
   way and spends one of its attacks, so a character with Extra Attack keeps
-  its other attack. It is not a Magic action, so Action Surge's extra action
-  can pay for it. With no attack left it is refused with `no_action_economy`.
-  In 0.8.4 it took the whole Action.
+  its other attack. One exhalation per Attack action: a second one in the
+  same Attack action is refused with `no_action_economy`, nothing spent. It is
+  not a Magic action, so Action Surge's extra action can pay for it, and that
+  Attack action may hold one exhalation of its own. With no attack left it is
+  refused with `no_action_economy`. In 0.8.4 it took the whole Action.
 - Cunning Action's Hide (the `hide` intent with `use_bonus_action=True`, or
   its `use_feature` activity) spends the Bonus Action and needs Cunning Action,
   as Dash and Disengage do. In 0.8.4 it spent nothing. The plain Hide is
-  unchanged.
-- Rage: entering Rage ends the barbarian's Concentration, and a cast or a
-  readied spell while raging is refused with `no_spellcasting` ("No
-  Concentration or Spells. You can't maintain Concentration, and you can't
-  cast spells.").
-- Healing restores nothing to a dead creature (one in `dead_ids`). In 0.8.4 a
-  heal brought a creature that had died back to life, with its Unconscious
-  condition removed; the engine has no way back from death yet (`BACKLOG.md`).
+  unchanged, and still costs nothing (`BACKLOG.md`), so Cunning Action's Hide
+  costs a Bonus Action the plain Hide does not.
+- Rage: entering Rage ends the barbarian's Concentration and drops any spell
+  it readied (the armed reaction is removed; its slot was not spent), and a
+  `cast_spell` or a `ready` of a spell while raging is refused with
+  `no_spellcasting` ("No Concentration or Spells. You can't maintain
+  Concentration, and you can't cast spells.").
+- Healing restores nothing to a dead creature (one in `dead_ids`), and a
+  resolution reports no `HealingApplied` or `TempHpApplied` on one (a spell's
+  slot is still spent). In 0.8.4 a heal brought a creature that had died back
+  to life, with its Unconscious condition removed; the engine has no way back
+  from death yet (`BACKLOG.md`).
+- A heal never takes Hit Points away: a total below 0 (a heal plus a negative
+  modifier) restores 0, and Wholeness of Body restores at least 1 ("minimum
+  of 1 Hit Point regained"). In 0.8.4 a negative total lowered the target's
+  Hit Points.
 
 ### Behaviour removed
 
@@ -111,6 +123,10 @@ with `unsupported_activity`, nothing spent. A host that relied on them loses:
   Proficiency Bonus a Rogue's tool proficiency gives (made by the creature
   `target_id` named when there was one); the engine holds no tool proficiencies
   yet (`BACKLOG.md`). Fast Hands' Use an Object spent the Bonus Action alone.
+- Favored Enemy: a use and the Bonus Action spent to apply the Hunter's Mark
+  effect without a slot, together with an immediate Force damage roll that
+  Hunter's Mark does not deal (its extra damage comes "whenever you hit it
+  with an attack roll").
 
 ### Fixed
 

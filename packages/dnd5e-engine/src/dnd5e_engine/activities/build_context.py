@@ -249,6 +249,7 @@ def build_activity_context(
     knock_out: bool = False,
     knock_out_exempt_ids: frozenset[str] = frozenset(),
     damage_type_choices: Mapping[str, str] | None = None,
+    healing_minimums: Mapping[str, int] | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -547,6 +548,7 @@ def build_activity_context(
         class_levels=class_levels or {},
         cast_level_override=cast_level_override,
         damage_type_choices=dict(damage_type_choices or {}),
+        healing_minimums=dict(healing_minimums or {}),
         suppress_positive_ability_damage_mod=suppress_positive_ability_damage_mod,
         use_versatile_damage=use_versatile_damage,
         # SRD 5.2 §Weapon Mastery — Vex / Sap: PRE-RESOLVED
