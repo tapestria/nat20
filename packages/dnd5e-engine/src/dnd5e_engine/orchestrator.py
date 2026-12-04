@@ -12317,6 +12317,9 @@ class _ResolvedActivities:
     fetched_weapon: Weapon | None
     spellcasting_ability: str | None
     source_passive_effects: list[Any]
+    # A Character's item use: every spellcasting ability the user has
+    # (``build_activity_context``'s ``item_user_abilities``). None otherwise.
+    item_user_abilities: tuple[str, ...] | None = None
 
 
 def _resolve_caster_spellcasting_ability(caster: Combatant) -> str | None:
@@ -12341,6 +12344,21 @@ def _spellcasting_ability_for(caster: Combatant, spell_slug: str) -> str | None:
     Wisdom, or Charisma is your spellcasting ability for this feat's spells"),
     else its class's (``_resolve_caster_spellcasting_ability``)."""
     return caster.spell_abilities.get(spell_slug) or _resolve_caster_spellcasting_ability(caster)
+
+
+def _spellcasting_abilities_of(user: Combatant) -> tuple[str, ...]:
+    """Every spellcasting ability ``user`` has, each once: each class's, in the
+    order the classes were taken, then each feat spell's (``spell_abilities``).
+    SRD 5.2 Spells Cast from Items reads the user's spellcasting ability for a
+    spell an item casts."""
+    loader = get_lib_loader()
+    found: list[str] = []
+    for class_slug in _class_levels(user):
+        cls = loader.get_class(class_slug)
+        if cls is not None and cls.spellcasting.ability:
+            found.append(cls.spellcasting.ability)
+    found.extend(user.spell_abilities.values())
+    return tuple(dict.fromkeys(found))
 
 
 def _rides_the_swing(activity: Any) -> bool:
@@ -12387,6 +12405,7 @@ def _resolve_intent_activities(
     # document's ``effects``, so a spell, an item and a feature (Rage) each supply
     # their own. Empty for kinds with no rider source.
     source_passive_effects: list[Any] = []
+    item_user_abilities: tuple[str, ...] | None = None
     if intent.intent_type == "attack" and intent.weapon_id:
         fetched_weapon = get_lib_loader().get_weapon(intent.weapon_id)
         if fetched_weapon is not None:
@@ -12426,6 +12445,11 @@ def _resolve_intent_activities(
         if fetched_item is not None:
             source_passive_effects = list(fetched_item.passive_effects)
             activities = _item_activities(fetched_item, intent.activity_id)
+            # SRD 5.2 Spells Cast from Items: a spell the item casts uses the
+            # user's spellcasting ability. A monster's or an NPC's item use
+            # keeps its stat-block-derived numbers.
+            if caster.entity_type == "Character":
+                item_user_abilities = _spellcasting_abilities_of(caster)
     elif intent.feature_id:
         # USE_FEATURE — the feature was already resolved to its single concrete
         # activity (repertoire gate + single-activity validation) above, BEFORE
@@ -12448,6 +12472,7 @@ def _resolve_intent_activities(
         fetched_weapon=fetched_weapon,
         spellcasting_ability=spellcasting_ability,
         source_passive_effects=source_passive_effects,
+        item_user_abilities=item_user_abilities,
     )
 
 
@@ -13686,6 +13711,7 @@ async def submit_player_intent(
             # A feature's or an item's save activity states its own DC; the
             # caster's spell DC is a spell's (and an item cast's) alone.
             activities_state_own_dc=bool(intent.feature_id) or intent.intent_type == "use_item",
+            item_user_abilities=resolved.item_user_abilities,
             # SRD 5.2 Light: the extra attack adds no positive ability modifier —
             # unless Two-Weapon Fighting: "you can add your ability modifier to
             # the damage of that attack if you aren't already adding it".

@@ -107,13 +107,13 @@ def test_an_items_ability_save_dc_uses_the_users_ability_and_proficiency() -> No
 
 def test_an_item_cast_without_a_fixed_dc_keeps_the_users_spell_dc() -> None:
     """Hat of Many Spells' Fireball names no challenge DC, so the delegated
-    spell's ``spellcasting`` DC is the user's (no spellcasting class here:
-    8 + 2 + the attack-bonus-derived modifier 4)."""
+    spell's ``spellcasting`` DC is the user's (no spellcasting ability here:
+    8 + PB 2 + modifier 0; the pinned weapon to-hit does not count)."""
     handle, live = start([pc(attack_bonus=6, attuned_items=("hat-of-many-spells",))], seed=1)
     _use(handle, "hat-of-many-spells", activity_id="1Oov0JtLLqUAI5g2")
     saves = events(live, SaveRolled)
     assert saves
-    assert {s.dc for s in saves} == {14}
+    assert {s.dc for s in saves} == {10}
 
 
 def test_a_spell_save_keeps_the_casters_spell_dc() -> None:

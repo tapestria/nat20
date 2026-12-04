@@ -730,22 +730,17 @@ def _load_staff_of_fire_with_fireball():
 
 def test_item_cast_without_challenge_override_resolves():
     """C1: an item cast wrapper with ``challenge.override == False``
-    (staff-of-fire's Fireball) must inherit the item-path BLANKET flat DC
+    (staff-of-fire's Fireball) must inherit the user's spell save DC
     ``build_activity_context`` computed for the top-level ``use_item``
     context, not clear it to ``None`` — clearing it makes ``resolve_save``
     (``activities/save.py:_resolve_dc``) raise ``ValueError`` because the
     item context carries no ``spellcasting_ability`` for the
     ``"spellcasting"`` DC calculation to fall back on.
 
-    This test FAILS on head 19bb06c with that ``ValueError`` (proven in the
-    fix-wave report via a pre-fix run of this exact test).
-
-    Expected DC arithmetic (``build_context.py:_save_dc``, Character caster,
-    ``spellcasting_ability is None`` — the item path never sets one):
-    ``mod = max(0, caster.attack_bonus - 2)``; ``_party()``'s default
-    ``attack_bonus=5`` -> ``mod = max(0, 3) = 3``; no
-    ``passive_spell_dc_bonus`` sidecar -> ``_spell_dc_bonus == 0``.
-    ``dc = 8 + caster_proficiency_bonus(2) + mod(3) + 0 == 13``.
+    Expected DC (SRD 5.2 Spells Cast from Items): ``_party()``'s classless
+    level-1 hero has no spellcasting ability, so the modifier is +0 and the
+    Proficiency Bonus +2 applies; its ``attack_bonus=5`` is a weapon to-hit and
+    does not count. ``dc = 8 + 2 + 0 == 10``.
     """
     _load_staff_of_fire_with_fireball()
 
@@ -775,7 +770,7 @@ def test_item_cast_without_challenge_override_resolves():
 
     saves = _events_of(live, SaveRolled)
     assert saves, "the delegated Fireball save must resolve, not raise"
-    assert all(s.dc == 13 for s in saves)
+    assert all(s.dc == 10 for s in saves)
 
     assert live.custom_counters_by_entity["char:hero"][STAFF_OF_FIRE_COUNTER_KEY] == {"spent": 3}
 

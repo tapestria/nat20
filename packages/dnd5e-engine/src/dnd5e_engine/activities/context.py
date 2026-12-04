@@ -67,10 +67,21 @@ class ActivityResolutionContext:
     # it to the spell it delegates to; it is kept apart from ``save_dc_override``
     # because an item's own save activity states its DC and never reads it.
     spell_save_dc: int | None = None
+    # The bonus to the caster's spell save DC already folded into
+    # ``spell_save_dc`` (``system.bonuses.spell.dc``), kept so an item cast that
+    # forces its own casting ability recomputes the DC with the same bonus.
+    spell_save_dc_bonus: int = 0
     # Fixed attack bonus from a cast wrapper's challenge override
     # (`spell.challenge.override` + `attack`): when set, the attack handler uses
     # this verbatim to-hit instead of ability + proficiency + weapon. None otherwise.
     attack_bonus_override: int | None = None
+    # The user's own spell attack bonus for a spell cast from an item (SRD 5.2
+    # Spells Cast from Items: the user's spellcasting ability modifier, +0 with
+    # none, plus their Proficiency Bonus). A top-level cast wrapper with no
+    # challenge override hands it to the spell it delegates to, in place of
+    # ``attack_bonus_override``, which on an item use is a weapon to-hit. None on
+    # every other path.
+    spell_attack_bonus: int | None = None
     # Cast level forced by a variable-charge item invocation (wand upcast):
     # ``base activity level + extra charges``. When set, resolve_cast uses it
     # verbatim (bounds-checked) instead of the activity/spell level. None for

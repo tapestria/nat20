@@ -80,9 +80,9 @@ def _save_dc(
     byte: Monster with no resolvable spellcasting ability (a template-less
     foe, or one with no cast-bearing actions) ``8 + attack_bonus``
     (``_monster_save_dc``); PC with no resolvable spellcasting ability
-    (unknown class / a non-caster class / a non-cast_spell intent such as
-    ``use_item``, which never sets ``spellcasting_ability``) ``8 + 2 + mod``
-    (``pb`` hardcoded to ``2``).
+    (unknown class / a non-caster class / an NPC's ``use_item``) ``8 + 2 +
+    mod`` (``pb`` hardcoded to ``2``). A Character's ``use_item`` takes
+    ``_item_cast_magnitudes`` instead.
     """
     if caster.entity_type == "Monster":
         if spellcasting_ability:
@@ -138,6 +138,18 @@ def spell_attack_magnitudes(caster: Combatant, spellcasting_ability: str | None)
     if override is not None:
         return override, modifier
     return proficiency_bonus(caster.character_level) + (modifier if ability else 0), modifier
+
+
+def _item_cast_magnitudes(
+    caster_abilities: Mapping[str, int],
+    caster_proficiency_bonus: int,
+    abilities: Sequence[str],
+) -> tuple[int, int]:
+    """``(spell save DC, spell attack bonus)`` for a spell cast from an item:
+    the user's best spellcasting ability modifier (+0 with none) plus their
+    Proficiency Bonus, before any bonus to the DC."""
+    modifier = max(((caster_abilities.get(a, 10) - 10) // 2 for a in abilities), default=0)
+    return 8 + caster_proficiency_bonus + modifier, caster_proficiency_bonus + modifier
 
 
 def _spell_dc_bonus(
@@ -250,6 +262,7 @@ def build_activity_context(
     knock_out_exempt_ids: frozenset[str] = frozenset(),
     damage_type_choices: Mapping[str, str] | None = None,
     healing_minimums: Mapping[str, int] | None = None,
+    item_user_abilities: Sequence[str] | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -294,6 +307,18 @@ def build_activity_context(
     ``True``, reproducing the pre-C15 hardcode for casts, features, and
     monster/reaction attacks). This pure builder never touches the loader or
     the caster's proficiency list itself.
+
+    ``item_user_abilities`` marks a Character's item use: every spellcasting
+    ability the user has (empty for none). SRD 5.2 Spells Cast from Items: "If
+    the user has more than one spellcasting ability, the user chooses which one
+    to use with the item. If the user doesn't have a spellcasting ability, their
+    spellcasting ability modifier is +0 for the item, and the user's Proficiency
+    Bonus applies." The intent carries no choice, so the user takes the ability
+    with the highest modifier. A spell the item casts without a fixed challenge
+    then rolls against ``8 + PB + that modifier`` and attacks at ``PB + that
+    modifier`` (``_item_cast_magnitudes``); the host's ``attack_bonus`` pin,
+    a weapon to-hit, reaches neither. ``None`` (the default) keeps every other
+    path, a monster's or an NPC's item use included, as it was.
 
     ``cast_level_override`` passes straight through to
     ``ActivityResolutionContext`` — a ``use_item`` charges_to_spend
@@ -433,18 +458,27 @@ def build_activity_context(
             if isinstance(codes, list) and codes:
                 dest[entity_id] = [str(c) for c in codes]
 
-    spell_save_dc = (
-        None
-        if stat_block_magnitudes is not None
-        else _save_dc(
-            caster,
-            mod,
-            caster_abilities=caster_abilities,
-            caster_proficiency_bonus=caster_proficiency_bonus,
-            spellcasting_ability=spellcasting_ability,
-        )
-        + _spell_dc_bonus(caster, passive_damage_modifiers, rng)
+    item_cast = (
+        _item_cast_magnitudes(caster_abilities, caster_proficiency_bonus, item_user_abilities)
+        if item_user_abilities is not None and stat_block_magnitudes is None
+        else None
     )
+    spell_save_dc: int | None = None
+    spell_save_dc_bonus = 0
+    if stat_block_magnitudes is None:
+        base_dc = (
+            item_cast[0]
+            if item_cast is not None
+            else _save_dc(
+                caster,
+                mod,
+                caster_abilities=caster_abilities,
+                caster_proficiency_bonus=caster_proficiency_bonus,
+                spellcasting_ability=spellcasting_ability,
+            )
+        )
+        spell_save_dc_bonus = _spell_dc_bonus(caster, passive_damage_modifiers, rng)
+        spell_save_dc = base_dc + spell_save_dc_bonus
 
     return ActivityResolutionContext(
         rng=rng,
@@ -463,6 +497,8 @@ def build_activity_context(
         base_spell_level=base_spell_level,
         save_dc_override=None if activities_state_own_dc else spell_save_dc,
         spell_save_dc=spell_save_dc,
+        spell_save_dc_bonus=spell_save_dc_bonus,
+        spell_attack_bonus=item_cast[1] if item_cast is not None else None,
         # C15: ``None`` here (host never set ``PartyMemberSpec.attack_bonus``)
         # correctly falls through in ``attack.py::_attack_bonus`` to the real
         # governing-ability-mod + proficiency-bonus computation instead of a

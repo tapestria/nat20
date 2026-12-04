@@ -7,6 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.6]
+
+Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.
+A character's spell cast from a magic item uses the character's own
+spellcasting ability, as SRD 5.2 "Spells Cast from Items" says: "A magic item
+may require the user to use their own spellcasting ability when casting a
+spell from the item. If the user has more than one spellcasting ability, the
+user chooses which one to use with the item. If the user doesn't have a
+spellcasting ability, their spellcasting ability modifier is +0 for the item,
+and the user's Proficiency Bonus applies." The SRD says an item "may
+require" it; the engine applies it by default to every item `cast` activity
+with no fixed challenge. 117 cast activities of the dataset's items print no
+DC or attack bonus of their own. Most say so (Staff of Fire: "using your
+spell save DC"); some name no source at all (Ring of Shooting Stars: "cast
+*Faerie Fire* from the ring"), and they get the user's ability too.
+
+### Added
+
+- `ActivityResolutionContext.spell_attack_bonus`: the user's spell attack
+  bonus for a spell cast from an item. A top-level `cast` activity with no
+  fixed challenge hands it to the spell it casts.
+- `ActivityResolutionContext.spell_save_dc_bonus`: the bonus to the spell
+  save DC already folded into `spell_save_dc`.
+- `build_activity_context` takes an optional `item_user_abilities`: every
+  spellcasting ability a character using an item has. `None` (the default)
+  leaves the context as before.
+
+### Fixed
+
+- A character's `use_item` of an item `cast` activity with no fixed challenge
+  rolled the spell's save against `8 + 2 + max(0, attack_bonus - 2)`, a DC of
+  10 when `attack_bonus` was not pinned, and its spell attack at the pinned
+  `attack_bonus` or the Proficiency Bonus alone. A Wizard 5 with Intelligence
+  18 casting Burning Hands from a Staff of Fire now rolls against DC 15
+  (8 + Proficiency Bonus 3 + Intelligence modifier 4), and a spell attack from
+  an item rolls at the Proficiency Bonus plus the same modifier. The modifier
+  is the user's class spellcasting ability, each class's for a multiclass
+  character, or a feat's (`spell_abilities`). The intent carries no choice
+  between several, so the engine takes the highest modifier. A user with no
+  spellcasting ability adds +0 and the Proficiency Bonus. Spellcasting
+  granted by a subclass or a species is not read, so a user whose only
+  spellcasting comes from one adds +0 (`BACKLOG.md`). A bonus to the spell
+  save DC (`system.bonuses.spell.dc`) or to spell attacks still applies, once.
+- An item `cast` activity that forces a casting ability (`spell.ability`,
+  Foundry's "Ability to override the creature's normal spellcasting
+  ability") sets both the DC and the spell attack from that ability:
+  `8 + Proficiency Bonus + its modifier` and `Proficiency Bonus + its
+  modifier`. In 0.8.5 the DC ignored it. No dataset item sets it, so this
+  reaches only a host-defined item.
+- These are unchanged: an item or a host-defined item whose `cast` activity
+  states its own DC or attack bonus (`spell.challenge.override`) keeps it
+  (Wand of Fireballs DC 15, Circlet of Blasting +5). An item's own `save`,
+  `attack`, `damage`, `heal` and `check` activities, weapon attacks,
+  `cast_spell`, `use_feature` and monster turns resolve as in 0.8.5. A
+  monster's or an NPC's `use_item` keeps its `attack_bonus`-derived DC
+  (`8 + attack_bonus` for a monster, `8 + 2 + max(0, attack_bonus - 2)` for an
+  NPC) and to-hit (`BACKLOG.md`).
+
+### Migration
+
+A host that pinned `PartyMemberSpec.attack_bonus` (a weapon to-hit) saw that
+pin set a character's item-cast save DC (`10 + max(0, attack_bonus - 2)`) and
+item spell attack bonus. It no longer reaches either: both come from the
+character's spellcasting ability and Proficiency Bonus. The pin still sets
+weapon attacks and the `cast_spell` path as before. A host that built a
+character without `class_slug`, `classes` or `spell_abilities` sees that
+character cast from items at DC `8 + Proficiency Bonus` and to-hit
+`+Proficiency Bonus`; give it its class to get its spellcasting ability.
+`nat20-bridge` needs no change.
+
 ## [0.8.5]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.5 and `nat20-bridge` 0.8.5.
