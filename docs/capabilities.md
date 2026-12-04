@@ -91,7 +91,7 @@ Create Food and Water*) are out of scope for a combat engine by nature.
 | Spell mechanic | Status | Notes |
 |---|---|---|
 | Spell slots, upcasting, at-will/innate casting | ⚠️ Partial — per-class/multiclass/Pact tables derived engine-side (`derive_spell_slots`, `derive_multiclass_slots`, `derive_pact_slots`); rests restore slots; Pact Magic is a second pool; upcasting scales dice AND target count (`target.affects.count`); attack-kind repeat instances still not scaled |
-| Spell attack rolls & save DCs (incl. flat overrides) | ✅ Resolved |
+| Spell attack rolls & save DCs (incl. flat overrides) | ✅ Resolved | A character's spell cast from a magic item uses the character's spellcasting ability (SRD 5.2 Spells Cast from Items): DC 8 + Proficiency Bonus + its modifier, attack bonus Proficiency Bonus + its modifier; +0 for a user with none. An item that prints its own DC or attack bonus keeps it. The SRD lets a user with several spellcasting abilities choose one; the intent carries no choice, so the engine takes the highest modifier. A monster's or an NPC's item cast keeps its `attack_bonus`-derived numbers (BACKLOG.md) (0.8.6) |
 | Concentration | ✅ full lifecycle (C13, C21: every concentration spell concentrates, including one that applies no effect of its own) |
 | Counterspell, Shield, Hellish Rebuke, Magic Missile interactions | ⚠️ Partial | Implemented, but as named special cases rather than data-driven rules; slot-gated and range-gated at drain time |
 | Ritual casting | ⚠️ Partial | Out-of-combat via `resolve_ritual_cast`; in-combat rejected |

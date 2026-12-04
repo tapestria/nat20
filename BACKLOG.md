@@ -448,6 +448,22 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   concentrate. Potions are the SRD's stated exception (see "A potion's spell
   concentrates").
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_fold_resolution_outcome`)
+- **A user with several spellcasting abilities can't choose one for an item
+  (2026-12-04).** SRD 5.2 Spells Cast from Items: "If the user has more than
+  one spellcasting ability, the user chooses which one to use with the item."
+  `PlayerIntent` has no field for that choice, so a character's spell cast
+  from an item takes the ability with the highest modifier among its classes'
+  and its feat spells' (`spell_abilities`). The item's spell still resolves
+  any `@mod` term with no ability (see "An item's cast of a healing spell
+  raises").
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/build_context.py::_item_cast_magnitudes`)
+- **A monster's or an NPC's spell cast from an item ignores its spellcasting
+  ability (2026-12-04).** SRD 5.2 Spells Cast from Items reads the user's own
+  spellcasting ability, whoever the user is. Only a character's `use_item`
+  reads it; a monster's keeps `8 + attack_bonus` as the DC and its
+  `attack_bonus` as the to-hit, and an NPC's `8 + 2 + max(0, attack_bonus -
+  2)`, as before 0.8.6.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_intent_activities`)
 - **`CombatOutcome.expended_resources` counts a concentration spell where its
   effect lands (2026-09-26, C21a).** SRD 5.2: "When you cast a spell, you
   expend a slot of that spell's level or higher" — the caster's resource,

@@ -32,8 +32,9 @@ so clearing unconditionally would strip the user's spell DC / attack bonus
 save/attack handler would either raise (``save.py``, ``calculation ==
 "spellcasting"`` with no ability) or silently drop the ability-mod term
 (``attack.py``). A top-level wrapper without its own override therefore
-hands the delegated spell the user's ``ctx.spell_save_dc`` and the inherited
-attack bonus instead of clearing.
+hands the delegated spell the user's ``ctx.spell_save_dc`` and spell attack
+bonus instead of clearing: an item use's ``ctx.spell_attack_bonus``, else the
+inherited ``ctx.attack_bonus_override``.
 """
 
 from __future__ import annotations
@@ -94,8 +95,8 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
     #    itself inside another cast's delegation) CLEARS the field so a grandchild
     #    never inherits a parent scroll's DC; a TOP-LEVEL wrapper (nothing above us
     #    in the chain) has no ``spellcasting_ability`` to fall through to, so it
-    #    takes the user's spell DC (``ctx.spell_save_dc``) and ``ctx``'s attack
-    #    bonus, both computed by ``build_activity_context`` for the item path.
+    #    takes the user's spell DC (``ctx.spell_save_dc``) and spell attack bonus
+    #    (``_inherited_attack_bonus``), both computed by ``build_activity_context``.
     from .resolver import resolve_activity  # function-local: breaks the resolver↔cast import cycle
 
     challenge = activity.spell.challenge
@@ -114,7 +115,7 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
         attack_bonus_override=(
             challenge.attack
             if challenge.override
-            else (ctx.attack_bonus_override if not ctx.parent_chain else None)
+            else (_inherited_attack_bonus(ctx) if not ctx.parent_chain else None)
         ),
         # M1: a nested cast must never inherit the item wrapper's forced cast
         # level (``use_item`` charges_to_spend upcast) — only the wrapper's own
@@ -125,3 +126,12 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
     )
     for child_activity in spell.activities:
         resolve_activity(child_activity, child_ctx)
+
+
+def _inherited_attack_bonus(ctx: ActivityResolutionContext) -> int | None:
+    """The to-hit a top-level wrapper with no fixed challenge hands its spell:
+    an item use's ``spell_attack_bonus``, so a host's weapon to-hit pin never
+    reaches the spell, else the context's own ``attack_bonus_override``."""
+    if ctx.spell_attack_bonus is not None:
+        return ctx.spell_attack_bonus
+    return ctx.attack_bonus_override
