@@ -19,6 +19,7 @@ from dnd5e_srd_data.loader import BundledAssetLoader
 
 from dnd5e_engine.events import (
     AttackRolled,
+    CastFailed,
     ConditionApplied,
     EffectApplied,
     EffectExpired,
@@ -214,3 +215,50 @@ def test_only_unconscious_ends_a_persistent_rage_early(level: int) -> None:
     assert (_rage_ends(live), _raging(live)) == ([], True)
     _emit(live, ConditionApplied(target_id="char:hero", condition="unconscious"))
     assert (_rage_ends(live), _raging(live)) == (["incapacitated"], False)
+
+
+def _caster_barbarian() -> PartyMemberSpec:
+    """A Barbarian 1 that knows Bless (a Concentration spell) and has slots, as
+    a host may record a multiclass character."""
+    return _barbarian(wisdom=16, spell_slots={1: 2}, spells_known=["bless"])
+
+
+def _bless(handle) -> None:
+    act(handle, "char:hero", intent_type="cast_spell", spell_id="bless", target_id="char:hero")
+
+
+def test_entering_rage_ends_concentration() -> None:
+    """SRD 5.2 Rage: "No Concentration or Spells. You can't maintain
+    Concentration, and you can't cast spells." Bless is running when the
+    barbarian rages on its next turn: Bless ends."""
+    handle, live = start([_caster_barbarian()], seed=1)
+    _bless(handle)
+    assert "char:hero" in live.concentration_chain
+    monster_turn(handle)
+    act(handle, "char:hero", intent_type="use_feature", feature_id="rage")
+    assert _raging(live)
+    assert "char:hero" not in live.concentration_chain
+    assert [e.reason for e in events(live, EffectExpired) if e.effect_id == "effect:blessed"] == [
+        "concentration_drop"
+    ]
+
+
+@pytest.mark.parametrize("intent_type", ["cast_spell", "ready"])
+def test_a_raging_barbarian_cannot_cast(intent_type: str) -> None:
+    """ "you can't cast spells": a cast, or a readied spell ("When you Ready a
+    spell, you cast it as normal"), is refused ``no_spellcasting`` with the
+    slot, the Action and the turn kept."""
+    handle, live = start([_caster_barbarian()], seed=1)
+    act(handle, "char:hero", intent_type="use_feature", feature_id="rage")
+    act(
+        handle,
+        "char:hero",
+        intent_type=intent_type,
+        spell_id="bless",
+        target_id="char:hero",
+        **({"reaction_trigger": "cast_spell"} if intent_type == "ready" else {}),
+    )
+    assert [e.reason for e in events(live, CastFailed)] == ["no_spellcasting"]
+    hero = combatant(live, "char:hero")
+    assert (hero.action_available, live.spell_slots_by_entity["char:hero"]) == (True, {1: 2})
+    assert live.current_actor_id == "char:hero"

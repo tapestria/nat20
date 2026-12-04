@@ -8747,6 +8747,24 @@ def _record_rage_extension(
         live.rage_bonus_extensions.add(actor_id)
 
 
+def _end_concentration_on_rage(
+    live: _LiveCombat,
+    actor_id: str,
+    intent: PlayerIntent,
+    feature_invocation: _FeatureInvocation | None,
+) -> None:
+    """SRD 5.2 Rage: "No Concentration or Spells. You can't maintain
+    Concentration, and you can't cast spells." A committed Rage that starts
+    (not one that extends a Rage already running) ends the barbarian's
+    Concentration; a no-op for every other intent."""
+    if (
+        intent.feature_id == _RAGE_FEATURE
+        and feature_invocation is not None
+        and not feature_invocation.extends_rage
+    ):
+        _drop_concentration(live, actor_id)
+
+
 def _leave_wild_shape(
     live: _LiveCombat, actor_id: str, feature_invocation: _FeatureInvocation | None
 ) -> None:
@@ -9885,6 +9903,7 @@ def _conjuration_gate_failure(
     # order only fixes which reason a malformed intent reports.
     checks: tuple[_ConjurationGate, ...] = (
         _shape_shifted_failure,
+        _raging_cast_failure,
         _summon_command_failure,
         _readied_conjuration_failure,
         _enchant_cast_failure,
@@ -11070,6 +11089,21 @@ def _stat_block_target_out_of_range(
     if range_ft is None or attacker_zone is None or target_zone is None:
         return False
     return not _in_range_with_los(live.topology, attacker_zone, target_zone, range_ft)
+
+
+def _raging_cast_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """``CastFailed(reason="no_spellcasting")`` for a cast or a readied spell
+    while raging — SRD 5.2 Rage: "No Concentration or Spells. You can't
+    maintain Concentration, and you can't cast spells." ``None`` otherwise."""
+    if _rage_effect(live, current.entity_id) is None:
+        return None
+    if intent.intent_type == "cast_spell" or (intent.intent_type == "ready" and intent.spell_id):
+        return CastFailed(
+            actor_id=current.entity_id, spell_id=intent.spell_id or "", reason="no_spellcasting"
+        )
+    return None
 
 
 def _shape_shifted_failure(
@@ -13440,6 +13474,7 @@ async def submit_player_intent(
     # SRD 5.2 Rage — a committed Bonus-Action extension, read by this turn's
     # ``engine:rage-extension`` hook.
     _record_rage_extension(live, actor_id, feature_invocation)
+    _end_concentration_on_rage(live, actor_id, intent, feature_invocation)
 
     # SRD 5.2 Wild Shape — a committed Bonus-Action leave ends the form (no-op
     # for every other intent).

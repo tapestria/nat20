@@ -134,7 +134,8 @@ CastFailedReason = Literal[
     "invalid_form",
     # SRD 5.2 Wild Shape: "You can't cast spells"; Polymorph: "it can't speak
     # or cast spells" — a shape-shifted caster's cast is refused, and so is a
-    # summoned creature's, whose stat block has no Spellcasting. (C21)
+    # summoned creature's, whose stat block has no Spellcasting (C21), and a
+    # raging barbarian's (Rage: "you can't cast spells").
     "no_spellcasting",
     # SRD 5.2 Attunement: "Without becoming attuned to an item that requires
     # Attunement, you gain only its nonmagical benefits" — a ``use_item`` of

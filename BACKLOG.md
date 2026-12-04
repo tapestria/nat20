@@ -781,15 +781,15 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   (The attack/damage, `spell.dc` and — as of F1d — `abilities.check` /
   `abilities.skill` / `abilities.<ab>.save` families are folded.)
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/heal.py`)
-- **Rage's Heavy-armor rules, its no-spells rule and its 10-minute cap are not
-  modelled (2026-09-24, C20 scope cut).** SRD 5.2: "You can enter it as a
-  Bonus Action if you aren't wearing Heavy armor"; it "ends early if you don
-  Heavy armor"; "No Concentration or Spells. You can't maintain
-  Concentration, and you can't cast spells."; "You can maintain a Rage for up
-  to 10 minutes." Entry isn't gated on `Combatant.worn_armor`, armor is never
-  donned in combat, and a raging barbarian may still cast and concentrate. The
-  corpus effect's `rounds: 10` (one minute) stays the outer cap, because
-  `rounds` wins over its `seconds: 600`.
+- **Rage's Heavy-armor rules and its 10-minute cap are not modelled
+  (2026-09-24, C20 scope cut).** SRD 5.2: "You can enter it as a Bonus Action
+  if you aren't wearing Heavy armor"; it "ends early if you don Heavy armor";
+  "You can maintain a Rage for up to 10 minutes." Entry isn't gated on
+  `Combatant.worn_armor` and armor is never donned in combat. The corpus
+  effect's `rounds: 10` (one minute) stays the outer cap, because `rounds`
+  wins over its `seconds: 600`. Its "No Concentration or Spells" rule applies
+  (2026-12-04): entering Rage ends Concentration, and a cast or a readied
+  spell while raging is refused `no_spellcasting`.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_hook_rage_extension`)
 - **Persistent Rage's Rage recovery on rolling Initiative is not applied
   (2026-09-25).** SRD 5.2 Persistent Rage (Barbarian 15): "When you roll
