@@ -245,7 +245,7 @@ SPELL = Refuses("unsupported_activity", "Features that cast a spell")
 POOL = Refuses("unsupported_activity", "Feature options that spend another feature's use")
 EFFECT = Refuses("unsupported_activity", "Feature effects the engine does not apply")
 OUT = Refuses("not_in_combat", "Activities that take a minute or a rest")
-TOOL = Refuses("unsupported_activity", "Tool proficiencies are not modelled")
+TOOL = Refuses("unsupported_activity", "Group checks and tool proficiencies are absent")
 
 # (feature slug, activity id) -> the expected outcome. The comment is the
 # activity's name in the dataset. The hero has the SCORES above and 5 Hit

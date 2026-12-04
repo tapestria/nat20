@@ -851,7 +851,9 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   turn as before, even with an extra action left. SRD 5.2 bars only the Magic
   action ("On your turn, you can take one additional action, except the Magic
   action."), but the corpus doesn't mark which features and items need one,
-  so every `use_feature` and `use_item` counts as a Magic action.
+  so every `use_feature` and `use_item` counts as a Magic action, except
+  Breath Weapon, which replaces an attack of the Attack action (amended
+  2026-12-04).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_MAGIC_ACTION_INTENTS`)
 - **Action Surge refuses an Attack action followed by a Magic action
   (2026-09-25).** SRD 5.2 Action Surge: "On your turn, you can take one
@@ -925,8 +927,12 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Palm's Instill Vibrations, Empowered Strikes, Heightened Focus, Hurl Through
   Hell ("Once per turn when you hit a creature with an attack roll"),
   Elemental Affinity, Empowered Evocation, Overchannel, Disciple of Life,
-  Blessed Healer, Improved Blessed Strikes, Dark One's Blessing and Land's
-  Aid's healing add to a hit, a spell or another activity. Their corpus
+  Blessed Healer, Improved Blessed Strikes, Dark One's Blessing, Land's
+  Aid's healing, and the picks Blessed Strikes (Divine Strike, Potent
+  Spellcasting), Elemental Fury's Primal Strike, every Metamagic option
+  ("When you cast a spell"), Eldritch Smite, Lifedrinker ("when you hit a
+  creature with your pact weapon") and the Goliath's Fire's Burn, Frost's
+  Chill and Hill's Tumble add to a hit, a spell or another activity. Their corpus
   activities carry no such link, so they are refused rather than resolved on
   their own; several also use formula shapes the activity layer cannot
   evaluate (see "Feature formula shapes" below).
@@ -936,8 +942,10 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Dodge, Retaliation, Superior Hunter's Defense, Multiattack Defense,
   Relentless Rage, Relentless Endurance, Tactical Mind ("When you fail an
   ability check, you can expend a use of your Second Wind"), Indomitable,
-  Stroke of Luck, Dark One's Own Luck, Peerless Skill, Survivor and
-  Disciplined Survivor act on an event (a hit, a failed save or check, a drop
+  Stroke of Luck, Dark One's Own Luck, Peerless Skill, Survivor, Disciplined
+  Survivor, and the picks Stone's Endurance and Storm's Thunder ("When you
+  take damage"), Gift of the Protectors' protection and Investment of the
+  Chain Master's Resistance act on an event (a hit, a failed save or check, a drop
   to 0 Hit Points) that `use_feature` on the user's own turn cannot name. They
   are refused (see "Reactions are not data-driven").
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_classify_action_cost`)
@@ -953,15 +961,22 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_feature_resources`)
 - **Enchantments other than Magic Weapon (2026-12-03).** Sacred Weapon ("imbue
   one Melee weapon that you are holding with positive energy"),
-  Martial Arts' Master weapons, Spell Mastery's and Signature Spells' choices
-  change a weapon or a spell list the engine does not change mid-combat; they
-  are refused.
+  Martial Arts' Master weapons, Spell Mastery's and Signature Spells' choices,
+  and the picks Eldritch Spear and Repelling Blast (a chosen cantrip) and Pact
+  of the Blade (a bonded pact weapon, and its attack with that weapon) change
+  a weapon or a spell the engine does not change mid-combat; they are
+  refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py`)
 - **Features that cast a spell (2026-12-03).** Favored Enemy ("You always
   have the Hunter's Mark spell prepared. You can cast it twice without
   expending a spell slot"), Wild Companion ("cast the Find Familiar spell"),
-  Dragon Companion, Natural Recovery's cast, Divine Intervention and Greater
-  Divine Intervention cast a spell on the feature's use. The cast does not run
+  Dragon Companion, Natural Recovery's cast, Divine Intervention, Greater
+  Divine Intervention, Pact of the Chain ("You learn the Find Familiar spell
+  and can cast it") and the Eldritch Invocations that cast a spell "without
+  expending a spell slot" (Armor of Shadows, Ascendant Step, Fiendish Vigor,
+  Gift of the Depths, Mask of Many Faces, Master of Myriad Forms, Misty
+  Visions, One with Shadows, Otherworldly Leap, Visions of Distant Realms,
+  Whispers of the Grave) cast a spell on the feature's use. The cast does not run
   through the spell's own rules (a free cast's damage rides the cast, not a
   later hit; Find Familiar has no summon), so they are refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py`)
@@ -978,26 +993,18 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   named creature of any type), Divine Sense, Innate Sorcery, Steady Aim ("You
   can use this feature only if you haven't moved during this turn"), Aura of
   Protection, Aura of Courage, Holy Nimbus, Nature's Sanctuary, Nature's Veil,
-  Tireless, Wholeness of Body, Restoring Touch, Superior Defense, Quivering
-  Palm's End Vibrations, Intimidating Presence, Dragon Wings, Fast Hands, and
-  the species' Adrenaline Rush, Draconic Flight, Stonecunning and Large Form
+  Tireless, Restoring Touch, Superior Defense, Quivering Palm's End
+  Vibrations, Intimidating Presence, Dragon Wings, Fast Hands' Use an Object,
+  the picks Gaze of Two Minds, Gift of the Protectors' names and Cloud's
+  Jaunt, and the species' Adrenaline Rush, Draconic Flight, Stonecunning and
+  Large Form
   apply a marker effect, an aura, movement, a check or a condition change the
   engine does not model for a feature. They are refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py`)
-- **Tool proficiencies are not modelled (2026-12-04).** The Core Rogue
-  Traits table grants "Tool Proficiencies Thieves' Tools", and checks use
-  them as they use skills (Reliable Talent: "an ability check that uses one of
-  your skill or tool proficiencies"). The builder drops a class's `tool:`
-  grants, so no `Combatant` field holds them and a tool check rolls the
-  ability modifier alone, without the Proficiency Bonus a proficient skill
-  adds. Fast Hands' Thieves' Tools activity is therefore
-  refused (`unsupported_activity`) before anything is spent; its Sleight of
-  Hand check resolves.
-  (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py`,
-  `packages/dnd5e-engine/src/dnd5e_engine/activities/check.py`)
 - **Activities that take a minute or a rest (2026-12-03).** Magical Cunning
-  ("an esoteric rite for 1 minute") and Arcane Recovery ("When you finish a
-  Short Rest"), and any other activity that takes a minute or longer or
+  ("an esoteric rite for 1 minute"), Arcane Recovery ("When you finish a
+  Short Rest"), Investment of the Chain Master's Find Familiar casts (an
+  hour's activation in the dataset), and any other activity that takes a minute or longer or
   happens at a rest, are refused `not_in_combat`; a host applies them between
   combats.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_OUT_OF_COMBAT_ACTIVATIONS`)
@@ -1011,14 +1018,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   submitting it and reading the refusal; nothing lists the features,
   activities and resources a creature can use this turn.
   (`packages/dnd5e-engine/src/dnd5e_engine/views.py`)
-- **Picked features never reach the live feature gate (2026-09-24, C20 scope
-  cut).** `_granted_feature_slugs` walks each class's, the subclass's and the
-  species' fixed grants at their own levels, but a feature-choice pick — an
-  Eldritch Invocation, Blessed Warrior, a Metamagic option — lives only on
-  `DerivedSheet.features`, which `PartyMemberSpec` doesn't carry, so
-  `use_feature` rejects it as out of repertoire. Fighting Style picks ride
-  `PartyMemberSpec.feats` and do apply.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_granted_feature_slugs`)
 - **Feature formula shapes the activity layer cannot evaluate (2026-09-25;
   predates C20; amended 2026-12-03).** Until 0.8.5 these 23 feature
   activities raised `ValueError` out of `submit_player_intent` after their
@@ -1380,8 +1379,8 @@ zone + apply logic:
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_classify_action_cost`)
 - **`search`/`study`/`influence`/`utilize` do not exist as `IntentType`
   values at all, and neither does stabilising a creature (amended
-  2026-12-03: Fast Hands' Sleight of Hand, Thieves' Tools and Utilize
-  activities resolve as bare checks through `use_feature`)** (`dodge`, `help`'s assist-an-attack-roll flavor and `hide`
+  2026-12-04: Fast Hands' Sleight of Hand check resolves through
+  `use_feature`; its Thieves' Tools and Use an Object activities are refused)** (`dodge`, `help`'s assist-an-attack-roll flavor and `hide`
   closed in C14, 2026-09-01; Help's ability-check flavor is still open, no
   check-advantage producer exists). Deliberately deferred from C14 in full:
   none of the four has an agreed intent shape or acceptance scenario yet.
@@ -1463,6 +1462,14 @@ zone + apply logic:
 
 ## Audit 2026-08-26 — spellcasting & concentration
 
+- **No spell returns the dead to life (2026-12-04).** Once a creature dies
+  (`Death`, in `live.dead_ids`) nothing removes it from the dead: healing
+  restores nothing to a dead creature, and Revivify's and Raise Dead's
+  activities do not bring it back (Revivify's healing is carried as a damage
+  part of type "healing", which is rejected; Raise Dead's heal now changes
+  nothing, where it used to set the creature alive while it stayed among the
+  dead). A host returns a creature to life between combats.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_emit_apply_healing`)
 - **A spell's turn-boundary activities resolve at cast time (2026-10-04,
   C26a).** Every activity a spell carries resolves when it is cast, including
   the ones Foundry fires on a later turn: Weird's "End of Turn Save" makes
@@ -1576,16 +1583,21 @@ and skill/save proficiencies are now computed engine-side from
 now calls the engine rather than standing in for it. Residual gaps:
 
 - **Group checks and tool proficiencies are absent.** Neither is derived from
-  class/background/equipment, nor accepted as an explicit build input.
+  class/background/equipment, nor accepted as an explicit build input. The
+  Core Rogue Traits table grants "Tool Proficiencies Thieves' Tools", and checks
+  use tool proficiencies as they use skills (Reliable Talent: "an ability check
+  that uses one of your skill or tool proficiencies"), so a tool check would
+  roll without the Proficiency Bonus: Fast Hands' Thieves' Tools activity is
+  refused (`unsupported_activity`) before anything is spent (amended
+  2026-12-04).
   (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py`)
-- **Class features that are prose-only in the corpus (amended 2026-09-24,
-  C20):** Divine Smite, Metamagic / Sorcery Points and Eldritch Invocations.
-  Nothing ties a Divine Smite cast to the Melee weapon or Unarmed Strike hit
-  it rides, and Paladin's Smite's free cast ("you can cast it without
-  expending a spell slot, but you must finish a Long Rest before you can cast
-  it in this way again") has no activity. `metamagic.json`, its option
-  features, `eldritch-invocations.json` and the invocation features carry no
-  activities. None of these has an approved scenario.
+- **Divine Smite is prose-only in the corpus (amended 2026-12-04).** Nothing
+  ties a Divine Smite cast to the Melee weapon or Unarmed Strike hit it rides,
+  and Paladin's Smite's free cast ("you can cast it without expending a spell
+  slot, but you must finish a Long Rest before you can cast it in this way
+  again") has no activity. The Metamagic options and the Eldritch Invocations
+  are picks with activities that `use_feature` reaches and refuses (see the
+  feature groups above). None of these has an approved scenario.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`,
   `packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/features/paladins-smite.json`)
 - **Equipment:** ammunition decrement, shield don/doff and encumbrance are
