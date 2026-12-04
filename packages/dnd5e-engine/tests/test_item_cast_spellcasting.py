@@ -30,6 +30,7 @@ from dnd5e_srd_data.loader import BundledAssetLoader, MemoryAssetLoader
 from dnd5e_engine.events import AttackRolled, SaveRolled
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.spatial import cell_id
+from dnd5e_engine.types.effects import ActiveEffect, ActiveEffectChange, ActiveEffectDuration
 from tests.c20_support import act, events, foe, pc, start
 
 _SRD = BundledAssetLoader()
@@ -120,9 +121,17 @@ def test_an_items_fixed_dc_is_kept() -> None:
         assert {s.dc for s in events(live, SaveRolled)} == {15}
 
 
-def _host_item(slug: str, spell_slug: str, *, save: int | None = None, attack: int | None = None):
-    """A host-defined copy of Staff of Fire, needing no attunement, whose only
-    activity casts ``spell_slug``, with an optional printed DC or to-hit."""
+def _cast(
+    spell_slug: str,
+    *,
+    save: int | None = None,
+    attack: int | None = None,
+    ability: str = "",
+    activity_id: str = "hostcast00000001",
+):
+    """A copy of Staff of Fire's Burning Hands cast activity, spending no
+    charge, that casts ``spell_slug``, with an optional printed DC or to-hit and an optional forced
+    casting ability (``spell.ability``)."""
     staff = _SRD.get_item(_STAFF)
     spell = _SRD.get_spell(spell_slug)
     assert staff is not None
@@ -132,19 +141,47 @@ def _host_item(slug: str, spell_slug: str, *, save: int | None = None, attack: i
     challenge = base.spell.challenge.model_copy(
         update={"override": fixed, "save": save, "attack": attack}
     )
-    activity = base.model_copy(
+    return base.model_copy(
         update={
+            "id": activity_id,
+            "consumption": type(base.consumption)(),
             "spell": base.spell.model_copy(
-                update={"uuid": spell.foundry_uuid, "challenge": challenge, "level": spell.level}
-            )
+                update={
+                    "uuid": spell.foundry_uuid,
+                    "challenge": challenge,
+                    "level": spell.level,
+                    "ability": ability,
+                }
+            ),
         }
     )
+
+
+def _load(slug: str, activities: list, *, spells: list | None = None) -> None:
+    """Load a host-defined copy of Staff of Fire, needing no attunement and
+    with no charges, carrying ``activities``."""
+    staff = _SRD.get_item(_STAFF)
+    assert staff is not None
     item = staff.model_copy(
-        update={"slug": slug, "activities": [activity], "requires_attunement": False}
+        update={
+            "slug": slug,
+            "activities": activities,
+            "requires_attunement": False,
+            "uses": None,
+        }
     )
-    classes = [c for slug in ("wizard", "fighter") if (c := _SRD.get_class(slug)) is not None]
+    srd_spells = [
+        s for slug_ in ("burning-hands", "fire-bolt") if (s := _SRD.get_spell(slug_)) is not None
+    ]
+    classes = [c for slug_ in ("wizard", "fighter") if (c := _SRD.get_class(slug_)) is not None]
     assert len(classes) == 2
-    set_lib_loader_for_tests(MemoryAssetLoader(items=[item], spells=[spell], classes=classes))
+    set_lib_loader_for_tests(
+        MemoryAssetLoader(items=[item], spells=[*srd_spells, *(spells or [])], classes=classes)
+    )
+
+
+def _host_item(slug: str, spell_slug: str, **cast) -> None:
+    _load(slug, [_cast(spell_slug, **cast)])
 
 
 def test_a_host_items_own_dc_is_kept() -> None:
@@ -152,6 +189,72 @@ def test_a_host_items_own_dc_is_kept() -> None:
     handle, live = start([pc(**_WIZARD, attack_bonus=9)], seed=1)
     act(handle, _HERO, intent_type="use_item", item_id="dc-staff", target_id=_FOE)
     assert {s.dc for s in events(live, SaveRolled)} == {13}
+
+
+def test_a_negative_spellcasting_modifier_lowers_the_dc() -> None:
+    """Wizard 1 with INT 8 (-1): DC 8 + 2 - 1; the modifier is not floored at 0."""
+    assert _burning_hands_dcs(class_slug="wizard", intelligence=8) == {9}
+
+
+def test_a_bonus_to_the_spell_save_dc_applies_once() -> None:
+    """An effect adding 2 to the user's spell save DC: Wizard 5, INT 18, DC 15 + 2."""
+    handle, live = start(
+        [pc(attuned_items=(_STAFF,), **_WIZARD)], seed=1, active_effects=_war_mage()
+    )
+    act(
+        handle,
+        _HERO,
+        intent_type="use_item",
+        item_id=_STAFF,
+        activity_id=_staff_activity("burning-hands"),
+        target_id=_FOE,
+    )
+    assert {s.dc for s in events(live, SaveRolled)} == {17}
+
+
+def _war_mage() -> list[ActiveEffect]:
+    """A host effect adding 2 to the hero's spell save DC and spell attacks."""
+    return [
+        ActiveEffect(
+            id="effect:war-mage",
+            name="War Mage",
+            origin="item:test",
+            target_id=_HERO,
+            changes=[
+                ActiveEffectChange(key="system.bonuses.spell.dc", mode="add", value="2"),
+                ActiveEffectChange(key="system.bonuses.rsak.attack", mode="add", value="2"),
+            ],
+            duration=ActiveEffectDuration(),
+        )
+    ]
+
+
+# ── a forced casting ability ─────────────────────────────────────────────────
+
+
+def test_an_items_forced_casting_ability_sets_its_dc() -> None:
+    """A host item that casts with WIS (``spell.ability``), used by a Wizard 5
+    with INT 18 and WIS 12 (+1): DC 8 + 3 + 1."""
+    _host_item("wis-staff", "burning-hands", ability="wis")
+    handle, live = start([pc(**_WIZARD, wisdom=12)], seed=1)
+    act(handle, _HERO, intent_type="use_item", item_id="wis-staff", target_id=_FOE)
+    assert {s.dc for s in events(live, SaveRolled)} == {12}
+
+
+def test_an_items_forced_casting_ability_sets_its_spell_attack() -> None:
+    """The same user's Fire Bolt from a WIS item: +3 PB + 1 WIS, pin or not."""
+    for pin in ({}, {"attack_bonus": 9}):
+        _host_item("wis-staff", "fire-bolt", ability="wis")
+        handle, live = start([pc(**_WIZARD, wisdom=12, **pin)], seed=1)
+        act(handle, _HERO, intent_type="use_item", item_id="wis-staff", target_id=_FOE)
+        assert [a.modifier for a in events(live, AttackRolled)] == [4]
+
+
+def test_a_forced_ability_dc_keeps_the_dc_bonus() -> None:
+    _host_item("wis-staff", "burning-hands", ability="wis")
+    handle, live = start([pc(**_WIZARD, wisdom=12)], seed=1, active_effects=_war_mage())
+    act(handle, _HERO, intent_type="use_item", item_id="wis-staff", target_id=_FOE)
+    assert {s.dc for s in events(live, SaveRolled)} == {14}
 
 
 # ── the spell attack ─────────────────────────────────────────────────────────
@@ -182,27 +285,92 @@ def test_a_host_items_own_to_hit_is_kept() -> None:
     assert [a.modifier for a in events(live, AttackRolled)] == [5]
 
 
+def test_a_spell_attack_bonus_applies_once_on_top() -> None:
+    """An effect adding 2 to ranged spell attacks rides on top of the +7:
+    the roll is the d20 + 7 + 2."""
+    _host_item("bolt-staff", "fire-bolt")
+    handle, live = start([pc(**_WIZARD)], seed=1, active_effects=_war_mage())
+    act(handle, _HERO, intent_type="use_item", item_id="bolt-staff", target_id=_FOE)
+    [attack] = events(live, AttackRolled)
+    assert attack.modifier == 7
+    assert attack.natural is not None
+    assert attack.roll_total == attack.natural + 7 + 2
+
+
+def test_the_items_own_weapon_attack_keeps_its_weapon_to_hit() -> None:
+    """Staff of Power's own quarterstaff attack is not a spell: a Wizard 5
+    with INT 18 swings it at +3 (PB, no governing ability), or at a pinned
+    weapon to-hit, never at the +7 spell attack."""
+    staff = _SRD.get_item("staff-of-power")
+    assert staff is not None
+    [swing] = [a for a in staff.activities if a.kind == "attack"]
+    for pin, expected in (({}, 3), ({"attack_bonus": 9}, 9)):
+        handle, live = start([pc(attuned_items=("staff-of-power",), **_WIZARD, **pin)], seed=1)
+        act(
+            handle,
+            _HERO,
+            intent_type="use_item",
+            item_id="staff-of-power",
+            activity_id=swing.id,
+            target_id=_FOE,
+        )
+        assert [a.modifier for a in events(live, AttackRolled)] == [expected]
+
+
+def test_a_nested_cast_does_not_inherit_the_items_spell_attack() -> None:
+    """A host spell whose only activity casts Fire Bolt, cast from an item
+    beside a direct Fire Bolt cast. The direct cast attacks at the user's +7;
+    the nested one, like any grandchild, inherits no challenge from its
+    parent and rolls with its own (empty) casting ability: +3 PB."""
+    fire_bolt = _SRD.get_spell("fire-bolt")
+    assert fire_bolt is not None
+    echo = fire_bolt.model_copy(
+        update={
+            "slug": "echo-bolt",
+            "foundry_uuid": "Compendium.test.spells.Item.echobolt0000000",
+            "activities": [_cast("fire-bolt", activity_id="echocast00000001")],
+        }
+    )
+    outer = _cast("fire-bolt", activity_id="hostcast00000001")
+    nested = _cast("fire-bolt", activity_id="hostcast00000002").model_copy(
+        update={"spell": outer.spell.model_copy(update={"uuid": echo.foundry_uuid})}
+    )
+    _load("echo-staff", [nested, outer], spells=[echo])
+    handle, live = start([pc(**_WIZARD)], seed=1)
+    act(handle, _HERO, intent_type="use_item", item_id="echo-staff", target_id=_FOE)
+    assert [a.modifier for a in events(live, AttackRolled)] == [3, 7]
+
+
 # ── a monster or NPC user ────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("entity_type", ["Monster", "NPC"])
-def test_a_monster_or_npc_users_item_dc_is_unchanged(entity_type: str) -> None:
-    """A monster's item cast keeps ``8 + attack_bonus``; an NPC's keeps
-    ``8 + 2 + max(0, attack_bonus - 2)``."""
-    _host_item("plain-staff", "burning-hands")
+@pytest.mark.parametrize(
+    ("entity_type", "attack_bonus", "dc"),
+    [
+        # 8 + attack_bonus: 9, where the NPC formula and the SRD formula give 10.
+        ("Monster", 1, 9),
+        # 8 + 2 + max(0, attack_bonus - 2): 10, where the monster formula gives 8.
+        ("NPC", 0, 10),
+        # 15, where the SRD formula (no spellcasting ability, PB 2) gives 10.
+        ("NPC", 7, 15),
+    ],
+)
+def test_a_monster_or_npc_users_item_cast_is_unchanged(
+    entity_type: str, attack_bonus: int, dc: int
+) -> None:
+    """A monster's or an NPC's item cast keeps its ``attack_bonus``-derived
+    DC, and its spell attack keeps ``attack_bonus`` as the to-hit."""
+    _load(
+        "plain-staff", [_cast("burning-hands"), _cast("fire-bolt", activity_id="hostcast00000002")]
+    )
     user = foe(
         entity_id="mon:user",
         entity_type=entity_type,
-        attack_bonus=6,
+        attack_bonus=attack_bonus,
         initiative=30,
         zone_id=cell_id(0, 0),
     )
     handle, live = start([pc(zone_id=cell_id(5, 5))], seed=1, encounter=[user, foe()])
-    act(
-        handle,
-        "mon:user",
-        intent_type="use_item",
-        item_id="plain-staff",
-        target_id=_FOE,
-    )
-    assert {s.dc for s in events(live, SaveRolled) if s.target_id == _FOE} == {14}
+    act(handle, "mon:user", intent_type="use_item", item_id="plain-staff", target_id=_FOE)
+    assert {s.dc for s in events(live, SaveRolled) if s.target_id == _FOE} == {dc}
+    assert [a.modifier for a in events(live, AttackRolled)] == [attack_bonus]

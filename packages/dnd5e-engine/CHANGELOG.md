@@ -16,15 +16,20 @@ may require the user to use their own spellcasting ability when casting a
 spell from the item. If the user has more than one spellcasting ability, the
 user chooses which one to use with the item. If the user doesn't have a
 spellcasting ability, their spellcasting ability modifier is +0 for the item,
-and the user's Proficiency Bonus applies." 117 cast activities of the
-dataset's items print no DC or attack bonus of their own (Staff of Fire,
-Staff of Frost, Ring of Shooting Stars and others).
+and the user's Proficiency Bonus applies." The SRD says an item "may
+require" it; the engine applies it by default to every item `cast` activity
+with no fixed challenge. 117 cast activities of the dataset's items print no
+DC or attack bonus of their own. Most say so (Staff of Fire: "using your
+spell save DC"); some name no source at all (Ring of Shooting Stars: "cast
+*Faerie Fire* from the ring"), and they get the user's ability too.
 
 ### Added
 
 - `ActivityResolutionContext.spell_attack_bonus`: the user's spell attack
   bonus for a spell cast from an item. A top-level `cast` activity with no
   fixed challenge hands it to the spell it casts.
+- `ActivityResolutionContext.spell_save_dc_bonus`: the bonus to the spell
+  save DC already folded into `spell_save_dc`.
 - `build_activity_context` takes an optional `item_user_abilities`: every
   spellcasting ability a character using an item has. `None` (the default)
   leaves the context as before.
@@ -41,9 +46,17 @@ Staff of Frost, Ring of Shooting Stars and others).
   is the user's class spellcasting ability, each class's for a multiclass
   character, or a feat's (`spell_abilities`). The intent carries no choice
   between several, so the engine takes the highest modifier. A user with no
-  spellcasting ability adds +0 and the Proficiency Bonus. A bonus to the
-  spell save DC (`system.bonuses.spell.dc`) still applies.
-- Nothing else changes. An item or a host-defined item whose `cast` activity
+  spellcasting ability adds +0 and the Proficiency Bonus. Spellcasting
+  granted by a subclass or a species is not read, so a user whose only
+  spellcasting comes from one adds +0 (`BACKLOG.md`). A bonus to the spell
+  save DC (`system.bonuses.spell.dc`) or to spell attacks still applies, once.
+- An item `cast` activity that forces a casting ability (`spell.ability`,
+  Foundry's "Ability to override the creature's normal spellcasting
+  ability") sets both the DC and the spell attack from that ability:
+  `8 + Proficiency Bonus + its modifier` and `Proficiency Bonus + its
+  modifier`. In 0.8.5 the DC ignored it. No dataset item sets it, so this
+  reaches only a host-defined item.
+- These are unchanged: an item or a host-defined item whose `cast` activity
   states its own DC or attack bonus (`spell.challenge.override`) keeps it
   (Wand of Fireballs DC 15, Circlet of Blasting +5). An item's own `save`,
   `attack`, `damage`, `heal` and `check` activities, weapon attacks,

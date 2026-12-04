@@ -457,6 +457,22 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   any `@mod` term with no ability (see "An item's cast of a healing spell
   raises").
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/build_context.py::_item_cast_magnitudes`)
+- **Every item cast with no fixed challenge uses the user's spellcasting
+  ability (2026-12-04).** SRD 5.2 Spells Cast from Items: "A magic item may
+  require the user to use their own spellcasting ability". Most items say so
+  ("using your spell save DC"); some name no DC source (Ring of Shooting
+  Stars: "cast *Faerie Fire* from the ring"). The engine applies the user's
+  ability to all 117 such cast activities as its default; the dataset has no
+  field that tells an item which requires it from one that names nothing.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py::_unfixed_challenge`)
+- **Subclass and species spellcasting is not read for an item cast
+  (2026-12-04).** `Subclass.spellcasting` exists in the schema, but a spell
+  cast from an item reads only the user's classes' spellcasting abilities and
+  its feat spells' (`spell_abilities`), so a host-defined subclass caster (an
+  Eldritch Knight, an Arcane Trickster) or a species caster with no other
+  spellcasting adds +0. The SRD 5.2 dataset ships no such subclass;
+  `cast_spell` has the same limit.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_spellcasting_abilities_of`)
 - **A monster's or an NPC's spell cast from an item ignores its spellcasting
   ability (2026-12-04).** SRD 5.2 Spells Cast from Items reads the user's own
   spellcasting ability, whoever the user is. Only a character's `use_item`

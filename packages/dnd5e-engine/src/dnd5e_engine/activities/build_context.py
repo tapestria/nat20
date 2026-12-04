@@ -463,10 +463,10 @@ def build_activity_context(
         if item_user_abilities is not None and stat_block_magnitudes is None
         else None
     )
-    spell_save_dc = (
-        None
-        if stat_block_magnitudes is not None
-        else (
+    spell_save_dc: int | None = None
+    spell_save_dc_bonus = 0
+    if stat_block_magnitudes is None:
+        base_dc = (
             item_cast[0]
             if item_cast is not None
             else _save_dc(
@@ -477,8 +477,8 @@ def build_activity_context(
                 spellcasting_ability=spellcasting_ability,
             )
         )
-        + _spell_dc_bonus(caster, passive_damage_modifiers, rng)
-    )
+        spell_save_dc_bonus = _spell_dc_bonus(caster, passive_damage_modifiers, rng)
+        spell_save_dc = base_dc + spell_save_dc_bonus
 
     return ActivityResolutionContext(
         rng=rng,
@@ -497,6 +497,7 @@ def build_activity_context(
         base_spell_level=base_spell_level,
         save_dc_override=None if activities_state_own_dc else spell_save_dc,
         spell_save_dc=spell_save_dc,
+        spell_save_dc_bonus=spell_save_dc_bonus,
         spell_attack_bonus=item_cast[1] if item_cast is not None else None,
         # C15: ``None`` here (host never set ``PartyMemberSpec.attack_bonus``)
         # correctly falls through in ``attack.py::_attack_bonus`` to the real

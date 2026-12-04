@@ -32,9 +32,8 @@ so clearing unconditionally would strip the user's spell DC / attack bonus
 save/attack handler would either raise (``save.py``, ``calculation ==
 "spellcasting"`` with no ability) or silently drop the ability-mod term
 (``attack.py``). A top-level wrapper without its own override therefore
-hands the delegated spell the user's ``ctx.spell_save_dc`` and spell attack
-bonus instead of clearing: an item use's ``ctx.spell_attack_bonus``, else the
-inherited ``ctx.attack_bonus_override``.
+hands the delegated spell the user's spell save DC and spell attack bonus
+instead of clearing (``_unfixed_challenge``).
 """
 
 from __future__ import annotations
@@ -95,11 +94,11 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
     #    itself inside another cast's delegation) CLEARS the field so a grandchild
     #    never inherits a parent scroll's DC; a TOP-LEVEL wrapper (nothing above us
     #    in the chain) has no ``spellcasting_ability`` to fall through to, so it
-    #    takes the user's spell DC (``ctx.spell_save_dc``) and spell attack bonus
-    #    (``_inherited_attack_bonus``), both computed by ``build_activity_context``.
+    #    takes the user's spell DC and spell attack bonus (``_unfixed_challenge``).
     from .resolver import resolve_activity  # function-local: breaks the resolver↔cast import cycle
 
     challenge = activity.spell.challenge
+    save_dc, attack_bonus = _unfixed_challenge(activity, ctx)
     child_ctx = dataclasses.replace(
         ctx,
         spellcasting_ability=activity.spell.ability or ctx.spellcasting_ability,
@@ -107,16 +106,8 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
         base_spell_level=spell.level,
         concentration=spell.concentration,
         source_passive_effects=spell.passive_effects,
-        save_dc_override=(
-            challenge.save
-            if challenge.override
-            else (ctx.spell_save_dc if not ctx.parent_chain else None)
-        ),
-        attack_bonus_override=(
-            challenge.attack
-            if challenge.override
-            else (_inherited_attack_bonus(ctx) if not ctx.parent_chain else None)
-        ),
+        save_dc_override=challenge.save if challenge.override else save_dc,
+        attack_bonus_override=challenge.attack if challenge.override else attack_bonus,
         # M1: a nested cast must never inherit the item wrapper's forced cast
         # level (``use_item`` charges_to_spend upcast) — only the wrapper's own
         # ``CastActivity`` consumes it; the referenced spell's own activities
@@ -128,10 +119,23 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
         resolve_activity(child_activity, child_ctx)
 
 
-def _inherited_attack_bonus(ctx: ActivityResolutionContext) -> int | None:
-    """The to-hit a top-level wrapper with no fixed challenge hands its spell:
-    an item use's ``spell_attack_bonus``, so a host's weapon to-hit pin never
-    reaches the spell, else the context's own ``attack_bonus_override``."""
-    if ctx.spell_attack_bonus is not None:
-        return ctx.spell_attack_bonus
-    return ctx.attack_bonus_override
+def _unfixed_challenge(
+    activity: CastActivity, ctx: ActivityResolutionContext
+) -> tuple[int | None, int | None]:
+    """``(save DC, to-hit)`` a wrapper with no fixed challenge hands its spell.
+
+    A nested wrapper hands neither. A character's item use hands the user's
+    spell save DC and ``spell_attack_bonus``, so a host's weapon to-hit pin
+    never reaches the spell; when the wrapper forces a casting ability
+    (``spell.ability``, Foundry's "Ability to override the creature's normal
+    spellcasting ability"), both come from that ability instead. Any other
+    top-level wrapper hands ``ctx.spell_save_dc`` and ``ctx.attack_bonus_override``.
+    """
+    if ctx.parent_chain:
+        return None, None
+    if ctx.spell_attack_bonus is None:
+        return ctx.spell_save_dc, ctx.attack_bonus_override
+    if activity.spell.ability:
+        to_hit = ctx.caster_proficiency_bonus + ctx.ability_mod(activity.spell.ability)
+        return 8 + to_hit + ctx.spell_save_dc_bonus, to_hit
+    return ctx.spell_save_dc, ctx.spell_attack_bonus
