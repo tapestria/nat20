@@ -170,6 +170,7 @@ from dnd5e_engine.events import (
     ConditionRemoved,
     ConditionType,
     DamageApplied,
+    DamageType,
     DashTaken,
     Death,
     EffectApplied,
@@ -401,6 +402,14 @@ class PlayerIntent(BaseModel):
     # reach, a multiattack with a ranged part. A save-based rider after the hit
     # is not pulled. Ignored by other intent types.
     knock_out: bool = False
+    # SRD 5.2 Divine Spark: "the creature takes Necrotic or Radiant damage (your
+    # choice)". The damage type a ``use_feature`` activity deals when its damage
+    # offers several; it must be one of them, or the intent is refused with
+    # ``CastFailed(reason="invalid_damage_type")`` before anything is spent.
+    # ``None`` takes the first type the data lists. Breath Weapon deals "the
+    # type determined by your Draconic Ancestry trait": the user's
+    # ``chosen_traits`` decide it when they hold one. Ignored by other intents.
+    damage_type: DamageType | None = None
 
     @field_validator("direction")
     @classmethod
@@ -3545,6 +3554,10 @@ class _LiveCombat:
     # extensions (an attack roll against an enemy, an enemy's saving throw)
     # are read from ``event_log``.
     rage_bonus_extensions: set[str] = field(default_factory=set)
+    # SRD 5.2 Breath Weapon: "you can replace one of your attacks with an
+    # exhalation". The creatures whose Attack action under way already holds
+    # an exhalation; cleared when a new Attack action starts.
+    exhalations: set[str] = field(default_factory=set)
     # SRD 5.2 §Weapon Mastery — Sap: *"If you hit a creature
     # with this weapon, that creature has Disadvantage on its next attack
     # roll before the start of your next turn."* Keyed SAPPED-entity
@@ -4631,7 +4644,9 @@ def _dispatch_simple_turn_ending_intent(
 _CUNNING_ACTION: Final = "cunning-action"
 
 
-def _require_cunning_action(current: Combatant, action: Literal["Dash", "Disengage"]) -> None:
+def _require_cunning_action(
+    current: Combatant, action: Literal["Dash", "Disengage", "Hide"]
+) -> None:
     """SRD 5.2 Cunning Action (Rogue 2): "On your turn, you can take one of the
     following actions as a Bonus Action: Dash, Disengage, or Hide." Taking
     ``action`` as a Bonus Action needs the feature among the granted ones —
@@ -4648,6 +4663,36 @@ def _require_cunning_action(current: Combatant, action: Literal["Dash", "Disenga
             "no_action_economy",
             f"actor_id={actor_id!r} has no Bonus Action remaining for Cunning Action {action}",
         )
+
+
+# Cunning Action's activities (Foundry ids) -> the action each takes.
+_CUNNING_ACTION_ACTIVITIES: Final[Mapping[str, Literal["dash", "disengage", "hide"]]] = {
+    "NtS3iThuWWwm8O62": "dash",
+    "AeCciDTvw3kS583a": "disengage",
+    "NiI5qEhg9TepZxMh": "hide",
+}
+
+
+def _cunning_action_intent(current: Combatant, intent: PlayerIntent) -> PlayerIntent | None:
+    """A ``use_feature`` of a granted Cunning Action's Dash, Disengage or Hide
+    activity, as the ``dash`` / ``disengage`` / ``hide`` intent with
+    ``use_bonus_action``: the same handlers, gates and events as those intents,
+    each paid with the Bonus Action. ``None`` for
+    every other intent, and for a Cunning Action the actor lacks, which the
+    ``use_feature`` path refuses."""
+    if intent.intent_type != "use_feature" or intent.feature_id != _CUNNING_ACTION:
+        return None
+    action = _CUNNING_ACTION_ACTIVITIES.get(intent.activity_id or "")
+    if action is None or _CUNNING_ACTION not in _granted_feature_slugs(current):
+        return None
+    return intent.model_copy(
+        update={
+            "intent_type": action,
+            "use_bonus_action": True,
+            "feature_id": None,
+            "activity_id": None,
+        }
+    )
 
 
 def _disengage_as_bonus_action(live: _LiveCombat, current: Combatant) -> None:
@@ -4735,7 +4780,7 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     you must be out of any enemy's line of sight... On a successful
     check, you have the Invisible condition while hidden."*
 
-    Hide costs NO Action-economy budget at all — the same zero-cost,
+    The plain Hide costs NO Action-economy budget at all — the same zero-cost,
     turn-keeping shape as ``_handle_drop_concentration``. The SRD actually
     costs an Action; this divergence is deliberately UNENFORCED pending
     strict Attack-action accounting (an Action-consuming Hide would make a
@@ -4766,6 +4811,13 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     (the SRD's "an enemy finds you" break clause) is a host concern out
     of this engine's scope.
 
+    Cunning Action's Hide (``intent.use_bonus_action``, which a
+    ``use_feature`` of its Hide activity sets) spends the Bonus Action once the
+    gates pass: SRD 5.2 Cunning Action, "you can take one of the following
+    actions as a Bonus Action: Dash, Disengage, or Hide". Without Cunning
+    Action or with the Bonus Action spent it raises
+    ``IntentRejectedError("no_action_economy")`` before any draw.
+
     One Hide attempt per turn. Zero-cost + turn-
     keeping with no repeat gate would otherwise let a host loop ``hide``
     against the DC 15 check until it lands. A SECOND attempt this turn
@@ -4773,6 +4825,8 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     gate even runs — zero draws either way.
     """
     actor_id = current.entity_id
+    if intent.use_bonus_action:
+        _require_cunning_action(current, "Hide")
     if current.hide_attempted_this_turn:
         raise IntentRejectedError(
             "no_action_economy",
@@ -4815,6 +4869,8 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     # rolling; record it BEFORE the roll so a same-turn retry (success or
     # failure) is rejected regardless of this attempt's outcome.
     _set_hide_attempted(live, actor_id)
+    if intent.use_bonus_action:
+        _update_combatant(live, actor_id, bonus_action_available=False)
 
     _emit(
         live,
@@ -5157,7 +5213,16 @@ def _resolution_emitter(live: _LiveCombat, dealer: Combatant) -> Callable[[Comba
     the creature that resolved it (an opportunity attack's reactor, a
     legendary action's monster), not whoever's turn it is."""
     dealer_id = dealer.entity_id
-    return lambda event: _emit(live, event, dealer_id=dealer_id)
+
+    def emit(event: CombatEvent) -> None:
+        # A dead creature regains nothing (``_emit_apply_healing``), so a
+        # resolution reports no heal or Temporary Hit Points on one: a host
+        # that folds the events would otherwise show the dead healed.
+        if isinstance(event, HealingApplied | TempHpApplied) and event.target_id in live.dead_ids:
+            return
+        _emit(live, event, dealer_id=dealer_id)
+
+    return emit
 
 
 def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None) -> None:
@@ -5684,9 +5749,13 @@ def _apply_zero_hp_to_character(
 def _emit_apply_healing(live: _LiveCombat, event: HealingApplied) -> None:
     """Fold a ``HealingApplied`` into running state: HP tracking (capped at
     max), initiative sync, and the 0→positive revive (clear death saves +
-    unconscious condition), which also wakes a knocked-out creature."""
+    unconscious condition), which also wakes a knocked-out creature.
+
+    A dead creature (``live.dead_ids``) regains nothing: SRD 5.2 Death Saving
+    Throws revives only "a creature with 0 Hit Points" that is dying, and no
+    activity the engine resolves returns the dead to life."""
     tracked = live.tracked_hp.get(event.target_id)
-    if tracked is None:
+    if tracked is None or event.target_id in live.dead_ids:
         return
     cap = _hp_max_for(live, event.target_id)
     new_hp = min(cap, tracked + event.amount)
@@ -6781,7 +6850,9 @@ def _activities_bear_effects(activities: Sequence[Any]) -> bool:
 
 
 def _activities_target_self(activities: Sequence[Any]) -> bool:
-    """True iff every activity's ``target.affects.type`` is ``"self"``.
+    """True iff every activity's ``target.affects.type`` is ``"self"``, or it
+    is a check, which its user makes (Fast Hands: "Make a Dexterity (Sleight
+    of Hand) check").
 
     A class-feature invocation (Rage's self-buff, Second Wind's self-heal) names
     no foe, so the named-target filter yields ``[]`` and the rider/heal would
@@ -6789,7 +6860,9 @@ def _activities_target_self(activities: Sequence[Any]) -> bool:
     authoritative self-target signal (mirrors the spell self-target default).
     """
     return all(
-        getattr(getattr(a.target, "affects", None), "type", None) == "self" for a in activities
+        getattr(a, "kind", None) == "check"
+        or getattr(getattr(a.target, "affects", None), "type", None) == "self"
+        for a in activities
     )
 
 
@@ -7863,6 +7936,8 @@ def _build_pc_combatants(
                 classes=dict(pc.classes),
                 fighting_styles=styles_from_feats(pc.feats, pc.fighting_style),
                 feats=tuple(pc.feats),
+                chosen_features=tuple(pc.chosen_features),
+                chosen_traits=tuple(pc.chosen_traits),
                 attuned_items=tuple(pc.attuned_items),
                 spell_abilities=dict(pc.spell_abilities),
                 slotless_casts=tuple(pc.slotless_casts),
@@ -8493,7 +8568,9 @@ def _scale_values_of(c: Combatant) -> dict[str, int | str]:
 
 def _granted_feature_slugs(caster: Combatant) -> frozenset[str]:
     """Feature slugs the caster's class(es) (+ subclass) + species grants at/below
-    each source's own level.
+    each source's own level, plus the options picked from their feature-choice
+    pools (``Combatant.chosen_features``: an Eldritch Invocation, a Metamagic
+    option, a Giant Ancestry boon).
 
     The USE_FEATURE repertoire gate: a PC may only invoke a feature its
     class, subclass, or species ``granted_features`` list grants at a level no
@@ -8511,7 +8588,8 @@ def _granted_feature_slugs(caster: Combatant) -> frozenset[str]:
         level=caster.character_level,
         loader=get_lib_loader(),
     )
-    return frozenset(leveled_feature_slugs([(doc, level) for _, doc, level in owners]))
+    leveled = leveled_feature_slugs([(doc, level) for _, doc, level in owners])
+    return frozenset(leveled) | frozenset(caster.chosen_features)
 
 
 # The kinds of a ``special``-activation activity that costs nothing: it only
@@ -8562,6 +8640,9 @@ class _FeatureInvocation:
     # ``@scaling`` for this invocation: the pool points drawn, when the
     # activity scales by amount.
     scaling_value: int | None = None
+    # The spellcasting ability of the class granting the feature
+    # (``_feature_spellcasting_ability``): a ``spellcasting`` save DC reads it.
+    spellcasting_ability: str | None = None
 
 
 def _uses_roll_data(caster: Combatant, scale_values: Mapping[str, int | str]) -> UsesRollData:
@@ -8677,6 +8758,27 @@ def _record_rage_extension(
     ``engine:rage-extension`` hook; a no-op for every other intent."""
     if feature_invocation is not None and feature_invocation.extends_rage:
         live.rage_bonus_extensions.add(actor_id)
+
+
+def _end_concentration_on_rage(
+    live: _LiveCombat,
+    actor_id: str,
+    intent: PlayerIntent,
+    feature_invocation: _FeatureInvocation | None,
+) -> None:
+    """SRD 5.2 Rage: "No Concentration or Spells. You can't maintain
+    Concentration, and you can't cast spells." A committed Rage that starts
+    (not one that extends a Rage already running) ends the barbarian's
+    Concentration, and with it any spell it readied: Concentration holds a
+    readied spell, and every armed reaction releases a spell, which a raging
+    creature can't cast. A no-op for every other intent."""
+    if (
+        intent.feature_id == _RAGE_FEATURE
+        and feature_invocation is not None
+        and not feature_invocation.extends_rage
+    ):
+        _drop_concentration(live, actor_id)
+        live.pending_reactions[:] = [r for r in live.pending_reactions if r.owner_id != actor_id]
 
 
 def _leave_wild_shape(
@@ -9041,27 +9143,91 @@ def _record_item_charge_spend(live: _LiveCombat, actor_id: str, intent: PlayerIn
     counter["spent"] = counter.get("spent", 0) + cost
 
 
+# Activations that take a minute or longer, or happen at a rest: SRD 5.2
+# Magical Cunning's "esoteric rite for 1 minute", Arcane Recovery's "When you
+# finish a Short Rest". No combat round holds them.
+_OUT_OF_COMBAT_ACTIVATIONS: Final[frozenset[str]] = frozenset(
+    {"minute", "hour", "day", "shortRest", "longRest"}
+)
+
+# The feature activities ``use_feature`` resolves, as (feature, Foundry
+# activity id): each one does what its SRD 5.2 text says, which
+# ``tests/test_feature_activity_conformance.py`` proves against SRD values.
+# Every other feature activity is refused, with ``unsupported_activity``,
+# before anything is spent; ``BACKLOG.md`` records why for each group.
+_RESOLVED_FEATURE_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
+    {
+        ("action-surge", "jtpVG47zPBUI0CZ5"),
+        ("bardic-inspiration", "dnd5eactivity000"),  # Inspire
+        ("breath-weapon", "dxCRYmNSSGp6L2yh"),  # Cone
+        ("breath-weapon", "iyK44COq6gbdbkc2"),  # Line
+        ("channel-divinity-cleric", "UdbUwbvrWwgDuNy9"),  # Divine Spark: Heal
+        ("channel-divinity-cleric", "OY9UrTXvlRL0JUoI"),  # Divine Spark: Save
+        ("font-of-magic", "rYDgagyWjp6f3jtO"),  # Regain Spell Slot
+        ("font-of-magic", "qAphJay1yKd7VWxH"),  # Regain Sorcery Points
+        ("fast-hands", "G2QVu7o56FSQvuhy"),  # Sleight of Hand
+        ("lay-on-hands", "gXZh9aGHcywV9huC"),  # Heal
+        ("lay-on-hands", "K6UeXQwTyDHWvis8"),  # Remove Poison
+        ("monks-focus", "2ghJTBhilLrFn9xT"),  # Flurry of Blows
+        ("rage", "dnd5eactivity000"),
+        ("second-wind", "zumaUC11cpntqme1"),
+        ("wholeness-of-body", "CoatPmjognJHbfZ6"),
+        ("wild-shape", "FsDnynyqno8XNHgf"),
+    }
+)
+
+
+def _feature_spellcasting_ability(caster: Combatant, feature_id: str) -> str | None:
+    """The spellcasting ability of the class that grants ``feature_id``: SRD 5.2
+    Channel Divinity, "If a Channel Divinity effect requires a saving throw, the
+    DC equals the spell save DC from this class's Spellcasting feature". A
+    subclass feature reads its class's. ``None`` for a species feature or a
+    class without Spellcasting."""
+    loader = get_lib_loader()
+    owners = feature_owners(
+        classes=_class_levels(caster),
+        subclass_slug=caster.subclass_slug,
+        species_slug=caster.species_slug,
+        level=caster.character_level,
+        loader=loader,
+    )
+    for slug, doc, level in owners:
+        if feature_id not in leveled_feature_slugs([(doc, level)]):
+            continue
+        cls = loader.get_class(getattr(doc, "class_identifier", None) or slug)
+        if cls is not None and cls.spellcasting.ability:
+            return cls.spellcasting.ability
+    return None
+
+
 def _resolve_feature_invocation(
     caster: Combatant,
     feature_id: str,
     activity_id: str | None = None,
     *,
     pool_points: int | None = None,
+    slot_level: int | None = None,
     raging: bool = False,
     leaving_form: bool = False,
-) -> _FeatureInvocation | None:
-    """Resolve a USE_FEATURE intent to its single concrete activity, or ``None``.
+) -> _FeatureInvocation | CastFailedReason:
+    """Resolve a USE_FEATURE intent to its single concrete activity, or to the
+    reason it is refused.
 
     Applies the REPERTOIRE GATE (class / subclass / species ``granted_features``
-    at/below the caster's level) and the SINGLE-ACTIVITY contract. Returns
-    ``None`` — after a loud, tracked warning — when the feature is out of
-    repertoire, absent from the lib, or has no typed activities.
+    at/below the caster's level) and the SINGLE-ACTIVITY contract. Refuses —
+    after a loud, tracked warning — a feature out of repertoire or absent from
+    the lib (``feature_not_granted``) and one with no typed activities
+    (``no_feature_activity``); the caller emits the ``CastFailed`` before any
+    action-economy budget is consumed.
 
     A multi-activity feature is a repertoire of ALTERNATIVES (Channel Divinity:
     Divine Spark Heal vs Save vs Turn Undead). When ``activity_id`` names one of
     them, resolve EXACTLY that activity; when it is absent or names none of them,
-    keep the safe no-op reject (never guess). Returning ``None`` lets the caller
-    reject the invocation BEFORE any action-economy budget is consumed.
+    refuse (``activity_not_selected``; never guess).
+
+    An activity no combat round holds (``_OUT_OF_COMBAT_ACTIVATIONS``) refuses
+    ``not_in_combat``; any other activity outside ``_RESOLVED_FEATURE_ACTIVITIES``
+    refuses ``unsupported_activity``.
 
     Rage / Second Wind activate as a Bonus Action (``activation.type ==
     "bonus"``); that does NOT end the turn, so the actor may rage then swing on
@@ -9079,16 +9245,19 @@ def _resolve_feature_invocation(
             caster.species_slug,
             caster.character_level,
         )
-        return None
+        return "feature_not_granted"
     feature = get_lib_loader().get_feature(feature_id)
-    all_activities = list(feature.activities) if feature else []
+    if feature is None:
+        _LOGGER.warning("feature_not_in_lib feature_id=%s", feature_id)
+        return "feature_not_granted"
+    all_activities = list(feature.activities)
     if not all_activities:
         _LOGGER.warning("class_feature_no_typed_activities feature_id=%s", feature_id)
-        return None
+        return "no_feature_activity"
     selected = all_activities[0]
     if len(all_activities) > 1:
         # Repertoire of ALTERNATIVES — resolve the caller-selected activity, or
-        # defer with a loud, tracked no-op when no valid selection is supplied
+        # refuse with a loud, tracked warning when no valid selection is supplied
         # (firing all of them is wrong; guessing one is worse).
         chosen = next((a for a in all_activities if a.id == activity_id), None)
         if chosen is None:
@@ -9098,26 +9267,42 @@ def _resolve_feature_invocation(
                 len(all_activities),
                 activity_id,
             )
-            return None
+            return "activity_not_selected"
         selected = chosen
+    activation = getattr(selected.activation, "type", None)
+    if activation in _OUT_OF_COMBAT_ACTIVATIONS:
+        return "not_in_combat"
+    if (feature_id, selected.id) not in _RESOLVED_FEATURE_ACTIVITIES:
+        _LOGGER.warning(
+            "feature_activity_unsupported feature_id=%s activity_id=%s", feature_id, selected.id
+        )
+        return "unsupported_activity"
     scaling_value = (pool_points or 1) if _scales_by_amount(selected) else None
     # The per-rest cap resolves against the caster's real ScaleValue map, so a
     # ``@scale.*`` maximum (Second Wind's ``@scale.fighter.second-wind``, 3 at
     # Fighter 5) gives its level-scaled cap rather than a conservative floor.
     scale_values = _scale_values_of(caster)
-    activation = getattr(selected.activation, "type", None)
     invocation = _FeatureInvocation(
         activities=[selected],
         # Rage's melee damage bonus and resistances ride a PassiveEffect on the
         # feature; threading it lets the UtilityActivity's effect rider resolve
         # to a runtime ActiveEffect.
-        passive_effects=list(feature.passive_effects) if feature else [],
+        passive_effects=list(feature.passive_effects),
         is_bonus_action=activation == "bonus",
-        is_free_action=activation == "special" and selected.kind in _FREE_SPECIAL_ACTIVITY_KINDS,
+        is_free_action=(activation == "special" and selected.kind in _FREE_SPECIAL_ACTIVITY_KINDS)
+        or (feature_id, selected.id) == _FONT_OF_MAGIC_CONVERT,
         use_cap=_feature_use_cap(feature, _uses_roll_data(caster, scale_values)),
         use_cost=_feature_activity_cost(all_activities, selected, scaling_value=scaling_value),
         scaling_value=scaling_value,
+        spellcasting_ability=_feature_spellcasting_ability(caster, feature_id),
     )
+    if (feature_id, selected.id) == _FONT_OF_MAGIC_CREATE:
+        # A slot the table refuses costs nothing here: ``_feature_activity_failure``
+        # refuses it, as ``invalid_slot_level``, before anything is spent.
+        invocation = replace(invocation, use_cost=_font_of_magic_slot_cost(caster, slot_level) or 0)
+    elif (feature_id, selected.id) == _FONT_OF_MAGIC_CONVERT:
+        # The conversion regains points (``_apply_feature_resources``); it spends none.
+        invocation = replace(invocation, use_cost=0)
     if raging and feature_id == _RAGE_FEATURE:
         # SRD 5.2 Rage: "Take a Bonus Action to extend your Rage." Already
         # raging, the invocation extends it: the Bonus Action, no use, nothing
@@ -9191,19 +9376,13 @@ def _granted_die_failure(
 def _bardic_inspiration_target_failure(
     live: _LiveCombat, actor_id: str, intent: PlayerIntent
 ) -> CombatEvent | None:
-    """``CastFailed(reason="target_invalid")`` for a Bardic Inspiration with no
-    creature to inspire — SRD 5.2: "you can inspire another creature … A
-    creature can have only one Bardic Inspiration die at a time": no target in
-    this combat, the bard itself, or a creature already holding a die. Range
-    and sight are not modelled. ``None`` otherwise."""
-    if intent.feature_id != _BARDIC_INSPIRATION:
+    """``CastFailed(reason="target_invalid")`` for a Bardic Inspiration on a
+    creature already holding a die — SRD 5.2: "A creature can have only one
+    Bardic Inspiration die at a time." ``_feature_target_failure`` refuses a
+    missing, absent, dead or self target first. ``None`` otherwise."""
+    if intent.feature_id != _BARDIC_INSPIRATION or intent.target_id is None:
         return None
-    target = _find_combatant(live, intent.target_id) if intent.target_id else None
-    if (
-        target is not None
-        and target.entity_id != actor_id
-        and _inspiration_effect(live, target.entity_id) is None
-    ):
+    if _inspiration_effect(live, intent.target_id) is None:
         return None
     return CastFailed(actor_id=actor_id, spell_id="", reason="target_invalid")
 
@@ -9432,6 +9611,7 @@ def _purge_entity_state(live: _LiveCombat, entity_id: str) -> None:
         state.pop(entity_id, None)
     live.hidden_entities.discard(entity_id)
     live.rage_bonus_extensions.discard(entity_id)
+    live.exhalations.discard(entity_id)
     by_identity: tuple[dict[tuple[str, str, str], Any], ...] = (
         live.conditions_by_effect,
         live.repeat_save_on_turn_end,
@@ -9740,6 +9920,7 @@ def _conjuration_gate_failure(
     # order only fixes which reason a malformed intent reports.
     checks: tuple[_ConjurationGate, ...] = (
         _shape_shifted_failure,
+        _raging_cast_failure,
         _summon_command_failure,
         _readied_conjuration_failure,
         _enchant_cast_failure,
@@ -10927,6 +11108,21 @@ def _stat_block_target_out_of_range(
     return not _in_range_with_los(live.topology, attacker_zone, target_zone, range_ft)
 
 
+def _raging_cast_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """``CastFailed(reason="no_spellcasting")`` for a cast or a readied spell
+    while raging — SRD 5.2 Rage: "No Concentration or Spells. You can't
+    maintain Concentration, and you can't cast spells." ``None`` otherwise."""
+    if _rage_effect(live, current.entity_id) is None:
+        return None
+    if intent.intent_type == "cast_spell" or (intent.intent_type == "ready" and intent.spell_id):
+        return CastFailed(
+            actor_id=current.entity_id, spell_id=intent.spell_id or "", reason="no_spellcasting"
+        )
+    return None
+
+
 def _shape_shifted_failure(
     live: _LiveCombat, current: Combatant, intent: PlayerIntent
 ) -> CombatEvent | None:
@@ -11088,10 +11284,36 @@ def _cast_target_invalid_failure(
 # SRD 5.2 Magic action: "When you take the Magic action, you cast a spell that
 # has a casting time of an action or use a feature or magic item that requires
 # a Magic action to be activated." The corpus does not mark which features or
-# items need it, so every Action-costed cast, item use and feature use counts.
+# items need it, so every Action-costed cast, item use and feature use counts,
+# except a feature activity that replaces an attack (``_economy_intent_type``).
+# Of the resolved feature activities only Divine Spark costs an Action, and it
+# is "a Magic action".
 _MAGIC_ACTION_INTENTS: Final[frozenset[IntentType]] = frozenset(
     {"cast_spell", "use_item", "use_feature"}
 )
+
+# The Foundry trait key a damage resistance choice carries, as in the
+# Dragonborn's "Damage Resistance" pool (``dr:fire``): the Draconic Ancestry.
+_DAMAGE_RESISTANCE_TRAIT: Final = "dr:"
+
+# SRD 5.2 Breath Weapon: "When you take the Attack action on your turn, you can
+# replace one of your attacks with an exhalation". The exhalation is one swing
+# of the Attack action: it starts that action if none is under way, and an
+# Extra Attack swing remains after it. One per Attack action
+# (``_second_exhalation_failure``); Action Surge's extra action is another
+# Attack action, which may hold one more.
+_ATTACK_REPLACING_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("breath-weapon", "dxCRYmNSSGp6L2yh"), ("breath-weapon", "iyK44COq6gbdbkc2")}
+)
+
+
+def _economy_intent_type(intent: PlayerIntent) -> IntentType:
+    """The intent kind the action economy charges: ``attack`` for a feature
+    activity that replaces one attack of the Attack action
+    (``_ATTACK_REPLACING_ACTIVITIES``), the intent's own kind otherwise."""
+    if (intent.feature_id, intent.activity_id) in _ATTACK_REPLACING_ACTIVITIES:
+        return "attack"
+    return intent.intent_type
 
 
 def _extra_action_funds(c: Combatant, intent_type: IntentType) -> bool:
@@ -11195,9 +11417,14 @@ def _action_economy_gate_failure(
                 reason="no_action_economy",
             )
         return None
-    extra_action = _extra_action_funds(current, intent.intent_type)
-    if intent.intent_type == "attack":
+    intent_type = _economy_intent_type(intent)
+    extra_action = _extra_action_funds(current, intent_type)
+    if intent_type == "attack":
         if current.attacks_remaining <= 0 and not extra_action:
+            if intent.intent_type == "use_feature":
+                return CastFailed(
+                    actor_id=current.entity_id, spell_id="", reason="no_action_economy"
+                )
             return AttackFailed(
                 actor_id=current.entity_id,
                 target_id=intent.target_id,
@@ -11210,6 +11437,10 @@ def _action_economy_gate_failure(
         # (``attack_action_engaged`` True) skip this: the Action was
         # already paid for, or soft-consumed, by the first swing.
         if not current.attack_action_engaged and not current.action_available and not extra_action:
+            if intent.intent_type == "use_feature":
+                return CastFailed(
+                    actor_id=current.entity_id, spell_id="", reason="no_action_economy"
+                )
             raise IntentRejectedError(
                 "no_action_economy",
                 f"actor_id={current.entity_id!r} has no Action remaining this turn",
@@ -11229,6 +11460,22 @@ def _action_economy_gate_failure(
     return None
 
 
+def _second_exhalation_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """``CastFailed(reason="no_action_economy")`` for a Breath Weapon
+    exhalation in an Attack action that already holds one: SRD 5.2, "you can
+    replace one of your attacks with an exhalation". An exhalation that starts
+    a new Attack action (none under way, or its attacks spent and an Action
+    Surge extra action left) passes. ``None`` otherwise."""
+    if (intent.feature_id, intent.activity_id) not in _ATTACK_REPLACING_ACTIVITIES:
+        return None
+    same_action = current.attack_action_engaged and current.attacks_remaining > 0
+    if same_action and current.entity_id in live.exhalations:
+        return CastFailed(actor_id=current.entity_id, spell_id="", reason="no_action_economy")
+    return None
+
+
 def _consume_attack_budget(live: _LiveCombat, actor_id: str, current: Combatant) -> Combatant:
     """SRD §Extra Attack — soft-consume the Action for a main-hand attack:
     the Action is spent only on the FIRST swing of a multi-attack
@@ -11242,6 +11489,9 @@ def _consume_attack_budget(live: _LiveCombat, actor_id: str, current: Combatant)
     turn)."""
     for idx, c in enumerate(live.initiative):
         if c.entity_id == actor_id:
+            if not c.attack_action_engaged or c.attacks_remaining <= 0:
+                # A new Attack action: it holds no exhalation yet.
+                live.exhalations.discard(actor_id)
             if not c.attack_action_engaged:
                 update: dict[str, Any] = {
                     **_action_payment(c, "attack"),
@@ -11354,6 +11604,261 @@ _UNARMED_STRIKE: Final = "unarmed-strike"
 _FLURRY_OF_BLOWS: Final = ("monks-focus", "2ghJTBhilLrFn9xT")
 _HEIGHTENED_FOCUS: Final = "heightened-focus"
 
+# SRD 5.2 Font of Magic, as (feature, activity id): "Creating Spell Slots. As a
+# Bonus Action, you can transform unexpended Sorcery Points into one spell
+# slot" and "Converting Spell Slots to Sorcery Points. You can expend a spell
+# slot to gain a number of Sorcery Points equal to the slot's level (no action
+# required)."
+_FONT_OF_MAGIC: Final = "font-of-magic"
+_FONT_OF_MAGIC_CREATE: Final = (_FONT_OF_MAGIC, "rYDgagyWjp6f3jtO")
+_FONT_OF_MAGIC_CONVERT: Final = (_FONT_OF_MAGIC, "qAphJay1yKd7VWxH")
+# The Creating Spell Slots table: slot level -> (Sorcery Point cost, minimum
+# Sorcerer level). "You can create a spell slot no higher than level 5."
+_FONT_OF_MAGIC_SLOTS: Final[Mapping[int, tuple[int, int]]] = {
+    1: (2, 2),
+    2: (3, 3),
+    3: (5, 5),
+    4: (6, 7),
+    5: (7, 9),
+}
+# SRD 5.2 Lay on Hands: "You can also expend 5 Hit Points from the pool of
+# healing power to remove the Poisoned condition from the creature".
+_LAY_ON_HANDS_REMOVE_POISON: Final = ("lay-on-hands", "K6UeXQwTyDHWvis8")
+
+
+def _font_of_magic_slot_cost(caster: Combatant, slot_level: int | None) -> int | None:
+    """Sorcery Points a slot of ``slot_level`` costs ``caster``, or ``None``
+    when the Creating Spell Slots table lacks the level or ``caster``'s
+    Sorcerer level is below its minimum."""
+    cost, min_level = _FONT_OF_MAGIC_SLOTS.get(slot_level or 0, (0, 0))
+    if not cost or _class_levels(caster).get("sorcerer", 0) < min_level:
+        return None
+    return cost
+
+
+def _feature_activity_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """A feature activity's own refusal, before anything is spent: a Font of
+    Magic slot level the Creating Spell Slots table or the Sorcerer level does
+    not allow, a slot to convert that the sorcerer lacks or a conversion with no
+    Sorcery Point to regain, and a Lay on Hands Remove Poison on a creature that
+    is not Poisoned. ``None`` otherwise."""
+    selected = (intent.feature_id, intent.activity_id)
+    reason: CastFailedReason | None = None
+    if selected == _FONT_OF_MAGIC_CREATE:
+        if _font_of_magic_slot_cost(current, intent.slot_level) is None:
+            reason = "invalid_slot_level"
+    elif selected == _FONT_OF_MAGIC_CONVERT:
+        if intent.slot_level is None or not _slot_available(
+            live, current.entity_id, intent.slot_level
+        ):
+            reason = "no_slot"
+        elif _feature_use_spent(live, current.entity_id, _FONT_OF_MAGIC) == 0:
+            reason = "nothing_to_regain"
+    elif selected == _LAY_ON_HANDS_REMOVE_POISON:
+        # ``_feature_target_failure`` already refused a missing or dead target.
+        target = _find_combatant(live, intent.target_id) if intent.target_id else None
+        if target is not None and "poisoned" not in _condition_names(target):
+            reason = "target_invalid"
+    if reason is None:
+        return None
+    return CastFailed(actor_id=current.entity_id, spell_id="", reason=reason)
+
+
+# SRD 5.2 Lay on Hands: "you can touch a creature". Its corpus activities give
+# a Self range with a creature target, so the touch is read from the feature.
+_TOUCH_FEATURES: Final[frozenset[str]] = frozenset({"lay-on-hands"})
+
+# The resolved feature activities that act on one creature the intent names,
+# mapped to whether that creature may be the user. SRD 5.2 Divine Spark: "you
+# point your Holy Symbol at another creature"; Bardic Inspiration: "you can
+# inspire another creature"; Lay on Hands: "you can touch a creature (which
+# could be yourself)". Flurry of Blows names its creatures with each strike.
+_CREATURE_TARGET_ACTIVITIES: Final[Mapping[tuple[str, str], bool]] = {
+    ("bardic-inspiration", "dnd5eactivity000"): False,
+    ("channel-divinity-cleric", "UdbUwbvrWwgDuNy9"): False,
+    ("channel-divinity-cleric", "OY9UrTXvlRL0JUoI"): False,
+    ("lay-on-hands", "gXZh9aGHcywV9huC"): True,
+    _LAY_ON_HANDS_REMOVE_POISON: True,
+}
+# SRD 5.2 Bardic Inspiration: "another creature within 60 feet of yourself who
+# can see or hear you": a creature that hears the bard needs no line of sight.
+_HEARD_FEATURES: Final[frozenset[str]] = frozenset({_BARDIC_INSPIRATION})
+
+
+def _offered_damage_types(activity: Any) -> tuple[str, ...]:
+    """The types a feature activity's damage offers a choice between (Divine
+    Spark's Necrotic or Radiant, Breath Weapon's five); empty when it deals one
+    type or none."""
+    damage = getattr(activity, "damage", None)
+    for part in getattr(damage, "parts", None) or ():
+        if len(part.types) > 1:
+            return tuple(part.types)
+    return ()
+
+
+def _feature_damage_type(
+    current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> str | None | Literal[False]:
+    """The damage type a feature activity deals when its damage offers a choice:
+    the Draconic Ancestry in ``current.chosen_traits`` for Breath Weapon ("the
+    type determined by your Draconic Ancestry trait"), else
+    ``intent.damage_type``; ``None`` for the data's first type. ``False`` when
+    the intent names a type the activity does not offer or one other than the
+    ancestry."""
+    if feature_invocation is None:
+        return None
+    offered = _offered_damage_types(feature_invocation.activities[0])
+    if not offered:
+        return None if intent.damage_type is None else False
+    ancestry = None
+    if (intent.feature_id, intent.activity_id) in _ATTACK_REPLACING_ACTIVITIES:
+        ancestry = next(
+            (t for t in offered if f"{_DAMAGE_RESISTANCE_TRAIT}{t}" in current.chosen_traits),
+            None,
+        )
+    if intent.damage_type is not None and (
+        intent.damage_type not in offered or ancestry not in (None, intent.damage_type)
+    ):
+        return False
+    return ancestry or intent.damage_type
+
+
+def _feature_damage_type_choices(
+    current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> dict[str, str]:
+    """``ActivityResolutionContext.damage_type_choices`` for a feature activity:
+    its id to ``_feature_damage_type``'s type; empty otherwise."""
+    chosen = _feature_damage_type(current, intent, feature_invocation)
+    if feature_invocation is None or not isinstance(chosen, str):
+        return {}
+    return {feature_invocation.activities[0].id: chosen}
+
+
+# Feature heals with a floor in their SRD 5.2 text, as (feature, activity id)
+# -> the fewest Hit Points regained. Wholeness of Body: "(minimum of 1 Hit
+# Point regained)".
+_FEATURE_HEALING_MINIMUMS: Final[Mapping[tuple[str, str], int]] = {
+    ("wholeness-of-body", "CoatPmjognJHbfZ6"): 1,
+}
+
+
+def _feature_healing_minimums(
+    intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> dict[str, int]:
+    """``ActivityResolutionContext.healing_minimums`` for a feature activity
+    with a floor in ``_FEATURE_HEALING_MINIMUMS``; empty otherwise."""
+    if feature_invocation is None or intent.feature_id is None:
+        return {}
+    activity_id = feature_invocation.activities[0].id
+    minimum = _FEATURE_HEALING_MINIMUMS.get((intent.feature_id, activity_id))
+    return {} if minimum is None else {activity_id: minimum}
+
+
+def _feature_damage_type_failure(
+    current: Combatant, intent: PlayerIntent, feature_invocation: _FeatureInvocation | None
+) -> CombatEvent | None:
+    """``CastFailed(reason="invalid_damage_type")`` when ``intent.damage_type``
+    is not a type the feature activity offers, or not the user's Draconic
+    Ancestry for Breath Weapon. ``None`` otherwise."""
+    if _feature_damage_type(current, intent, feature_invocation) is not False:
+        return None
+    return CastFailed(actor_id=current.entity_id, spell_id="", reason="invalid_damage_type")
+
+
+def _feature_target_failure(
+    live: _LiveCombat,
+    actor_id: str,
+    intent: PlayerIntent,
+    feature_invocation: _FeatureInvocation | None,
+) -> CombatEvent | None:
+    """``CastFailed(reason="target_invalid")`` when a resolved feature activity
+    that acts on one named creature (``_CREATURE_TARGET_ACTIVITIES``) names
+    none, one not in this combat, a dead one, or its user where the SRD says
+    "another creature". ``None`` otherwise."""
+    if feature_invocation is None or intent.feature_id is None:
+        return None
+    allows_self = _CREATURE_TARGET_ACTIVITIES.get(
+        (intent.feature_id, feature_invocation.activities[0].id)
+    )
+    if allows_self is None:
+        return None
+    target_id = intent.target_id
+    if (
+        target_id is None
+        or _find_combatant(live, target_id) is None
+        or target_id in live.dead_ids
+        or (target_id == actor_id and not allows_self)
+    ):
+        return CastFailed(actor_id=actor_id, spell_id="", reason="target_invalid")
+    return None
+
+
+def _feature_out_of_range_failure(
+    live: _LiveCombat,
+    actor_id: str,
+    intent: PlayerIntent,
+    feature_invocation: _FeatureInvocation | None,
+) -> CombatEvent | None:
+    """``CastFailed(reason="out_of_range")`` when a feature activity's named
+    target, another creature, lies beyond the activity's range: its feet, or 5
+    feet for Touch (SRD 5.2 Lay on Hands: "you can touch a creature"; Divine
+    Spark: "another creature you can see within 30 feet of yourself"), in line
+    of sight, except for a creature that need only hear the user
+    (``_HEARD_FEATURES``). Self and area activities carry no such range.
+    ``None`` otherwise."""
+    if feature_invocation is None or intent.target_id is None or intent.target_id == actor_id:
+        return None
+    activity_range = feature_invocation.activities[0].range
+    if activity_range.units == "touch" or intent.feature_id in _TOUCH_FEATURES:
+        range_ft = 5
+    elif activity_range.units == "ft" and _literal_int(activity_range.value or "") is not None:
+        range_ft = int(activity_range.value or 0)
+    else:
+        return None
+    origin = live.actor_zone.get(actor_id)
+    target = live.actor_zone.get(intent.target_id)
+    if origin is None or target is None:
+        return None
+    if intent.feature_id in _HEARD_FEATURES:
+        if live.topology.within_range(origin, target, range_ft):
+            return None
+    elif _in_range_with_los(live.topology, origin, target, range_ft):
+        return None
+    return CastFailed(actor_id=actor_id, spell_id="", reason="out_of_range")
+
+
+def _apply_feature_resources(live: _LiveCombat, current: Combatant, intent: PlayerIntent) -> None:
+    """Commit what a feature activity does to slots, pools and conditions,
+    which no activity kind resolves; a no-op for every other intent.
+
+    * Font of Magic: a created slot joins the Spellcasting pool (its points were
+      the invocation's ``use_cost``); a converted slot is expended, and its
+      level in Sorcery Points is regained, no more than were expended.
+    * Lay on Hands, Remove Poison: the target's Poisoned condition ends.
+    """
+    actor_id = current.entity_id
+    selected = (intent.feature_id, intent.activity_id)
+    if selected == _FONT_OF_MAGIC_CREATE and intent.slot_level is not None:
+        pool = live.spell_slots_by_entity.setdefault(actor_id, {})
+        pool[intent.slot_level] = int(pool.get(intent.slot_level, 0)) + 1
+    elif selected == _FONT_OF_MAGIC_CONVERT and intent.slot_level is not None:
+        _take_spell_slot(live, actor_id, intent.slot_level)
+        spent = _feature_use_spent(live, actor_id, _FONT_OF_MAGIC)
+        _increment_feature_use(live, actor_id, _FONT_OF_MAGIC, -min(spent, intent.slot_level))
+    elif selected == _LAY_ON_HANDS_REMOVE_POISON and intent.target_id:
+        _remove_condition(live, intent.target_id, "poisoned")
+
+
+def _remove_condition(live: _LiveCombat, target_id: str, condition: ConditionType) -> None:
+    """End ``condition`` on ``target_id``, and unlink it from any effect that
+    imposed it, so that effect's later end does not remove it again."""
+    _emit(live, ConditionRemoved(target_id=target_id, condition=condition))
+    for identity, conditions in live.conditions_by_effect.items():
+        if identity[0] == target_id and condition in conditions:
+            live.conditions_by_effect[identity] = [c for c in conditions if c != condition]
+
 
 def _update_combatant(live: _LiveCombat, entity_id: str, **fields: Any) -> None:
     """Write ``fields`` onto ``entity_id``'s initiative slot (``model_copy``), so
@@ -11435,13 +11940,17 @@ def _consume_intent_budget(
 ) -> Combatant:
     """Spend what pays for ``intent`` and return the refreshed current actor
     (``current`` is a stale snapshot). A non-attack intent spends its classified
-    Action / Bonus Action / Reaction; an attack spends what ``funding`` names:
+    Action / Bonus Action / Reaction; an attack, or a feature activity that
+    replaces one (``_economy_intent_type``), spends what ``funding`` names:
     the Attack action's soft-consume, the Light extra attack's Bonus Action
     (none with Nick), one owed Flurry strike, or the Bonus Action."""
-    if intent.intent_type != "attack":
+    if _economy_intent_type(intent) != "attack":
         return _consume_action_budget(live, actor_id, cost, intent.intent_type)
     if funding == "action":
-        return _consume_attack_budget(live, actor_id, current)
+        refreshed = _consume_attack_budget(live, actor_id, current)
+        if (intent.feature_id, intent.activity_id) in _ATTACK_REPLACING_ACTIVITIES:
+            live.exhalations.add(actor_id)
+        return refreshed
     if funding == "light_offhand":
         return _consume_offhand_attack_budget(live, actor_id, current, weapon)
     if funding == "flurry":
@@ -11932,6 +12441,7 @@ def _resolve_intent_activities(
             else feature_invocation.activities
         )
         source_passive_effects = feature_invocation.passive_effects
+        spellcasting_ability = feature_invocation.spellcasting_ability
     return _ResolvedActivities(
         activities=activities,
         cast_spell=cast_spell,
@@ -12141,6 +12651,11 @@ def _resolve_targets(
             if expanded is not None
             else [c for c in live.initiative if c.entity_id == intent.target_id]
         )
+        # A feature activity whose own text names no other creature (Second
+        # Wind: "you ... regain Hit Points") affects its user, whatever
+        # ``target_id`` names.
+        if intent.feature_id and activities and _activities_target_self(activities):
+            targets = [current]
         # SRD §Range: Self — an effect-bearing self/targetless buff (Shield,
         # Mirror Image, Disguise Self) names no foe, so the named-target filter
         # above yields []. Its riders would then apply to nobody and the buff
@@ -12148,30 +12663,10 @@ def _resolve_targets(
         # (handled above) and single-target casts (target_id present) are
         # untouched.
         if (
-            (
-                not targets
-                and intent.intent_type == "cast_spell"
-                and _activities_bear_effects(activities)
-                and _spell_is_self_or_targetless(cast_spell, intent.target_id)
-            )
-            or (
-                not targets
-                and intent.feature_id
-                and activities
-                and _activities_target_self(activities)
-            )
-            or (
-                # SRD §Channel Divinity, Divine Spark (Heal) — a feature heal that
-                # names no target defaults to the caster (you use the healing option
-                # on yourself). Scoped to feature invocations with no named target
-                # and only heal-kind activities, so an offensive feature activity
-                # (Divine Spark: Save) with no target still resolves to nobody.
-                not targets
-                and intent.feature_id
-                and intent.target_id is None
-                and bool(activities)
-                and all(getattr(a, "kind", None) == "heal" for a in activities)
-            )
+            not targets
+            and intent.intent_type == "cast_spell"
+            and _activities_bear_effects(activities)
+            and _spell_is_self_or_targetless(cast_spell, intent.target_id)
         ):
             targets = [current]
     return targets
@@ -12639,6 +13134,9 @@ async def _dispatch_turn_nonending_intent(
       (rounded down) of movement to end Prone. Touches NO Action/Bonus
       Action budget — movement only — and keeps the actor on turn.
     """
+    routed = _cunning_action_intent(current, intent)
+    if routed is not None:
+        return await _dispatch_turn_nonending_intent(live, current, routed)
     if intent.intent_type == "move_mark":
         await _handle_move_mark(live, current, intent)
         return True
@@ -12812,23 +13310,25 @@ async def submit_player_intent(
         return
 
     # USE_FEATURE — resolve the feature to its single concrete activity BEFORE
-    # any action-economy budget is consumed. A gate-rejected or multi-activity
-    # no-op feature returns ``None`` (after a loud, tracked warning) and the turn
-    # stays untouched: no Bonus Action / Action spent, no IntentSubmitted emitted,
-    # turn preserved. This ordering is the fix for the economy bug where a
-    # rejected feature still spent the Bonus Action.
+    # any action-economy budget is consumed. A refused feature (out of
+    # repertoire, no activity, none selected, not resolvable in combat) emits
+    # ``CastFailed`` with its reason and the turn stays untouched: no Bonus
+    # Action / Action spent, no IntentSubmitted emitted, turn preserved.
     feature_invocation: _FeatureInvocation | None = None
     if intent.feature_id:
-        feature_invocation = _resolve_feature_invocation(
+        resolved_feature = _resolve_feature_invocation(
             current,
             intent.feature_id,
             intent.activity_id,
             pool_points=intent.pool_points,
+            slot_level=intent.slot_level,
             raging=_rage_effect(live, actor_id) is not None,
             leaving_form=intent.form_id is None and _is_wild_shaped(live, actor_id),
         )
-        if feature_invocation is None:
+        if isinstance(resolved_feature, str):
+            _emit(live, CastFailed(actor_id=actor_id, spell_id="", reason=resolved_feature))
             return
+        feature_invocation = resolved_feature
 
     # SRD §Limited-Use Features / §Item Charges — a capped feature
     # (Second Wind) rejects when its per-rest uses are exhausted with no
@@ -12891,10 +13391,13 @@ async def submit_player_intent(
     # §Hellish Rebuke) -> an area's own refusals (``_area_target_failure``: an
     # unaimed Cone/Line/Cube, an exclusion where there is no choice, a counted
     # area's bad names) -> a second Action Surge this turn (SRD 5.2 "only once
-    # on a turn") -> a Bardic
-    # Inspiration with no other creature to inspire -> an attack redeeming a
+    # on a turn") -> a feature activity's named creature missing, absent, dead
+    # or its user where the SRD says "another" (``_feature_target_failure``) ->
+    # a Bardic Inspiration on a creature holding a die -> an attack redeeming a
     # die it cannot roll -> an allowlisted conjuration's own refusals
-    # (``_conjuration_gate_failure``). The first gate whose failure-builder
+    # (``_conjuration_gate_failure``) -> a feature activity's own refusals
+    # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
+    # on Hands' Remove Poison target). The first gate whose failure-builder
     # returns a non-``None`` event wins; that event is emitted and the intent
     # is rejected.
     pre_resolution_gates: tuple[Callable[[], CombatEvent | None], ...] = (
@@ -12905,9 +13408,14 @@ async def submit_player_intent(
         lambda: _cast_target_invalid_failure(current, actor_id, intent),
         lambda: _area_target_failure(live, current, actor_id, intent, feature_invocation),
         lambda: _action_surge_failure(current, intent),
+        lambda: _feature_target_failure(live, actor_id, intent, feature_invocation),
         lambda: _bardic_inspiration_target_failure(live, actor_id, intent),
         lambda: _granted_die_failure(live, current, intent),
         lambda: _conjuration_gate_failure(live, current, intent),
+        lambda: _feature_activity_failure(live, current, intent),
+        lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
+        lambda: _feature_damage_type_failure(current, intent, feature_invocation),
+        lambda: _second_exhalation_failure(live, current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13028,6 +13536,7 @@ async def submit_player_intent(
     # SRD 5.2 Rage — a committed Bonus-Action extension, read by this turn's
     # ``engine:rage-extension`` hook.
     _record_rage_extension(live, actor_id, feature_invocation)
+    _end_concentration_on_rage(live, actor_id, intent, feature_invocation)
 
     # SRD 5.2 Wild Shape — a committed Bonus-Action leave ends the form (no-op
     # for every other intent).
@@ -13040,6 +13549,10 @@ async def submit_player_intent(
     # SRD 5.2 Action Surge — the committed surge adds the extra action (no-op
     # for every other intent).
     _grant_action_surge(live, actor_id, intent)
+
+    # Font of Magic's slots and points, Lay on Hands' Remove Poison (no-op for
+    # every other intent).
+    _apply_feature_resources(live, current, intent)
 
     # SRD §Item Charges — the item-charge gate above has passed; commit the
     # spend on the actor's per-rest charge counter (no-op for uncapped /
@@ -13204,6 +13717,8 @@ async def submit_player_intent(
             # own ``attack`` only (``_reject_knock_out_not_melee`` vetted it).
             knock_out=intent.knock_out and intent.intent_type == "attack",
             knock_out_exempt_ids=frozenset(live.summons),
+            damage_type_choices=_feature_damage_type_choices(current, intent, feature_invocation),
+            healing_minimums=_feature_healing_minimums(intent, feature_invocation),
             **_pc_attack_context_kwargs(
                 live,
                 current,
@@ -13331,7 +13846,7 @@ async def submit_player_intent(
     # SRD §Extra Attack — a main-hand attack keeps the turn while
     # swings remain this Action, OR a two-weapon-fighting off-hand window
     # is still open (``_attack_action_is_spent``).
-    if intent.intent_type == "attack" and not _attack_action_is_spent(live, current):
+    if _economy_intent_type(intent) == "attack" and not _attack_action_is_spent(live, current):
         _keep_turn(live)
         return
     # An Action intent ends the turn unless an Action Surge extra action is left.

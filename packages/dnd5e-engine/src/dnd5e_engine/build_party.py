@@ -66,6 +66,8 @@ def build_party_member(
         equipment=build_spec.equipment,
         attuned_items=build_spec.attuned_items,
         feats=sheet.feats,
+        chosen_features=sheet.chosen_features,
+        chosen_traits=sheet.chosen_traits,
         damage_resistances=list(sheet.damage_resistances),
         damage_immunities=list(sheet.damage_immunities),
         condition_immunities=list(sheet.condition_immunities),

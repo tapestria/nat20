@@ -210,6 +210,13 @@ class Combatant(BaseModel):
     # the attack resolver applies Savage Attacker and Grappler from it. Empty
     # for monsters.
     feats: tuple[str, ...] = ()
+    # Options picked from class, subclass and species feature-choice pools
+    # (``PartyMemberSpec.chosen_features``): granted as ``use_feature``
+    # features. Empty for monsters.
+    chosen_features: tuple[str, ...] = ()
+    # Trait choices as Foundry trait keys (``PartyMemberSpec.chosen_traits``),
+    # such as the Draconic Ancestry ``dr:fire``. Empty for monsters.
+    chosen_traits: tuple[str, ...] = ()
     # SRD 5.2 Attunement: the items this creature is attuned to
     # (``PartyMemberSpec.attuned_items``). An item that requires attunement
     # gives only its nonmagical benefits to anyone else. Empty for monsters.

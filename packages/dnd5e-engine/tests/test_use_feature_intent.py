@@ -21,6 +21,7 @@ import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader
 
 from dnd5e_engine import PlayerIntent
+from dnd5e_engine.events import CastFailed
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import (
     _get_live,
@@ -85,7 +86,11 @@ def _encounter() -> list[EncounterMemberSpec]:
 
 
 def _run_use_feature(
-    party: list[PartyMemberSpec], feature_id: str, monkeypatch=None, activity_id=None
+    party: list[PartyMemberSpec],
+    feature_id: str,
+    monkeypatch=None,
+    activity_id=None,
+    target_id=None,
 ):
     """Drive a USE_FEATURE intent. When ``monkeypatch`` is supplied, the
     activities the orchestrator routes into ``resolve_activity`` are captured
@@ -116,7 +121,10 @@ def _run_use_feature(
             start.handle,
             actor_id="char:hero",
             intent=PlayerIntent(
-                intent_type="use_feature", feature_id=feature_id, activity_id=activity_id
+                intent_type="use_feature",
+                feature_id=feature_id,
+                activity_id=activity_id,
+                target_id=target_id,
             ),
         )
         return live, pre
@@ -161,21 +169,24 @@ def test_wizard_invoking_rage_is_rejected(caplog, monkeypatch):
 # ── (b2) species-granted feature is accepted via the repertoire gate ────────
 
 
-def test_orc_species_feature_resolves_single_activity(caplog, monkeypatch):
+def test_orc_species_feature_passes_the_repertoire_gate(caplog, monkeypatch):
     """The parser routes class AND species features through USE_FEATURE. An Orc
     PC invoking its species feature ``adrenaline-rush`` (in the orc species
-    ``granted_features``) must be ACCEPTED — its single typed activity routes
-    into ``resolve_activity``, not rejected as out-of-repertoire."""
+    ``granted_features``) passes the repertoire gate on the species grant. The
+    engine does not resolve Adrenaline Rush's Dash, so it is then refused as
+    ``unsupported_activity``, not as out of repertoire."""
     # A wizard (no class grant for adrenaline-rush) whose species is orc: the
     # feature must be admitted purely on the species grant.
     party = _party(class_slug="wizard", species_slug="orc", strength=10)
     with caplog.at_level(logging.WARNING):
-        _live, _pre, routed = _run_use_feature(party, "adrenaline-rush", monkeypatch=monkeypatch)
+        live, pre, routed = _run_use_feature(party, "adrenaline-rush", monkeypatch=monkeypatch)
 
-    assert len(routed) == 1, f"species feature must route its single activity, got {routed!r}"
+    assert routed == []
+    assert [e.reason for e in live.event_log[pre:] if isinstance(e, CastFailed)] == [
+        "unsupported_activity"
+    ]
     assert "feature_not_in_repertoire" not in caplog.text
-    assert "feature_multi_activity_selection_deferred" not in caplog.text
-    assert "class_feature_no_typed_activities" not in caplog.text
+    assert "feature_activity_unsupported" in caplog.text
 
 
 # ── (c) multi-activity feature without a selection defers ───────────────────
@@ -205,8 +216,8 @@ def test_multi_activity_feature_without_selection_defers(caplog, monkeypatch):
 
 def test_multi_activity_feature_with_selection_resolves_that_activity(caplog, monkeypatch):
     """C07-S03: a cleric selecting ``activity_id="UdbUwbvrWwgDuNy9"`` (Divine
-    Spark: Heal) on channel-divinity-cleric routes EXACTLY that one activity —
-    not all three, not a defer."""
+    Spark: Heal) on channel-divinity-cleric, at "another creature", routes
+    EXACTLY that one activity — not all three, not a defer."""
     party = _party(class_slug="cleric", strength=10, constitution=12, character_level=5)
     with caplog.at_level(logging.WARNING):
         _live, _pre, routed = _run_use_feature(
@@ -214,6 +225,7 @@ def test_multi_activity_feature_with_selection_resolves_that_activity(caplog, mo
             "channel-divinity-cleric",
             monkeypatch=monkeypatch,
             activity_id="UdbUwbvrWwgDuNy9",
+            target_id="mon:foe",
         )
 
     assert len(routed) == 1, f"a selected activity must route exactly itself, got {routed!r}"

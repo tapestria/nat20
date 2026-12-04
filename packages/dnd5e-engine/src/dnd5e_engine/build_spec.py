@@ -330,6 +330,10 @@ class DerivedSheet(BaseModel):
     extra_attack_count: int
     features: tuple[str, ...]
     feats: tuple[str, ...]
+    # The ``features`` picked from feature-choice pools, and the trait choices
+    # (``dr:<type>``) as Foundry trait keys.
+    chosen_features: tuple[str, ...] = ()
+    chosen_traits: tuple[str, ...] = ()
     # SRD 5.2 Magic Initiate: each spell the ``magic-initiate:`` tokens chose →
     # the ability that casts it, and the level 1 spells cast once per Long Rest
     # without a spell slot.
@@ -466,6 +470,29 @@ def _choice_options(level_sources: Sequence[_LeveledSource]) -> dict[str, str]:
                 for option in choice.pool:
                     options.setdefault(option.slug, option.ref_type)
     return options
+
+
+def _trait_choices(tokens: Sequence[str], species: Species) -> tuple[str, ...]:
+    """The trait choices ``tokens`` pick, checked against the species' trait
+    choice pools (SRD 5.2 Dragonborn, Damage Resistance: "You have Resistance to
+    the damage type determined by your Draconic Ancestry trait"): each token in
+    a pool, no more than its count."""
+    pools = [
+        (choice.get("count", 1), set(choice.get("pool", ())))
+        for entry in species.advancement
+        if entry.type == "Trait"
+        for choice in entry.configuration.get("choices", ())
+    ]
+    for token in tokens:
+        if not any(token in pool for _, pool in pools):
+            raise ValueError(
+                f"selected_choices token {token!r} is not a trait choice of the species"
+            )
+    for count, pool in pools:
+        picked = [t for t in tokens if t in pool]
+        if len(picked) > count:
+            raise ValueError(f"selected_choices picks {picked} where the species allows {count}")
+    return tuple(tokens)
 
 
 def _split_picks(picks: Sequence[str], options: Mapping[str, str]) -> tuple[list[str], list[str]]:
@@ -749,6 +776,7 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
         (species, spec.level),
     ]
     picked_features, picked_feats = _split_picks(choices.picks, _choice_options(level_sources))
+    traits = _trait_choices(choices.traits, species)
     features = list(dict.fromkeys([*leveled_feature_slugs(level_sources), *picked_features]))
     changes = _always_on_changes(features, loader)
     used_asi_slots: set[tuple[str, int]] = set()
@@ -808,7 +836,9 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
         ),
         movement_modes=passive.movement_modes,
         senses=passive.senses,
-        damage_resistances=passive.resistances,
+        damage_resistances=tuple(
+            dict.fromkeys([*passive.resistances, *(t.partition(":")[2] for t in traits)])
+        ),
         damage_immunities=passive.immunities,
         condition_immunities=passive.condition_immunities,
         save_proficiencies=save_proficiencies,
@@ -829,6 +859,8 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
         extra_attack_count=extra_attack_count(features),
         features=tuple(features),
         feats=tuple(feats),
+        chosen_features=tuple(dict.fromkeys(picked_features)),
+        chosen_traits=traits,
         spell_abilities=spell_abilities,
         slotless_casts=slotless_casts,
         spell_slots=derive_multiclass_slots(spec.classes, loader=loader),

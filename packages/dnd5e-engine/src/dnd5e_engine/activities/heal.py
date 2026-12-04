@@ -68,11 +68,14 @@ def resolve_heal(activity: HealActivity, ctx: ActivityResolutionContext) -> None
         if MonsterTraitMechanic.SWARM in target.trait_mechanics:
             _LOGGER.info("swarm_no_hp_gain target_id=%s", target.entity_id)
             continue
-        amount = roll_damage_part(
-            healing,
-            ctx.rng,
-            slot_level=ctx.slot_level,
-            base_level=ctx.base_spell_level,
+        amount = max(
+            roll_damage_part(
+                healing,
+                ctx.rng,
+                slot_level=ctx.slot_level,
+                base_level=ctx.base_spell_level,
+            ),
+            ctx.healing_minimums.get(activity.id, 0),
         )
         if is_temp_hp:
             ctx.event_emitter(TempHpApplied(target_id=target.entity_id, amount=amount))

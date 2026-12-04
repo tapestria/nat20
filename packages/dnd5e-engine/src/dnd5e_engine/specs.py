@@ -181,6 +181,16 @@ class PartyMemberSpec(BaseModel):
     # reaches combat through ``spell_abilities`` and ``slotless_casts``. Other
     # feats are recorded, not applied.
     feats: tuple[str, ...] = ()
+    # The options this PC picked from its class, subclass and species
+    # feature-choice pools (an Eldritch Invocation, a Metamagic option, a Giant
+    # Ancestry boon; ``build_party_member`` fills it from ``selected_choices``).
+    # ``use_feature`` may invoke them as it does a granted feature. Empty by
+    # default.
+    chosen_features: tuple[str, ...] = ()
+    # SRD 5.2 Dragonborn: the Draconic Ancestry as the Foundry trait key of its
+    # damage resistance (``dr:fire``; ``build_party_member`` fills it from the
+    # ``dr:<type>`` choice). Breath Weapon deals that type. Empty by default.
+    chosen_traits: tuple[str, ...] = ()
     # One Fighting Style feat for a hand-built spec; merged with any in ``feats``.
     fighting_style: FightingStyle | None = None
     # The reach this PC's opportunity attack threatens when it makes an Unarmed

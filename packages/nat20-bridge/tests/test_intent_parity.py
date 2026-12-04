@@ -37,6 +37,7 @@ _EVERY_FIELD: dict[str, Any] = {
     "form_id": "wolf",
     "stat_block_action_id": "rend",
     "knock_out": True,
+    "damage_type": "radiant",
 }
 
 _BROM = {"name": "Brom", "build": {"species_slug": "human", "class_slug": "fighter", "level": 3}}
@@ -89,21 +90,34 @@ _CLERIC = {
 }
 
 
-def test_a_refused_intent_leaves_nothing_for_the_next_response(client: TestClient) -> None:
+def test_a_refused_intent_leaves_nothing_for_the_next_response(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An engine call that queues events and then raises answers 422, and what
+    it queued does not leak into the next response. The engine resolves the
+    Bonus Action cast for real; the stub raises after it, as an activity the
+    engine cannot resolve would."""
+    real = routes_combat.submit_player_intent
+
+    async def _raise_after_a_cast(handle: Any, actor_id: str, intent: PlayerIntent) -> None:
+        await real(handle, actor_id, intent)
+        if intent.intent_type == "cast_spell":
+            raise ValueError("cannot resolve")
+
+    monkeypatch.setattr(routes_combat, "submit_player_intent", _raise_after_a_cast)
     cid = _start(client, _CLERIC, seed=5)  # seed 5: Ilse first
     url = f"/v1/combat/{cid}/intent"
-    # Divine Spark: Save queues its intent_submitted, then the engine raises.
-    save = client.post(
+    raised = client.post(
         url,
         json={
             "actor_id": "char:ilse",
-            "intent_type": "use_feature",
-            "feature_id": "channel-divinity-cleric",
-            "activity_id": "OY9UrTXvlRL0JUoI",
+            "intent_type": "cast_spell",
+            "spell_id": "spiritual-weapon",
+            "target_zone_id": "2,0",
             "target_id": "mon:goblin-warrior-1",
         },
     )
-    assert save.status_code == 422
+    assert raised.status_code == 422
     passed = client.post(url, json={"actor_id": "char:ilse", "intent_type": "pass"})
     submitted = [e for e in passed.json()["events"] if e["type"] == "intent_submitted"]
     assert [(e["actor_id"], e["intent_type"]) for e in submitted] == [("char:ilse", "pass")]

@@ -7,6 +7,179 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5]
+
+Lockstep patch release with `dnd5e-srd-data` 0.8.5 and `nat20-bridge` 0.8.5.
+`use_feature` resolves a short list of feature activities and refuses every
+other one with a `CastFailed` reason before any Action, Bonus Action, use or
+slot is spent. Each resolved activity is checked against SRD 5.2 values in
+`tests/test_feature_activity_conformance.py`, which also pins the refusal of
+every other activity of the dataset's feature files, the feature-choice picks
+included; the deviations that remain are named in `docs/capabilities.md` and
+`BACKLOG.md`.
+
+### Added
+
+- `CastFailedReason` gains `"feature_not_granted"`, `"no_feature_activity"`,
+  `"activity_not_selected"`, `"not_in_combat"`, `"unsupported_activity"`,
+  `"invalid_slot_level"`, `"nothing_to_regain"` and `"invalid_damage_type"`.
+- `PlayerIntent.damage_type` (optional) names the damage type of a feature
+  activity that offers a choice: Divine Spark's "Necrotic or Radiant damage
+  (your choice)", or Breath Weapon's type for a character built without a
+  Draconic Ancestry. A type the activity does not offer, or one other than the
+  character's Draconic Ancestry, is refused with `invalid_damage_type`. With
+  no type named, the activity's first type applies, as before.
+- `PartyMemberSpec.chosen_features` and `Combatant.chosen_features` (with
+  `DerivedSheet.chosen_features`): the options picked from feature-choice
+  pools, such as an Eldritch Invocation, a Metamagic option or a Goliath's
+  Giant Ancestry. `build_party_member` fills them from `selected_choices`, and
+  `use_feature` treats them as granted features.
+- `PartyMemberSpec.chosen_traits` and `Combatant.chosen_traits` (with
+  `DerivedSheet.chosen_traits`), filled from the new `selected_choices` token
+  `dr:<damage type>`: a damage resistance picked from a species trait choice,
+  the Dragonborn's Draconic Ancestry. It grants that resistance, and Breath
+  Weapon deals that type. A token outside the species' trait choices, or more
+  than the choice allows, raises `ValueError`.
+- `build_activity_context` takes optional `damage_type_choices` and
+  `healing_minimums` (`ActivityResolutionContext.healing_minimums`: the fewest
+  Hit Points a heal activity restores, by activity id).
+- Font of Magic resolves. Creating Spell Slots (a Bonus Action) spends the
+  Sorcery Points the SRD table gives for `PlayerIntent.slot_level` and adds a
+  slot of that level, refused with `invalid_slot_level` above level 5 or below
+  the table's minimum Sorcerer level. Converting Spell Slots (no action)
+  expends a slot of `slot_level` and regains that many Sorcery Points, no more
+  than were expended; it is refused with `no_slot` without such a slot and
+  with `nothing_to_regain` (an engine choice, not SRD text) when no point is
+  expended.
+- `use_feature cunning-action` with its Dash, Disengage or Hide `activity_id`
+  takes that action as the `dash`, `disengage` or `hide` intent does with
+  `use_bonus_action=True`.
+- A feature activity that acts on another creature is refused before anything
+  is spent: with `target_invalid` when it names no creature, one not in the
+  combat, a dead one, or (Divine Spark, Bardic Inspiration: "another
+  creature") its user; with `out_of_range` beyond its range (30 feet and sight
+  for Divine Spark, 60 feet for Bardic Inspiration, which needs no sight, 5
+  feet for Lay on Hands: "you can touch a creature").
+
+### Changed
+
+- `use_feature` resolves these activities and refuses every other one with
+  `unsupported_activity` (or `not_in_combat` for one that takes a minute or
+  longer or happens at a rest): Rage, Second Wind, Action Surge, Bardic
+  Inspiration, Channel Divinity's Divine Spark (Heal and Save), Lay on Hands
+  (Heal and Remove Poison), Flurry of Blows, Wholeness of Body, Wild Shape,
+  Font of Magic (both conversions), Cunning Action (Dash, Disengage, Hide),
+  Fast Hands' Sleight of Hand and Breath Weapon (Cone and Line). Most of the
+  activities now refused spent their cost and did nothing, raised `ValueError`
+  after spending, or resolved something the SRD does not say (a hit rider with
+  no hit, a Channel Divinity option without its use, Turn Undead on a creature
+  that is not Undead); `BACKLOG.md` lists them by group. A host that invoked
+  one of them gets the `CastFailed` instead. Those that did part of their
+  rules text in 0.8.4 are listed under Behaviour removed.
+- Breath Weapon replaces one attack of the Attack action, as SRD 5.2 says
+  ("When you take the Attack action on your turn, you can replace one of your
+  attacks with an exhalation"): it starts the Attack action if none is under
+  way and spends one of its attacks, so a character with Extra Attack keeps
+  its other attack. One exhalation per Attack action: a second one in the
+  same Attack action is refused with `no_action_economy`, nothing spent. It is
+  not a Magic action, so Action Surge's extra action can pay for it, and that
+  Attack action may hold one exhalation of its own. With no attack left it is
+  refused with `no_action_economy`. In 0.8.4 it took the whole Action.
+- Cunning Action's Hide (the `hide` intent with `use_bonus_action=True`, or
+  its `use_feature` activity) spends the Bonus Action and needs Cunning Action,
+  as Dash and Disengage do. In 0.8.4 it spent nothing. The plain Hide is
+  unchanged, and still costs nothing (`BACKLOG.md`), so Cunning Action's Hide
+  costs a Bonus Action the plain Hide does not.
+- Rage: entering Rage ends the barbarian's Concentration and drops any spell
+  it readied (the armed reaction is removed; its slot was not spent), and a
+  `cast_spell` or a `ready` of a spell while raging is refused with
+  `no_spellcasting` ("No Concentration or Spells. You can't maintain
+  Concentration, and you can't cast spells.").
+- Healing restores nothing to a dead creature (one in `dead_ids`), and a
+  resolution reports no `HealingApplied` or `TempHpApplied` on one (a spell's
+  slot is still spent). In 0.8.4 a heal brought a creature that had died back
+  to life, with its Unconscious condition removed; the engine has no way back
+  from death yet (`BACKLOG.md`).
+- A heal never takes Hit Points away: a total below 0 (a heal plus a negative
+  modifier) restores 0, and Wholeness of Body restores at least 1 ("minimum
+  of 1 Hit Point regained"). In 0.8.4 a negative total lowered the target's
+  Hit Points.
+
+### Behaviour removed
+
+These activities did part of their SRD 5.2 text in 0.8.4 and are now refused
+with `unsupported_activity`, nothing spent. A host that relied on them loses:
+
+- Innate Sorcery: the +1 to the spell save DC for 1 minute (0.8.4 applied it
+  to every spell rather than to Sorcerer spells only, never gave the Advantage
+  on Sorcerer spell attack rolls, and put the effect on the creature
+  `target_id` named when there was one), with a use and the Bonus Action
+  spent.
+- Divine Sense: a Channel Divinity use and the Bonus Action spent, and a
+  marker effect with no rules effect.
+- Stonecunning: a use and the Bonus Action spent, and a marker effect; no
+  Tremorsense was given.
+- Fast Hands' Thieves' Tools: a Bonus Action Dexterity check without the
+  Proficiency Bonus a Rogue's tool proficiency gives (made by the creature
+  `target_id` named when there was one); the engine holds no tool proficiencies
+  yet (`BACKLOG.md`). Fast Hands' Use an Object spent the Bonus Action alone.
+- Favored Enemy: a use and the Bonus Action spent to apply the Hunter's Mark
+  effect without a slot, together with an immediate Force damage roll that
+  Hunter's Mark does not deal (its extra damage comes "whenever you hit it
+  with an attack roll").
+
+### Fixed
+
+- A `use_feature` refused at the feature gate emitted nothing, so a host
+  reading events saw no refusal. It now emits `CastFailed`:
+  `feature_not_granted` for a feature the creature's classes, subclass,
+  species and picks do not grant at its level (or one absent from the data),
+  `no_feature_activity` for a feature with no activity, `activity_not_selected`
+  for a feature with several activities and no valid `activity_id`.
+- Divine Spark's save raised `ValueError` after its Action and use were
+  spent. Its DC is now the spell save DC of the class that grants the feature
+  ("the DC equals the spell save DC from this class's Spellcasting feature").
+- Lay on Hands' Remove Poison spent 5 points and left Poisoned in place. It
+  now ends Poisoned, at any Hit Points, and is refused with `target_invalid`,
+  nothing spent, on a creature that is not Poisoned or is dead.
+- Divine Spark, Lay on Hands and Bardic Inspiration spent their use and
+  budget when they named no creature, one not in the combat, or a dead one;
+  see Added.
+- Breath Weapon always dealt Acid damage and Divine Spark always Necrotic.
+  Breath Weapon now deals the Draconic Ancestry's type, and Divine Spark the
+  type `PlayerIntent.damage_type` names.
+- A self-only feature activity (Second Wind, Rage, Wholeness of Body) applied
+  to the creature `target_id` named. It now always affects its user, and so
+  does a feature's ability check (Fast Hands' Sleight of Hand).
+- `use_feature cunning-action` spent the Bonus Action and did nothing; see
+  Added.
+
+### Migration
+
+A host that treated a `use_feature` with no `CastFailed` as a success must
+handle the new reasons above, and must expect `unsupported_activity` for the
+feature activities refused (see Changed and Behaviour removed). A refusal on
+the `use_feature` path emits one `CastFailed`, with the turn, the budget and
+every pool unchanged. Two refusals are not `CastFailed`, as before: an intent
+from a creature whose turn it is not, or one that is Incapacitated, raises
+`IntentRejectedError` like any other intent, and Cunning Action's Dash,
+Disengage and Hide, which run as the `dash`, `disengage` and `hide` intents,
+keep those intents' `IntentRejectedError` refusals (for example
+`no_action_economy` once the Bonus Action is spent). Divine Spark must name a
+creature other than its user; a host that used it to heal the cleric gets
+`target_invalid`. A host that sends Breath Weapon expecting the turn to end
+must now end it (or make the remaining attack). A host that builds characters
+itself passes picks in `chosen_features` and the Draconic Ancestry in
+`chosen_traits` (`dr:<type>`), or names the type on the intent. A host that
+casts with a slot created by Font of Magic reads it from
+`LiveCombatView.spell_slots_by_entity`; no event reports the new slot or
+regained points (`BACKLOG.md`). The slot is combat state like any other, and
+SRD 5.2 says it "vanishes when you finish a Long Rest". `nat20-bridge` needs
+no change: an intent response carries every engine event as it is, so its
+HTTP clients receive a refusal as a `cast_failed` event with the new
+`reason`, in the events and the narration, under status 200, and its intent
+body accepts `damage_type` as it accepts every `PlayerIntent` field.
+
 ## [0.8.4]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.4 and `nat20-bridge` 0.8.4.

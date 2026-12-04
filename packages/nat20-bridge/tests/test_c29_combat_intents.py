@@ -137,24 +137,22 @@ def test_c29_a_feature_activity_is_picked_by_its_id(client: TestClient) -> None:
         "char:ilse",
         intent_type="use_feature",
         feature_id="channel-divinity-cleric",
-        activity_id="UdbUwbvrWwgDuNy9",  # Divine Spark: Heal
-        target_id="char:ilse",
+        activity_id="UdbUwbvrWwgDuNy9",  # Divine Spark: Heal, on "another creature"
+        target_id=_GOBLIN,
     )
     assert "healing_applied" in _types(heal)
-    # Divine Spark: Save needs a context the engine doesn't supply yet: the
-    # bridge answers 422, not 500.
+    # Divine Spark: Save, against the Cleric's spell save DC (8 + WIS 3 + PB 2).
     cid = _start(client, _CLERIC, seed=5)
-    resp = client.post(
-        f"/v1/combat/{cid}/intent",
-        json={
-            "actor_id": "char:ilse",
-            "intent_type": "use_feature",
-            "feature_id": "channel-divinity-cleric",
-            "activity_id": "OY9UrTXvlRL0JUoI",
-            "target_id": _GOBLIN,
-        },
+    save = _act(
+        client,
+        cid,
+        "char:ilse",
+        intent_type="use_feature",
+        feature_id="channel-divinity-cleric",
+        activity_id="OY9UrTXvlRL0JUoI",
+        target_id=_GOBLIN,
     )
-    assert resp.status_code == 422
+    assert [e["dc"] for e in save["events"] if e["type"] == "save_rolled"] == [13]
 
 
 def test_c29_cunning_action_dashes_as_a_bonus_action(client: TestClient) -> None:
@@ -225,3 +223,14 @@ def test_c29_a_summon_narrates_by_its_name(client: TestClient) -> None:
     turn = client.post(f"/v1/combat/{cid}/advance-monster", json={}).json()
     assert "Draconic Spirit attempts dodge." in turn["narration"].splitlines()
     assert spirit not in cast["narration"] + turn["narration"]
+
+
+def test_c29_a_refused_feature_reaches_the_client_with_its_reason(client: TestClient) -> None:
+    """A ``use_feature`` the engine refuses answers 200 with one ``cast_failed``
+    event carrying its reason, in the events and the narration alike."""
+    cid = _start(client, _CLERIC, seed=5)  # seed 5: Ilse first
+    body = _act(client, cid, "char:ilse", intent_type="use_feature", feature_id="rage")
+    assert [(e["type"], e["reason"]) for e in body["events"]] == [
+        ("cast_failed", "feature_not_granted")
+    ]
+    assert "feature_not_granted" in body["narration"]
