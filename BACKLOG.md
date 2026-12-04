@@ -984,6 +984,17 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   apply a marker effect, an aura, movement, a check or a condition change the
   engine does not model for a feature. They are refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py`)
+- **Tool proficiencies are not modelled (2026-12-04).** The Core Rogue
+  Traits table grants "Tool Proficiencies Thieves' Tools", and checks use
+  them as they use skills (Reliable Talent: "an ability check that uses one of
+  your skill or tool proficiencies"). The builder drops a class's `tool:`
+  grants, so no `Combatant` field holds them and a tool check rolls the
+  ability modifier alone, without the Proficiency Bonus a proficient skill
+  adds. Fast Hands' Thieves' Tools activity is therefore
+  refused (`unsupported_activity`) before anything is spent; its Sleight of
+  Hand check resolves.
+  (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py`,
+  `packages/dnd5e-engine/src/dnd5e_engine/activities/check.py`)
 - **Activities that take a minute or a rest (2026-12-03).** Magical Cunning
   ("an esoteric rite for 1 minute") and Arcane Recovery ("When you finish a
   Short Rest"), and any other activity that takes a minute or longer or

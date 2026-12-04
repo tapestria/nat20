@@ -6824,7 +6824,9 @@ def _activities_bear_effects(activities: Sequence[Any]) -> bool:
 
 
 def _activities_target_self(activities: Sequence[Any]) -> bool:
-    """True iff every activity's ``target.affects.type`` is ``"self"``.
+    """True iff every activity's ``target.affects.type`` is ``"self"``, or it
+    is a check, which its user makes (Fast Hands: "Make a Dexterity (Sleight
+    of Hand) check").
 
     A class-feature invocation (Rage's self-buff, Second Wind's self-heal) names
     no foe, so the named-target filter yields ``[]`` and the rider/heal would
@@ -6832,7 +6834,9 @@ def _activities_target_self(activities: Sequence[Any]) -> bool:
     authoritative self-target signal (mirrors the spell self-target default).
     """
     return all(
-        getattr(getattr(a.target, "affects", None), "type", None) == "self" for a in activities
+        getattr(a, "kind", None) == "check"
+        or getattr(getattr(a.target, "affects", None), "type", None) == "self"
+        for a in activities
     )
 
 
@@ -9114,6 +9118,7 @@ _RESOLVED_FEATURE_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
         ("channel-divinity-cleric", "OY9UrTXvlRL0JUoI"),  # Divine Spark: Save
         ("font-of-magic", "rYDgagyWjp6f3jtO"),  # Regain Spell Slot
         ("font-of-magic", "qAphJay1yKd7VWxH"),  # Regain Sorcery Points
+        ("fast-hands", "G2QVu7o56FSQvuhy"),  # Sleight of Hand
         ("lay-on-hands", "gXZh9aGHcywV9huC"),  # Heal
         ("lay-on-hands", "K6UeXQwTyDHWvis8"),  # Remove Poison
         ("monks-focus", "2ghJTBhilLrFn9xT"),  # Flurry of Blows
@@ -12550,30 +12555,10 @@ def _resolve_targets(
         # (handled above) and single-target casts (target_id present) are
         # untouched.
         if (
-            (
-                not targets
-                and intent.intent_type == "cast_spell"
-                and _activities_bear_effects(activities)
-                and _spell_is_self_or_targetless(cast_spell, intent.target_id)
-            )
-            or (
-                not targets
-                and intent.feature_id
-                and activities
-                and _activities_target_self(activities)
-            )
-            or (
-                # SRD §Channel Divinity, Divine Spark (Heal) — a feature heal that
-                # names no target defaults to the caster (you use the healing option
-                # on yourself). Scoped to feature invocations with no named target
-                # and only heal-kind activities, so an offensive feature activity
-                # (Divine Spark: Save) with no target still resolves to nobody.
-                not targets
-                and intent.feature_id
-                and intent.target_id is None
-                and bool(activities)
-                and all(getattr(a, "kind", None) == "heal" for a in activities)
-            )
+            not targets
+            and intent.intent_type == "cast_spell"
+            and _activities_bear_effects(activities)
+            and _spell_is_self_or_targetless(cast_spell, intent.target_id)
         ):
             targets = [current]
     return targets

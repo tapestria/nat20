@@ -196,6 +196,18 @@ def _took_action(action: str, budget: str) -> Check:
     return check
 
 
+def _checked(ability: str, skill: str, modifier: int) -> Check:
+    """One ability check by the hero, of ``ability`` with ``skill``, at
+    ``modifier``."""
+
+    def check(live: _LiveCombat) -> None:
+        [rolled] = [e for e in live.event_log if isinstance(e, CheckRolled)]
+        assert (rolled.actor_id, rolled.ability, rolled.skill) == (HERO, ability, skill)
+        assert rolled.modifier == modifier
+
+    return check
+
+
 def _one_swing_left(live: _LiveCombat) -> None:
     """One attack of an Attack action with two (Extra Attack) was spent."""
     hero = _hero(live)
@@ -232,6 +244,7 @@ SPELL = Refuses("unsupported_activity", "Features that cast a spell")
 POOL = Refuses("unsupported_activity", "Feature options that spend another feature's use")
 EFFECT = Refuses("unsupported_activity", "Feature effects the engine does not apply")
 OUT = Refuses("not_in_combat", "Activities that take a minute or a rest")
+TOOL = Refuses("unsupported_activity", "Tool proficiencies are not modelled")
 
 # (feature slug, activity id) -> the expected outcome. The comment is the
 # activity's name in the dataset. The hero has the SCORES above and 5 Hit
@@ -436,8 +449,13 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     ("superior-hunters-defense", "KAgnJeRtqjDeYJ2S"): TRIGGER,  # Resistances
     ("foe-slayer", "GG4mc3Bw4ArJEUJY"): RIDES,  # Improved Hunter's Mark Damage
     ("sneak-attack", "a1T6nHaqmvbLpyJr"): RIDES,
-    ("fast-hands", "G2QVu7o56FSQvuhy"): EFFECT,  # Sleight of Hand
-    ("fast-hands", "g6OUYMMm32iPjgCB"): EFFECT,  # Thieves' Tools
+    # Fast Hands: "As a Bonus Action, you can do one of the following. Sleight
+    # of Hand. Make a Dexterity (Sleight of Hand) check": DEX +1, no skill
+    # proficiency in this build (proficiency and Expertise are below).
+    ("fast-hands", "G2QVu7o56FSQvuhy"): Resolves(
+        check=_all(_checked("dex", "slt", 1), _paid("bonus_action"))
+    ),
+    ("fast-hands", "g6OUYMMm32iPjgCB"): TOOL,  # Thieves' Tools
     ("fast-hands", "5pHgM0ZQStN6rIGE"): EFFECT,  # Use an Object
     ("steady-aim", "VGVYnecMRcu0f5Sq"): EFFECT,  # Steady Aim
     ("cunning-strike", "n64fvJMT9fPUy7DH"): RIDES,  # Poison
@@ -1410,3 +1428,22 @@ def test_action_surge_has_one_use_then_two_from_level_17(level: int, uses: int) 
     handle, live = _start(_member("fighter", level), {})
     _spend("action-surge", uses)(live)
     _uses_refused(handle, live, feature_id="action-surge")
+
+
+@pytest.mark.parametrize(
+    ("choices", "modifier"),
+    [
+        ((), 1),
+        (("skill:sleight_of_hand",), 3),
+        (("skill:sleight_of_hand", "expertise:sleight_of_hand"), 5),
+    ],
+)
+def test_fast_hands_sleight_of_hand_adds_the_proficiency_bonus(
+    choices: tuple[str, ...], modifier: int
+) -> None:
+    """Fast Hands' "Dexterity (Sleight of Hand) check" at Rogue 3: DEX +1, plus
+    the Proficiency Bonus 2 when proficient in the skill, twice that with
+    Expertise; the Bonus Action is spent and the turn goes on."""
+    handle, live = _start(_member("rogue", 3, choices=choices), {})
+    _invoke(handle, feature_id="fast-hands", activity_id="G2QVu7o56FSQvuhy")
+    _all(_checked("dex", "slt", modifier), _paid("bonus_action"))(live)
