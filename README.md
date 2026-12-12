@@ -12,7 +12,7 @@ no database, no game host required.
 
 > 🎲 **Nat20 is the rules engine behind [Tapestria](https://tapestria.quest)**, an AI-run
 > tabletop RPG set in Aethernia, a persistent dark-fantasy world that every player shares.
-> The AI narrates the story; Nat20 rolls the dice and applies the rules. Tapestria is in
+> The AI narrates the story; Nat20 rolls the dice and applies the rules. The game is in
 > invite-only alpha: **[join the waitlist at tapestria.quest](https://tapestria.quest)**.
 
 ## When to use it
