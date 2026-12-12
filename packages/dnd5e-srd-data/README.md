@@ -34,3 +34,9 @@ make regen               # translates + audits + writes canonical/*.json
 
 The pinned upstream sources are recorded in `raw_sources/PINS.json` and
 `raw_sources/README.md`; the raw snapshots are regenerated locally, not distributed.
+
+---
+
+Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+[Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
+dark-fantasy world that every player shares.
