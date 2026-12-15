@@ -180,3 +180,9 @@ packages/dnd5e-engine/
 - SRD content (the typed corpus consumed via `dnd5e-srd-data`): CC-BY-4.0 — see the
   [`dnd5e-srd-data`](https://github.com/tapestria/nat20/tree/main/packages/dnd5e-srd-data) package's `LICENSE` and `NOTICE` for the
   dataset license and attribution chain.
+
+---
+
+Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+[Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
+dark-fantasy world that every player shares.

@@ -3,11 +3,17 @@
 [![Engine: MIT](https://img.shields.io/badge/engine-MIT-blue.svg)](packages/dnd5e-engine/LICENSE)
 [![Data: CC-BY-4.0](https://img.shields.io/badge/data-CC--BY--4.0-lightgrey.svg)](packages/dnd5e-srd-data/LICENSE)
 [![Python: 3.12+](https://img.shields.io/badge/python-3.12%2B-green.svg)](https://www.python.org/)
+[![Powers: tapestria.quest](https://img.shields.io/badge/powers-tapestria.quest-8a2be2.svg)](https://tapestria.quest)
 
 **Nat20** is an open-source, host-agnostic, zero-I/O **D&D 5e SRD 5.2 (CC-BY-4.0)**
 rules engine for Python. Deterministic combat, skill checks, saving throws, effects,
 and grid movement — driven by a typed, bundled SRD dataset. No network,
 no database, no game host required.
+
+> 🎲 **Nat20 is the rules engine behind [Tapestria](https://tapestria.quest)**, an AI-run
+> tabletop RPG set in Aethernia, a persistent dark-fantasy world that every player shares.
+> The AI narrates the story; Nat20 rolls the dice and applies the rules. The game is in
+> invite-only alpha: **[join the waitlist at tapestria.quest](https://tapestria.quest)**.
 
 ## When to use it
 
@@ -185,4 +191,6 @@ identify the SRD ruleset this project implements.
 ---
 
 Built by the [Tapestria](https://github.com/tapestria) team. Nat20 is the deterministic
-rules oracle behind [tapestria.quest](https://tapestria.quest), an AI-driven MUD TTRPG.
+rules oracle behind [Tapestria](https://tapestria.quest), an AI-run tabletop RPG where
+every player's choices change one shared, persistent world. Join the alpha waitlist at
+**[tapestria.quest](https://tapestria.quest)**.

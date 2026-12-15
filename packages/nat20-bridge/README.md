@@ -32,3 +32,9 @@ Options:
 uv sync --extra dev
 make check
 ```
+
+---
+
+Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+[Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
+dark-fantasy world that every player shares.
