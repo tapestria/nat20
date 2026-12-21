@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+A cast or an item use the engine cannot evaluate is refused with a typed
+`CastFailed` before anything is spent. It used to raise a bare `ValueError`
+out of `submit_player_intent` with the slot or charges, the Action and the
+`IntentSubmitted` and `SpellCast` events already gone.
+
 ### Added
 
 - **`LiveCombatView.condition_sources_by_entity`**: the creature that imposed
@@ -39,10 +44,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ActivityResolutionContext.effect_source` and the matching optional argument
   of `build_activity_context`.
 
-The effect and concentration fields above are optional and default to `None`.
-They change neither when effects end, in what order and why, nor any die roll.
-A host that compares a dumped event or effect against an exact stored shape
-sees the new keys.
+  The effect and concentration fields above are optional and default to `None`.
+  They change neither when effects end, in what order and why, nor any die
+  roll. A host that compares a dumped event or effect against an exact stored
+  shape sees the new keys.
+- `activities.preflight.unresolvable_formula`: the error a list of activities
+  would raise when resolved, found without rolling the combat's dice or
+  emitting anything.
+- `activities.formula.MissingSpellcastingAbilityError`, a `ValueError`: the
+  formula reads a spellcasting ability the caster doesn't have.
+- `ActivityResolutionContext.item_spell_modifier`, and the same optional
+  argument of `build_activity_context`: the spellcasting ability modifier of a
+  creature using an item.
 
 ### Changed
 
@@ -86,6 +99,38 @@ sees the new keys.
 
   A seeded combat that casts Eyebite or Sunbeam rolls fewer dice than before.
   The later-turn use of Hex, Eyebite and Sunbeam has no intent (`BACKLOG.md`).
+
+- A spell that adds the caster's spellcasting ability modifier, cast by a
+  character with no spellcasting ability (a Rogue's or a Barbarian's Cure
+  Wounds), is refused `CastFailed(reason="no_spellcasting")` and the turn is
+  left exactly as it was. Nine SRD spells do: Arcane Vigor, Conjure Celestial,
+  Cure Wounds, Flame Blade, Healing Word, Heroism, Mass Cure Wounds, Mass
+  Healing Word and Sorcerous Burst. A `ready` of one is refused the same way:
+  it used to raise when the reaction fired. Any other spell of such a
+  character still resolves at the flat DC and to-hit, as before.
+- A spell with its own ability in `PartyMemberSpec.spell_abilities` resolves
+  as before, whatever the class. SRD 5.2 Magic Initiate, and the Elven Lineage
+  and Fiendish Legacy traits, say "Intelligence, Wisdom, or Charisma is your
+  spellcasting ability" for their spells; a host names the choice there.
+- A healing spell cast from an item resolves for every user: a Staff of
+  Healing's Cure Wounds and Mass Cure Wounds, the Dragon Orb's and the Necklace
+  of Prayer Beads' Cure Wounds. It adds the user's spellcasting ability
+  modifier, or +0 for a user with none (SRD 5.2 Spells Cast from Items). It
+  raised for everyone, spellcasters included.
+- A spell or an item use with a formula the engine evaluates for nobody is
+  refused `CastFailed(reason="unsupported_activity")` with nothing spent:
+  Delayed Blast Fireball, Phantasmal Killer, Sorcerous Burst and Tsunami, and
+  activities of nine items (`BACKLOG.md`).
+- A multiclass caster whose `class_slug` has no spellcasting ability casts with
+  that of its first other class that has one. A Rogue 3 / Cleric 2 with
+  `class_slug="rogue"` cast its Cleric spells at the flat DC 10, and raised on
+  Cure Wounds.
+
+### Migration
+
+A host that caught `ValueError` around a cast can drop the handler and read the
+`CastFailed`. Sorcerous Burst used to resolve when its attack missed and to
+raise when it hit; it is now always refused.
 
 ## [0.8.6]
 

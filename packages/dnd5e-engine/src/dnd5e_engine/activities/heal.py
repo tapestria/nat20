@@ -25,7 +25,7 @@ from dnd5e_engine.activities.formula import resolve_damage_block
 from dnd5e_engine.events import HealingApplied, TempHpApplied
 
 if TYPE_CHECKING:
-    from dnd5e_srd_data.schema.common import HealActivity
+    from dnd5e_srd_data.schema.common import DamagePartBlock, HealActivity
 
     from .context import ActivityResolutionContext
 
@@ -34,6 +34,13 @@ _LOGGER = logging.getLogger(__name__)
 # Foundry healing type token for a temporary HP grant (vs "healing" for HP
 # restoration). Confirmed as the only temp-hp marker in canonical SRD 5.2 data.
 _TEMP_HP_TYPE: Final[str] = "temphp"
+
+
+def has_healing(healing: DamagePartBlock) -> bool:
+    """Whether a healing block carries anything to restore."""
+    has_dice = healing.number is not None and healing.denomination is not None
+    has_custom = healing.custom.enabled and bool(healing.custom.formula)
+    return has_dice or bool(healing.bonus) or has_custom
 
 
 def resolve_heal(activity: HealActivity, ctx: ActivityResolutionContext) -> None:
@@ -45,9 +52,7 @@ def resolve_heal(activity: HealActivity, ctx: ActivityResolutionContext) -> None
     NOT empty — its magnitude lives entirely in ``custom.formula``.
     """
     healing = activity.healing
-    has_dice = healing.number is not None and healing.denomination is not None
-    has_custom = healing.custom.enabled and bool(healing.custom.formula)
-    if not has_dice and not healing.bonus and not has_custom:
+    if not has_healing(healing):
         return
 
     # The healing formulas carry Foundry roll-data tokens (Cure Wounds' ``@mod``

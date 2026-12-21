@@ -135,7 +135,9 @@ CastFailedReason = Literal[
     # SRD 5.2 Wild Shape: "You can't cast spells"; Polymorph: "it can't speak
     # or cast spells" — a shape-shifted caster's cast is refused, and so is a
     # summoned creature's, whose stat block has no Spellcasting (C21), and a
-    # raging barbarian's (Rage: "you can't cast spells").
+    # raging barbarian's (Rage: "you can't cast spells"). Also a spell that adds
+    # the caster's spellcasting ability modifier (Cure Wounds), when neither
+    # ``spell_abilities`` nor a class gives the caster one.
     "no_spellcasting",
     # SRD 5.2 Attunement: "Without becoming attuned to an item that requires
     # Attunement, you gain only its nonmagical benefits" — a ``use_item`` of
@@ -153,7 +155,9 @@ CastFailedReason = Literal[
     # the activity takes a minute or longer, or happens at a rest (Magical
     # Cunning's 1-minute rite, Arcane Recovery "When you finish a Short Rest"):
     "not_in_combat",
-    # the engine does not resolve this activity yet; see BACKLOG.md:
+    # the engine does not resolve this activity yet; see BACKLOG.md. A cast or a
+    # ``use_item`` whose formulas the engine cannot evaluate is refused with it
+    # too:
     "unsupported_activity",
     # SRD 5.2 Font of Magic: the slot level is outside the Creating Spell Slots
     # table, or above what the Sorcerer level allows:

@@ -82,6 +82,12 @@ class ActivityResolutionContext:
     # ``attack_bonus_override``, which on an item use is a weapon to-hit. None on
     # every other path.
     spell_attack_bonus: int | None = None
+    # The spellcasting ability modifier of a creature using an item, which a
+    # spell the item casts adds where it names no ability of its own (Cure
+    # Wounds' ``@mod``): SRD 5.2 Spells Cast from Items, +0 for a user with
+    # none. None on every path but an item use. Read by that spell's own
+    # activities only (``ungoverned_spell_modifier``), never by the item's.
+    item_spell_modifier: int | None = None
     # Cast level forced by a variable-charge item invocation (wand upcast):
     # ``base activity level + extra charges``. When set, resolve_cast uses it
     # verbatim (bounds-checked) instead of the activity/spell level. None for
@@ -617,6 +623,11 @@ class ActivityResolutionContext:
     # on each ``ActiveEffect`` built from them. ``resolve_cast`` replaces it
     # with the delegated spell, together with the definitions.
     effect_source: EffectSource | None = None
+
+    @property
+    def ungoverned_spell_modifier(self) -> int | None:
+        """``item_spell_modifier`` inside the spell an item casts, else ``None``."""
+        return self.item_spell_modifier if self.parent_chain else None
 
     def ability_mod(self, ability: str) -> int:
         return (self.caster_abilities.get(ability, 10) - 10) // 2
