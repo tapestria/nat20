@@ -90,6 +90,7 @@ from dnd5e_srd_data.schema.feature import (
     Feature,
     FeatureType,
     FeatureUses,
+    FeatureVariant,
     RecoveryRule,
 )
 from dnd5e_srd_data.schema.item import (
@@ -187,6 +188,7 @@ __all__ = [
     "FeatureChoice",
     "FeatureType",
     "FeatureUses",
+    "FeatureVariant",
     "GrantRef",
     "GrantRefType",
     "HealActivity",

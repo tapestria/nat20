@@ -19,6 +19,25 @@ aboleth = loader.get_monster("aboleth")
 print(aboleth.hp)  # 135
 ```
 
+## Features shared by several classes
+
+Features are keyed by one slug, so `get_feature("spellcasting")` is a single document
+even though seven classes grant it, each with its own wording. Its `description` is one
+class's text (the class named by `source_slug`). `variants` holds every class's copy,
+with `source_slug`, `description`, `foundry_id` and `source_url`. To show a character
+the right text:
+
+```python
+feature = loader.get_feature("spellcasting")
+text = next(
+    (v.description for v in feature.variants if v.source_slug == "paladin"),
+    feature.description,
+)
+```
+
+`variants` is empty, and absent from the JSON, for a feature with one source. Homebrew
+entries may omit it.
+
 ## License
 
 Dataset content is CC-BY-4.0. See `NOTICE` for attribution chain.

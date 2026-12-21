@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Feature.variants`, a list of `FeatureVariant` (also exported from the package
+  root): each owner's own `description`, `source_slug`, `foundry_id` and
+  `source_url` for a feature slug that several upstream documents share. It is
+  filled for `epic-boon`, `evasion`, `expertise`, `extra-attack`,
+  `fighting-style`, `spellcasting` and `weapon-mastery`, and left out of the JSON
+  for every other feature. Slugs, `description` and `granted_features` are
+  unchanged.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-engine` 0.8.6 and `nat20-bridge` 0.8.6. The

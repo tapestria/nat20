@@ -23,5 +23,79 @@
   },
   "slug": "epic-boon",
   "source_slug": "wizard",
-  "uses": null
+  "uses": null,
+  "variants": [
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Irresistible Offense is recommended.",
+      "foundry_id": "phbbrbEpicBoon00",
+      "source_slug": "barbarian",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/barbarian/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Spell Recall is recommended.",
+      "foundry_id": "phbbrdEpicBoon00",
+      "source_slug": "bard",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/bard/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Fate is recommended.",
+      "foundry_id": "phbclcEpicBoon00",
+      "source_slug": "cleric",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/cleric/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Dimensional Travel is recommended.",
+      "foundry_id": "phbdrdEpicBoon00",
+      "source_slug": "druid",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/druid/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Combat Prowess is recommended.",
+      "foundry_id": "phbftrEpicBoon00",
+      "source_slug": "fighter",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/fighter/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Irresistible Offense is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbmnkEpicBoon00",
+      "source_slug": "monk",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/monk/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Truesight is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbpdnEpicBoon00",
+      "source_slug": "paladin",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/paladin/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Dimensional Travel is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbrgrEpicBoon00",
+      "source_slug": "ranger",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/ranger/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of the Night Spirit is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbrgeEpicBoon00",
+      "source_slug": "rogue",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/rogue/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Dimensional Travel is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbscrEpicBoon00",
+      "source_slug": "sorcerer",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/sorcerer/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Fate is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbwlkEpicBoon00",
+      "source_slug": "warlock",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/warlock/class-features/epic-boon.yml"
+    },
+    {
+      "description": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Spell Recall is recommended.\n\nFoundry Note\n\nYou will be prompted for a choice while leveling up.",
+      "foundry_id": "phbwzdEpicBoon00",
+      "source_slug": "wizard",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/wizard/class-features/epic-boon.yml"
+    }
+  ]
 }

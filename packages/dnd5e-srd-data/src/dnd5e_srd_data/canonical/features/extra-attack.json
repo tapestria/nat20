@@ -23,5 +23,37 @@
   },
   "slug": "extra-attack",
   "source_slug": "ranger",
-  "uses": null
+  "uses": null,
+  "variants": [
+    {
+      "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+      "foundry_id": "phbbrbExtraAttac",
+      "source_slug": "barbarian",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/barbarian/class-features/extra-attack.yml"
+    },
+    {
+      "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+      "foundry_id": "phbftrExtraAttac",
+      "source_slug": "fighter",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/fighter/class-features/extra-attack.yml"
+    },
+    {
+      "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+      "foundry_id": "phbmnkExtraAttac",
+      "source_slug": "monk",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/monk/class-features/extra-attack.yml"
+    },
+    {
+      "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+      "foundry_id": "phbpdnExtraAttac",
+      "source_slug": "paladin",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/paladin/class-features/extra-attack.yml"
+    },
+    {
+      "description": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+      "foundry_id": "phbrgrExtraAttac",
+      "source_slug": "ranger",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/ranger/class-features/extra-attack.yml"
+    }
+  ]
 }
