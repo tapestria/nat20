@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from dnd5e_srd_data.loader import BundledAssetLoader
+from dnd5e_srd_data.loader import BundledAssetLoader, MemoryAssetLoader
 
 from dnd5e_engine.events import CastFailed, IntentSubmitted
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
@@ -68,6 +68,67 @@ def test_an_item_refused_by_the_action_economy_is_named_too() -> None:
     act(handle, HERO, intent_type="use_item", item_id="potion-of-healing", target_id=HERO)
     [failure] = events(live, CastFailed)
     assert (failure.reason, failure.item_id) == ("no_action_economy", "potion-of-healing")
+
+
+@pytest.mark.parametrize(
+    ("item_id", "extra", "reason"),
+    [
+        ("no-such-item", {}, "unknown_content"),
+        # Its Detect Evil and Good points at a spell the dataset lacks.
+        ("rod-of-alertness", {"activity_id": "1QtWQjNgCeQvsRXb"}, "unknown_content"),
+        # ``10 + @scaling``, which the engine evaluates for nobody.
+        ("hat-of-many-spells", {}, "unsupported_activity"),
+    ],
+)
+def test_an_item_refused_for_its_content_is_named(
+    item_id: str, extra: dict[str, Any], reason: str
+) -> None:
+    failure = _refusal(
+        {"attuned_items": (item_id,)}, intent_type="use_item", item_id=item_id, **extra
+    )
+    assert failure == CastFailed(actor_id=HERO, spell_id="", reason=reason, item_id=item_id)
+
+
+def test_an_item_refused_for_a_level_no_spell_has_is_named() -> None:
+    """A host's wand: 6 charges cast its level 5 Fireball at level 10."""
+    srd = BundledAssetLoader()
+    wand, fireball = srd.get_item("wand-of-fireballs"), srd.get_spell("fireball")
+    assert wand is not None
+    assert wand.uses is not None
+    assert fireball is not None
+    [cast] = wand.activities
+    scaling = cast.consumption.scaling.model_copy(update={"max": ""})
+    cast = cast.model_copy(
+        update={
+            "spell": cast.spell.model_copy(update={"level": 5}),
+            "consumption": cast.consumption.model_copy(update={"scaling": scaling}),
+        }
+    )
+    uses = wand.uses.model_copy(update={"max": "20"})
+    host = wand.model_copy(update={"activities": [cast], "uses": uses})
+    set_lib_loader_for_tests(MemoryAssetLoader(items=[host], spells=[fireball]))
+    failure = _refusal(
+        {"attuned_items": (host.slug,)},
+        intent_type="use_item",
+        item_id=host.slug,
+        charges_to_spend=6,
+    )
+    assert failure == CastFailed(
+        actor_id=HERO, spell_id="", reason="invalid_charge_spend", item_id=host.slug
+    )
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        {"intent_type": "cast_spell"},
+        {"intent_type": "ready", "reaction_trigger": "hit_by_attack"},
+    ],
+    ids=["cast", "ready"],
+)
+def test_an_unknown_spell_names_only_the_spell(intent: dict[str, Any]) -> None:
+    failure = _refusal({}, spell_id="no-such-spell", **intent)
+    assert failure == CastFailed(actor_id=HERO, spell_id="no-such-spell", reason="unknown_content")
 
 
 def test_a_refused_feature_use_names_the_feature() -> None:
