@@ -234,6 +234,7 @@ from dnd5e_engine.specs import (
     PartyMemberSpec,
 )
 from dnd5e_engine.spellcasting import (
+    cast_activities,
     count_scales_with_cast_level,
     resolve_target_count,
     spell_component_metadata,
@@ -3053,7 +3054,7 @@ def _resolve_monster_cast(
         spell_book=_build_cast_spell_book(spell.activities),
         **_monster_context_kwargs(live, current, target_list, payload, origin_cell=cover_origin),
     )
-    for child_activity in spell.activities:
+    for child_activity in cast_activities(spell):
         resolve_activity(child_activity, actx)
 
     # SRD 5.2 §Actions in Combat — Help; §Weapon Mastery — Vex / Sap: a
@@ -12411,7 +12412,7 @@ def _resolve_intent_activities(
     elif intent.intent_type == "cast_spell" and intent.spell_id:
         cast_spell = get_lib_loader().get_spell(intent.spell_id)
         if cast_spell is not None:
-            activities = list(cast_spell.activities)
+            activities = cast_activities(cast_spell)
             source_passive_effects = list(cast_spell.passive_effects)
             # SRD 5.2 §Spellcasting — the real class->ability mapping
             # (cleric -> wis, wizard -> int, ...), read off the caster's own
@@ -12899,7 +12900,7 @@ def _resolve_readied_spell_cast(
         undead_fortitude_holds=live.undead_fortitude_holds,
     )
     pre_event_count = len(live.event_log)
-    for activity in spell.activities:
+    for activity in cast_activities(spell):
         resolve_activity(activity, actx, weapon=None)
 
     # A readied concentration spell concentrates like an on-turn cast.

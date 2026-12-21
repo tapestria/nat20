@@ -42,6 +42,8 @@ import dataclasses
 import logging
 from typing import TYPE_CHECKING
 
+from dnd5e_engine.spellcasting import cast_activities
+
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import CastActivity
 
@@ -115,7 +117,7 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
         cast_level_override=None,
         parent_chain=(*ctx.parent_chain, uuid),
     )
-    for child_activity in spell.activities:
+    for child_activity in cast_activities(spell):
         resolve_activity(child_activity, child_ctx)
 
 

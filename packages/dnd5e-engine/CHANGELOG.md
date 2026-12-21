@@ -29,6 +29,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Frightened's Disadvantage applies "while the source of fear is within line of
   sight", for a dead source as for a living one. A character killed outright
   imposed it on the creature it had Frightened even out of sight.
+- One cast of Hunter's Mark marked its target twice (two `EffectApplied`), and
+  ending or moving the mark removed one copy, so the old target stayed marked.
+  A cast resolved every activity the spell carries, its "Move Mark" (the Bonus
+  Action of a later turn) included. A cast now leaves out an activity that
+  repeats it later: one that expends no spell slot and lands only effects the
+  cast itself lands. In the dataset that is four spells, each now resolved
+  once per cast, however it is cast (`cast_spell`, readied, a monster's, or
+  from an item):
+  - Hunter's Mark and Hex: each effect lands once.
+  - Eyebite: the target makes one save, not two.
+  - Sunbeam: each creature in the Line makes one save and takes its damage
+    once, not twice.
+
+  A seeded combat that casts Eyebite or Sunbeam rolls fewer dice than before.
+  The later-turn use of Hex, Eyebite and Sunbeam has no intent (`BACKLOG.md`).
 
 ## [0.8.6]
 

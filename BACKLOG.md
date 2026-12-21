@@ -1521,9 +1521,20 @@ zone + apply logic:
   heal spell cast on one still spends its slot. A host returns a creature to
   life between combats.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_emit_apply_healing`)
+- **A spell the caster can aim again has no intent for it, Hunter's Mark
+  excepted (2026-12-21).** A cast leaves out the activity that repeats it on a
+  later turn (`spellcasting.cast_activities`), and only Hunter's Mark has an
+  intent for that turn (`move_mark`). Hex's "Curse New Creature", Eyebite's
+  "While Concentrating" and Sunbeam's "Create New Sunbeam" can't be taken. The
+  mark `move_mark` lands also lacks the `marked` status the cast's carries.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_move_mark`)
+- **Hunter's Mark and Hex deal their extra damage at the cast (2026-12-21).**
+  Both say "whenever you hit" the target "with an attack roll", but their
+  bonus-damage activity resolves with the cast, once, and no later hit adds it.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_intent_activities`)
 - **A spell's turn-boundary activities resolve at cast time (2026-10-04,
-  C26a).** Every activity a spell carries resolves when it is cast, including
-  the ones Foundry fires on a later turn: Weird's "End of Turn Save" makes
+  C26a).** Nearly every activity a spell carries resolves when it is cast,
+  including the ones Foundry fires on a later turn: Weird's "End of Turn Save" makes
   every creature in the sphere save twice at once, taking the damage twice.
   Vitriolic Sphere's "End of Turn Damage", Incendiary Cloud's "Per Turn Save",
   Storm of Vengeance's turn-2-to-5 activities, Earthquake's "End of Turn
