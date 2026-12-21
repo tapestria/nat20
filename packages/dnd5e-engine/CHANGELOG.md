@@ -139,6 +139,16 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   comes before the opportunity attacks it provokes. No die roll changes. A host
   that counts events, or pins an exact event list, sees one more event for each
   of these intents.
+- A character whose death saving throw rolls a natural 20 has its movement for
+  that turn, so it can stand up and move. It woke with its Action and Bonus
+  Action but 0 feet of movement, and `stand_up` was refused
+  `insufficient_movement`. SRD 5.2 sets Speed 0 only "while you have the
+  Unconscious condition".
+- The same holds whenever Speed 0 ends during a creature's own turn: healing
+  above 0 Hit Points, a knocked-out creature woken by Regeneration, a grapple
+  escaped with an action still left, or the end of an effect that made it
+  Grappled, Restrained, Paralyzed, Petrified or Unconscious. The creature gets
+  its effective Speed, less the movement it had already spent that turn.
 
 ### Documentation
 
