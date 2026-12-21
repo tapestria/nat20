@@ -20,7 +20,7 @@ Core public API (`dnd5e_engine.__all__`):
 
 - Combat loop: `start_combat`, `submit_player_intent`, `advance_monster_turn`,
   `end_combat`, `narration_events`, `get_actor_active_effects`,
-  `resolved_feature_activities`.
+  `preview_area`, `resolved_feature_activities`.
 - One-shot checks: `resolve_check` (with `CheckSpec` / `CheckResult` /
   `CheckKind`).
 - Character building: `make_build_spec`, `build_party_member` (with

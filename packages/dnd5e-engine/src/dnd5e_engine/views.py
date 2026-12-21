@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dnd5e_engine.activities.conjuration import TransformSource
+from dnd5e_engine.events import AreaShape
 from dnd5e_engine.outcome import CombatOutcome, DeathRecord
 from dnd5e_engine.types.combat import Combatant
 
@@ -61,6 +62,28 @@ class SummonView:
     spell_id: str
     stat_block_slug: str
     slot_level: int
+
+
+@dataclass(frozen=True)
+class AreaPreview:
+    """What an intent's area of effect would cover and whom it would affect,
+    before anyone submits it (``preview_area``).
+
+    ``shape``, ``size_ft``, ``origin`` (a cell id) and ``direction`` (the aim of
+    a Cone, Cube or Line, else ``None``) are the ``AreaTargeted`` event's.
+    ``cells`` are the cells the area covers, by column then row: a cell its
+    point of origin has no line of effect to is left out, and so is the origin
+    where the shape excludes it. ``affected_ids`` are the creatures it affects
+    and ``spared_ids`` those standing in it that it spares (the event's
+    ``excluded_ids``), both in initiative order."""
+
+    shape: AreaShape
+    size_ft: int
+    origin: str
+    direction: tuple[int, int] | None
+    cells: tuple[str, ...]
+    affected_ids: tuple[str, ...]
+    spared_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -248,6 +271,7 @@ class LiveCombatView:
 
 
 __all__ = [
+    "AreaPreview",
     "ConstructView",
     "LiveCombatView",
     "MonsterActionUsesView",

@@ -166,6 +166,30 @@ whose size is a formula) affects its named target only, and so does a counted
 area whose creatures the intent names; neither emits `AreaTargeted`.
 `BACKLOG.md` tracks both.
 
+### Showing an area before it is placed
+
+`preview_area(handle, actor_id, intent)` answers, for an intent nobody has
+submitted yet, where its area would lie and whom it would affect:
+
+```python
+preview = preview_area(
+    handle,
+    "char:wizard",
+    PlayerIntent(intent_type="cast_spell", spell_id="fireball", target_id="mon:goblin"),
+)
+if preview is not None:
+    preview.cells  # the cells covered, walls and Total Cover taken into account
+    preview.affected_ids  # who would be hit, allies and the caster included
+    preview.spared_ids  # who stands in it and is spared
+```
+
+It runs the selection the submission runs, so the `AreaTargeted` that follows
+reports the same origin, aim and creatures. It emits no events, draws no dice
+and changes nothing. It returns `None` when the intent places no area: it
+resolves against named targets, its aim would be refused (out of range, an
+unaimed Cone), or the engine does not resolve it at all. It does not check that
+the actor can pay for the intent or that it is the actor's turn.
+
 ### A monster's areas
 
 The monster AI places its own areas — a breath, a stat-block spell, a

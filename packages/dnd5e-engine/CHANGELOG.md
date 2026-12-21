@@ -19,6 +19,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   with `unsupported_activity` (or `not_in_combat`), so a host can build an
   action menu from this instead of keeping its own copy of the list. It
   includes Cunning Action's Dash, Disengage and Hide.
+- **`preview_area(handle, actor_id, intent)`** and its result `AreaPreview`:
+  where an intent nobody has submitted yet would place its area of effect (its
+  shape, size, origin, direction and cells) and the creatures it would affect
+  and spare, or `None` when it places none. It runs the selection the
+  submission runs, so walls, Total Cover, summoned allies, harmful and
+  beneficial areas and `excluded_target_ids` come out the same. It emits no
+  events, draws no dice and changes nothing, and does not check turn, action or
+  slots.
 - **`LiveCombatView.condition_sources_by_entity`**: the creature that imposed
   each condition, `entity_id -> condition -> source entity_id`, resolved by the
   code the engine's own rules use. After a wizard's Fear catches a goblin it

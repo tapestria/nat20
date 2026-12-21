@@ -255,7 +255,7 @@ from dnd5e_engine.types.effects import (
     ActiveEffectDuration,
     EffectSource,
 )
-from dnd5e_engine.views import LiveCombatView
+from dnd5e_engine.views import AreaPreview, LiveCombatView
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -3888,6 +3888,65 @@ def resolved_feature_activities() -> frozenset[tuple[str, str]]:
     }
 
 
+def preview_area(handle: CombatHandle, actor_id: str, intent: PlayerIntent) -> AreaPreview | None:
+    """Where ``intent`` would place its area of effect, and whom that would
+    affect, were ``actor_id`` to submit it now. Read-only: it emits no events,
+    draws no dice and changes nothing, so a host may call it as often as it
+    likes, to show who a Fireball would hit before the player commits.
+
+    It runs the selection ``submit_player_intent`` runs, on the live grid: walls
+    and Total Cover, each creature's side (summons fight on their owner's),
+    whether the area harms or helps, and ``PlayerIntent.excluded_target_ids``.
+    The submission's ``AreaTargeted`` reports the same origin, direction and
+    creatures.
+
+    Returns ``None`` when the intent places no area:
+
+    - it resolves against named targets: an attack, a single-target spell, a
+      counted area whose creatures it names;
+    - its template is one the engine can't place (a wall), which affects its
+      named target only;
+    - its aim would be refused: a target out of range or out of sight, a harmful
+      spell aimed at the creature's charmer, a Cone, Cube or Line with no
+      direction, an exclusion the area does not allow;
+    - the engine does not resolve it: a feature activity ``use_feature`` refuses
+      (``resolved_feature_activities``), a spell whose formula it cannot
+      evaluate.
+
+    It does not check whether the actor could pay for the intent or act now. It
+    answers on another creature's turn, and with no action, spell slot, charge
+    or use left; the submission still refuses those.
+
+    Raises ``UnknownHandleError`` for an unknown handle, and
+    ``IntentRejectedError`` with ``combat_ended`` or ``actor_not_in_initiative``.
+    """
+    live = _get_live(handle)
+    if live.ended:
+        raise IntentRejectedError("combat_ended", f"handle={handle.handle_id}")
+    actor = _find_combatant(live, actor_id)
+    if actor is None:
+        raise IntentRejectedError(
+            "actor_not_in_initiative", f"actor_id={actor_id!r} not in initiative order"
+        )
+    if intent.intent_type not in _AREA_INTENTS:
+        return None
+    invocation = _intent_feature_invocation(live, actor, intent) if intent.feature_id else None
+    if isinstance(invocation, str):
+        return None
+    resolved = _resolve_intent_activities(intent, invocation, actor)
+    plan = _area_plan(intent, resolved.activities)
+    if plan is None or plan.template is None or not plan.places_template:
+        return None
+    refused = (
+        _spell_out_of_range_failure(live, actor_id, intent, resolved.cast_spell)
+        or _charmed_target_failure(live, actor_id, actor, intent)
+        or _area_target_failure(live, actor, actor_id, intent, invocation)
+        or _feature_out_of_range_failure(live, actor_id, intent, invocation)
+        or _unresolvable_formula_failure(actor, intent)
+    )
+    return None if refused else _placed_area(live, actor, intent, plan, plan.template)
+
+
 def _current_actor(live: _LiveCombat) -> Combatant:
     return live.initiative[live.current_turn_index]
 
@@ -6996,19 +7055,64 @@ def _spell_is_self_or_targetless(cast_spell: Spell | None, named_target_id: str 
     return named_target_id is None
 
 
+def _placed_area(
+    live: _LiveCombat,
+    actor: Combatant,
+    intent: PlayerIntent,
+    plan: _AreaPlan,
+    template: AreaTemplate,
+) -> AreaPreview:
+    """Where an intent's template lies and whom it affects: the one selection
+    behind both the resolution (``_area_targets``) and ``preview_area``. Emits
+    nothing, draws no dice and changes nothing.
+
+    The template is placed at its point of origin, aimed and trimmed to the
+    cells with line of effect; ``areas.select_affected`` then applies the
+    activity's ``affects`` (an "each enemy" type, "of your choice", "up to N"),
+    the caster included only where the geometry and the choice say so —
+    Fireball still hits the caster in its own radius.
+    """
+    origin = _area_origin(live, actor.entity_id, intent, template)
+    # The ``_area_target_failure`` gate already refused an unaimed Cone, Cube
+    # or Line before anything was spent.
+    direction = _aoe_direction(live, actor.entity_id, intent) if template.directional else None
+    cells = area_cells(live.topology, template, origin, direction)
+    in_area = [
+        c.entity_id
+        for c in live.initiative
+        if c.is_alive and live.actor_zone.get(c.entity_id) in cells
+    ]
+    allies = _allied_ids(live, actor.entity_id)
+    selection = select_affected(
+        in_area,
+        affects_type=plan.activity.target.affects.type,
+        choice=is_choice(plan.activity),
+        count=plan.count,
+        harmful=is_harmful([plan.activity]),
+        excluded_ids=intent.excluded_target_ids,
+        is_enemy=lambda other: _is_enemy(live, actor.entity_id, other),
+        is_ally=allies.__contains__,
+    )
+    return AreaPreview(
+        shape=template.shape,
+        size_ft=template.size_ft,
+        origin=origin,
+        direction=direction,
+        cells=tuple(sorted(cells, key=parse_cell)),
+        affected_ids=selection.affected_ids,
+        spared_ids=selection.spared_ids,
+    )
+
+
 def _area_targets(
     live: _LiveCombat, actor: Combatant, intent: PlayerIntent, plan: _AreaPlan
 ) -> list[Combatant]:
     """The creatures an intent's area affects (SRD 5.2 §Areas of Effect).
 
-    A template the engine can place is placed at its point of origin, aimed,
-    trimmed to the cells with line of effect, and reported in an
-    ``AreaTargeted``; ``areas.select_affected`` then applies the activity's
-    ``affects`` (an "each enemy" type, "of your choice", "up to N"), the
-    caster included only where the geometry and the choice say so — Fireball
-    still hits the caster in its own radius. A counted area whose creatures
-    the intent names affects exactly those. A template the engine can't place
-    (a ``wall``, a formula size) affects the named target only.
+    A template the engine can place is placed (``_placed_area``) and reported
+    in an ``AreaTargeted``. A counted area whose creatures the intent names
+    affects exactly those. A template the engine can't place (a ``wall``, a
+    formula size) affects the named target only.
     """
     alive = [c for c in live.initiative if c.is_alive]
     excluded = intent.excluded_target_ids or ()
@@ -7022,38 +7126,21 @@ def _area_targets(
     by_id = {c.entity_id: c for c in alive}
     if not plan.places_template:
         return [by_id[i] for i in plan.named_ids if i in by_id and i not in excluded]
-    template = plan.template
-    origin = _area_origin(live, actor.entity_id, intent, template)
-    # The ``_area_target_failure`` gate already refused an unaimed Cone, Cube
-    # or Line before anything was spent.
-    direction = _aoe_direction(live, actor.entity_id, intent) if template.directional else None
-    cells = area_cells(live.topology, template, origin, direction)
-    in_area = [c.entity_id for c in alive if live.actor_zone.get(c.entity_id) in cells]
-    allies = _allied_ids(live, actor.entity_id)
-    selection = select_affected(
-        in_area,
-        affects_type=plan.activity.target.affects.type,
-        choice=is_choice(plan.activity),
-        count=plan.count,
-        harmful=is_harmful([plan.activity]),
-        excluded_ids=intent.excluded_target_ids,
-        is_enemy=lambda other: _is_enemy(live, actor.entity_id, other),
-        is_ally=allies.__contains__,
-    )
+    area = _placed_area(live, actor, intent, plan, plan.template)
     _emit(
         live,
         AreaTargeted(
             actor_id=actor.entity_id,
             source_id=_area_source_id(intent),
-            shape=template.shape,
-            size_ft=template.size_ft,
-            origin=origin,
-            direction=direction,
-            affected_ids=list(selection.affected_ids),
-            excluded_ids=list(selection.spared_ids),
+            shape=area.shape,
+            size_ft=area.size_ft,
+            origin=area.origin,
+            direction=area.direction,
+            affected_ids=list(area.affected_ids),
+            excluded_ids=list(area.spared_ids),
         ),
     )
-    return [by_id[i] for i in selection.affected_ids]
+    return [by_id[i] for i in area.affected_ids]
 
 
 def _area_source_id(intent: PlayerIntent) -> str:
@@ -9431,6 +9518,22 @@ def _resolve_feature_invocation(
     if leaving_form and feature_id == _WILD_SHAPE_FEATURE:
         return replace(invocation, use_cost=0, leaves_form=True)
     return invocation
+
+
+def _intent_feature_invocation(
+    live: _LiveCombat, caster: Combatant, intent: PlayerIntent
+) -> _FeatureInvocation | CastFailedReason:
+    """``_resolve_feature_invocation`` for the feature ``intent`` names, with
+    what ``caster``'s live state says of its Rage and its form."""
+    return _resolve_feature_invocation(
+        caster,
+        intent.feature_id or "",
+        intent.activity_id,
+        pool_points=intent.pool_points,
+        slot_level=intent.slot_level,
+        raging=_rage_effect(live, caster.entity_id) is not None,
+        leaving_form=intent.form_id is None and _is_wild_shaped(live, caster.entity_id),
+    )
 
 
 # SRD 5.2 Bardic Inspiration. The die a creature holds is the "Inspired" effect
@@ -13559,15 +13662,7 @@ async def submit_player_intent(
     # Action / Action spent, no IntentSubmitted emitted, turn preserved.
     feature_invocation: _FeatureInvocation | None = None
     if intent.feature_id:
-        resolved_feature = _resolve_feature_invocation(
-            current,
-            intent.feature_id,
-            intent.activity_id,
-            pool_points=intent.pool_points,
-            slot_level=intent.slot_level,
-            raging=_rage_effect(live, actor_id) is not None,
-            leaving_form=intent.form_id is None and _is_wild_shaped(live, actor_id),
-        )
+        resolved_feature = _intent_feature_invocation(live, current, intent)
         if isinstance(resolved_feature, str):
             _emit(live, CastFailed(actor_id=actor_id, spell_id="", reason=resolved_feature))
             return
@@ -14834,6 +14929,7 @@ def _reset_registry_for_tests() -> None:
 
 
 __all__ = [
+    "AreaPreview",
     "CombatHandle",
     "CombatSeamError",
     "EncounterMemberSpec",
@@ -14851,6 +14947,7 @@ __all__ = [
     "get_actor_active_effects",
     "get_live",
     "narration_events",
+    "preview_area",
     "resolved_feature_activities",
     "start_combat",
     "submit_player_intent",

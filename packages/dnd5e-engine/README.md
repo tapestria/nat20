@@ -135,6 +135,8 @@ All exported names live in `__all__` in `src/dnd5e_engine/__init__.py`. The key 
   narrator.
 - `get_actor_active_effects(handle, entity_id)` — read-only snapshot of one combatant's
   active effects.
+- `preview_area(handle, actor_id, intent)` — where a not-yet-submitted intent would place its
+  area of effect and whom it would affect (`AreaPreview`), or `None`. Changes nothing.
 - `resolved_feature_activities()` — the `(feature_id, activity_id)` pairs `use_feature`
   resolves; it refuses every other one.
 - `resolve_check(spec)` — resolve an out-of-combat ability check / saving throw
