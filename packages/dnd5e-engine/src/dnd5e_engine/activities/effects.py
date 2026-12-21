@@ -182,7 +182,8 @@ def passive_effect_to_active_effect(
 
     ``ctx`` (when supplied) resolves level-scaled roll-data tokens in each
     change value at apply-time (Rage's ``@scale.barbarian.rage-damage`` → the
-    concrete ``+2``); absent, change values stay verbatim Foundry strings.
+    concrete ``+2``) and names the effect's ``source``; absent, change values
+    stay verbatim Foundry strings and ``source`` is ``None``.
     ``effect_target`` is the creature ``target_id`` names, whose own roll data
     a change value such as ``@attributes.movement.walk`` reads.
     """
@@ -197,6 +198,7 @@ def passive_effect_to_active_effect(
         changes=[_passive_change_to_active(ch, ctx, effect_target) for ch in pe.changes],
         statuses=set(pe.statuses),
         flags={**({"concentration": True} if concentration else {}), **(extra_flags or {})},
+        source=ctx.effect_source if ctx is not None else None,
     )
 
 

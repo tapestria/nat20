@@ -86,6 +86,7 @@ from dnd5e_engine.types.effects import (
     ActiveEffect,
     ActiveEffectChange,
     ActiveEffectDuration,
+    EffectSource,
 )
 
 __all__ = [
@@ -104,6 +105,7 @@ __all__ = [
     "CombatOutcome",
     "DeathRecord",
     "DerivedSheet",
+    "EffectSource",
     "EncounterMemberSpec",
     "EndCombatResult",
     "GridScene",

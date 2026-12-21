@@ -11,9 +11,11 @@ from dnd5e_engine.events import (
     CombatantLeft,
     CombatEvent,
     ConcentrationCheck,
+    ConcentrationDropped,
     DamageApplied,
     Death,
     EffectApplied,
+    EffectExpired,
     IntentSubmitted,
     KnockedOut,
     RoundStarted,
@@ -21,7 +23,7 @@ from dnd5e_engine.events import (
     TurnPhase,
     TurnStarted,
 )
-from dnd5e_engine.types import ActiveEffect
+from dnd5e_engine.types import ActiveEffect, EffectSource
 from pydantic import BaseModel
 
 from nat20_bridge.narrate import _FORMATTERS, _SKIPPED_EVENT_TYPES, narrate
@@ -309,3 +311,29 @@ def test_a_cantrip_names_no_slot() -> None:
         material_cost_gp=0,
     )
     assert narrate([cast], NAMES) == "Elara casts Fire Bolt."
+
+
+def test_the_end_of_an_effect_uses_its_display_name() -> None:
+    bless = EffectSource(kind="spell", id="bless", name="Bless")
+    dropped = {"target_id": "char:elara", "effect_name": "effect:blessed"}
+    expired = {
+        "effect_id": "effect:hunter's_mark",
+        "target_id": "mon:gob-1",
+        "origin": "cast:hunter's_mark:char:elara",
+        "reason": "moved",
+    }
+    text = narrate(
+        [
+            ConcentrationDropped(**dropped, name="Blessed", source=bless),
+            EffectExpired(**expired, name="Hunter's Mark"),
+            ConcentrationDropped(**dropped),
+            EffectExpired(**(expired | {"effect_id": "effect:rage"})),
+        ],
+        NAMES,
+    )
+    assert text.splitlines() == [
+        "Elara loses concentration on Bless.",
+        "Hunter's Mark on Goblin 1 ends (moved).",
+        "Elara loses concentration on Blessed.",
+        "Rage on Goblin 1 ends (moved).",
+    ]

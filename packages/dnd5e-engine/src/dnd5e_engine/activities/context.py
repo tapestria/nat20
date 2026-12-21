@@ -19,7 +19,7 @@ if TYPE_CHECKING:
         SummonRequest,
         TransformRequest,
     )
-    from dnd5e_engine.types.effects import ActiveEffect
+    from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 
 @dataclass(frozen=True)
@@ -613,6 +613,10 @@ class ActivityResolutionContext:
     # Points whatever the attacker chose (a summon). A blow against one still
     # reduces it to 0, so Undead Fortitude's save is rolled as usual.
     knock_out_exempt_ids: frozenset[str] = frozenset()
+    # The spell, item or feature ``source_passive_effects`` belong to, stamped
+    # on each ``ActiveEffect`` built from them. ``resolve_cast`` replaces it
+    # with the delegated spell, together with the definitions.
+    effect_source: EffectSource | None = None
 
     def ability_mod(self, ability: str) -> int:
         return (self.caster_abilities.get(ability, 10) - 10) // 2

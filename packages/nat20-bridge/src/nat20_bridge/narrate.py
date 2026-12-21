@@ -197,6 +197,19 @@ def _fmt_spell_cast(e: Any, names: dict[str, str]) -> str:
     return f"{who} casts {spell} with a level {e.slot_level} slot."
 
 
+def _effect_label(e: Any, effect_id: str) -> str:
+    """The effect's display name, or its id made readable when the event has
+    none (an effect the engine never held, or an engine without the field)."""
+    return getattr(e, "name", None) or _title(effect_id)
+
+
+def _concentration_label(e: Any) -> str:
+    """What a creature concentrates on is the spell ("Bless"), not the effect
+    it leaves ("Blessed"), whenever the event names it."""
+    source = getattr(e, "source", None)
+    return source.name if source is not None else _effect_label(e, e.effect_name)
+
+
 @_register("effect_applied")
 def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.effect.target_id, names)
@@ -206,12 +219,13 @@ def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
 
 @_register("effect_expired")
 def _fmt_effect_expired(e: Any, names: dict[str, str]) -> str:
-    return f"{_title(e.effect_id)} on {_who(e.target_id, names)} ends ({_label(e.reason)})."
+    label = _effect_label(e, e.effect_id)
+    return f"{label} on {_who(e.target_id, names)} ends ({_label(e.reason)})."
 
 
 @_register("concentration_dropped")
 def _fmt_concentration_dropped(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.target_id, names)} loses concentration on {e.effect_name}."
+    return f"{_who(e.target_id, names)} loses concentration on {_concentration_label(e)}."
 
 
 @_register("actor_moved")

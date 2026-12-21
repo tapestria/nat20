@@ -154,6 +154,7 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
         - ActiveEffect
         - ActiveEffectChange
         - ActiveEffectDuration
+        - EffectSource
 
 ## Dice
 
@@ -170,4 +171,7 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
       members_order: source
       members:
         - CombatEvent
+        - EffectApplied
+        - EffectExpired
+        - ConcentrationDropped
         - IntentType

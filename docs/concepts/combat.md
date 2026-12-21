@@ -182,7 +182,8 @@ engine enforces.
 Every die roll flows through the seeded RNG you pass to `start_combat`, so a
 given seed and intent sequence always reproduce the same combat. Each call
 emits a stream of typed `CombatEvent`s (attacks, damage, deaths, turn and
-round boundaries) that a host renders or narrates.
+round boundaries) that a host renders or narrates. The end of an effect names
+itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
 
 ## Closing out
 

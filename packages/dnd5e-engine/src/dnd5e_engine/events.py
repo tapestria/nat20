@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from dnd5e_engine.types.effects import ActiveEffect
+from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 # ── canonical closed-set aliases ────────────────────────────────────────────
 
@@ -391,17 +391,31 @@ class RechargeRolled(BaseModel):
 
 
 class EffectApplied(BaseModel):
+    """An effect lands on ``effect.target_id``. ``effect.name`` and
+    ``effect.source`` are what the matching ``EffectExpired`` repeats."""
+
     type: Literal["effect_applied"] = "effect_applied"
     effect: ActiveEffect
     # statuses live on `effect.statuses`; no separate field.
 
 
 class EffectExpired(BaseModel):
+    """An effect ends on ``target_id``, for ``reason``.
+
+    ``name`` is the ended effect's display name (``ActiveEffect.name``) and
+    ``source`` the spell, item or feature it came from, so a host can narrate
+    the end ("Rage ends") from this event alone. The engine sets ``name`` for
+    every effect it held, whatever ended it. ``source`` is ``None`` when the
+    effect carried none (a host seeded it without one).
+    """
+
     type: Literal["effect_expired"] = "effect_expired"
     effect_id: str
     target_id: str
     origin: str
     reason: EffectExpiryReason
+    name: str | None = None
+    source: EffectSource | None = None
 
 
 class ConditionApplied(BaseModel):
@@ -442,9 +456,19 @@ class ConcentrationCheck(BaseModel):
 
 
 class ConcentrationDropped(BaseModel):
+    """``target_id`` stops concentrating on an effect; one event per effect it
+    maintained, each before that effect's ``EffectExpired``.
+
+    ``effect_name`` is the effect's *id* (``effect:bless``), despite its name.
+    ``name`` and ``source`` are the display name and origin, as on
+    ``EffectExpired``.
+    """
+
     type: Literal["concentration_dropped"] = "concentration_dropped"
     target_id: str
     effect_name: str
+    name: str | None = None
+    source: EffectSource | None = None
 
 
 # ── death + stabilization ───────────────────────────────────────────────────
