@@ -3524,6 +3524,9 @@ class _LiveCombat:
     # an ``events`` list on the result envelope without changing the
     # canonical queue-based delivery for ``narration_events``.
     event_listeners: list[Any] = field(default_factory=list)
+    # The intent ``submit_player_intent`` is resolving, ``None`` between
+    # submissions: ``_emit`` reads what a refusal refused from it.
+    submitted_intent: PlayerIntent | None = None
     # SRD §Reactions — 's pre-armed reaction queue (see
     # docs/dev/reaction-queue.md). Populated by a ``"ready"`` intent; drained
     # (popped + resolved) by ``_pop_pending_reaction`` when a matching trigger
@@ -5332,6 +5335,19 @@ def _named_expiry(live: _LiveCombat, event: EffectExpired) -> EffectExpired:
     return event.model_copy(update={"name": effect.name, "source": effect.source})
 
 
+def _named_refusal(live: _LiveCombat, event: CastFailed) -> CastFailed:
+    """``event`` with the item or feature the submitted ``use_item`` or
+    ``use_feature`` named, so no gate has to repeat it."""
+    intent = live.submitted_intent
+    if intent is None:
+        return event
+    if intent.intent_type == "use_item":
+        return event.model_copy(update={"item_id": intent.item_id})
+    if intent.intent_type == "use_feature":
+        return event.model_copy(update={"feature_id": intent.feature_id})
+    return event
+
+
 def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None) -> None:
     """Append to the event log, update outcome-tracking running state, then enqueue.
 
@@ -5354,9 +5370,13 @@ def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None
 
     An ``EffectExpired`` is named here, before anyone sees it
     (``_named_expiry``), so no path that ends an effect can leave it nameless.
+    A ``CastFailed`` gets the refused item or feature the same way
+    (``_named_refusal``).
     """
     if isinstance(event, EffectExpired):
         event = _named_expiry(live, event)
+    elif isinstance(event, CastFailed):
+        event = _named_refusal(live, event)
     live.event_log.append(event)
     live.event_queue.put_nowait(event)
     for listener in live.event_listeners:
@@ -13543,6 +13563,18 @@ async def submit_player_intent(
     """
     live = _get_live(handle)
     current = _validate_intent_preconditions(live, handle, actor_id, intent=intent)
+    live.submitted_intent = intent
+    try:
+        await _resolve_player_intent(live, current, actor_id, intent)
+    finally:
+        live.submitted_intent = None
+
+
+async def _resolve_player_intent(
+    live: _LiveCombat, current: Combatant, actor_id: str, intent: PlayerIntent
+) -> None:
+    """Refuse or resolve an ``intent`` whose actor may act now: the body of
+    ``submit_player_intent``."""
     _reject_knock_out_not_melee(live, current, intent)
 
     # Turn-non-ending intents (move_mark / move / dash) dispatch through
@@ -13715,6 +13747,7 @@ async def submit_player_intent(
             spell_id=intent.spell_id,
             target_id=intent.target_id,
             item_id=intent.item_id,
+            feature_id=intent.feature_id,
         ),
     )
 

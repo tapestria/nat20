@@ -264,7 +264,8 @@ class IntentSubmitted(BaseModel):
     actor, before any other event of the call; a refused intent emits none.
     ``intent_type`` is the submitted one, except that a ``use_feature`` of
     Cunning Action reports the action it takes (``dash``, ``disengage`` or
-    ``hide``). A failure event after it means the accepted intent did not
+    ``hide``), with no ``feature_id``: the event is the same however the action
+    is paid for. A failure event after it means the accepted intent did not
     succeed (a countered cast), not that it was refused.
 
     ``advance_monster_turn`` emits one per turn driven, after the creature's
@@ -282,6 +283,7 @@ class IntentSubmitted(BaseModel):
     spell_id: str | None = None
     target_id: str | None = None
     item_id: str | None = None
+    feature_id: str | None = None
 
 
 # ── roll resolution ─────────────────────────────────────────────────────────
@@ -750,10 +752,20 @@ class AreaTargeted(BaseModel):
 
 
 class CastFailed(BaseModel):
+    """A spell, an item use or a feature use the engine refused, or an accepted
+    cast that failed.
+
+    What was refused is ``spell_id`` for a spell, ``item_id`` for a ``use_item``
+    and ``feature_id`` for a ``use_feature``, as the intent named it. The last
+    two leave ``spell_id`` empty.
+    """
+
     type: Literal["cast_failed"] = "cast_failed"
     actor_id: str
     spell_id: str
     reason: CastFailedReason
+    item_id: str | None = None
+    feature_id: str | None = None
 
 
 class SpellCast(BaseModel):

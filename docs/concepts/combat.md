@@ -196,14 +196,16 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   attack. Some intents have nothing to add (`"disengage"`, `"dodge"`).
 - **A refused intent** emits no `IntentSubmitted` and spends nothing. It either
   raises `IntentRejectedError` and emits nothing, or emits one `CastFailed`,
-  `AttackFailed` or `MoveFailed` as its only event.
+  `AttackFailed` or `MoveFailed` as its only event. `CastFailed` names what was
+  refused: `spell_id`, `item_id` (a `"use_item"`) or `feature_id` (a
+  `"use_feature"`).
 - **Accepted is not successful.** A cast that is countered, finds no spell slot,
   names too many or unknown targets or asks for a Ritual in combat emits `CastFailed`
   *after* its `IntentSubmitted`, with its casting time spent.
 
 `IntentSubmitted.intent_type` is the submitted type, with one exception: a
 `"use_feature"` of Cunning Action runs, and reports, the action it takes
-(`"dash"`, `"disengage"` or `"hide"`).
+(`"dash"`, `"disengage"` or `"hide"`), with no `feature_id`.
 
 Match `actor_id` as well as the type: an opportunity attack emits an
 `IntentSubmitted` of its own for the reactor, with `intent_type="reaction"`,

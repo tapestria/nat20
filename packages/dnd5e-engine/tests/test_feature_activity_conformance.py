@@ -788,7 +788,7 @@ def test_feature_activity_resolves_or_refuses_before_spending(
     failures = [e for e in new if isinstance(e, CastFailed)]
     if isinstance(expected, Refuses):
         assert expected.backlog in BACKLOG
-        assert [f.reason for f in failures] == [expected.reason]
+        assert [(f.reason, f.feature_id) for f in failures] == [(expected.reason, feature_slug)]
         assert not any(isinstance(e, IntentSubmitted) for e in new)
         assert _state(live) == before
         return

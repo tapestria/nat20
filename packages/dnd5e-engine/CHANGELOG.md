@@ -74,6 +74,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `ActivityResolutionContext.activity_source_id`, the same optional argument of
   `build_activity_context`, and the `save_source_id` property: the weapon or
   stat-block action a resolution's save activity belongs to.
+- `CastFailed.item_id` and `CastFailed.feature_id`: the item or feature a
+  refused `use_item` or `use_feature` named, whichever gate refused it. The
+  event said only that something was refused: its `spell_id` is empty for both,
+  as before. A spell's refusal is unchanged.
+- `IntentSubmitted.feature_id`, beside `item_id`. A `use_feature` of Cunning
+  Action still reports the `dash`, `disengage` or `hide` it takes, with no
+  `feature_id`. All three fields default to `None`, so existing constructors and
+  stored events stay valid.
 
 ### Changed
 

@@ -164,6 +164,10 @@ Every call returns typed `CombatEvent`s.
 Every accepted intent emits one `IntentSubmitted` before its other events, and a
 refused one emits none: see
 [What a submitted intent emits](concepts/combat.md#what-a-submitted-intent-emits).
+`IntentSubmitted` names the `spell_id`, `item_id` or `feature_id` of the intent.
+`CastFailed`, the refusal of a spell, an item use or a feature use alike, names
+what was refused in the same three fields: `spell_id` for a spell (an empty string
+otherwise), `item_id` for a `use_item`, `feature_id` for a `use_feature`.
 
 `AttackRolled`, `SaveRolled`, `CheckRolled` and `ConcentrationCheck` all
 carry the roll breakdown: `natural` (the die kept after advantage/disadvantage),
