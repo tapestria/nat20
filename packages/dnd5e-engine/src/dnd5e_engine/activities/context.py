@@ -623,6 +623,15 @@ class ActivityResolutionContext:
     # on each ``ActiveEffect`` built from them. ``resolve_cast`` replaces it
     # with the delegated spell, together with the definitions.
     effect_source: EffectSource | None = None
+    # The slug of the weapon or stat-block action whose activity is being
+    # resolved, for the resolutions that have no ``effect_source``.
+    activity_source_id: str | None = None
+
+    @property
+    def save_source_id(self) -> str | None:
+        """What a save activity resolved here comes from
+        (``SaveRolled.source_id``)."""
+        return self.effect_source.id if self.effect_source else self.activity_source_id
 
     @property
     def ungoverned_spell_modifier(self) -> int | None:

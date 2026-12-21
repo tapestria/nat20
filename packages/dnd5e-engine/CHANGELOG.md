@@ -61,6 +61,19 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   to it. A host can now show the die of a death save whose total is reduced by
   Exhaustion. Both are optional and default to `None`, so existing
   constructors and serialized events stay valid. No random draw changes.
+- `SaveRolled.cause`, `SaveRolled.source_id` and `SaveRolled.source_entity_id`:
+  what forced a save, so a host can attribute it from the event alone. `cause`
+  is the new `SaveCause` literal: `activity` (a spell, item, feature, weapon
+  rider or stat-block action), `mastery` (Topple), `contest` (Grapple, Shove),
+  `repeat` (an end-of-turn repeat save) or `trait` (Undead Fortitude).
+  `source_id` is the slug of what forced it, or `mastery:<slug>`,
+  `contest:<option>` or `trait:<slug>`. `source_entity_id` is the creature
+  behind it; for a trait's save, the saving creature itself. Set at every site
+  that rolls a save, and `None` by default, so existing constructors and stored
+  events stay valid. No random draw changes.
+- `ActivityResolutionContext.activity_source_id`, the same optional argument of
+  `build_activity_context`, and the `save_source_id` property: the weapon or
+  stat-block action a resolution's save activity belongs to.
 
 ### Changed
 

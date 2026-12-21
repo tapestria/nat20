@@ -172,6 +172,9 @@ def apply_damage(
                     natural=roll.kept,
                     modifier=roll.modifier,
                     sources=list(roll.sources),
+                    source_entity_id=target.entity_id,
+                    source_id="trait:undead-fortitude",
+                    cause="trait",
                 )
             )
             if succeeded:

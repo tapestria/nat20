@@ -2622,7 +2622,14 @@ def _resolve_monster_area(
     """Resolve ``activities`` against the creatures ``aim`` affects, reported
     in an ``AreaTargeted`` naming ``source_id`` (the action's slug)."""
     affected = _place_monster_area(live, monster, source_id, template, aim)
-    _resolve_monster_attack_activities(live, monster, affected, activities, cover_origin=aim.origin)
+    _resolve_monster_attack_activities(
+        live,
+        monster,
+        affected,
+        activities,
+        cover_origin=aim.origin,
+        source_ids=[source_id] * len(activities),
+    )
 
 
 def _resolve_monster_parts(
@@ -2649,7 +2656,10 @@ def _resolve_monster_parts(
         members = list(group)
         activities = [activity for _, activity in members]
         if action is None or (area := _monster_area(action.activities)) is None:
-            _resolve_monster_attack_activities(live, current, [target], activities)
+            source_ids = [part_action.slug if part_action else None for part_action, _ in members]
+            _resolve_monster_attack_activities(
+                live, current, [target], activities, source_ids=source_ids
+            )
         elif (aim := _action_area_aim(live, current, area)) is None:
             continue
         else:
@@ -3187,6 +3197,7 @@ def _resolve_monster_attack_activities(
     *,
     is_opportunity_attack: bool = False,
     cover_origin: str | None = None,
+    source_ids: Sequence[str | None] = (),
 ) -> None:
     """Resolve a monster's own attack/save ``Activity`` list against
     ``target_list``: Shield drain, ``build_activity_context`` (via
@@ -3204,6 +3215,8 @@ def _resolve_monster_attack_activities(
     (``is_opportunity_attack``). Extracted so a
     future hook added to one caller can't silently miss the other.
     ``cover_origin`` is an area's point of origin (``_resolve_monster_area``).
+    ``source_ids`` pairs each activity with the slug of its stat-block action
+    (``SaveRolled.source_id``); a multiattack's activities come from several.
     """
     # SRD §Reactions — drain the attacked PC's pending ``hit_by_attack``
     # reaction (Shield) BEFORE the sidecar projection below, so the
@@ -3251,10 +3264,10 @@ def _resolve_monster_attack_activities(
         is_opportunity_attack=is_opportunity_attack,
         **_monster_context_kwargs(live, actor, target_list, payload, origin_cell=cover_origin),
     )
-    for activity in activities:
+    for activity, source_id in itertools.zip_longest(activities, source_ids):
         # Monster attacks carry their damage on the AttackActivity itself,
         # not a separate Weapon (unlike the PC weapon path).
-        resolve_activity(activity, actx, weapon=None)
+        resolve_activity(activity, replace(actx, activity_source_id=source_id), weapon=None)
     # SRD 5.2 §Actions in Combat — Help; §Weapon Mastery — Vex / Sap:
     # one-use pops, shared with the C18 monster-cast
     # attack-roll branch via ``_consume_attack_roll_grants``. A monster
@@ -3347,7 +3360,9 @@ def _take_legendary_action(
             continue
         _spend_legendary_use(live, monster, action.slug)
         if area is None or aim is None:
-            _resolve_monster_attack_activities(live, monster, [target], activities)
+            _resolve_monster_attack_activities(
+                live, monster, [target], activities, source_ids=[action.slug] * len(activities)
+            )
         else:
             _resolve_monster_area(live, monster, action.slug, area[1], aim, activities)
         return
@@ -4435,7 +4450,10 @@ def _resolve_grapple_save_ability(target: Combatant) -> Ability:
 
 
 def _roll_unarmed_option_save(
-    live: _LiveCombat, attacker: Combatant, target: Combatant
+    live: _LiveCombat,
+    attacker: Combatant,
+    target: Combatant,
+    option: Literal["grapple", "shove"],
 ) -> SaveRolled:
     """SRD 5.2 Unarmed Strike — Grapple/Shove: the shared save roll both
     options make against ``_unarmed_option_dc(attacker)``. Extracted
@@ -4498,6 +4516,9 @@ def _roll_unarmed_option_save(
         natural=natural,
         modifier=roll_modifier,
         sources=roll_sources,
+        source_entity_id=attacker.entity_id,
+        source_id=f"contest:{option}",
+        cause="contest",
     )
     _emit(live, event)
     if lr_remaining is not None:
@@ -4520,7 +4541,7 @@ def _handle_grapple(live: _LiveCombat, attacker: Combatant, intent: PlayerIntent
     target_id = intent.target_id
     target = _find_combatant(live, target_id)
     assert target is not None  # narrowed by the range gate above
-    save = _roll_unarmed_option_save(live, attacker, target)
+    save = _roll_unarmed_option_save(live, attacker, target, "grapple")
     if not save.succeeded:
         if is_condition_immune(target, "grappled"):
             _LOGGER.info(
@@ -4572,7 +4593,7 @@ def _handle_shove(live: _LiveCombat, attacker: Combatant, intent: PlayerIntent) 
     target_id = intent.target_id
     target = _find_combatant(live, target_id)
     assert target is not None  # narrowed by the range gate above
-    save = _roll_unarmed_option_save(live, attacker, target)
+    save = _roll_unarmed_option_save(live, attacker, target, "shove")
     if not save.succeeded:
         if intent.shove_push:
             origin_cell = live.actor_zone.get(attacker.entity_id)
@@ -7218,6 +7239,7 @@ def _record_effect_lifecycle_links(
                         "effect_name": eff.name,
                         "condition": ev.condition,
                         "caster_id": caster.entity_id,
+                        "source_id": failed_save.source_id,
                     }
                 )
             continue
@@ -7862,6 +7884,9 @@ def _run_end_of_turn_saves(live: _LiveCombat, actor_id: str) -> None:
                     natural=natural,
                     modifier=roll_modifier,
                     sources=roll_sources,
+                    source_entity_id=caster_id,
+                    source_id=spec.get("source_id"),
+                    cause="repeat",
                 ),
             )
             if lr_remaining is not None:
@@ -13890,6 +13915,7 @@ async def submit_player_intent(
             concentration=cast_spell.concentration if cast_spell is not None else False,
             source_passive_effects=resolved.source_passive_effects,
             effect_source=resolved.effect_source,
+            activity_source_id=intent.weapon_id or intent.stat_block_action_id,
             # ``spell_book`` is the Foundry-uuid → Spell map a ``CastActivity``
             # delegates through (scroll/wand casting a referenced spell) — the
             # real uuid→Spell resolution over THIS invocation's own resolved
@@ -14184,11 +14210,13 @@ class _OpportunityAttack:
     """The one melee attack a creature makes as its opportunity attack (SRD
     5.2: "one melee attack with a weapon or an Unarmed Strike"): the
     activities it resolves, the character's weapon (``None`` for a stat-block
-    or legacy attack) and the reach it threatens with it."""
+    or legacy attack), the reach it threatens with it and the slug of the
+    weapon or stat-block action (``None`` for a legacy attack)."""
 
     activities: tuple[Any, ...]
     weapon: Weapon | None
     reach_ft: int
+    source_id: str | None = None
 
 
 def _opportunity_attack_weapon_slug(pc: PartyMemberSpec) -> str | None:
@@ -14235,6 +14263,7 @@ def _stat_block_opportunity_attack(
             activities=tuple(expand_action_to_activities(monster, action)),
             weapon=None,
             reach_ft=reach,
+            source_id=action.slug,
         )
     return None
 
@@ -14277,6 +14306,7 @@ def _opportunity_attack_of(live: _LiveCombat, creature: Combatant) -> _Opportuni
                 if weapon.slug == _UNARMED_STRIKE
                 else _weapon_melee_reach_ft(weapon)
             ),
+            source_id=weapon.slug,
         )
     synthesized = _synthesize_attack_from_legacy_fields(creature)
     if synthesized is None:
@@ -14299,7 +14329,12 @@ def _resolve_opportunity_attack(live: _LiveCombat, reactor: Combatant, mover: Co
         return
     if attack.weapon is None:
         _resolve_monster_attack_activities(
-            live, reactor, [mover], attack.activities, is_opportunity_attack=True
+            live,
+            reactor,
+            [mover],
+            attack.activities,
+            is_opportunity_attack=True,
+            source_ids=[attack.source_id] * len(attack.activities),
         )
         return
     targets = [mover]
@@ -14329,6 +14364,7 @@ def _resolve_opportunity_attack(live: _LiveCombat, reactor: Combatant, mover: Co
         source_passive_effects=[],
         spell_book={},
         is_opportunity_attack=True,
+        activity_source_id=attack.source_id,
         **kwargs,
     )
     for activity in attack.activities:

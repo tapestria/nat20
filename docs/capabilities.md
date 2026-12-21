@@ -179,6 +179,20 @@ applied) — so a host can render "14 + 5 = 19". Two residual limits:
   The creature that dealt a kill or a knock-out is named by
   `DeathRecord.killer_id` and `KnockedOut.attacker_id`.
 
+`SaveRolled` also says what forced the save, so a host can attribute it without
+reading the events around it. `cause` is the kind of thing, `source_id` which one
+and `source_entity_id` the creature behind it:
+
+| `cause` | The save | `source_id` | `source_entity_id` |
+|---|---|---|---|
+| `activity` | A spell's, item's, feature's, weapon rider's or stat-block action's | Its slug (a spell cast from an item names the spell) | The creature that used it |
+| `mastery` | Topple's | `mastery:topple` | The attacker |
+| `contest` | An Unarmed Strike's Grapple or Shove | `contest:grapple`, `contest:shove` | The grappler or shover |
+| `repeat` | The save repeated at the end of the target's turn (Hold Person) | The repeated save's | The creature that forced that save |
+| `trait` | The creature's own: Undead Fortitude, emitted just before the `DamageApplied` it answers | `trait:undead-fortitude` | The saving creature itself |
+
+All three are optional: an event stored by an earlier version reads as `None`.
+
 `TurnPhase(phase, actor_id, round_number)` marks each turn boundary —
 `round_start` / `turn_start` / `turn_end` — immediately before the engine runs
 that phase's lifecycle hooks, so "top of round 3" and "end of Alice's turn" are
