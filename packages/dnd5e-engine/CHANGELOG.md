@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A dice expression may hold a product. `activities.dice.roll_expr` and
+  `roll_damage_part` raised `ValueError: Unsupported binary op in dice
+  expression: '*'` on one, so a `use_item` of the Poisoned Darts' level 5-10
+  trigger (`(1d3) * 2d6`, also resolved by a use that names no activity) or of
+  the Wand of Wonder's Stream of Gems (`1d4 * 10`) raised after the Action,
+  and the wand's charge, were spent. Dice on both sides roll the left side
+  once and the right side that many times, as SRD 5.2 Poisoned Darts says
+  ("struck by 1d3 darts, taking 3 (1d6) Poison damage per dart"); a Critical
+  Hit and a die floor act on the right side alone. Any other product
+  multiplies the two totals. The left side draws first; an expression without
+  a product draws exactly as before. Every other operator still raises.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.

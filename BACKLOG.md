@@ -1053,7 +1053,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   activities and resources a creature can use this turn.
   (`packages/dnd5e-engine/src/dnd5e_engine/views.py`)
 - **Feature formula shapes the activity layer cannot evaluate (2026-09-25;
-  predates C20; amended 2026-12-03).** Until 0.8.5 these 23 feature
+  predates C20; amended 2026-12-21).** Until 0.8.5 these 19 feature
   activities raised `ValueError` out of `submit_player_intent` after their
   cost was spent; `use_feature` now refuses them before anything is spent
   (they are outside its allowlist), but each needs its formula shape before
@@ -1074,9 +1074,8 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   - an unhandled roll-data token in `activities/formula.py`: `@scaling` in
     Disciple of Life, Blessed Healer and Cunning Strike, `@item.uses.spent` in
     Overchannel;
-  - a dice expression `activities/dice.py` can't parse: `*` in Relentless
-    Rage's heal, Preserve Life, Improved Blessed Strikes and Slow Fall,
-    `max(…)` in Tireless and Dark One's Blessing.
+  - a dice expression `activities/dice.py` can't parse: `max(…)` in Tireless
+    and Dark One's Blessing.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/save.py`,
   `packages/dnd5e-engine/src/dnd5e_engine/activities/formula.py`,
   `packages/dnd5e-engine/src/dnd5e_engine/activities/dice.py`,
@@ -1092,12 +1091,11 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
 - **Preserve Life's "divide those Hit Points among them" is not modelled
   (2026-10-04, C26a).** Its heal is an area of your choice (a 30-foot
   Emanation), and an area heal gives every creature it affects the whole
-  amount, so once its `5 * @classes.cleric.levels` formula parses (see the
-  half-paid row above) each ally in range would regain the whole pool rather
-  than a share. The cleric's own space is outside its Emanation (an
-  Emanation never includes its creator — see above), so it can't heal
-  itself ("which can include you"), and the "no more than half its Hit
-  Point maximum" cap is not applied.
+  amount, so if `use_feature` resolved it each ally in range would regain the
+  whole `5 * @classes.cleric.levels` pool rather than a share. The cleric's
+  own space is outside its Emanation (an Emanation never includes its
+  creator — see above), so it can't heal itself ("which can include you"),
+  and the "no more than half its Hit Point maximum" cap is not applied.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_area_targets`)
 - **`affects.special` creature-type restrictions are not honoured
   (2026-10-04, C26a).** Sear Undead's save and the Helm of Brilliance's
@@ -1122,12 +1120,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   catches allies and non-Beasts alike and can Frighten creatures the item
   text excludes.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_delegated_cast`)
-- **Poisoned Darts raise on a `use_item` (2026-11-27).** Three of its four
-  trap triggers roll a multiplied damage formula (`(1d3) * 2d6` poison
-  damage), which `activities/dice.py` cannot evaluate (`ValueError:
-  Unsupported binary op in dice expression: '*'`), so an unchosen use raises
-  after the intent is accepted.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/dice.py::roll_damage_part`)
 - **An item's cast of a healing spell raises (2026-11-14).** The item path
   supplies no spellcasting ability, so a delegated heal whose formula adds
   the caster's modifier raises `ValueError: @mod requires a governing
@@ -2210,6 +2202,19 @@ pool entries.
   through the translator, so the fix is a correction there or a recorded
   divergence per monster.
   (`packages/dnd5e-srd-data/tools/translators/foundry.py`)
+- **Poisoned Darts' trap triggers differ from the item's own text
+  (2026-12-21).** The description says a creature must succeed on the save
+  "or be struck by 1d3 darts", each dealing 1d6, 2d6, 4d6 or 7d6 Poison
+  damage by level. Only the level 5–10 trigger (`(1d3) * 2d6`) rolls the 1d3;
+  the other three ship one dart's damage (`1d6`, `4d6`, `7d6`). All four ship
+  `on_save: "half"`, though the text gives a successful save no damage.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/poisoned-darts.json`)
+- **The Wand of Wonder ships without its effects table's text (2026-12-21).**
+  Its description embeds the table by reference (`@Embed[…]`) and the dataset
+  has no such table, so an effect's rules can't be read from the data: nothing
+  says, for one, how the Stream of Gems' `1d4 * 10` damage falls on several
+  creatures in its Line, and the engine deals each of them the whole amount.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/wand-of-wonder.json`)
 - **A monster action's effect riders ship no effect definitions (2026-10-06,
   C27).** 245 action and legendary-action activities across 176 SRD
   monsters reference effects

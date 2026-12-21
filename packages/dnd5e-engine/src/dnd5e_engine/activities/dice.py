@@ -8,6 +8,19 @@
   then walks via the seeded rng. The crit doubler doubles ``d20.ast.Dice.num`` only,
   never numeric modifiers (SRD §Critical Hits — dice twice, modifier once).
 
+A product (``*``) means one of two things, by whether both sides roll dice:
+
+* dice on both sides — the left side counts separate rolls of the right side.
+  ``(1d3) * 2d6`` rolls the 1d3 once, then 2d6 that many times, and sums them.
+  SRD 5.2 Poisoned Darts: "struck by 1d3 darts, taking 3 (1d6) Poison damage
+  per dart". The range is that of multiplying the two totals; the odds are not.
+  The count is no damage die, so neither a Critical Hit nor a die floor
+  touches it, and a count below 1 rolls nothing.
+* otherwise — plain multiplication of the two totals. ``1d4 * 10`` (the Wand of
+  Wonder's Stream of Gems) is 10, 20, 30 or 40.
+
+Either way the left side draws first, so a seed fixes the draws.
+
 Damage-part → expression mirrors Foundry's ``shared/damage-field.mjs``
 (``_automaticFormula`` / ``scaledFormula``): ``{number}d{denomination}`` with an
 optional ``+{bonus}``, ``custom.formula`` overriding when ``custom.enabled``, and
@@ -16,6 +29,7 @@ optional ``+{bonus}``, ``custom.formula`` overriding when ``custom.enabled``, an
 
 from __future__ import annotations
 
+import copy
 import logging
 import random
 import re
@@ -94,7 +108,8 @@ def roll_expr(expr: str, rng: random.Random, *, crit: bool = False) -> int:
 
     Each ``Dice`` node draws
     ``num`` faces via ``rng.randint(1, size)``; literals and +/- operators fold
-    as written. Deterministic for a fixed seed.
+    as written, and ``*`` as the module docstring says. Deterministic for a
+    fixed seed.
 
     ``crit=True`` applies SRD §Critical Hits doubling through the SAME
     ``_double_dice`` idiom ``roll_damage_part`` uses (each ``Dice.num`` doubles —
@@ -124,16 +139,36 @@ def _eval_node(node: d20.ast.Node, rng: random.Random, die_floor: int | None = N
             return -inner
         raise ValueError(f"Unsupported unary op in dice expression: {node.op!r}")
     if isinstance(node, d20.ast.BinOp):
+        if _is_counted_roll(node):
+            count = _eval_node(node.left, rng)
+            return sum(_eval_node(node.right, rng, die_floor) for _ in range(count))
         left = _eval_node(node.left, rng, die_floor)
         right = _eval_node(node.right, rng, die_floor)
         if node.op == "+":
             return left + right
         if node.op == "-":
             return left - right
+        if node.op == "*":
+            return left * right
         raise ValueError(f"Unsupported binary op in dice expression: {node.op!r}")
     if isinstance(node, d20.ast.Parenthetical):
         return _eval_node(node.value, rng, die_floor)
     raise ValueError(f"Unsupported node in dice expression: {type(node).__name__}")
+
+
+def _is_counted_roll(node: d20.ast.Node) -> bool:
+    """Whether ``node`` is a product whose left side counts rolls of its right
+    side: dice on both sides (see the module docstring)."""
+    return (
+        isinstance(node, d20.ast.BinOp)
+        and node.op == "*"
+        and _has_dice(node.left)
+        and _has_dice(node.right)
+    )
+
+
+def _has_dice(node: d20.ast.Node) -> bool:
+    return d20.utils.dfs(node, lambda child: isinstance(child, d20.ast.Dice)) is not None
 
 
 def roll_damage_part(
@@ -305,14 +340,15 @@ def _cantrip_dice_count(character_level: int) -> int:
 def _double_dice(ast: d20.ast.Node) -> d20.ast.Node:
     """SRD §Critical Hits — double every ``Dice.num``, leave literals alone.
 
-    ``d20.utils.tree_map`` rebuilds each ``Dice(num, size)``
-    as ``Dice(num*2, size)``; numeric modifiers are untouched.
+    Returns a copy with each ``Dice(num, size)`` rebuilt as
+    ``Dice(num*2, size)``; numeric modifiers are untouched, and so is the count
+    of a counted roll (``(1d3) * 2d6`` doubles the 2d6 alone: a Critical Hit
+    rolls "the attack's damage dice twice", and the 1d3 is not one of them).
     """
-
-    def _double(node: d20.ast.Node) -> d20.ast.Node:
-        if isinstance(node, d20.ast.Dice):
-            return d20.ast.Dice(node.num * 2, node.size)
-        return node
-
-    result: d20.ast.Node = d20.utils.tree_map(_double, ast)
-    return result
+    if isinstance(ast, d20.ast.Dice):
+        return d20.ast.Dice(ast.num * 2, ast.size)
+    doubled = copy.copy(ast)
+    first = 1 if _is_counted_roll(ast) else 0
+    for index, child in enumerate(ast.children[first:], start=first):
+        doubled.set_child(index, _double_dice(child))
+    return doubled
