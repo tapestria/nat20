@@ -135,6 +135,8 @@ All exported names live in `__all__` in `src/dnd5e_engine/__init__.py`. The key 
   narrator.
 - `get_actor_active_effects(handle, entity_id)` — read-only snapshot of one combatant's
   active effects.
+- `resolved_feature_activities()` — the `(feature_id, activity_id)` pairs `use_feature`
+  resolves; it refuses every other one.
 - `resolve_check(spec)` — resolve an out-of-combat ability check / saving throw
   (`CheckSpec` → `CheckResult`).
 - `build_party_member(spec, ...)` — project a `CharacterBuildSpec` into a combat-ready

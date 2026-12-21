@@ -59,6 +59,7 @@ TOP_LEVEL = {
     "resolve_long_rest",
     "resolve_ritual_cast",
     "resolve_short_rest",
+    "resolved_feature_activities",
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",

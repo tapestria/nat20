@@ -14,6 +14,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 
 ### Added
 
+- **`resolved_feature_activities()`**: the feature activities `use_feature`
+  resolves, as `(feature_id, activity_id)` pairs. Every other one is refused
+  with `unsupported_activity` (or `not_in_combat`), so a host can build an
+  action menu from this instead of keeping its own copy of the list. It
+  includes Cunning Action's Dash, Disengage and Hide.
 - **`LiveCombatView.condition_sources_by_entity`**: the creature that imposed
   each condition, `entity_id -> condition -> source entity_id`, resolved by the
   code the engine's own rules use. After a wizard's Fear catches a goblin it

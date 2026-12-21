@@ -53,6 +53,7 @@ from dnd5e_engine.orchestrator import (
     get_live,
     narration_events,
     resolve_legendary_resistance,
+    resolved_feature_activities,
     start_combat,
     submit_player_intent,
 )
@@ -145,6 +146,7 @@ __all__ = [
     "resolve_long_rest",
     "resolve_ritual_cast",
     "resolve_short_rest",
+    "resolved_feature_activities",
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",

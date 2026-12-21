@@ -28,6 +28,7 @@ from dnd5e_engine import (
     CombatInstance,
     PlayerIntent,
     build_party_member,
+    resolved_feature_activities,
 )
 from dnd5e_engine.build_spec import AbilityScores
 from dnd5e_engine.events import (
@@ -830,6 +831,29 @@ def test_every_corpus_activity_is_classified_and_the_engine_agrees() -> None:
     resolved = {key for key, value in EXPECTED.items() if isinstance(value, Resolves)}
     cunning = {key for key in resolved if key[0] == "cunning-action"}
     assert resolved - cunning == _RESOLVED_FEATURE_ACTIVITIES
+
+
+def test_the_public_list_and_the_refusal_gate_agree_for_every_feature_activity() -> None:
+    """``resolved_feature_activities`` against what submitting each activity of
+    the dataset does, on a build that has the feature: listed, the gate lets it
+    through; unlisted, it is refused as one the engine does not resolve. The
+    gate's answer is read from the refusal alone; ``EXPECTED`` only sets the scene."""
+    gate: dict[tuple[str, str], bool] = {}
+    for case in CASES:
+        class_slug, level, species_slug, choices, subclass_slug, feature_slug, activity_id = (
+            case.values
+        )
+        # Hide needs the scene's cover to be taken at all.
+        expected = EXPECTED[feature_slug, activity_id]
+        scene = expected.scene if isinstance(expected, Resolves) else {}
+        member = _member(class_slug, level, species_slug, choices, subclass_slug)
+        handle, live = _start(member, scene)
+        _invoke(handle, feature_id=feature_slug, activity_id=activity_id, target_id=FOE)
+        reasons = {e.reason for e in live.event_log if isinstance(e, CastFailed)}
+        assert not reasons & {"feature_not_granted", "no_feature_activity", "activity_not_selected"}
+        gate[feature_slug, activity_id] = not reasons & {"unsupported_activity", "not_in_combat"}
+    assert set(gate) == _corpus_activities()
+    assert {pair for pair, resolves in gate.items() if resolves} == resolved_feature_activities()
 
 
 def _refusal(feature_id: str, class_slug: str = "fighter", **intent: Any) -> list[str]:

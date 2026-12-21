@@ -3868,6 +3868,26 @@ def get_actor_active_effects(handle: CombatHandle, entity_id: str) -> tuple[Acti
     return tuple(live.active_effects.get(entity_id, []))
 
 
+def resolved_feature_activities() -> frozenset[tuple[str, str]]:
+    """Every feature activity a ``use_feature`` intent resolves, as
+    ``(feature_id, activity_id)`` pairs: the values ``PlayerIntent.feature_id``
+    and ``PlayerIntent.activity_id`` take.
+
+    A host reads it to offer only what works. Any other feature activity is
+    refused before anything is spent, with a ``CastFailed`` whose reason is
+    ``unsupported_activity``, or ``not_in_combat`` for one that takes a minute
+    or longer or happens at a rest.
+
+    The answer is the same in every combat and depends on no creature: whether
+    one has the feature, a use left, the action to pay for it or a legal target
+    is still decided when the intent is submitted. It changes only with the
+    engine's version.
+    """
+    return _RESOLVED_FEATURE_ACTIVITIES | {
+        (_CUNNING_ACTION, activity_id) for activity_id in _CUNNING_ACTION_ACTIVITIES
+    }
+
+
 def _current_actor(live: _LiveCombat) -> Combatant:
     return live.initiative[live.current_turn_index]
 
@@ -9252,6 +9272,8 @@ _OUT_OF_COMBAT_ACTIVATIONS: Final[frozenset[str]] = frozenset(
 # ``tests/test_feature_activity_conformance.py`` proves against SRD values.
 # Every other feature activity is refused, with ``unsupported_activity``,
 # before anything is spent; ``BACKLOG.md`` records why for each group.
+# ``resolved_feature_activities`` publishes it, with Cunning Action's activities
+# (``_CUNNING_ACTION_ACTIVITIES``), which run as their standard actions.
 _RESOLVED_FEATURE_ACTIVITIES: Final[frozenset[tuple[str, str]]] = frozenset(
     {
         ("action-surge", "jtpVG47zPBUI0CZ5"),
@@ -14829,6 +14851,7 @@ __all__ = [
     "get_actor_active_effects",
     "get_live",
     "narration_events",
+    "resolved_feature_activities",
     "start_combat",
     "submit_player_intent",
 ]

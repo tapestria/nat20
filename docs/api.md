@@ -22,6 +22,7 @@ For what the engine actually resolves behind these signatures, see the
         - end_combat
         - narration_events
         - get_actor_active_effects
+        - resolved_feature_activities
         - PlayerIntent
         - CombatHandle
 
