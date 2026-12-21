@@ -200,6 +200,8 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   refused: `spell_id`, `item_id` (a `"use_item"`) or `feature_id` (a
   `"use_feature"`). A cast or an item use that names a spell or an item the
   loaded dataset does not hold is refused `CastFailed(reason="unknown_content")`.
+  A dead creature (`dead_ids`) keeps its slot in the initiative order: on its
+  turn every intent but `"pass"` raises `IntentRejectedError("actor_dead")`.
 - **Accepted is not successful.** A cast that is countered, finds no spell slot,
   names too many or unknown targets or asks for a Ritual in combat emits `CastFailed`
   *after* its `IntentSubmitted`, with its casting time spent.

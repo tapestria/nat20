@@ -1520,13 +1520,6 @@ zone + apply logic:
 
 ## Audit 2026-08-26 — spellcasting & concentration
 
-- **A dead character's turn still accepts intents (2026-12-21).** The Action
-  gate refuses a creature its conditions incapacitate. A dying character is
-  Unconscious, so it is refused; one killed outright by massive damage holds no
-  condition, and its `attack` on its own turn resolves. The same holds for a
-  dead party-side ally a host commands. A host passes a dead creature's turn
-  (`LiveCombatView.dead_ids`).
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_validate_intent_preconditions`)
 - **A monster seated at 0 Hit Points is not dead (2026-12-21).** A monster dies
   when damage drops it to 0; one a host seats with `hp_current=0` never took
   that damage, so it starts alive at 0, takes no action on its turn, and keeps

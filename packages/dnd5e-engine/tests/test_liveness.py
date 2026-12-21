@@ -31,6 +31,7 @@ from dnd5e_engine.events import (
 )
 from dnd5e_engine.orchestrator import (
     CombatHandle,
+    IntentRejectedError,
     _current_actor,
     _emit,
     _fear_source_in_sight,
@@ -337,3 +338,70 @@ def test_a_dying_character_frees_the_mark() -> None:
     act(handle, HERO, intent_type="move_mark", target_id=FOE)
     assert events(live, CastFailed) == []
     assert events(live, EffectApplied)[-1].effect.target_id == FOE
+
+
+# ── what a dead creature can still submit ────────────────────────────────────
+
+
+def _refused(handle: CombatHandle, actor_id: str, **intent: object) -> str:
+    with pytest.raises(IntentRejectedError) as refusal:
+        act(handle, actor_id, **intent)
+    return refusal.value.reason
+
+
+_EVERY_KIND_OF_INTENT: list[dict[str, object]] = [
+    {"intent_type": "attack", "weapon_id": "longsword", "target_id": FOE},
+    {"intent_type": "move", "target_zone_id": cell_id(0, 1)},
+    {"intent_type": "dash"},
+    {"intent_type": "dodge"},
+    {"intent_type": "drop_concentration"},
+    {"intent_type": "use_feature", "feature_id": "second-wind"},
+]
+
+
+def test_a_character_killed_outright_cannot_act_on_its_turn() -> None:
+    """The bundled text sets the two apart: Relentless Endurance works when a
+    creature is "reduced to 0 Hit Points but not killed outright". One killed
+    outright never fell Unconscious and holds no condition. A foe's blow deals
+    its 10 maximum Hit Points and 10 more; its turn takes ``pass`` alone, and
+    a refusal emits nothing."""
+    with rng_factory(_D20Shows20):
+        handle, live = start(
+            [pc(hp_current=10, hp_max=10, initiative=5), pc("char:two", zone_id=cell_id(9, 9))],
+            seed=1,
+            encounter=[foe(initiative=10, damage_dice="20d6", attack_bonus=5)],
+        )
+        act(handle, "char:two", intent_type="pass")
+        monster_turn(handle)
+    assert [d.reason for d in events(live, Death)] == ["instant_kill"]
+    assert _dead(handle, live) == {HERO}
+    assert combatant(live).conditions == []
+    assert _current_actor(live).entity_id == HERO
+    before = len(live.event_log)
+    for intent in _EVERY_KIND_OF_INTENT:
+        assert _refused(handle, HERO, **intent) == "actor_dead"
+    assert len(live.event_log) == before
+    act(handle, HERO, intent_type="pass")
+    assert _current_actor(live).entity_id == "char:two"
+
+
+def test_a_character_dead_by_death_saves_is_refused_as_dead() -> None:
+    """It is still Unconscious too, but death is the reason, for every intent
+    but ``pass``."""
+    handle, live = start([pc()], seed=1)
+    _hit(live, HERO, 40)
+    assert _refused(handle, HERO, **_EVERY_KIND_OF_INTENT[0]) == "actor_incapacitated"
+    for _ in range(3):
+        _hit(live, HERO, 1)
+    assert _dead(handle, live) == {HERO}
+    for intent in _EVERY_KIND_OF_INTENT:
+        assert _refused(handle, HERO, **intent) == "actor_dead"
+
+
+def test_a_slain_ally_takes_no_command() -> None:
+    ally = foe(entity_id="mon:ally", side="party", initiative=30, zone_id=cell_id(1, 1))
+    handle, live = start([pc()], seed=1, encounter=[ally, foe()])
+    _hit(live, "mon:ally", 500)
+    assert _refused(handle, "mon:ally", **_EVERY_KIND_OF_INTENT[1]) == "actor_dead"
+    act(handle, "mon:ally", intent_type="pass")
+    assert _current_actor(live).entity_id == HERO

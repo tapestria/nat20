@@ -470,6 +470,11 @@ class IntentRejectedError(CombatSeamError):
         "combat_ended",
         "no_action_economy",
         "actor_incapacitated",
+        # The actor is dead (``Combatant.is_alive`` False, so in
+        # ``LiveCombatView.dead_ids``): its turn takes ``pass`` and nothing
+        # else. A dying character is alive and Unconscious, which is
+        # ``actor_incapacitated``.
+        "actor_dead",
         "target_invalid",
         # SRD 5.2 Unarmed Strike — Grapple/Shove: the target must be within
         # reach (5 ft). Mirrors ``CastFailedReason``'s "out_of_range" but as
@@ -10035,7 +10040,8 @@ def _validate_intent_preconditions(
 ) -> Combatant:
     """Validate that combat is live, ``actor_id`` is in initiative, it is
     currently ``actor_id``'s turn, and — when ``intent`` is given — the actor
-    is not Incapacitated for an action/bonus/reaction-shaped intent. Raises
+    is not dead (a dead creature's turn takes ``pass`` alone) and not
+    Incapacitated for an action/bonus/reaction-shaped intent. Raises
     ``IntentRejectedError`` on any failure; returns the current actor's
     ``Combatant`` on success."""
     if live.ended:
@@ -10053,6 +10059,14 @@ def _validate_intent_preconditions(
         raise IntentRejectedError(
             "not_actor_turn",
             f"current_turn={current.entity_id!r}, submitted={actor_id!r}",
+        )
+
+    # A dead creature does nothing. Death leaves no condition on it (one
+    # killed outright never fell Unconscious), so ``is_alive`` is what says so.
+    # ``pass`` stays open: a host ends the dead creature's turn with it.
+    if intent is not None and intent.intent_type != "pass" and not current.is_alive:
+        raise IntentRejectedError(
+            "actor_dead", f"actor_id={actor_id!r} is dead and cannot take {intent.intent_type!r}"
         )
 
     # SRD 5.2 Incapacitated: "You can't take any action, Bonus Action, or

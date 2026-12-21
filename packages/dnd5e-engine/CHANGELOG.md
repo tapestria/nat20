@@ -233,6 +233,17 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   attack was an Unarmed Strike or used a Monk weapon, and the Monk wears no armor
   and has no Shield. The strike then ends the turn. Flurry of Blows can follow
   the attack too. Every other creature's turn ends as before.
+- A dead creature takes no intent but `pass`. A character killed outright by
+  massive damage holds no condition, so the gate that refuses an Unconscious one
+  let it attack, cast and move on its own turn. The gate now reads
+  `Combatant.is_alive`: every other intent raises
+  `IntentRejectedError("actor_dead")` with nothing spent or emitted. The same
+  holds for a slain party-side ally a host commands, and for a character dead by
+  its death saves, whose `attack` was refused `actor_incapacitated` and whose
+  `move` was accepted. A dying character is alive and still refused
+  `actor_incapacitated`. The bundled SRD text has no rule sentence for instant
+  death; it only tells it apart from dying (Relentless Endurance: "When you are
+  reduced to 0 Hit Points but not killed outright").
 
 ### Documentation
 
@@ -257,6 +268,10 @@ Bonus Unarmed Strike. A host that counted on that must now submit the strike
 ends the turn, or `pass`. After a Flurry of Blows the turn stays open, as before,
 until `pass`. Read whose turn it is from the view
 (`view.initiative[view.current_turn_index]`) rather than assume it.
+
+`IntentRejectedError.RejectionReason` gains `"actor_dead"`: a host that matches
+on it exhaustively must add it. A dead creature keeps its slot in the initiative
+order, so its turn still comes round; pass it (`LiveCombatView.dead_ids`).
 
 ## [0.8.6]
 
