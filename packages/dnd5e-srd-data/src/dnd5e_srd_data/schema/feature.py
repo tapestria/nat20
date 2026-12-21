@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 from dnd5e_srd_data.schema.advancement import AdvancementEntry
 from dnd5e_srd_data.schema.common import Activity, PassiveEffect, Provenance, ReviewState
@@ -49,13 +49,40 @@ class FeatureUses(BaseModel):
     recovery: list[RecoveryRule] = Field(default_factory=list)
 
 
+class FeatureVariant(BaseModel):
+    """One granting owner's own copy of a feature that several owners share.
+
+    SRD 5.2 words some features differently per class (Spellcasting, Expertise,
+    Fighting Style, ...) while the dataset keys them by one bare slug. Each
+    variant keeps one upstream document's text and identifiers.
+    """
+
+    # Matches ``Class.slug`` of the class whose document this is.
+    source_slug: str
+    description: str = ""
+    foundry_id: str = ""
+    source_url: str = ""
+
+
 class Feature(BaseModel):
+    """A feature document, one per slug.
+
+    ``description`` is a single owner's text (the one named by ``source_slug``).
+    When more than one upstream document shares the slug, ``variants`` holds
+    every owner's copy, ordered by ``source_slug`` and including the one already
+    in ``description``. To show a character the right text, pick the variant
+    whose ``source_slug`` is the granting class and fall back to
+    ``description``. ``variants`` is empty, and left out of serialized output,
+    for every other feature.
+    """
+
     slug: str
     name: str
     description: str = ""
     feature_type: FeatureType
     foundry_id: str = ""
     source_slug: str = ""
+    variants: list[FeatureVariant] = Field(default_factory=list)
     activities: list[Activity] = Field(default_factory=list)
     passive_effects: list[PassiveEffect] = Field(default_factory=list)
     # A feature's OWN ScaleValue advancement table (e.g. Channel Divinity's
@@ -74,3 +101,12 @@ class Feature(BaseModel):
     review: ReviewState = Field(default_factory=ReviewState)
 
     entry_kind: Literal["feature"] = "feature"
+
+    # No return annotation: one would replace the model's serialization JSON
+    # schema with a bare object.
+    @model_serializer(mode="wrap")
+    def _omit_empty_variants(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        data = handler(self)
+        if not self.variants:
+            data.pop("variants", None)
+        return data

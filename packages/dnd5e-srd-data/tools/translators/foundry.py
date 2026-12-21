@@ -44,6 +44,7 @@ from dnd5e_srd_data import (
     FeatPrerequisite,
     Feature,
     FeatureUses,
+    FeatureVariant,
     GrantRef,
     HealActivity,
     HitDie,
@@ -522,7 +523,7 @@ def _foundry_pinned_sha() -> str:
     return str(pins["foundry"]["commit"])
 
 
-def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Provenance:
+def _source_url(yaml_path: Path) -> str:
     # Preserve the full path layout under `_source/` so nested pack dirs
     # (items/weapon/, monsters/aberration/, …) appear in the provenance URL
     # exactly as they do upstream.
@@ -533,9 +534,13 @@ def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Prov
     except ValueError:
         relative = f"{yaml_path.parent.name}/{yaml_path.name}"
     sha = _foundry_pinned_sha()
+    return f"https://github.com/foundryvtt/dnd5e/blob/{sha}/packs/_source/{relative}"
+
+
+def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Provenance:
     return Provenance(
         source="foundry",
-        source_url=f"https://github.com/foundryvtt/dnd5e/blob/{sha}/packs/_source/{relative}",
+        source_url=_source_url(yaml_path),
         ingest_date=ingest_date,
         ingest_version=ingest_version,
         srd_version=frozenset({"5.2"}),
@@ -3042,6 +3047,40 @@ def _feature_type_and_source(yaml_path: Path) -> tuple[str, str]:
     raise ValueError(f"cannot classify feature doc path: {yaml_path}")
 
 
+# The trees ``regen.py`` emits ``canonical/features`` from.
+_FEATURE_SOURCE_DIRS = ("classes24", "origins24/species/traits")
+
+
+@functools.cache
+def _shared_feature_variants(packs_root: Path) -> dict[str, list[FeatureVariant]]:
+    """Every slug that more than one feature document claims → each document's copy.
+
+    ``canonical/features`` holds one file per slug, so without this only the
+    last document written would survive.
+    """
+    by_slug: dict[str, list[FeatureVariant]] = {}
+    for source_dir in _FEATURE_SOURCE_DIRS:
+        for yaml_path in sorted((packs_root / source_dir).rglob("*.yml")):
+            if yaml_path.name == "_folder.yml":
+                continue
+            doc = _load_yaml(yaml_path)
+            if not isinstance(doc, dict) or doc.get("type") != "feat" or not _is_srd_doc(doc):
+                continue
+            by_slug.setdefault(_feature_slug(doc, yaml_path), []).append(
+                FeatureVariant(
+                    source_slug=_feature_type_and_source(yaml_path)[1],
+                    description=_description(doc),
+                    foundry_id=str(doc.get("_id") or ""),
+                    source_url=_source_url(yaml_path),
+                )
+            )
+    return {
+        slug: sorted(variants, key=lambda v: v.source_slug)
+        for slug, variants in by_slug.items()
+        if len(variants) > 1
+    }
+
+
 def translate_feature_yaml(
     yaml_path: Path,
     *,
@@ -3051,13 +3090,15 @@ def translate_feature_yaml(
     doc = _load_yaml(yaml_path)
     system = doc.get("system") or {}
     feature_type, source_slug = _feature_type_and_source(yaml_path)
+    slug = _feature_slug(doc, yaml_path)
     return Feature(
-        slug=_feature_slug(doc, yaml_path),
+        slug=slug,
         name=_name(doc),
         description=_description(doc),
         feature_type=feature_type,
         foundry_id=str(doc.get("_id") or ""),
         source_slug=source_slug,
+        variants=_shared_feature_variants(_packs_root(yaml_path)).get(slug, []),
         activities=_translate_activities(system),
         passive_effects=_passive_effects(doc),
         advancement=_advancement(system),
