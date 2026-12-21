@@ -22,6 +22,8 @@ For what the engine actually resolves behind these signatures, see the
         - end_combat
         - narration_events
         - get_actor_active_effects
+        - preview_area
+        - resolved_feature_activities
         - PlayerIntent
         - CombatHandle
 
@@ -129,6 +131,7 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
       members_order: source
       members:
         - LiveCombatView
+        - AreaPreview
 
 ## Rest & recovery
 

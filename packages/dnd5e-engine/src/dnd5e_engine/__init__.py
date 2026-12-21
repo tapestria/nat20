@@ -52,7 +52,9 @@ from dnd5e_engine.orchestrator import (
     get_actor_active_effects,
     get_live,
     narration_events,
+    preview_area,
     resolve_legendary_resistance,
+    resolved_feature_activities,
     start_combat,
     submit_player_intent,
 )
@@ -88,6 +90,7 @@ from dnd5e_engine.types.effects import (
     ActiveEffectDuration,
     EffectSource,
 )
+from dnd5e_engine.views import AreaPreview
 
 __all__ = [
     "AbilityScores",
@@ -95,6 +98,7 @@ __all__ = [
     "ActiveEffectChange",
     "ActiveEffectDuration",
     "AdvantageSource",
+    "AreaPreview",
     "CharacterBuildSpec",
     "CheckKind",
     "CheckResult",
@@ -137,6 +141,7 @@ __all__ = [
     "make_build_spec",
     "narration_events",
     "parse_cell",
+    "preview_area",
     "recover_feature_uses",
     "recover_item_uses",
     "recover_slotless_casts",
@@ -145,6 +150,7 @@ __all__ = [
     "resolve_long_rest",
     "resolve_ritual_cast",
     "resolve_short_rest",
+    "resolved_feature_activities",
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",

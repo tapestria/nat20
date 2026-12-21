@@ -1041,10 +1041,13 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   `LiveCombatView.spell_slots_by_entity` and the feature's use counter, but no
   event reports either, so a host following only the event stream misses them.
   (`packages/dnd5e-engine/src/dnd5e_engine/events.py`)
-- **No read model of what a creature can do now (2026-12-03).** A host
-  learns that a feature, an item or an action is unavailable only by
-  submitting it and reading the refusal; nothing lists the features,
-  activities and resources a creature can use this turn.
+- **No read model of what a creature can do now (2026-12-03; amended
+  2026-12-21).** The feature activities the engine resolves at all are public
+  (`resolved_feature_activities`), but that list is the same for every
+  creature. A host still learns that a feature, an item or an action is
+  unavailable to one creature only by submitting it and reading the refusal;
+  nothing lists the features, activities and resources a creature can use
+  this turn.
   (`packages/dnd5e-engine/src/dnd5e_engine/views.py`)
 - **Feature formula shapes the activity layer cannot evaluate (2026-09-25;
   predates C20; amended 2026-12-21).** Until 0.8.5 these 19 feature
