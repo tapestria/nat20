@@ -16,6 +16,9 @@ nothing gives the caster an ability for:
   the item").
 
 A formula the engine evaluates for nobody is refused ``unsupported_activity``.
+
+A spell or an item the loaded dataset does not hold is refused
+``unknown_content``: the intent could never resolve.
 """
 
 from __future__ import annotations
@@ -46,7 +49,7 @@ _HERO = "char:hero"
 _FOE = "mon:foe"
 _ROGUE: dict[str, Any] = {"class_slug": "rogue", "character_level": 5}
 _CLERIC: dict[str, Any] = {"class_slug": "cleric", "character_level": 5, "wisdom": 16}
-_REFUSALS = {"no_spellcasting", "unsupported_activity"}
+_REFUSALS = {"no_spellcasting", "unsupported_activity", "unknown_content"}
 
 
 @pytest.fixture(autouse=True)
@@ -333,6 +336,139 @@ def test_an_item_whose_formula_is_a_product_is_not_refused(
     assert events(live, CastFailed) == []
     assert events(live, IntentSubmitted)
     assert events(live, DamageApplied)
+
+
+# ── content the dataset does not hold ────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        {"intent_type": "cast_spell", "spell_id": "no-such-spell", "target_id": _FOE},
+        {"intent_type": "cast_spell", "spell_id": "no-such-spell", "slot_level": 3},
+        {
+            "intent_type": "ready",
+            "spell_id": "no-such-spell",
+            "reaction_trigger": "hit_by_attack",
+        },
+        {"intent_type": "use_item", "item_id": "no-such-item", "target_id": _FOE},
+    ],
+    ids=["cast", "upcast", "ready", "item"],
+)
+def test_content_the_dataset_lacks_is_refused(intent: dict[str, Any]) -> None:
+    """The Action, the slots and the charges are untouched, and the turn stays."""
+    handle, live = _start(**_CLERIC)
+    _assert_refused(handle, live, "unknown_content", **intent)
+    act(handle, _HERO, intent_type="attack", weapon_id="dagger", target_id=_FOE)
+    assert events(live, AttackRolled)
+
+
+def test_a_charged_item_whose_spell_the_dataset_lacks_is_refused() -> None:
+    """A Wand of Fireballs in a dataset with no Fireball spends no charge."""
+    wand = _SRD.get_item("wand-of-fireballs")
+    assert wand is not None
+    set_lib_loader_for_tests(MemoryAssetLoader(items=[wand]))
+    handle, live = _start(**_ROGUE, attuned_items=(wand.slug,))
+    for charges in ({}, {"charges_to_spend": 2}):
+        _assert_refused(
+            handle,
+            live,
+            "unknown_content",
+            intent_type="use_item",
+            item_id=wand.slug,
+            target_id=_FOE,
+            **charges,
+        )
+
+
+def _casts(item: Any) -> list[tuple[str, bool]]:
+    """``(activity id, whether the dataset holds its spell)`` per cast of ``item``."""
+    return [
+        (a.id, _SRD.get_spell_by_uuid(a.spell.uuid) is not None)
+        for a in item.activities
+        if a.kind == "cast"
+    ]
+
+
+def test_the_rod_of_alertness_is_the_one_bundled_item_with_a_missing_spell() -> None:
+    items = [item for slug in _SRD.list_slugs("items") if (item := _SRD.get_item(slug))]
+    assert [i.slug for i in items if not all(held for _, held in _casts(i))] == ["rod-of-alertness"]
+
+
+def test_the_rod_of_alertness_refuses_only_the_spell_that_is_missing() -> None:
+    rod = _SRD.get_item("rod-of-alertness")
+    assert rod is not None
+    for activity_id, held in _casts(rod):
+        handle, live = _start(**_CLERIC, attuned_items=(rod.slug,))
+        use = {"intent_type": "use_item", "item_id": rod.slug, "activity_id": activity_id}
+        if held:
+            act(handle, _HERO, **use)
+            assert not events(live, CastFailed)
+            assert events(live, IntentSubmitted)
+        else:
+            _assert_refused(handle, live, "unknown_content", **use)
+
+
+# ── a charge spend that buys a level no spell has ────────────────────────────
+
+
+def _host_wand(*, level: int, pool: int) -> str:
+    """Install a host's wand: Fireball at ``level`` for 1 charge, one level
+    higher per extra charge, with no stated maximum."""
+    wand, fireball = _SRD.get_item("wand-of-fireballs"), _SRD.get_spell("fireball")
+    assert wand is not None
+    assert wand.uses is not None
+    assert fireball is not None
+    [cast] = wand.activities
+    scaling = cast.consumption.scaling.model_copy(update={"max": ""})
+    cast = cast.model_copy(
+        update={
+            "spell": cast.spell.model_copy(update={"level": level}),
+            "consumption": cast.consumption.model_copy(update={"scaling": scaling}),
+        }
+    )
+    homebrew = wand.model_copy(
+        update={
+            "slug": "host-wand",
+            "requires_attunement": False,
+            "activities": [cast],
+            "uses": wand.uses.model_copy(update={"max": str(pool)}),
+        }
+    )
+    set_lib_loader_for_tests(MemoryAssetLoader(items=[homebrew], spells=[fireball]))
+    return homebrew.slug
+
+
+def test_charges_that_buy_a_level_above_9_are_refused() -> None:
+    """Level 5 for 1 charge: 5 charges buy level 9, 6 would buy level 10."""
+    item_id = _host_wand(level=5, pool=20)
+    for charges in (6, 20):
+        handle, live = _start(**_ROGUE)
+        _assert_refused(
+            handle,
+            live,
+            "invalid_charge_spend",
+            intent_type="use_item",
+            item_id=item_id,
+            target_id=_FOE,
+            charges_to_spend=charges,
+        )
+
+
+def test_charges_that_buy_level_9_are_spent() -> None:
+    item_id = _host_wand(level=5, pool=20)
+    handle, live = _start(**_ROGUE)
+    act(
+        handle,
+        _HERO,
+        intent_type="use_item",
+        item_id=item_id,
+        target_id=_FOE,
+        charges_to_spend=5,
+    )
+    assert not events(live, CastFailed)
+    assert events(live, DamageApplied)
+    assert live.custom_counters_by_entity[_HERO] == {f"item_use:{item_id}": {"spent": 5}}
 
 
 # ── the whole dataset ────────────────────────────────────────────────────────

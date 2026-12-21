@@ -304,8 +304,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Thrower's throw) and resolves every activation-less activity on every
   swing, hit or miss: optional on-hit riders that should spend a charge (the
   Staff of Withering, the Staff of Thunder and Lightning's Thunder and
-  Lightning) fire free, and the follow-ups of an activated ability (the Staff
-  of Power's and Staff of the Magi's Retributive Strike save, Thunderous
+  Lightning) fire free, and the follow-ups of an activated ability (Thunderous
   Greatclub's Earthquake fissure and object damage) fire as if it had been
   activated. An on-hit rider the data gives an activation (the Hammer of
   Thunderbolts' critical-hit save, the Staff of Striking's charge damage)
@@ -1119,20 +1118,35 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   2026-12-21).** A `use_item` that resolves one is refused
   `unsupported_activity` with nothing spent (`activities/preflight.py`); it
   used to raise `ValueError` after the intent was accepted. By cause:
-  - `@item.uses.value`: the Retributive Strikes of the Staff of Power and the
-    Staff of the Magi, and the Tsunami a Ring of Elemental Command casts;
   - `@mod` in the Shield of the Cavalier's own melee attack, which names no
     ability and which `use_item` resolves without its weapon;
   - `@scaling`: see the Hat of Many Spells and the Helm of Brilliance above.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/preflight.py`)
-- **An `attack` with a Staff of Power or a Staff of the Magi raises
-  (2026-12-21, pre-existing).** Their "Retributive Strike: Save" activity
-  states no activation, so `_rides_the_swing` takes it for a rider of the
-  hit, and its `@item.uses.value` damage raises `ValueError` after the attack
-  is spent and rolled. A swing should not fire it at all: breaking the staff
-  is an action of its own. `activities/preflight.py` covers casts and item
-  uses, not attacks.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_rides_the_swing`)
+- **A Retributive Strike is two uses, and leaves the staff whole
+  (2026-12-21).** SRD 5.2 Staff of Power: "You can take a Magic action to break
+  the staff ... The staff is destroyed ... You have a 50 percent chance to
+  instantly travel to a random plane of existence, avoiding the explosion."
+  The dataset splits the wielder's damage and the others' save into two
+  activities, and a `use_item` resolves the one it names, so the whole strike
+  takes two Actions. The staff keeps its charges and can strike again, and the
+  50 percent chance is not rolled. The Staff of the Magi has the same shape.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_item_activities`)
+- **`@item.uses.value` inside a spell an item casts reads the item's charges,
+  not the spell's own count (2026-12-21).** Tsunami's and Delayed Blast
+  Fireball's formulas mean the spell's uses, a round counter Foundry keeps on
+  the spell; the engine has no such counter and reads the item's remaining
+  charges (`activities/formula.py`). For the one bundled case, the Ring of
+  Elemental Command's Tsunami, both are 5. An item a host defines that casts
+  either spell from another pool rolls the wrong number of dice.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py::delegate_cast`)
+- **An attack with an unknown weapon and a `use_item` with an unknown
+  `activity_id` cost the Action and do nothing (2026-12-21, pre-existing).** An
+  `attack` whose `weapon_id` the dataset does not hold, or a `use_item` whose
+  `activity_id` names no activity of the item, is accepted: the Action is spent,
+  nothing resolves and the turn ends, with a log warning
+  (`activity_resolution_empty`). `unknown_content` covers `spell_id` and
+  `item_id` only.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_unknown_content_failure`)
 - **Three casts that should be refused cost the Action and the turn
   (2026-12-21, pre-existing).** `CastFailed` with `no_slot`,
   `ritual_in_combat`, or `target_invalid` for too many or unknown targets is
@@ -1617,6 +1631,8 @@ zone + apply logic:
   data-driven" above.)
 - **Four spells the engine cannot evaluate are refused (2026-09-26; amended
   2026-12-21).** Delayed Blast Fireball and Tsunami read `@item.uses.value`,
+  which resolves for an item use only: a spell cast with a slot has no item
+  whose uses it could read, and the rounds it counts are not tracked.
   Phantasmal Killer's save names no ability, and Sorcerous Burst's damage is an
   exploding-dice formula (`1d8x@mod=8`) `activities/dice.py` cannot parse.
   `cast_spell` and `ready` refuse them `unsupported_activity` before anything
@@ -2257,6 +2273,13 @@ pool entries.
   says, for one, how the Stream of Gems' `1d4 * 10` damage falls on several
   creatures in its Line, and the engine deals each of them the whole amount.
   (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/wand-of-wonder.json`)
+- **The Rod of Alertness' Detect Evil and Good points at a spell the dataset
+  does not hold (2026-12-21).** Its first `cast` activity carries a uuid of the
+  2014 spell pack (`Compendium.dnd5e.spells.Item.Mzh95utKDPIrjiH8`); its other
+  three point at the 2024 pack the dataset is built from. A `use_item` that
+  selects it is refused `unknown_content` with nothing spent. The fix is a
+  translator correction to the 2024 spell's uuid.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/rod-of-alertness.json`)
 - **A monster action's effect riders ship no effect definitions (2026-10-06,
   C27).** 245 action and legendary-action activities across 176 SRD
   monsters reference effects

@@ -61,6 +61,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   to it. A host can now show the die of a death save whose total is reduced by
   Exhaustion. Both are optional and default to `None`, so existing
   constructors and serialized events stay valid. No random draw changes.
+- `CastFailedReason` gains `"unknown_content"`: the intent names a spell or an
+  item the loaded dataset does not hold.
+- `ActivityResolutionContext.item_uses_remaining`, and the same optional
+  argument of `build_activity_context`: the uses an item has left, which the
+  roll-data token `@item.uses.value` resolves to.
 
 ### Changed
 
@@ -125,7 +130,7 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - A spell or an item use with a formula the engine evaluates for nobody is
   refused `CastFailed(reason="unsupported_activity")` with nothing spent:
   Delayed Blast Fireball, Phantasmal Killer, Sorcerous Burst and Tsunami, and
-  activities of seven items (`BACKLOG.md`).
+  activities of four items (`BACKLOG.md`).
 - A multiclass caster whose `class_slug` has no spellcasting ability casts with
   that of its first other class that has one. A Rogue 3 / Cleric 2 with
   `class_slug="rogue"` cast its Cleric spells at the flat DC 10, and raised on
@@ -160,6 +165,32 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   Hit and a die floor act on the right side alone. Any other product
   multiplies the two totals. The left side draws first; an expression without
   a product draws exactly as before. Every other operator still raises.
+- A `cast_spell` or a `ready` whose `spell_id`, or a `use_item` whose
+  `item_id`, is not in the loaded dataset is refused
+  `CastFailed(reason="unknown_content")` before any Action, slot or charge is
+  spent, and the turn is kept. It was accepted: it emitted `IntentSubmitted`,
+  spent the Action, resolved nothing and ended the turn, with only a log
+  warning to say so. An item use that resolves a `cast` activity whose spell
+  the dataset does not hold is refused the same way; one bundled item has one,
+  the Rod of Alertness (its *Detect Evil and Good*).
+- The Retributive Strikes of the Staff of Power and the Staff of the Magi, and
+  the *Tsunami* a Ring of Elemental Command casts, resolve. Their formulas read
+  the charges left in the item (`@item.uses.value`), which raised `ValueError`
+  after the Action and the charges were spent. The value is read before the
+  use's own charge is deducted. A strike deals 16 times the staff's charges to
+  its wielder, whatever `target_id` names ("you take Force damage"), and 4 or 6
+  times to each other creature in the 30-foot Emanation, by the activity chosen.
+  The token stays unsupported for a spell cast with a slot, which has no item
+  (Delayed Blast Fireball, Tsunami).
+- A `use_item` whose `charges_to_spend` would cast the item's spell above level
+  9 is refused `CastFailed(reason="invalid_charge_spend")` with nothing spent.
+  It spent the charges and the Action and resolved nothing. No bundled item
+  reaches that; an item a host defines can (a level 5 cast, no stated maximum,
+  a pool of 6 charges or more).
+- An `attack` with a Staff of Power or a Staff of the Magi resolves. It fired
+  the staff's Retributive Strike save on every swing, which raised `ValueError`
+  after the attack was spent and rolled. Breaking the staff is a Magic action,
+  taken through `use_item`.
 
 ### Documentation
 
@@ -171,6 +202,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 A host that caught `ValueError` around a cast can drop the handler and read the
 `CastFailed`. Sorcerous Burst used to resolve when its attack missed and to
 raise when it hit; it is now always refused.
+
+A host that matches exhaustively on `CastFailedReason` must add
+`"unknown_content"`. One whose loader holds an item but not the spell the item
+casts could spend the item's charges for no effect; that use is now refused, so
+load the spell too (a `MemoryAssetLoader` holding only the item is the usual
+case).
 
 ## [0.8.6]
 

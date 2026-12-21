@@ -118,7 +118,8 @@ CastFailedReason = Literal[
     "no_charges_remaining",
     # A variable-charge invocation that violates the activity's
     # ``consumption.scaling`` contract (not allowed, below base cost, or
-    # above the evaluated max). Emitted by the use_item charge gate.
+    # above the evaluated max), or that buys a cast above spell level 9.
+    # Emitted by the use_item charge gate.
     "invalid_charge_spend",
     # SRD 5.2 Charmed — "You can't attack the charmer or target the
     # charmer with damaging abilities or magical effects." (C12)
@@ -170,6 +171,11 @@ CastFailedReason = Literal[
     # ``PlayerIntent.damage_type`` names a type the activity's damage does not
     # offer, or one other than the user's Draconic Ancestry for Breath Weapon:
     "invalid_damage_type",
+    # A ``cast_spell``, a readied spell or a ``use_item`` names content the
+    # loaded dataset does not hold: the ``spell_id``, the ``item_id``, or the
+    # spell an item's own ``cast`` activity points at. Emitted before anything
+    # is spent; no retry can succeed until the host supplies the content.
+    "unknown_content",
 ]
 
 IntentType = Literal[

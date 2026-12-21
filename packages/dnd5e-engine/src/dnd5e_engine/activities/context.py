@@ -88,6 +88,11 @@ class ActivityResolutionContext:
     # none. None on every path but an item use. Read by that spell's own
     # activities only (``ungoverned_spell_modifier``), never by the item's.
     item_spell_modifier: int | None = None
+    # The uses the item being used has left, for ``@item.uses.value``: its cap
+    # minus what the user has spent, before this use's own charge is deducted
+    # (``formula.py`` says why). None on every path but an item use, and for an
+    # item with no numeric cap: the token stays unhandled there.
+    item_uses_remaining: int | None = None
     # Cast level forced by a variable-charge item invocation (wand upcast):
     # ``base activity level + extra charges``. When set, resolve_cast uses it
     # verbatim (bounds-checked) instead of the activity/spell level. None for

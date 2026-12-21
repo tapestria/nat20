@@ -6961,6 +6961,17 @@ def _activities_target_self(activities: Sequence[Any]) -> bool:
     )
 
 
+def _item_damages_its_user(intent: PlayerIntent, activities: Sequence[Any]) -> bool:
+    """True iff a ``use_item`` resolves only damage whose ``target.affects`` is
+    its user (the Staff of Power's and the Staff of the Magi's Retributive
+    Strike)."""
+    return (
+        intent.intent_type == "use_item"
+        and bool(activities)
+        and all(a.kind == "damage" and a.target.affects.type == "self" for a in activities)
+    )
+
+
 def _spell_is_self_or_targetless(cast_spell: Spell | None, named_target_id: str | None) -> bool:
     """True iff a cast resolves onto the caster rather than a named foe.
 
@@ -9032,6 +9043,10 @@ def _item_charge_cost(item: Any, activity_id: str | None) -> int:
     return _activity_item_use_cost(item.slug, activity)
 
 
+# The highest level a spell is cast at (``activities/cast.py::delegate_cast``
+# resolves nothing above it; ``spellcasting.SPELL_SLOT_TABLE`` ends there).
+_MAX_SPELL_LEVEL: Final = 9
+
 _CONSUMPTION_MAX_MIN_RE = re.compile(r"^min\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$")
 
 
@@ -9091,6 +9106,21 @@ def _item_charges_spent(live: _LiveCombat, entity_id: str, item_id: str) -> int:
     )
 
 
+def _item_uses_remaining(live: _LiveCombat, actor_id: str, intent: PlayerIntent) -> int | None:
+    """The uses the item a ``use_item`` names has left (``@item.uses.value``):
+    its cap minus what ``actor_id`` has spent. Read before
+    ``_record_item_charge_spend`` deducts this use's own charge
+    (``activities/formula.py`` quotes why). ``None`` for any other intent and
+    for an item with no numeric cap."""
+    if intent.intent_type != "use_item" or not intent.item_id:
+        return None
+    item = get_lib_loader().get_item(intent.item_id)
+    cap = _item_charge_cap(item) if item is not None else None
+    if cap is None:
+        return None
+    return max(0, cap - _item_charges_spent(live, actor_id, intent.item_id))
+
+
 def _resolve_charge_request(
     live: _LiveCombat,
     actor_id: str,
@@ -9103,8 +9133,10 @@ def _resolve_charge_request(
     """Validate ``intent.charges_to_spend`` against the SAME activity
     ``_item_charge_cost`` priced. Returns the effective (requested) cost, or
     ``None`` after emitting ``CastFailed(reason="invalid_charge_spend")``
-    when the activity doesn't allow scaling or the request is out of the
-    evaluated bounds.
+    when the activity doesn't allow scaling, the request is out of the
+    evaluated bounds, or it buys a cast above spell level 9
+    (``_item_cast_level_override``), which ``delegate_cast`` would resolve to
+    nothing with the charges gone.
 
     I1: scaling is only honored on a ``kind == "cast"`` activity. Charge
     scaling on a non-cast activity (staff-of-striking's damage, ring-of-
@@ -9135,7 +9167,13 @@ def _resolve_charge_request(
     remaining = cap - _item_charges_spent(live, actor_id, item_id)
     ceiling = _eval_consumption_max(scaling.max, remaining=remaining, cap=cap)
     upper_bound = min(ceiling, remaining) if ceiling is not None else remaining
-    if requested is None or requested < base_cost or requested > upper_bound:
+    cast_level = _item_cast_level_override(intent)
+    if (
+        requested is None
+        or requested < base_cost
+        or requested > upper_bound
+        or (cast_level is not None and cast_level > _MAX_SPELL_LEVEL)
+    ):
         _emit(live, CastFailed(actor_id=actor_id, spell_id="", reason="invalid_charge_spend"))
         return None
     return requested
@@ -9153,7 +9191,7 @@ def _item_charge_gate(live: _LiveCombat, actor_id: str, intent: PlayerIntent) ->
         return False
     item = get_lib_loader().get_item(intent.item_id)
     if item is None:
-        return False  # unknown slug falls through to the existing empty-resolution path
+        return False  # refused by ``_unknown_content_failure``
     cap = _item_charge_cap(item)
     requested = intent.charges_to_spend
     if cap is None:
@@ -12486,13 +12524,25 @@ def _item_spell_modifier(user: Combatant) -> int:
     return max((ability_modifier_of(user, cast("Ability", a)) for a in abilities if a), default=0)
 
 
-def _rides_the_swing(activity: Any) -> bool:
+# The follow-ups of an action of their own that the data ships with no
+# activation, as (weapon, Foundry activity id): a swing never fires them. SRD 5.2
+# Staff of Power and Staff of the Magi, Retributive Strike: "You can take a Magic
+# action to break the staff over your knee or against a solid surface."
+_NOT_SWING_RIDERS: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("staff-of-power", "3CrTUVjWDAG17HYK"), ("staff-of-the-magi", "214FXhkTH9yenAGw")}
+)
+
+
+def _rides_the_swing(weapon: Weapon, activity: Any) -> bool:
     """Whether an ``attack`` with this activity's weapon fires it. SRD 5.2
     §Making an Attack: the swing fires the weapon's attacks and the riders the
     hit triggers, which carry no activation of their own (a Mace of
     Disruption's save). Any other activity the wielder activates (a Trident of
     Fish Command's Dominate Beast, a Mace of Terror's Wave of Terror) is a use
-    of the item, priced and charged through ``use_item``."""
+    of the item, priced and charged through ``use_item``; so are the
+    ``_NOT_SWING_RIDERS``, which should state one and don't."""
+    if (weapon.slug, activity.id) in _NOT_SWING_RIDERS:
+        return False
     return activity.kind == "attack" or not activity.activation.type
 
 
@@ -12537,7 +12587,9 @@ def _resolve_intent_activities(
         fetched_weapon = get_lib_loader().get_weapon(intent.weapon_id)
         if fetched_weapon is not None:
             fetched_weapon = _wielded(fetched_weapon, caster)
-            activities = [a for a in fetched_weapon.activities if _rides_the_swing(a)]
+            activities = [
+                a for a in fetched_weapon.activities if _rides_the_swing(fetched_weapon, a)
+            ]
             # SRD §Weapon Attacks — most mundane weapons ship the AttackActivity
             # on ``Weapon.activities``; a handful of magic weapons whose attack
             # rides their base weapon ship empty activities. Synthesize one from
@@ -12609,7 +12661,51 @@ def _resolve_intent_activities(
     )
 
 
-def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
+def _cast_or_item_request(intent: PlayerIntent) -> PlayerIntent | None:
+    """``intent`` when it casts a spell or uses an item, a readied spell as the
+    cast it holds (SRD 5.2 Ready: "you cast it as normal"); ``None`` for every
+    other intent, and for one that names no spell or item."""
+    if intent.intent_type in ("cast_spell", "ready") and intent.spell_id:
+        return intent.model_copy(update={"intent_type": "cast_spell"})
+    if intent.intent_type == "use_item" and intent.item_id:
+        return intent
+    return None
+
+
+def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
+    """``CastFailed(reason="unknown_content")`` for a cast, a readied spell or
+    an item use that names content the loaded dataset does not hold: the
+    ``spell_id``, the ``item_id``, or the spell a ``cast`` activity it resolves
+    points at (the Rod of Alertness' Detect Evil and Good). ``None`` otherwise. One of
+    ``submit_player_intent``'s ``pre_resolution_gates``: nothing is spent."""
+    request = _cast_or_item_request(intent)
+    if request is None:
+        return None
+    loader = get_lib_loader()
+    casts_spell = request.intent_type == "cast_spell"
+    named = (
+        loader.get_spell(request.spell_id or "")
+        if casts_spell
+        else loader.get_item(request.item_id or "")
+    )
+    if named is not None:
+        activities = _resolve_intent_activities(request, None, current).activities
+        book = _build_cast_spell_book(activities)
+        if all(a.spell.uuid in book for a in activities if isinstance(a, CastActivity)):
+            return None
+    _LOGGER.warning(
+        "intent_content_unknown slug=%s", request.spell_id if casts_spell else request.item_id
+    )
+    return CastFailed(
+        actor_id=current.entity_id,
+        spell_id=(request.spell_id or "") if casts_spell else "",
+        reason="unknown_content",
+    )
+
+
+def _unresolvable_formula_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
     """The refusal for a cast, a readied spell or an item use whose formulas
     the engine cannot evaluate (``activities/preflight.py``), or ``None``.
 
@@ -12620,10 +12716,10 @@ def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> C
     evaluates for nobody. One of ``submit_player_intent``'s
     ``pre_resolution_gates``: nothing is spent. A readied spell is refused when
     it is readied (SRD 5.2 Ready: "you cast it as normal")."""
-    casts_spell = intent.intent_type in ("cast_spell", "ready") and bool(intent.spell_id)
-    if not casts_spell and intent.intent_type != "use_item":
+    request = _cast_or_item_request(intent)
+    if request is None:
         return None
-    request = intent.model_copy(update={"intent_type": "cast_spell"}) if casts_spell else intent
+    casts_spell = request.intent_type == "cast_spell"
     resolved = _resolve_intent_activities(request, None, current)
     spell = resolved.cast_spell
     ctx = build_activity_context(
@@ -12645,6 +12741,7 @@ def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> C
         activities_state_own_dc=not casts_spell,
         item_user_abilities=resolved.item_user_abilities,
         item_spell_modifier=resolved.item_spell_modifier,
+        item_uses_remaining=_item_uses_remaining(live, current.entity_id, intent),
     )
     error = unresolvable_formula(resolved.activities, ctx)
     if error is None:
@@ -12866,6 +12963,10 @@ def _resolve_targets(
         # Wind: "you ... regain Hit Points") affects its user, whatever
         # ``target_id`` names.
         if intent.feature_id and activities and _activities_target_self(activities):
+            targets = [current]
+        # So does an item's damage to its own user (Staff of Power's Retributive
+        # Strike: "you take Force damage").
+        if _item_damages_its_user(intent, activities):
             targets = [current]
         # SRD §Range: Self — an effect-bearing self/targetless buff (Shield,
         # Mirror Image, Disguise Self) names no foe, so the named-target filter
@@ -13618,8 +13719,9 @@ async def submit_player_intent(
     # die it cannot roll -> an allowlisted conjuration's own refusals
     # (``_conjuration_gate_failure``) -> a feature activity's own refusals
     # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
-    # on Hands' Remove Poison target) -> a cast or an item use whose formulas
-    # cannot be evaluated (``_unresolvable_formula_failure``). The first gate
+    # on Hands' Remove Poison target) -> a cast or an item use naming a spell or
+    # item the dataset does not hold (``_unknown_content_failure``) -> one whose
+    # formulas cannot be evaluated (``_unresolvable_formula_failure``). The first gate
     # whose failure-builder returns a non-``None`` event wins; that event is
     # emitted and the intent is rejected.
     pre_resolution_gates: tuple[Callable[[], CombatEvent | None], ...] = (
@@ -13638,7 +13740,8 @@ async def submit_player_intent(
         lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
         lambda: _feature_damage_type_failure(current, intent, feature_invocation),
         lambda: _second_exhalation_failure(live, current, intent),
-        lambda: _unresolvable_formula_failure(current, intent),
+        lambda: _unknown_content_failure(current, intent),
+        lambda: _unresolvable_formula_failure(live, current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13779,7 +13882,8 @@ async def submit_player_intent(
 
     # SRD §Item Charges — the item-charge gate above has passed; commit the
     # spend on the actor's per-rest charge counter (no-op for uncapped /
-    # non-use_item intents).
+    # non-use_item intents). ``@item.uses.value`` reads the pool before it.
+    item_uses_remaining = _item_uses_remaining(live, actor_id, intent)
     _record_item_charge_spend(live, actor_id, intent)
 
     # ── Typed-Activity resolution ─────────────────────────────────
@@ -13830,9 +13934,10 @@ async def submit_player_intent(
     actx: ActivityResolutionContext | None = None
 
     if not activities:
-        # Slug absent from the lib (e.g. a wrapper-only spell) or a non-
-        # resolving intent kind. Emit nothing, but log the loss — never a
-        # silent no-op. The divergence triage classifies these.
+        # A spell or item with no activities, a weapon absent from the lib, or
+        # a non-resolving intent kind. Emit nothing, but log the loss — never a
+        # silent no-op. (An unknown spell or item was refused before anything
+        # was spent: ``_unknown_content_failure``.)
         if intent.intent_type == "cast_spell" and intent.spell_id:
             _LOGGER.warning("activity_resolution_empty slug=%s", intent.spell_id)
         elif intent.intent_type == "attack" and intent.weapon_id:
@@ -13912,6 +14017,7 @@ async def submit_player_intent(
             activities_state_own_dc=bool(intent.feature_id) or intent.intent_type == "use_item",
             item_user_abilities=resolved.item_user_abilities,
             item_spell_modifier=resolved.item_spell_modifier,
+            item_uses_remaining=item_uses_remaining,
             # SRD 5.2 Light: the extra attack adds no positive ability modifier —
             # unless Two-Weapon Fighting: "you can add your ability modifier to
             # the damage of that attack if you aren't already adding it".

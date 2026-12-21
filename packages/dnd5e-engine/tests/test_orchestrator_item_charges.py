@@ -22,6 +22,7 @@ import random
 import pytest
 from dnd5e_srd_data import MemoryAssetLoader
 from dnd5e_srd_data.loader import BundledAssetLoader
+from dnd5e_srd_data.schema.item import Item
 
 from dnd5e_engine import PlayerIntent
 from dnd5e_engine.activities.dice import roll_expr
@@ -104,6 +105,15 @@ def _reset_lib_loader():
 
 def _events_of(live, kind):
     return [e for e in live.event_log if isinstance(e, kind)]
+
+
+def _load_with_spells(item: Item) -> None:
+    """Load ``item`` and the spells it casts: a use of an item whose spell the
+    dataset lacks is refused ``unknown_content`` before it is priced."""
+    srd = BundledAssetLoader()
+    uuids = {a.spell.uuid for a in item.activities if a.kind == "cast"}
+    spells = [spell for uuid in uuids if (spell := srd.get_spell_by_uuid(uuid)) is not None]
+    set_lib_loader_for_tests(MemoryAssetLoader(items=[item], spells=spells))
 
 
 def _use_pipes_intent() -> PlayerIntent:
@@ -289,15 +299,11 @@ def test_multi_activity_item_usable_at_full_pool():
     """``staff-of-frost`` (cap 10) has 4 consuming cast activities whose
     itemUses costs SUM to 14 > 10 — under the old summing cost model this item
     was rejected even at a full, unspent pool (the same defect class as
-    ``staff-of-the-magi``, cap 50 cost 56 — swapped in here because
-    ``staff-of-the-magi``'s Retributive Strike activity hits an unrelated,
-    pre-existing formula-resolution gap (``@item.uses.value`` token) once the
-    charge gate stops rejecting it before resolution; out of scope for this
-    charge-cost fix). A plain use_item (no activity_id) must resolve exactly
+    ``staff-of-the-magi``, cap 50 cost 56). A plain use_item (no activity_id) must resolve exactly
     the FIRST consuming activity's cost, not the sum of all of them."""
     item = BundledAssetLoader().get_item("staff-of-frost")
     assert item is not None
-    set_lib_loader_for_tests(MemoryAssetLoader(items=[item]))
+    _load_with_spells(item)
     expected_cost = _first_consuming_activity_cost(item)
     assert 0 < expected_cost < 10
 
@@ -370,7 +376,7 @@ def test_activity_id_selects_invocation_and_cost():
     activity's cost, not the first-in-order activity's."""
     item = BundledAssetLoader().get_item("cube-of-force")
     assert item is not None
-    set_lib_loader_for_tests(MemoryAssetLoader(items=[item]))
+    _load_with_spells(item)
 
     consuming = []
     for activity in item.activities:
@@ -438,7 +444,7 @@ WAND_COUNTER_KEY = f"item_use:{WAND_SLUG}"
 def _load_wand():
     item = BundledAssetLoader().get_item(WAND_SLUG)
     assert item is not None
-    set_lib_loader_for_tests(MemoryAssetLoader(items=[item]))
+    _load_with_spells(item)
     return item
 
 
