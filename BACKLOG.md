@@ -1912,6 +1912,20 @@ cluster owns.
   costs it 1 extra foot unless you are Tiny or two or more sizes smaller than
   it." A grappler's move leaves the creature it grapples where it stands.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_grapple`)
+- **A dead monster still counts as a living source of fear (2026-12-21).**
+  Damage that kills a monster or an NPC records the death (`dead_ids`,
+  `Death`) but leaves `Combatant.is_alive` true; only a character's death
+  clears it. `_frightened_approach_blocked` and `_fear_source_in_sight` read
+  `is_alive`, so a creature Frightened of a slain monster still can't approach
+  its body, though a dead source is meant to leave nothing to move closer to.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_frightened_approach_blocked`,
+  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_emit_apply_damage`)
+- **Only one source of a condition is enforced (2026-12-21).** SRD 5.2
+  Frightened: "You can't willingly move closer to the source of fear." A
+  creature two others Frighten may still approach the second, even once the
+  first is dead or gone: `_condition_source_entity` returns the first known
+  source, and `LiveCombatView.condition_sources_by_entity` names that one.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_condition_source_entity`)
 - **An ending effect also clears a same-name condition entry no effect owns
   (2026-10-06, C27).** `_emit_apply_effect_expired` keeps an entry only when
   a different live effect still owns it (`source_effect_id`); an entry with

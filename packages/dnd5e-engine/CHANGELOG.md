@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`LiveCombatView.condition_sources_by_entity`**: the creature that imposed
+  each condition, `entity_id -> condition -> source entity_id`, resolved by the
+  code the engine's own rules use. After a wizard's Fear catches a goblin it
+  holds `{"mon:goblin": {"frightened": "char:wizard"}}`, so a host can preview
+  the moves `MoveFailed(reason="frightened")` refuses (SRD 5.2 Frightened: "You
+  can't willingly move closer to the source of fear"). A condition with no
+  known creature behind it is absent. A source that has died or left the combat
+  is still named. The field is defaulted, and
+  `ActiveCondition.source_entity_id` is unchanged: it keeps its `implied:*`
+  marker (`implied:effect` for an effect), because its pattern admits only
+  `prefix:<12 hex digits>` ids, not every entity id (`char:hero`).
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.

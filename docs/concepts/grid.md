@@ -89,7 +89,7 @@ A rejected move emits `MoveFailed` with one of:
 | `blocked_path` | the destination is adjacent, the direct step crosses a wall or cuts a blocked corner, and no route goes around |
 | `unreachable` | no legal route at all (enemy-occupied cells are impassable; allies may be passed through) |
 | `insufficient_movement` | a legal route exists but costs more than the remaining budget — atomic, nothing moves |
-| `frightened` | the route would take a Frightened mover closer to the source of its fear (SRD 5.2: "You can't willingly move closer to the source of fear") |
+| `frightened` | the route would take a Frightened mover closer to the source of its fear (SRD 5.2: "You can't willingly move closer to the source of fear"); [`condition_sources_by_entity`](combat.md#who-imposed-a-condition) names the source |
 
 The route search minimises the number of *squares*, not their cost, so a mover
 may be routed through difficult terrain when an equally long detour would be
