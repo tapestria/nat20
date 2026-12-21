@@ -146,9 +146,37 @@ The engine applies every condition rule that touches a roll it makes. Two SRD
   `get_live(handle).active_conditions` and fail the check without rolling it.
 - **Charmed:** "The charmer has Advantage on any ability check to interact with
   you socially." When the charmer makes a social check against the creature it
-  charmed, pass `CheckSpec(advantage=True)` to `resolve_check`. The
-  `EffectApplied` that charmed the creature names its caster at the end of the
-  effect's `origin`.
+  charmed, pass `CheckSpec(advantage=True)` to `resolve_check`.
+  `get_live(handle).condition_sources_by_entity` names the charmer (below).
+
+## Who imposed a condition
+
+`LiveCombatView.condition_sources_by_entity` maps an entity id to its conditions
+and each condition to the creature that imposed it, the source the engine's own
+rules read:
+
+```python
+view = get_live(handle)
+view.condition_sources_by_entity
+# {"mon:goblin": {"frightened": "char:wizard"}}
+```
+
+A condition with no known creature behind it (a Shove's Prone, the Unconscious
+of a dying character, an effect whose `origin` names no creature) is absent.
+`ActiveCondition.source_entity_id` is not the place to look: for a condition
+imposed during the combat it holds a marker such as `implied:effect`.
+
+Use it to preview movement. SRD 5.2 Frightened: "You can't willingly move closer
+to the source of fear." The engine refuses a route with any step that shortens
+the distance to the source (`MoveFailed(reason="frightened")`), whether or not
+the mover sees it, while the source has an `initiative` row with `is_alive` true
+and a cell in `actor_zone`. The source is still named once it has died
+(`dead_ids`) or left the combat (no `initiative` row), so check that row before
+excluding a square. Read `is_alive` there, not `dead_ids`: a monster that dies
+keeps `is_alive` true for now, and still blocks the approach (see `BACKLOG.md`).
+
+When several creatures impose the same condition, one is named: the one the
+engine enforces.
 
 ## Determinism and events
 

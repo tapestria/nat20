@@ -1437,6 +1437,18 @@ def _condition_source_entity(live: _LiveCombat, combatant: Combatant, condition:
     return None
 
 
+def _condition_sources(live: _LiveCombat, combatant: Combatant) -> dict[str, str]:
+    """Every condition on ``combatant`` whose imposing creature is known, mapped
+    to that creature's id by ``_condition_source_entity``: the projection
+    ``LiveCombatView.condition_sources_by_entity`` shows a host, so the source
+    it reads is the one the rules here enforce."""
+    return {
+        condition: source_id
+        for condition in dict.fromkeys(ac.condition for ac in combatant.conditions)
+        if (source_id := _condition_source_entity(live, combatant, condition)) is not None
+    }
+
+
 def _sneak_ally_adjacent_map(
     live: _LiveCombat, caster: Combatant, targets: Sequence[Combatant]
 ) -> dict[str, bool]:
@@ -5883,9 +5895,9 @@ def _emit_apply_effect_applied(live: _LiveCombat, event: EffectApplied) -> None:
             # ConditionRemoved folds keep while either effect lasts.
             if (status, applied.id) in existing_keys:
                 continue
-            # Derive source_entity_id from the origin tag when it
-            # encodes one (e.g. "cast:bless:char:abc12"); otherwise
-            # default to the canonical implied-source marker.
+            # The implied-source marker: ``source_effect_id`` leads to the
+            # effect, whose origin tag names its creator
+            # (``_condition_source_entity``).
             source_entity_id = "implied:effect"
             new_conditions.append(
                 ActiveCondition(

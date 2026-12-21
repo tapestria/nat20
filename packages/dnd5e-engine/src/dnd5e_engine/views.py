@@ -140,9 +140,21 @@ class LiveCombatView:
     # failing save was rolled on the dying creature's own turn; a creature
     # that killed itself names nobody.
     deaths: list[DeathRecord] = field(default_factory=list)
+    # The creature that imposed each condition, entity_id -> condition ->
+    # source entity_id: the source the engine's own rules read (Frightened's
+    # "can't willingly move closer", Charmed's charmer, a grapple's grappler).
+    # A condition with no known creature behind it is absent, and an entity
+    # with no known source has no entry. The id outlives its creature: a source
+    # that died is in ``dead_ids``, and one that left is not in ``initiative``.
+    # When several creatures imposed one condition, this names the one the
+    # engine's rules read.
+    condition_sources_by_entity: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def from_live(cls, live: _LiveCombat) -> LiveCombatView:
+        # Imported here: the orchestrator imports this module at load time.
+        from dnd5e_engine.orchestrator import _condition_sources
+
         turn = TurnCombatView(attacks_remaining=0)
         if not live.ended and 0 <= live.current_turn_index < len(live.initiative):
             actor = live.initiative[live.current_turn_index]
@@ -226,6 +238,11 @@ class LiveCombatView:
             },
             knocked_out_ids=set(live.knocked_out_ids),
             deaths=[record.model_copy() for record in live.deaths_recorded],
+            condition_sources_by_entity={
+                c.entity_id: sources
+                for c in live.initiative
+                if (sources := _condition_sources(live, c))
+            },
         )
 
 
