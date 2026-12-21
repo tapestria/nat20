@@ -19,6 +19,7 @@ from dnd5e_srd_data.schema.common import CastActivity
 
 from dnd5e_engine.activities.build_context import build_activity_context
 from dnd5e_engine.activities.cast import resolve_cast
+from dnd5e_engine.activities.preflight import unresolvable_formula
 from dnd5e_engine.events import (
     CombatEvent,
     ConcentrationDropped,
@@ -132,3 +133,37 @@ def test_a_mark_cast_through_an_item_lands_once() -> None:
     )
     resolve_cast(wrapper, ctx)
     assert len([e for e in out if isinstance(e, EffectApplied)]) == 1
+
+
+@pytest.mark.parametrize("broken", ["Sunbeam", "Create New Sunbeam"])
+def test_only_what_the_cast_resolves_can_refuse_an_items_cast(broken: str) -> None:
+    """The check made before an item's cast is paid for reads the activities the
+    cast resolves. A formula it can't evaluate refuses the cast when the cast
+    would roll it, and not when only the later-turn repeat would."""
+    _, live = start([pc()], seed=1)
+    spell = BundledAssetLoader().get_spell("sunbeam")
+    assert spell is not None
+    assert spell.foundry_uuid is not None
+    spell = spell.model_copy(deep=True)
+    repeat = next(a for a in spell.activities if a.name == "Create New Sunbeam")
+    activity = repeat if broken == repeat.name else cast_activities(spell)[0]
+    part = activity.damage.parts[0]
+    activity.damage.parts[0] = part.model_copy(update={"bonus": "@item.uses.value"})
+    ctx = build_activity_context(
+        combatant(live),
+        [],
+        rng=random.Random(1),
+        event_emitter=lambda _event: None,
+        slot_level=6,
+        base_spell_level=6,
+        spellcasting_ability=None,
+        concentration=False,
+        source_passive_effects=[],
+        passive_damage_modifiers={},
+        save_modifiers={},
+        spell_book={spell.foundry_uuid: spell},
+    )
+    wrapper = CastActivity.model_validate(
+        {"id": "a", "kind": "cast", "spell": {"uuid": spell.foundry_uuid}}
+    )
+    assert (unresolvable_formula([wrapper], ctx) is None) == (activity is repeat)

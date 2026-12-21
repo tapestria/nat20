@@ -29,6 +29,8 @@ from dnd5e_srd_data.schema.common import (
     UtilityActivity,
 )
 
+from dnd5e_engine.spellcasting import cast_activities
+
 from .attack import _governing_ability as _attack_ability
 from .cast import delegate_cast
 from .check import _resolve_dc as _check_dc
@@ -81,7 +83,7 @@ def _evaluate(activity: Any, ctx: ActivityResolutionContext) -> None:
         delegated = delegate_cast(activity, ctx)
         if delegated is not None:
             spell, child_ctx = delegated
-            for child in spell.activities:
+            for child in cast_activities(spell):
                 _evaluate(child, child_ctx)
         return
     if not isinstance(activity, _EVALUATED_KINDS):
