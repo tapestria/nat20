@@ -132,9 +132,9 @@ def test_fear_ends_with_its_dead_caster_and_so_does_the_entry() -> None:
 @pytest.mark.parametrize("source", ["mon:dread", "char:dread"])
 def test_a_dead_source_is_still_named(source: str) -> None:
     """The condition outlives a source that was not concentrating on it. The
-    view still says who imposed it and ``dead_ids`` says it is dead; the move
-    check goes by the ``is_alive`` of the source's own ``initiative`` row, so a
-    host reading that row previews what the engine does."""
+    view still says who imposed it, and ``dead_ids`` and the ``is_alive`` of its
+    own ``initiative`` row both say it is dead, a monster as a character: the
+    approach is open, so a host reading either previews what the engine does."""
     party = [pc(zone_id=cell_id(3, 0))]
     encounter = [foe(zone_id=cell_id(9, 9))]
     if source.startswith("char:"):
@@ -150,7 +150,8 @@ def test_a_dead_source_is_still_named(source: str) -> None:
     assert source in view.dead_ids
     row = next(c for c in view.initiative if c.entity_id == source)
     act(handle, "char:hero", intent_type="move", target_zone_id=cell_id(2, 0))
-    assert bool(events(live, MoveFailed)) == row.is_alive
+    assert not row.is_alive
+    assert events(live, MoveFailed) == []
 
 
 def test_a_source_that_left_is_still_named_but_is_in_no_roster() -> None:

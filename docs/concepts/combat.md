@@ -171,9 +171,8 @@ to the source of fear." The engine refuses a route with any step that shortens
 the distance to the source (`MoveFailed(reason="frightened")`), whether or not
 the mover sees it, while the source has an `initiative` row with `is_alive` true
 and a cell in `actor_zone`. The source is still named once it has died
-(`dead_ids`) or left the combat (no `initiative` row), so check that row before
-excluding a square. Read `is_alive` there, not `dead_ids`: a monster that dies
-keeps `is_alive` true for now, and still blocks the approach (see `BACKLOG.md`).
+(`dead_ids`) or left the combat (no `initiative` row), and neither blocks an
+approach, so check that row before excluding a square.
 
 When several creatures impose the same condition, one is named: the one the
 engine enforces.

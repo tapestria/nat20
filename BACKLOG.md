@@ -1936,14 +1936,6 @@ cluster owns.
   costs it 1 extra foot unless you are Tiny or two or more sizes smaller than
   it." A grappler's move leaves the creature it grapples where it stands.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_grapple`)
-- **A dead monster still counts as a living source of fear (2026-12-21).**
-  Damage that kills a monster or an NPC records the death (`dead_ids`,
-  `Death`) but leaves `Combatant.is_alive` true; only a character's death
-  clears it. `_frightened_approach_blocked` and `_fear_source_in_sight` read
-  `is_alive`, so a creature Frightened of a slain monster still can't approach
-  its body, though a dead source is meant to leave nothing to move closer to.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_frightened_approach_blocked`,
-  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_emit_apply_damage`)
 - **Only one source of a condition is enforced (2026-12-21).** SRD 5.2
   Frightened: "You can't willingly move closer to the source of fear." A
   creature two others Frighten may still approach the second, even once the
