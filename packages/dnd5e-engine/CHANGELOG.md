@@ -182,6 +182,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   times to each other creature in the 30-foot Emanation, by the activity chosen.
   The token stays unsupported for a spell cast with a slot, which has no item
   (Delayed Blast Fireball, Tsunami).
+- A `use_item` whose `charges_to_spend` would cast the item's spell above level
+  9 is refused `CastFailed(reason="invalid_charge_spend")` with nothing spent.
+  It spent the charges and the Action and resolved nothing. No bundled item
+  reaches that; an item a host defines can (a level 5 cast, no stated maximum,
+  a pool of 6 charges or more).
 
 ### Documentation
 

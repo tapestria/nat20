@@ -9043,6 +9043,10 @@ def _item_charge_cost(item: Any, activity_id: str | None) -> int:
     return _activity_item_use_cost(item.slug, activity)
 
 
+# The highest level a spell is cast at (``activities/cast.py::delegate_cast``
+# resolves nothing above it; ``spellcasting.SPELL_SLOT_TABLE`` ends there).
+_MAX_SPELL_LEVEL: Final = 9
+
 _CONSUMPTION_MAX_MIN_RE = re.compile(r"^min\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$")
 
 
@@ -9129,8 +9133,10 @@ def _resolve_charge_request(
     """Validate ``intent.charges_to_spend`` against the SAME activity
     ``_item_charge_cost`` priced. Returns the effective (requested) cost, or
     ``None`` after emitting ``CastFailed(reason="invalid_charge_spend")``
-    when the activity doesn't allow scaling or the request is out of the
-    evaluated bounds.
+    when the activity doesn't allow scaling, the request is out of the
+    evaluated bounds, or it buys a cast above spell level 9
+    (``_item_cast_level_override``), which ``delegate_cast`` would resolve to
+    nothing with the charges gone.
 
     I1: scaling is only honored on a ``kind == "cast"`` activity. Charge
     scaling on a non-cast activity (staff-of-striking's damage, ring-of-
@@ -9161,7 +9167,13 @@ def _resolve_charge_request(
     remaining = cap - _item_charges_spent(live, actor_id, item_id)
     ceiling = _eval_consumption_max(scaling.max, remaining=remaining, cap=cap)
     upper_bound = min(ceiling, remaining) if ceiling is not None else remaining
-    if requested is None or requested < base_cost or requested > upper_bound:
+    cast_level = _item_cast_level_override(intent)
+    if (
+        requested is None
+        or requested < base_cost
+        or requested > upper_bound
+        or (cast_level is not None and cast_level > _MAX_SPELL_LEVEL)
+    ):
         _emit(live, CastFailed(actor_id=actor_id, spell_id="", reason="invalid_charge_spend"))
         return None
     return requested

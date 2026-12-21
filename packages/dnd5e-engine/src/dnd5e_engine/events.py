@@ -118,7 +118,8 @@ CastFailedReason = Literal[
     "no_charges_remaining",
     # A variable-charge invocation that violates the activity's
     # ``consumption.scaling`` contract (not allowed, below base cost, or
-    # above the evaluated max). Emitted by the use_item charge gate.
+    # above the evaluated max), or that buys a cast above spell level 9.
+    # Emitted by the use_item charge gate.
     "invalid_charge_spend",
     # SRD 5.2 Charmed — "You can't attack the charmer or target the
     # charmer with damaging abilities or magical effects." (C12)

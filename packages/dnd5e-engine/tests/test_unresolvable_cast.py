@@ -409,6 +409,68 @@ def test_the_rod_of_alertness_refuses_only_the_spell_that_is_missing() -> None:
             _assert_refused(handle, live, "unknown_content", **use)
 
 
+# ── a charge spend that buys a level no spell has ────────────────────────────
+
+
+def _host_wand(*, level: int, pool: int) -> str:
+    """Install a host's wand: Fireball at ``level`` for 1 charge, one level
+    higher per extra charge, with no stated maximum."""
+    wand, fireball = _SRD.get_item("wand-of-fireballs"), _SRD.get_spell("fireball")
+    assert wand is not None
+    assert wand.uses is not None
+    assert fireball is not None
+    [cast] = wand.activities
+    scaling = cast.consumption.scaling.model_copy(update={"max": ""})
+    cast = cast.model_copy(
+        update={
+            "spell": cast.spell.model_copy(update={"level": level}),
+            "consumption": cast.consumption.model_copy(update={"scaling": scaling}),
+        }
+    )
+    homebrew = wand.model_copy(
+        update={
+            "slug": "host-wand",
+            "requires_attunement": False,
+            "activities": [cast],
+            "uses": wand.uses.model_copy(update={"max": str(pool)}),
+        }
+    )
+    set_lib_loader_for_tests(MemoryAssetLoader(items=[homebrew], spells=[fireball]))
+    return homebrew.slug
+
+
+def test_charges_that_buy_a_level_above_9_are_refused() -> None:
+    """Level 5 for 1 charge: 5 charges buy level 9, 6 would buy level 10."""
+    item_id = _host_wand(level=5, pool=20)
+    for charges in (6, 20):
+        handle, live = _start(**_ROGUE)
+        _assert_refused(
+            handle,
+            live,
+            "invalid_charge_spend",
+            intent_type="use_item",
+            item_id=item_id,
+            target_id=_FOE,
+            charges_to_spend=charges,
+        )
+
+
+def test_charges_that_buy_level_9_are_spent() -> None:
+    item_id = _host_wand(level=5, pool=20)
+    handle, live = _start(**_ROGUE)
+    act(
+        handle,
+        _HERO,
+        intent_type="use_item",
+        item_id=item_id,
+        target_id=_FOE,
+        charges_to_spend=5,
+    )
+    assert not events(live, CastFailed)
+    assert events(live, DamageApplied)
+    assert live.custom_counters_by_entity[_HERO] == {f"item_use:{item_id}": {"spent": 5}}
+
+
 # ── the whole dataset ────────────────────────────────────────────────────────
 
 
