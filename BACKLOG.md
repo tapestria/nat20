@@ -1524,7 +1524,10 @@ zone + apply logic:
   when damage drops it to 0; one a host seats with `hp_current=0` never took
   that damage, so it starts alive at 0, takes no action on its turn, and keeps
   the fight from ending in `victory`. A host leaves its dead out of the
-  encounter.
+  encounter. Making it dead from the start needs a decision first:
+  `test_remove_poison_cures_a_dying_creature` seats a monster at 0 as its
+  creature "at 0 Hit Points that is not dead" and asserts it is not in
+  `dead_ids`.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::start_combat`)
 - **No spell returns the dead to life (2026-12-04).** Once a creature dies
   (`Death`, in `live.dead_ids`) nothing removes it from the dead: healing
