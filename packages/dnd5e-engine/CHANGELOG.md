@@ -251,6 +251,10 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   passed it. A monster Regeneration lifts back over its flee threshold no longer
   flees. A seeded fight with such a monster plays out differently from there; no
   other seeded fight changes.
+- A Homunculus's Bite that hits deals its 1 Piercing damage. It raised
+  `ValueError: Unparseable dice expression: ''` out of `advance_monster_turn`,
+  and out of a `move` that provoked its opportunity attack. The fix is in the
+  dataset (`dnd5e-srd-data`).
 
 ### Documentation
 

@@ -49,8 +49,8 @@
               {
                 "bonus": "",
                 "custom": {
-                  "enabled": false,
-                  "formula": ""
+                  "enabled": true,
+                  "formula": "1"
                 },
                 "denomination": 0,
                 "number": null,

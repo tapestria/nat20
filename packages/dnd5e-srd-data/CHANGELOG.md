@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for every other feature. Slugs, `description` and `granted_features` are
   unchanged.
 
+### Fixed
+
+- The Homunculus's Bite carries its damage, a flat 1 Piercing. Upstream ships it
+  as an enabled custom formula on the weapon's base damage, which the translator
+  dropped, leaving a part with a damage type and nothing to roll. It is the only
+  monster action whose base damage is an enabled custom formula, and no other
+  record changes. Six more monster attacks have a blank first part because
+  upstream leaves their base damage empty (Barbed Devil and Efreeti Hurl Flame,
+  Cat Scratch, Rat and Weasel Bite, Roper Tentacle). Those parts have no damage
+  type, deal nothing, and their damage, if any, is in the next part; they are
+  unchanged.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-engine` 0.8.6 and `nat20-bridge` 0.8.6. The

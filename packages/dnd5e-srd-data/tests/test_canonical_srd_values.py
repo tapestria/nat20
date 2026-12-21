@@ -529,3 +529,43 @@ def test_magic_weapons_carry_the_magical_flag_independent_of_bonus():
     assert flame_tongue.magical is True and flame_tongue.magical_bonus == 0
     assert loader.get_weapon("dagger").magical is False
     assert loader.get_armor("chain-mail").magical is False
+
+
+def _blank(part) -> bool:
+    if part.custom.enabled:
+        return not part.custom.formula.strip()
+    return not (part.number and part.denomination) and not part.bonus.strip()
+
+
+def test_no_monster_action_has_a_damage_type_and_nothing_to_roll():
+    """A part with a damage type and no die, bonus or formula cannot be rolled.
+    The six blank parts left have no type either: upstream leaves the weapon's
+    base damage empty there (the damage, if any, is in the next part), and a
+    typeless part deals nothing."""
+    loader = BundledAssetLoader()
+    typed, typeless = set(), set()
+    for slug in loader.list_slugs("monsters"):
+        monster = loader.get_monster(slug)
+        for action in [
+            *monster.actions,
+            *monster.legendary_actions,
+            *monster.lair_actions,
+            *monster.special_abilities,
+        ]:
+            for activity in action.activities:
+                damage = getattr(activity, "damage", None)
+                parts = [*(damage.parts if damage else ())]
+                if (healing := getattr(activity, "healing", None)) is not None:
+                    parts.append(healing)
+                for part in parts:
+                    if _blank(part):
+                        (typed if part.types else typeless).add((slug, action.slug))
+    assert typed == set()
+    assert typeless == {
+        ("barbed-devil", "hurl-flame"),
+        ("cat", "scratch"),
+        ("efreeti", "hurl-flame"),
+        ("rat", "bite"),
+        ("roper", "tentacle"),
+        ("weasel", "bite"),
+    }

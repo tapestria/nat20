@@ -1757,22 +1757,20 @@ now calls the engine rather than standing in for it. Residual gaps:
 - **Bridge does not serve the `conditions` / `traits` categories**
   (2026-08-27) — `routes_content._CATEGORIES` predates C22.
   (`packages/nat20-bridge/src/nat20_bridge/routes_content.py`)
-- **Seven stat blocks raise `ValueError` on their own turn (2026-10-07,
-  C29).** `advance_monster_turn` raises out of the activity layer whenever
+- **Six stat blocks raise `ValueError` on their own turn (2026-10-07,
+  C29; narrowed 2026-12-21).** `advance_monster_turn` raises out of the activity layer whenever
   the turn picks one of these actions, so the monster's turn fails (over
   HTTP, `/advance-monster` answers 500): the Night Hag's Phantasmal Killer
   (Spellcasting) saves with no ability; the Air Elemental's Whirlwind and,
   fought as foes, the Draconic Spirit's Rend and the Giant Insect's attacks
-  roll `@mod` with no governing ability; the Homunculus's Bite has an empty
-  damage formula; and the Large and Huge Animated Objects' Slam reads
-  `@flags.dnd5e.summon.level`. Five of them — the Homunculus, the Draconic
+  roll `@mod` with no governing ability; and the Large and Huge Animated
+  Objects' Slam reads `@flags.dnd5e.summon.level`. Four of them — the Draconic
   Spirit, the Giant Insect and the two Animated Objects — raise the same way
   from their opportunity attack: a character moving away from one answers
   422 mid-move, left partway down its path, with the move's own events
   dropped too.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/save.py::_resolve_save_ability`,
   `packages/dnd5e-engine/src/dnd5e_engine/activities/formula.py::_resolve_token`,
-  `packages/dnd5e-engine/src/dnd5e_engine/activities/dice.py::_parse`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_opportunity_attack`)
 
 ## Not modelled by design (recorded so nobody re-audits them)

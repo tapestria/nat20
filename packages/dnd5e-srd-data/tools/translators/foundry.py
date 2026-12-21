@@ -36,6 +36,7 @@ from dnd5e_srd_data import (
     CreatureType,
     CreatureTypeRef,
     DamageActivity,
+    DamageCustomBlock,
     DamagePart,
     DamagePartBlock,
     EnchantActivity,
@@ -1489,16 +1490,27 @@ def _resolve_monster_activities(system: dict[str, Any]) -> list[Activity]:
     Necrotic Sword: slashing base + necrotic rider). ``includeBase`` is the
     sole trigger for base injection — it is not gated on ``parts`` being empty —
     so the base part is preserved alongside any riders. Ordering is
-    deterministic: base first, then the activity's existing rider parts."""
+    deterministic: base first, then the activity's existing rider parts.
+
+    A base whose damage is an enabled ``custom`` formula (the Homunculus's Bite:
+    a flat ``"1"``, no die) keeps it: that formula is the damage, and without it
+    the part would be blank. A disabled one is stale editor state that upstream
+    ignores, so it is not carried."""
     activities = _translate_activities(system)
     base = (system.get("damage") or {}).get("base")
     if not isinstance(base, dict):
         return activities
+    custom = base.get("custom") or {}
     resolved_part = DamagePartBlock(
         number=base.get("number"),
         denomination=base.get("denomination"),
         bonus=str(base.get("bonus") or ""),
         types=list(base.get("types") or []),
+        custom=(
+            DamageCustomBlock(enabled=True, formula=str(custom.get("formula") or ""))
+            if custom.get("enabled")
+            else DamageCustomBlock()
+        ),
     )
     out: list[Activity] = []
     for activity in activities:
