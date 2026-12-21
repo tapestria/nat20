@@ -217,6 +217,7 @@ def test_a_single_target_item_cast_resolves_as_before() -> None:
             "is_hit": True,
             "is_opportunity_attack": False,
             "natural": 20,
+            "dice": [20],
             "modifier": 5,
             "sources": [],
             "advantage_sources": [],

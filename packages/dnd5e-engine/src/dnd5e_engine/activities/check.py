@@ -133,6 +133,7 @@ def resolve_check(activity: CheckActivity, ctx: ActivityResolutionContext) -> No
             natural=roll.kept,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            dice=list(roll.dice),
         )
     )
 

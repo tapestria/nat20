@@ -87,6 +87,8 @@ class SaveRoll:
     # THEN, when this is not ``None``, ``LegendaryResistanceUsed`` — so a host
     # always sees the roll before the narration of the resistance spend.
     legendary_resistance_remaining: int | None = None
+    # Every d20 drawn, in draw order (``D20Result.dice``); empty when none was.
+    dice: tuple[int, ...] = ()
 
 
 def roll_save(
@@ -156,6 +158,7 @@ def roll_save(
             modifier=roll.modifier,
             mode=roll.mode,
             sources=roll.sources,
+            dice=roll.dice,
         ),
     )
 
@@ -195,6 +198,7 @@ def _convert_if_legendary_resistance_armed(
         mode=roll.mode,
         sources=roll.sources,
         legendary_resistance_remaining=new_remaining,
+        dice=roll.dice,
     )
 
 

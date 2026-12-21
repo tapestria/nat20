@@ -47,8 +47,10 @@ class D20Result:
     The field is deliberately NOT called ``natural``: ``AttackRolled.natural``
     is the KEPT die (the die the natural-20 crit / natural-1 fumble test
     reads), and two same-named fields meaning different things is a footgun.
-    A full ``draws`` tuple, if a host ever needs to render the discarded die,
-    is a later additive change.
+
+    ``dice`` is every d20 drawn, in draw order: one in ``normal`` mode, two
+    under advantage or disadvantage (the kept and the discarded one), none
+    when ``forced_natural`` was supplied.
     """
 
     first: int
@@ -57,6 +59,7 @@ class D20Result:
     total: int
     mode: AdvantageMode
     sources: tuple[AdvantageSource, ...]
+    dice: tuple[int, ...] = ()
 
 
 def resolve_mode(s: AdvantageSources) -> AdvantageMode:
@@ -89,9 +92,12 @@ def roll_d20_test(
     applied = sources.advantage + sources.disadvantage
     if forced_natural is not None:
         kept = first = int(forced_natural)
+        dice: tuple[int, ...] = ()
     elif mode == "normal":
         kept = first = rng.randint(1, 20)
+        dice = (first,)
     else:
         first, second = rng.randint(1, 20), rng.randint(1, 20)
         kept = max(first, second) if mode == "advantage" else min(first, second)
-    return D20Result(first, kept, modifier, kept + modifier, mode, applied)
+        dice = (first, second)
+    return D20Result(first, kept, modifier, kept + modifier, mode, applied, dice)

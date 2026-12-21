@@ -242,6 +242,7 @@ def resolve_attack(
                 natural=roll.kept,
                 modifier=attack_bonus,
                 sources=list(roll.sources),
+                dice=list(roll.dice),
                 advantage_sources=list(sources.advantage),
                 disadvantage_sources=list(sources.disadvantage),
             )
@@ -392,6 +393,7 @@ def _resolve_cleave_chain(
             natural=roll.kept,
             modifier=attack_bonus,
             sources=list(roll.sources),
+            dice=list(roll.dice),
             advantage_sources=list(sources.advantage),
             disadvantage_sources=list(sources.disadvantage),
         )

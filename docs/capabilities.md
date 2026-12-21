@@ -171,8 +171,11 @@ otherwise), `item_id` for a `use_item`, `feature_id` for a `use_feature`.
 
 `AttackRolled`, `SaveRolled`, `CheckRolled` and `ConcentrationCheck` all
 carry the roll breakdown: `natural` (the die kept after advantage/disadvantage),
-`modifier` (the flat bonus) and `sources` (which advantage/disadvantage sources
-applied) — so a host can render "14 + 5 = 19". Two residual limits:
+`dice` (every d20 drawn, in draw order), `modifier` (the flat bonus) and
+`sources` (which advantage/disadvantage sources applied) — so a host can render
+"14 + 5 = 19", or "17 and 4, kept 17" under Advantage. `dice` holds one die on a
+normal roll and is empty when none was drawn (an automatic failure). Two residual
+limits:
 
 - The target's effective AC is not reported, so a miss cannot be explained as
   "vs AC 16"; and `modifier` excludes Bless/Bane-style bonus DICE, which must be
@@ -207,8 +210,8 @@ for the damage-triggered concentration save: no `SaveRolled` accompanies it, so 
 host that counts saves counts both types — see
 [the v0.6 → v0.7 migration guide](migration/v0.6-to-v0.7.md).
 
-`DeathSaveRolled` carries `natural` and `modifier` with the same meaning as on
-`SaveRolled`: the kept d20 face, and the sum of everything added to it (today
+`DeathSaveRolled` carries `natural`, `dice` and `modifier` with the same meaning
+as on `SaveRolled`: the kept d20 face, the one die drawn, and the sum of everything added to it (today
 only the Exhaustion penalty), so `roll_total == natural + modifier`. A death
 save is always rolled without advantage or disadvantage — the engine models no
 source of either for it — so the event has no `advantage` or `sources` field.

@@ -215,6 +215,7 @@ def roll_death_save(combatant: Combatant, rng: random.Random) -> DeathSaveResult
             running_failures=prior_state.failures,
             natural=natural,
             modifier=roll.modifier,
+            dice=list(roll.dice),
         )
     )
 
