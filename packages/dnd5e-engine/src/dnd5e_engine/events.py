@@ -511,6 +511,11 @@ class DeathSaveRolled(BaseModel):
     outcome: Literal["success", "failure", "crit_success", "crit_failure"]
     running_successes: int
     running_failures: int
+    # The D20 Test breakdown, as on ``SaveRolled``: ``natural`` is the kept d20
+    # face and ``modifier`` the sum of everything added to it (the Exhaustion
+    # penalty), so ``roll_total == natural + modifier``.
+    natural: int | None = None
+    modifier: int | None = None
 
 
 class KnockedOut(BaseModel):

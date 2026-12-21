@@ -189,4 +189,10 @@ for the damage-triggered concentration save: no `SaveRolled` accompanies it, so 
 host that counts saves counts both types — see
 [the v0.6 → v0.7 migration guide](migration/v0.6-to-v0.7.md).
 
+`DeathSaveRolled` carries `natural` and `modifier` with the same meaning as on
+`SaveRolled`: the kept d20 face, and the sum of everything added to it (today
+only the Exhaustion penalty), so `roll_total == natural + modifier`. A death
+save is always rolled without advantage or disadvantage — the engine models no
+source of either for it — so the event has no `advantage` or `sources` field.
+
 Every residual limit in that list is tracked in `BACKLOG.md`.

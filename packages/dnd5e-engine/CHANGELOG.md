@@ -56,6 +56,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `ActivityResolutionContext.item_spell_modifier`, and the same optional
   argument of `build_activity_context`: the spellcasting ability modifier of a
   creature using an item.
+- `DeathSaveRolled.natural` and `DeathSaveRolled.modifier`, with the same
+  meaning as on `SaveRolled`: the kept d20 face and the sum of everything added
+  to it. A host can now show the die of a death save whose total is reduced by
+  Exhaustion. Both are optional and default to `None`, so existing
+  constructors and serialized events stay valid. No random draw changes.
 
 ### Changed
 

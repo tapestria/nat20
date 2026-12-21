@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import random
 
+import pytest
+
 from dnd5e_engine.death_saves import roll_death_save
 from dnd5e_engine.events import DeathSaveRolled
 from dnd5e_engine.types.combat import Combatant
@@ -46,6 +48,40 @@ def test_death_save_total_is_reduced_by_two_per_exhaustion_level() -> None:
     p = next(e for e in plain.events if isinstance(e, DeathSaveRolled))
     t = next(e for e in tired.events if isinstance(e, DeathSaveRolled))
     assert t.roll_total == p.roll_total - 4
+
+
+@pytest.mark.parametrize("level", [None, 1, 3])
+def test_death_save_reports_the_die_and_the_modifier(level: int | None) -> None:
+    die = random.Random(3).randint(1, 20)
+    result = roll_death_save(_dying(exhaustion_level=level), random.Random(3))
+    event = next(e for e in result.events if isinstance(e, DeathSaveRolled))
+    assert event.natural == die
+    assert event.modifier == -2 * (level or 0)
+    assert event.roll_total == die - 2 * (level or 0)
+
+
+@pytest.mark.parametrize(("die", "outcome"), [(20, "crit_success"), (1, "crit_failure")])
+def test_exhausted_natural_20_and_1_report_the_face(die: int, outcome: str) -> None:
+    seed = next(s for s in range(1000) if random.Random(s).randint(1, 20) == die)
+    result = roll_death_save(_dying(exhaustion_level=2), random.Random(seed))
+    event = next(e for e in result.events if isinstance(e, DeathSaveRolled))
+    assert (event.natural, event.modifier, event.roll_total) == (die, -4, die - 4)
+    assert event.outcome == outcome
+
+
+def test_death_save_event_serialized_without_the_breakdown_still_validates() -> None:
+    event = DeathSaveRolled.model_validate(
+        {
+            "type": "death_save_rolled",
+            "target_id": "char:pc",
+            "roll_total": 12,
+            "outcome": "success",
+            "running_successes": 0,
+            "running_failures": 0,
+        }
+    )
+    assert event.natural is None
+    assert event.modifier is None
 
 
 def test_death_save_still_consumes_one_draw() -> None:
