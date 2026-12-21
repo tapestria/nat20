@@ -158,6 +158,24 @@ def _monk(level: int = 2, *, seed: int = 4, **start_kwargs: Any):
     )
 
 
+def _monk_fighter_surging():
+    """A Monk 1 / Fighter 2 whose Action Surge is already committed."""
+    handle, live = start(
+        [
+            pc(
+                class_slug="monk",
+                character_level=3,
+                classes={"monk": 1, "fighter": 2},
+                dexterity=16,
+                attack_bonus=5,
+            )
+        ],
+        seed=4,
+    )
+    act(handle, "char:hero", intent_type="use_feature", feature_id="action-surge")
+    return handle, live
+
+
 def _flurry(handle) -> None:
     act(
         handle,
@@ -257,6 +275,93 @@ def test_the_bonus_unarmed_strike_spends_the_bonus_action() -> None:
     assert live.current_actor_id == "char:hero"
     _unarmed(handle)
     assert [e.amount for e in events(live, DamageApplied)] == [6, 9]
+    assert live.current_actor_id == "mon:foe"
+
+
+def test_the_bonus_unarmed_strike_can_follow_the_attack_action() -> None:
+    """The same strike after the Attack action: SRD 5.2 Martial Arts, "You can
+    make an Unarmed Strike as a Bonus Action", sets no order. Monk 1 attacks
+    with a Quarterstaff and keeps the turn, moves, then strikes, and the strike
+    ends the turn."""
+    handle, live = _monk(1)
+    act(handle, "char:hero", intent_type="attack", weapon_id="quarterstaff", target_id="mon:foe")
+    monk = combatant(live)
+    assert (monk.action_available, monk.bonus_action_available) == (False, True)
+    assert live.current_actor_id == "char:hero"
+    act(handle, "char:hero", intent_type="move", target_zone_id=cell_id(0, 1))
+    assert live.current_actor_id == "char:hero"
+    _unarmed(handle, use_bonus_action=True)
+    assert [e.source_id for e in events(live, DamageApplied)] == ["quarterstaff", "unarmed-strike"]
+    assert live.current_actor_id == "mon:foe"
+
+
+def test_a_monk_that_makes_no_bonus_strike_passes_its_turn() -> None:
+    """A second Attack-action swing is refused with nothing spent; ``pass``
+    ends the turn."""
+    handle, live = _monk(1)
+    _unarmed(handle)
+    _unarmed(handle)
+    assert [e.reason for e in events(live, AttackFailed)] == ["no_action_economy"]
+    assert len(events(live, AttackRolled)) == 1
+    assert live.current_actor_id == "char:hero"
+    act(handle, "char:hero", intent_type="pass")
+    assert live.current_actor_id == "mon:foe"
+
+
+def test_flurry_of_blows_can_follow_the_attack_action() -> None:
+    """The unspent Bonus Action the turn stays open for can buy a Flurry too
+    (Monk 2)."""
+    handle, live = _monk()
+    act(handle, "char:hero", intent_type="attack", weapon_id="quarterstaff", target_id="mon:foe")
+    _flurry(handle)
+    _unarmed(handle)
+    _unarmed(handle)
+    assert len(events(live, AttackRolled)) == 3
+    assert combatant(live).flurry_strikes_remaining == 0
+
+
+@pytest.mark.parametrize(
+    ("weapon_id", "fields"),
+    [
+        ("longsword", {}),
+        ("shortbow", {}),
+        ("quarterstaff", {"equipment": ("leather-armor",)}),
+        ("quarterstaff", {"equipment": ("shield",)}),
+        ("quarterstaff", {"class_slug": "fighter"}),
+    ],
+)
+def test_the_attack_ends_the_turn_when_martial_arts_is_not_active(
+    weapon_id: str, fields: dict[str, Any]
+) -> None:
+    """SRD 5.2 Martial Arts: "while you are unarmed or wielding only Monk
+    weapons and you aren't wearing armor or wielding a Shield". A weapon that is
+    not a Monk weapon, armor, a Shield or another class: one attack still ends
+    the turn, its Bonus Action unspent."""
+    hero = {"class_slug": "monk", "character_level": 1, "dexterity": 16, "attack_bonus": 5}
+    handle, live = start([pc(**(hero | fields))], seed=4)
+    act(handle, "char:hero", intent_type="attack", weapon_id=weapon_id, target_id="mon:foe")
+    assert len(events(live, AttackRolled)) == 1
+    assert combatant(live).bonus_action_available
+    assert live.current_actor_id == "mon:foe"
+
+
+def test_the_attack_ends_the_turn_once_the_bonus_action_is_spent() -> None:
+    """The strike made first leaves nothing to keep the turn for."""
+    handle, live = _monk(1)
+    _unarmed(handle, use_bonus_action=True)
+    act(handle, "char:hero", intent_type="attack", weapon_id="quarterstaff", target_id="mon:foe")
+    assert live.current_actor_id == "mon:foe"
+
+
+def test_an_unspent_action_surge_outlasts_the_bonus_strike() -> None:
+    """A Monk 1 / Fighter 2 that surged: attack, Bonus Unarmed Strike, and the
+    turn is still open for the extra action, whose attack ends it."""
+    handle, live = _monk_fighter_surging()
+    _unarmed(handle)
+    _unarmed(handle, use_bonus_action=True)
+    assert live.current_actor_id == "char:hero"
+    _unarmed(handle)
+    assert len(events(live, AttackRolled)) == 3
     assert live.current_actor_id == "mon:foe"
 
 

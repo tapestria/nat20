@@ -682,7 +682,7 @@ def sneak_attack_triggers(
 # ── attack-bonus resolution ──────────────────────────────────────────────────
 
 
-def _is_monk_weapon(weapon: Weapon | None) -> bool:
+def is_monk_weapon(weapon: Weapon | None) -> bool:
     """SRD 5.2 Martial Arts — "Monk weapons, which are the following: Simple
     Melee weapons; Martial Melee weapons that have the Light property". The
     corpus files the Unarmed Strike as a Simple Melee weapon."""
@@ -694,7 +694,7 @@ def _is_monk_weapon(weapon: Weapon | None) -> bool:
 
 
 def _martial_arts_applies(ctx: ActivityResolutionContext, weapon: Weapon | None) -> bool:
-    return ctx.martial_arts and _is_monk_weapon(weapon)
+    return ctx.martial_arts and is_monk_weapon(weapon)
 
 
 def _governing_ability(

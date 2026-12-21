@@ -225,6 +225,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   the staff's Retributive Strike save on every swing, which raised `ValueError`
   after the attack was spent and rolled. Breaking the staff is a Magic action,
   taken through `use_item`.
+- A Monk with one attack per Attack action (level 1-4) can attack first and make
+  its Bonus Unarmed Strike second. The attack ended its turn with the Bonus
+  Action unspent. SRD 5.2 Martial Arts sets no order: "Bonus Unarmed Strike. You
+  can make an Unarmed Strike as a Bonus Action." The turn now stays open after
+  that attack while the Bonus Action is unspent and Martial Arts is active: the
+  attack was an Unarmed Strike or used a Monk weapon, and the Monk wears no armor
+  and has no Shield. The strike then ends the turn. Flurry of Blows can follow
+  the attack too. Every other creature's turn ends as before.
 
 ### Documentation
 
@@ -242,6 +250,13 @@ A host that matches exhaustively on `CastFailedReason` must add
 casts could spend the item's charges for no effect; that use is now refused, so
 load the spell too (a `MemoryAssetLoader` holding only the item is the usual
 case).
+
+The turn of a Monk 1-4 no longer ends with its attack while it can still make its
+Bonus Unarmed Strike. A host that counted on that must now submit the strike
+(`attack` with `weapon_id="unarmed-strike"` and `use_bonus_action=True`), which
+ends the turn, or `pass`. After a Flurry of Blows the turn stays open, as before,
+until `pass`. Read whose turn it is from the view
+(`view.initiative[view.current_turn_index]`) rather than assume it.
 
 ## [0.8.6]
 

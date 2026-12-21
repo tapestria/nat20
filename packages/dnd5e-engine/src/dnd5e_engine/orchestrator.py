@@ -92,6 +92,7 @@ from dnd5e_engine.activities.actor_stats import (
 from dnd5e_engine.activities.attack import (
     attacker_advantage_flags,
     is_melee_attack,
+    is_monk_weapon,
     sneak_attack_dice,
     sneak_attack_triggers,
 )
@@ -360,7 +361,8 @@ class PlayerIntent(BaseModel):
     # ``IntentRejectedError("no_action_economy")``.
     # On an Unarmed Strike ``attack`` by an attacker whose Martial Arts is
     # active it asks for SRD 5.2's "Bonus Unarmed Strike. You can make an
-    # Unarmed Strike as a Bonus Action."; without Martial Arts it changes
+    # Unarmed Strike as a Bonus Action.", before or after the Attack action
+    # (which keeps the turn open for it); without Martial Arts it changes
     # nothing there (an Attack-action swing).
     use_bonus_action: bool = False
     # SRD 5.2 Unarmed Strike — Shove: "you either push it 5 feet away or
@@ -8805,6 +8807,30 @@ def _attack_action_is_spent(live: _LiveCombat, current: Combatant) -> bool:
     )
 
 
+def _bonus_unarmed_strike_open(
+    live: _LiveCombat, actor_id: str, intent: PlayerIntent, weapon: Weapon | None
+) -> bool:
+    """SRD 5.2 Martial Arts: "Bonus Unarmed Strike. You can make an Unarmed
+    Strike as a Bonus Action." True while ``actor_id`` can still make it after
+    the Attack-action ``intent`` it just resolved, so a one-attack Monk keeps
+    its turn: the Bonus Action is unspent and usable, and Martial Arts is
+    active — "while you are unarmed or wielding only Monk weapons and you
+    aren't wearing armor or wielding a Shield". The attack itself shows what
+    the Monk wields: ``weapon``, which must be a Monk weapon (the Unarmed
+    Strike is filed as one), or nothing for a feature that replaced the attack
+    (Breath Weapon). An attack naming neither a known weapon nor such a
+    feature, a stat-block action included, opens nothing."""
+    actor = _find_combatant(live, actor_id)
+    return (
+        actor is not None
+        and actor.is_alive
+        and actor.bonus_action_available
+        and not conditions_block_actions(_condition_names(actor))
+        and _martial_arts_active(actor)
+        and (intent.intent_type == "use_feature" or is_monk_weapon(weapon))
+    )
+
+
 def _class_levels(c: Combatant | PartyMemberSpec) -> dict[str, int]:
     """Per-class levels: the host's ``classes`` map, else the one class at the
     total character level (every host before 0.6)."""
@@ -14349,13 +14375,25 @@ async def _resolve_player_intent(
     # discarding the movement it still owes. A free ``special`` activation
     # (Action Surge) is part of the turn rather than an action, so it keeps
     # the turn too.
+    #
+    # The one exception: a Bonus Unarmed Strike made AFTER a one-attack Monk's
+    # Attack action is what the turn was held open for
+    # (``_bonus_unarmed_strike_open``), so it ends the turn. Made first, the
+    # Attack action is still to come and the turn is kept.
+    if funding == "martial_arts_bonus" and _attack_action_is_spent(live, current):
+        _end_action(live, actor_id, intent)
+        return
     if is_bonus_action or action_cost.is_free_action or funding != "action":
         _keep_turn(live)
         return
     # SRD §Extra Attack — a main-hand attack keeps the turn while
     # swings remain this Action, OR a two-weapon-fighting off-hand window
-    # is still open (``_attack_action_is_spent``).
-    if _economy_intent_type(intent) == "attack" and not _attack_action_is_spent(live, current):
+    # is still open (``_attack_action_is_spent``), OR a Monk can still make
+    # its Bonus Unarmed Strike (``_bonus_unarmed_strike_open``).
+    if _economy_intent_type(intent) == "attack" and (
+        not _attack_action_is_spent(live, current)
+        or _bonus_unarmed_strike_open(live, actor_id, intent, attack_weapon)
+    ):
         _keep_turn(live)
         return
     # An Action intent ends the turn unless an Action Surge extra action is left.

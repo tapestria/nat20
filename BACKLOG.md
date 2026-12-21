@@ -847,13 +847,14 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   use").
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`)
 - **A one-attack actor's turn still ends with its Attack action (2026-09-24,
-  C20 scope cut).** C14 ends the turn of an actor with one attack per Attack
-  action at its first swing (the back-compat pin
-  `test_one_attack_actor_ends_turn_on_first_swing_back_compat`), so a Monk 1–4
-  has to make its Bonus Unarmed Strike (or, from Monk 2, use Flurry of Blows),
-  and a Fighter 2–4 Action Surge, before the Attack action. Strikes a Flurry still owes keep the
-  turn open after that Attack action until they are made or the monk passes
-  (C20). SRD 5.2 imposes no such order.
+  C20 scope cut; narrowed 2026-12-21).** C14 ends the turn of an actor with one
+  attack per Attack action at its first swing (the back-compat pin
+  `test_one_attack_actor_ends_turn_on_first_swing_back_compat`), so a Fighter
+  2–4 has to use Action Surge, and any such actor its movement and its other
+  Bonus Actions (a Rogue's Cunning Action, a Bonus Action spell), before the
+  Attack action. A Light off-hand attack, strikes a Flurry still owes and a
+  Monk's Bonus Unarmed Strike keep the turn open; that strike then ends it, so
+  the Monk moves before striking. SRD 5.2 imposes no such order.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_attack_action_is_spent`)
 - **Flurry of Blows strikes still owed are lost when a turn-ending Action
   comes next (2026-09-25).** SRD 5.2 Flurry of Blows: "You can expend 1 Focus
