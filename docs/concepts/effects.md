@@ -10,6 +10,13 @@ combatant for the duration of combat.
 An `ActiveEffect` carries:
 
 - `id` — the template id analog (e.g. `"effect:bless"`).
+- `name` — the effect's own display name. It is the dataset's label, not always
+  the spell's: *Bless* leaves "Blessed", a Potion of Climbing leaves "Climber".
+- `source` — an `EffectSource` (`kind`: `spell`, `item` or `feature`; `id`: the
+  content slug; `name`: its display name), or `None`. The engine sets it on
+  every effect a spell, item or feature applies during combat; a spell cast
+  from an item is its effect's source, not the item. An effect a host seeds
+  through `start_combat` keeps the `source` the host gave it.
 - `origin` — what produced it (e.g. `"cast:bless:1"`, `"item:sword+1:abc12"`).
 - `target_id` — the combatant it is attached to.
 - `duration` — an `ActiveEffectDuration` (see *Durations* below).
@@ -43,6 +50,32 @@ a one-turn grace if it was applied during that actor's own turn.
 Concentration-flagged effects are exempt from all of the above — the
 concentration cascade and the per-turn repeat save own their lifetime, and the
 imported packs carry display-only counters on them.
+
+## Narrating an effect's life
+
+A host needs no table of its own to say what began or ended:
+
+| Event | Fires when | Names the effect with |
+|---|---|---|
+| `EffectApplied` | an effect lands | `effect.name`, `effect.source` |
+| `EffectExpired` | an effect ends | `name`, `source` |
+| `ConcentrationDropped` | a caster stops concentrating on it | `name`, `source` (`effect_name` is the effect's **id**) |
+
+```python
+if event.type == "effect_expired":
+    log(f"{event.name or event.effect_id} ends")  # "Rage ends"
+```
+
+`EffectExpired.name` is set whatever ended the effect: its duration, a broken
+or dropped concentration, a successful repeat save, its owner dropping or
+dying, a use that spends it, a new cast or an early end that removes it. The
+fields are optional so that events stored by an earlier version still load.
+
+There is no event for a refreshed or a suppressed effect. Two ends have none
+either: `end_combat` ends no effect, it hands the live ones back (see
+*Lifecycle and scope*), and a creature that leaves the fight takes its effects
+with it (`CombatantLeft`). A grapple is reported as its condition,
+`ConditionApplied` and `ConditionRemoved`.
 
 ## Concentration anchors, enchantments and forms
 

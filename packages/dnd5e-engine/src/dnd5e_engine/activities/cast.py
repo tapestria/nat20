@@ -42,6 +42,8 @@ import dataclasses
 import logging
 from typing import TYPE_CHECKING
 
+from dnd5e_engine.types.effects import EffectSource
+
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import CastActivity
 
@@ -106,6 +108,7 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
         base_spell_level=spell.level,
         concentration=spell.concentration,
         source_passive_effects=spell.passive_effects,
+        effect_source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
         save_dc_override=challenge.save if challenge.override else save_dc,
         attack_bonus_override=challenge.attack if challenge.override else attack_bonus,
         # M1: a nested cast must never inherit the item wrapper's forced cast

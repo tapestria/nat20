@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `EffectExpired.name` and `EffectExpired.source`: the ended effect's display
+  name and the spell, item or feature it came from, so a host can narrate the
+  end ("Rage ends") from the event alone. Set on every path that ends an
+  effect: each kind of duration, concentration broken, dropped, replaced or run
+  out, a successful repeat save, the owner dropping or dying, a moved Hunter's
+  Mark, a spent Bardic Inspiration die, a form left or lost, an enchantment
+  recast.
+- `ConcentrationDropped.name` and `ConcentrationDropped.source`: the same two
+  fields. `effect_name` still carries the effect's id.
+- `ActiveEffect.source` and the `EffectSource` model (`kind`, `id`, `name`),
+  exported from `dnd5e_engine`. The engine sets it on every effect a spell,
+  item or feature applies during combat, so `EffectApplied` and
+  `EndCombatResult.final_active_effects` carry it too. It matters because an
+  effect's own name is often not its spell's: *Bless* leaves "Blessed". An
+  effect seeded through `start_combat` keeps the `source` the host gave it,
+  `None` when it gave none.
+- `ActivityResolutionContext.effect_source` and the matching optional argument
+  of `build_activity_context`.
+
+All are optional and default to `None`. When effects end, in what order and
+why is unchanged, and so is every die roll. A host that compares a dumped
+event or effect against an exact stored shape sees the new keys.
+
+### Changed
+
+- `nat20-bridge` narration reads the new fields: "Hunter's Mark on Goblin ends
+  (moved)." and "Elara loses concentration on Bless." instead of the effect id.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.

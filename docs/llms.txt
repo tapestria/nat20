@@ -26,7 +26,8 @@ Core public API (`dnd5e_engine.__all__`):
   `CharacterBuildSpec`, `CombatInstance`, `AbilityScores`).
 - Specs and grid: `PartyMemberSpec`, `EncounterMemberSpec`, `GridScene`,
   `WallSegment`, `cell_id`, `parse_cell`.
-- Effects: `ActiveEffect`, `ActiveEffectChange`, `ActiveEffectDuration`.
+- Effects: `ActiveEffect`, `ActiveEffectChange`, `ActiveEffectDuration`,
+  `EffectSource`.
 - Results: `StartCombatResult`, `EndCombatResult`, `CombatOutcome`,
   `DeathRecord`, `KnockOutRecord`, `LootDrop`, `PlayerIntent`, `CombatHandle`,
   `IntentType`, `CombatEvent`.

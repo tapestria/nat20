@@ -246,7 +246,12 @@ from dnd5e_engine.turn_lifecycle import (
 )
 from dnd5e_engine.types.combat import BehaviorProfile, Combatant, MonsterActionUses, WornArmor
 from dnd5e_engine.types.conditions import ActiveCondition
-from dnd5e_engine.types.effects import ActiveEffect, ActiveEffectChange, ActiveEffectDuration
+from dnd5e_engine.types.effects import (
+    ActiveEffect,
+    ActiveEffectChange,
+    ActiveEffectDuration,
+    EffectSource,
+)
 from dnd5e_engine.views import LiveCombatView
 
 _LOGGER = logging.getLogger(__name__)
@@ -3061,6 +3066,7 @@ def _resolve_monster_cast(
         spellcasting_ability=spellcasting_ability,
         concentration=spell.concentration,
         source_passive_effects=list(spell.passive_effects),
+        effect_source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
         spell_book=_build_cast_spell_book(spell.activities),
         **_monster_context_kwargs(live, current, target_list, payload, origin_cell=cover_origin),
     )
@@ -3417,6 +3423,13 @@ class _LiveCombat:
     # so two PCs both casting Bless on the same target produce two
     # entries (distinct origins) rather than collapsing into one record.
     active_effects: dict[str, list[ActiveEffect]] = field(default_factory=dict)
+    # Every effect that left ``active_effects`` by expiring or with its
+    # creature (``_purge_entity_state``), by ``(target_id, effect.id,
+    # effect.origin)``. An end can be reported after the effect is gone: a
+    # caster's concentration outlives a target that left the fight, and an
+    # effect with two repeat saves reports one end per save. Read only by
+    # ``_known_effect``, to name it; no rule consults it.
+    ended_effects: dict[tuple[str, str, str], ActiveEffect] = field(default_factory=dict)
     # dead encounter members, in death order (drives loot + XP projection).
     deaths_recorded: list[DeathRecord] = field(default_factory=list)
     dead_ids: set[str] = field(default_factory=set)
@@ -4202,10 +4215,17 @@ def _drop_concentration(
         # ``existing_concentration[caster]["effect_name"] = concentration_effect_id``
         # (the id). Resolving the human-readable ``ActiveEffect.name`` here only
         # when the effect was still in ``active_effects`` produced two divergent
-        # representations from one emit site; the id is canonical.
+        # representations from one emit site; the id is canonical. The display
+        # name rides ``ConcentrationDropped.name``.
+        effect = _known_effect(live, target_id, effect_id, origin)
         _emit(
             live,
-            ConcentrationDropped(target_id=caster_id, effect_name=effect_id),
+            ConcentrationDropped(
+                target_id=caster_id,
+                effect_name=effect_id,
+                name=effect.name if effect is not None else None,
+                source=effect.source if effect is not None else None,
+            ),
         )
         _emit(
             live,
@@ -5197,6 +5217,7 @@ async def _handle_move_mark(live: _LiveCombat, caster: Combatant, intent: Player
         target_id=new_target_id,
         duration=ActiveEffectDuration(seconds=600),
         flags={"concentration": True},
+        source=EffectSource(kind="spell", id=_MOVE_MARK_SPELL_SLUG, name=_MOVE_MARK_EFFECT_NAME),
     )
     _emit(
         live,
@@ -5225,6 +5246,33 @@ def _resolution_emitter(live: _LiveCombat, dealer: Combatant) -> Callable[[Comba
     return emit
 
 
+def _known_effect(
+    live: _LiveCombat, target_id: str, effect_id: str, origin: str
+) -> ActiveEffect | None:
+    """The effect with this identity: the live one the ``EffectExpired`` fold
+    pops, else the last one that ended or left with its creature
+    (``_LiveCombat.ended_effects``), else ``None``."""
+    return next(
+        (
+            eff
+            for eff in live.active_effects.get(target_id, [])
+            if eff.id == effect_id and eff.origin == origin
+        ),
+        live.ended_effects.get((target_id, effect_id, origin)),
+    )
+
+
+def _named_expiry(live: _LiveCombat, event: EffectExpired) -> EffectExpired:
+    """``event`` with the ending effect's display name and source, unless it
+    already carries a name or names an effect the engine never held."""
+    if event.name is not None:
+        return event
+    effect = _known_effect(live, event.target_id, event.effect_id, event.origin)
+    if effect is None:
+        return event
+    return event.model_copy(update={"name": effect.name, "source": effect.source})
+
+
 def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None) -> None:
     """Append to the event log, update outcome-tracking running state, then enqueue.
 
@@ -5244,7 +5292,12 @@ def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None
     orchestrator synthesizes a ``Death(reason="damage")`` event. This mirrors
     legacy combat semantics — monsters die immediately at 0 HP (SRD §Damage
     at 0 Hit Points); only PCs route through death saves.
+
+    An ``EffectExpired`` is named here, before anyone sees it
+    (``_named_expiry``), so no path that ends an effect can leave it nameless.
     """
+    if isinstance(event, EffectExpired):
+        event = _named_expiry(live, event)
     live.event_log.append(event)
     live.event_queue.put_nowait(event)
     for listener in live.event_listeners:
@@ -5939,6 +5992,7 @@ def _emit_apply_effect_expired(live: _LiveCombat, event: EffectExpired) -> None:
     for i, eff in enumerate(target_effects):
         if eff.id == event.effect_id and eff.origin == event.origin:
             expired_effect = target_effects.pop(i)
+            live.ended_effects[(event.target_id, eff.id, eff.origin)] = expired_effect
             break
     if expired_effect is not None and expired_effect.statuses:
         combatant = _find_combatant(live, event.target_id)
@@ -7186,6 +7240,7 @@ def _apply_concentration_anchor(
                 origin=origin,
                 target_id=target_id,
                 flags={"concentration": True, _ANCHOR_FLAG: True},
+                source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
             )
         ),
     )
@@ -8614,6 +8669,7 @@ class _FeatureInvocation:
 
     activities: list[Any]
     passive_effects: list[Any]
+    effect_source: EffectSource
     is_bonus_action: bool
     # SRD 5.2 — an activity used as part of something else
     # (``activation.type == "special"``) that resolves nothing by itself
@@ -9288,6 +9344,7 @@ def _resolve_feature_invocation(
         # feature; threading it lets the UtilityActivity's effect rider resolve
         # to a runtime ActiveEffect.
         passive_effects=list(feature.passive_effects),
+        effect_source=EffectSource(kind="feature", id=feature.slug, name=feature.name),
         is_bonus_action=activation == "bonus",
         is_free_action=(activation == "special" and selected.kind in _FREE_SPECIAL_ACTIVITY_KINDS)
         or (feature_id, selected.id) == _FONT_OF_MAGIC_CONVERT,
@@ -9607,6 +9664,8 @@ def _purge_entity_state(live: _LiveCombat, entity_id: str) -> None:
         live.transforms,
         live.summons,
     )
+    for eff in live.active_effects.get(entity_id, []):
+        live.ended_effects[(entity_id, eff.id, eff.origin)] = eff
     for state in per_entity:
         state.pop(entity_id, None)
     live.hidden_entities.discard(entity_id)
@@ -10955,6 +11014,7 @@ def _apply_transform_requests(
                 origin=f"cast:{_WILD_SHAPE_FEATURE}:{request.target_id}",
                 target_id=request.target_id,
                 flags={TRANSFORM_FORM_FLAG: request.form_slug},
+                source=actx.effect_source if actx is not None else None,
             ),
             temp_hp=_class_levels(caster).get("druid", 0),
         )
@@ -11025,6 +11085,7 @@ def _apply_transform_riders(
                 origin=f"cast:{carrier.source_slug}:{caster.entity_id}",
                 target_id=event.target_id,
                 flags={"concentration": True, TRANSFORM_FORM_FLAG: form.slug},
+                source=actx.effect_source if actx is not None else None,
             ),
             temp_hp=form.hp,
         )
@@ -12317,6 +12378,8 @@ class _ResolvedActivities:
     fetched_weapon: Weapon | None
     spellcasting_ability: str | None
     source_passive_effects: list[Any]
+    # The entity ``source_passive_effects`` belong to.
+    effect_source: EffectSource | None = None
     # A Character's item use: every spellcasting ability the user has
     # (``build_activity_context``'s ``item_user_abilities``). None otherwise.
     item_user_abilities: tuple[str, ...] | None = None
@@ -12405,6 +12468,7 @@ def _resolve_intent_activities(
     # document's ``effects``, so a spell, an item and a feature (Rage) each supply
     # their own. Empty for kinds with no rider source.
     source_passive_effects: list[Any] = []
+    effect_source: EffectSource | None = None
     item_user_abilities: tuple[str, ...] | None = None
     if intent.intent_type == "attack" and intent.weapon_id:
         fetched_weapon = get_lib_loader().get_weapon(intent.weapon_id)
@@ -12429,6 +12493,7 @@ def _resolve_intent_activities(
         if cast_spell is not None:
             activities = list(cast_spell.activities)
             source_passive_effects = list(cast_spell.passive_effects)
+            effect_source = EffectSource(kind="spell", id=cast_spell.slug, name=cast_spell.name)
             # SRD 5.2 §Spellcasting — the real class->ability mapping
             # (cleric -> wis, wizard -> int, ...), read off the caster's own
             # class doc, unless the spell has its own (Magic Initiate). ``None``
@@ -12444,6 +12509,7 @@ def _resolve_intent_activities(
         fetched_item = get_lib_loader().get_item(intent.item_id)
         if fetched_item is not None:
             source_passive_effects = list(fetched_item.passive_effects)
+            effect_source = EffectSource(kind="item", id=fetched_item.slug, name=fetched_item.name)
             activities = _item_activities(fetched_item, intent.activity_id)
             # SRD 5.2 Spells Cast from Items: a spell the item casts uses the
             # user's spellcasting ability. A monster's or an NPC's item use
@@ -12465,6 +12531,7 @@ def _resolve_intent_activities(
             else feature_invocation.activities
         )
         source_passive_effects = feature_invocation.passive_effects
+        effect_source = feature_invocation.effect_source
         spellcasting_ability = feature_invocation.spellcasting_ability
     return _ResolvedActivities(
         activities=activities,
@@ -12472,6 +12539,7 @@ def _resolve_intent_activities(
         fetched_weapon=fetched_weapon,
         spellcasting_ability=spellcasting_ability,
         source_passive_effects=source_passive_effects,
+        effect_source=effect_source,
         item_user_abilities=item_user_abilities,
     )
 
@@ -12894,6 +12962,7 @@ def _resolve_readied_spell_cast(
         spellcasting_ability=spellcasting_ability,
         concentration=spell.concentration,
         source_passive_effects=list(spell.passive_effects),
+        effect_source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
         # Monster/reaction paths don't delegate casts yet — PC-path
         # delegation lives in _build_cast_spell_book; extending it here is a
         # recorded follow-up.
@@ -13077,6 +13146,7 @@ def _drain_counterspell_reaction(
         spellcasting_ability=reactor_spellcasting_ability,
         concentration=False,
         source_passive_effects=list(counterspell.passive_effects),
+        effect_source=EffectSource(kind="spell", id=counterspell.slug, name=counterspell.name),
         # Monster/reaction paths don't delegate casts yet — PC-path
         # delegation lives in _build_cast_spell_book; extending it here is a
         # recorded follow-up.
@@ -13691,6 +13761,7 @@ async def submit_player_intent(
             spellcasting_ability=spellcasting_ability,
             concentration=cast_spell.concentration if cast_spell is not None else False,
             source_passive_effects=resolved.source_passive_effects,
+            effect_source=resolved.effect_source,
             # ``spell_book`` is the Foundry-uuid → Spell map a ``CastActivity``
             # delegates through (scroll/wand casting a referenced spell) — the
             # real uuid→Spell resolution over THIS invocation's own resolved

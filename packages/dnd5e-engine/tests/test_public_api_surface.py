@@ -19,6 +19,7 @@ TOP_LEVEL = {
     "CombatOutcome",
     "DeathRecord",
     "DerivedSheet",
+    "EffectSource",
     "EncounterMemberSpec",
     "EndCombatResult",
     "GridScene",

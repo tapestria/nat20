@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from dnd5e_srd_data.schema.spell import Spell
 
     from dnd5e_engine.activities.conjuration import ConjurationCarrier, StatBlockMagnitudes
-    from dnd5e_engine.types.effects import ActiveEffect
+    from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 _ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
 
@@ -263,6 +263,7 @@ def build_activity_context(
     damage_type_choices: Mapping[str, str] | None = None,
     healing_minimums: Mapping[str, int] | None = None,
     item_user_abilities: Sequence[str] | None = None,
+    effect_source: EffectSource | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -579,6 +580,7 @@ def build_activity_context(
         savage_attacker_spent=savage_attacker_spent or {},
         check_modifiers=_check_modifier_sidecar(check_modifiers),
         source_passive_effects=source_passive_effects,
+        effect_source=effect_source,
         spell_book=spell_book,
         scale_values=scale_values or {},
         class_levels=class_levels or {},
