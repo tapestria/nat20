@@ -161,6 +161,10 @@ interaction, and encumbrance.
 
 Every call returns typed `CombatEvent`s.
 
+Every accepted intent emits one `IntentSubmitted` before its other events, and a
+refused one emits none: see
+[What a submitted intent emits](concepts/combat.md#what-a-submitted-intent-emits).
+
 `AttackRolled`, `SaveRolled`, `CheckRolled` and `ConcentrationCheck` all
 carry the roll breakdown: `natural` (the die kept after advantage/disadvantage),
 `modifier` (the flat bonus) and `sources` (which advantage/disadvantage sources

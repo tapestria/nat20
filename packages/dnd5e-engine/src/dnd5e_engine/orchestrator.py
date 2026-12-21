@@ -4713,6 +4713,7 @@ def _handle_dash(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     Action (default; the Action path pays with the base Action, else an
     Action Surge extra action) or the Bonus Action (Cunning Action, when
     ``intent.use_bonus_action`` is True). Dash does NOT advance the turn.
+    Emits ``IntentSubmitted`` then ``DashTaken``.
 
     Rejections raise ``IntentRejectedError("no_action_economy")``:
       * ``use_bonus_action=True`` without Cunning Action among the granted
@@ -4745,6 +4746,7 @@ def _handle_dash(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
                 update={**payment, "movement_remaining": new_movement}
             )
             break
+    _emit(live, IntentSubmitted(actor_id=actor_id, intent_type="dash"))
     _emit(
         live,
         DashTaken(
@@ -4916,8 +4918,9 @@ def _handle_stand_up(live: _LiveCombat, current: Combatant, intent: PlayerIntent
     must cover half Speed, rounded down (``"insufficient_movement"``). Every
     rejection draws no dice and leaves the Prone condition (and movement
     budget) untouched. On success, decrements ``movement_remaining`` by the
-    cost and emits ``ConditionRemoved(prone)`` through ``_emit`` — a plain
-    fold, since Prone (unlike Grappled) carries no stored ``save_dc``."""
+    cost and emits ``IntentSubmitted``, then ``ConditionRemoved(prone)``
+    through ``_emit`` — a plain fold, since Prone (unlike Grappled) carries no
+    stored ``save_dc``."""
     del intent  # stand_up carries no target/spell/item fields.
     actor_id = current.entity_id
     if not any(ac.condition == "prone" for ac in current.conditions):
@@ -4944,6 +4947,7 @@ def _handle_stand_up(live: _LiveCombat, current: Combatant, intent: PlayerIntent
                 update={"movement_remaining": c.movement_remaining - cost}
             )
             break
+    _emit(live, IntentSubmitted(actor_id=actor_id, intent_type="stand_up"))
     _emit(live, ConditionRemoved(target_id=actor_id, condition="prone"))
 
 
@@ -9780,8 +9784,8 @@ def _handle_move(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     """SRD 5.2 §Movement and Position — move ``current`` to ``target_zone_id``
     along the fewest-cells legal route (``shortest_path``), paying each leg's
     ``edge_distance`` (difficult terrain doubles) out of ``movement_remaining``.
-    Each uninterrupted run of steps emits one ``ActorMoved`` (see below). Movement does
-    NOT end the turn.
+    An accepted move emits ``IntentSubmitted``, then one ``ActorMoved`` for each
+    uninterrupted run of steps (see below). Movement does NOT end the turn.
 
     Rejections (``MoveFailed``, nothing mutated): ``not_adjacent`` — no
     destination / untracked position / destination is the current cell (the
@@ -9852,6 +9856,9 @@ def _handle_move(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     if _frightened_approach_blocked(live, current, path):
         _emit(live, MoveFailed(actor_id=actor_id, reason="frightened"))
         return
+    # Accepted: every gate has passed. Recorded before the first step, so an
+    # opportunity attack the walk provokes follows the move that provoked it.
+    _emit(live, IntentSubmitted(actor_id=actor_id, intent_type="move"))
     # SRD 5.2 Opportunity Attacks: "The attack occurs right before the
     # creature leaves your reach." One ``ActorMoved`` per uninterrupted run of
     # steps: a step that provokes first closes the run walked so far, so the
@@ -13319,6 +13326,14 @@ async def submit_player_intent(
     intent from the lib loader, and walk its activities through the per-kind
     resolvers under ``activities``, emitting the resulting
     ``CombatEvent`` stream.
+
+    Every accepted intent, of every type, emits exactly one
+    ``IntentSubmitted`` for ``actor_id``, before any other event of the call.
+    A refused one emits none: it raises ``IntentRejectedError``, or emits one
+    ``CastFailed`` / ``AttackFailed`` / ``MoveFailed`` as its only event, with
+    nothing spent. Accepted is not successful: a cast that is countered, finds
+    no spell slot, names too many or unknown targets or asks for a Ritual emits
+    ``CastFailed`` after its ``IntentSubmitted``, its casting time spent.
     """
     live = _get_live(handle)
     current = _validate_intent_preconditions(live, handle, actor_id, intent=intent)

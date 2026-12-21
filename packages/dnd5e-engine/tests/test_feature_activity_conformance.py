@@ -237,6 +237,13 @@ def _rage_bonus(bonus: int) -> Check:
 
 SELF = {"target_id": HERO}
 
+# Cunning Action's activities -> the intent type each one reports.
+CUNNING_ACTIONS = {
+    "NtS3iThuWWwm8O62": "dash",
+    "AeCciDTvw3kS583a": "disengage",
+    "NiI5qEhg9TepZxMh": "hide",
+}
+
 # Refusal groups: the BACKLOG.md entry each one names.
 RIDES = Refuses("unsupported_activity", "Features that ride a hit, a spell or another activity")
 TRIGGER = Refuses("unsupported_activity", "Reaction and triggered features have no trigger")
@@ -786,6 +793,14 @@ def test_feature_activity_resolves_or_refuses_before_spending(
         assert _state(live) == before
         return
     assert failures == []
+    # The accepted-intent contract: one ``IntentSubmitted``, before any other
+    # event. Cunning Action reports the action it takes.
+    [submitted] = [e for e in new if isinstance(e, IntentSubmitted)]
+    assert new[0] is submitted
+    assert (submitted.actor_id, submitted.intent_type) == (
+        HERO,
+        CUNNING_ACTIONS.get(activity_id, "use_feature"),
+    )
     for kind in expected.events:
         assert any(isinstance(e, kind) for e in new), f"no {kind.__name__} in {new}"
     if expected.check is not None:
