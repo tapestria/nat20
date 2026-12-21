@@ -12524,13 +12524,25 @@ def _item_spell_modifier(user: Combatant) -> int:
     return max((ability_modifier_of(user, cast("Ability", a)) for a in abilities if a), default=0)
 
 
-def _rides_the_swing(activity: Any) -> bool:
+# The follow-ups of an action of their own that the data ships with no
+# activation, as (weapon, Foundry activity id): a swing never fires them. SRD 5.2
+# Staff of Power and Staff of the Magi, Retributive Strike: "You can take a Magic
+# action to break the staff over your knee or against a solid surface."
+_NOT_SWING_RIDERS: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("staff-of-power", "3CrTUVjWDAG17HYK"), ("staff-of-the-magi", "214FXhkTH9yenAGw")}
+)
+
+
+def _rides_the_swing(weapon: Weapon, activity: Any) -> bool:
     """Whether an ``attack`` with this activity's weapon fires it. SRD 5.2
     §Making an Attack: the swing fires the weapon's attacks and the riders the
     hit triggers, which carry no activation of their own (a Mace of
     Disruption's save). Any other activity the wielder activates (a Trident of
     Fish Command's Dominate Beast, a Mace of Terror's Wave of Terror) is a use
-    of the item, priced and charged through ``use_item``."""
+    of the item, priced and charged through ``use_item``; so are the
+    ``_NOT_SWING_RIDERS``, which should state one and don't."""
+    if (weapon.slug, activity.id) in _NOT_SWING_RIDERS:
+        return False
     return activity.kind == "attack" or not activity.activation.type
 
 
@@ -12575,7 +12587,9 @@ def _resolve_intent_activities(
         fetched_weapon = get_lib_loader().get_weapon(intent.weapon_id)
         if fetched_weapon is not None:
             fetched_weapon = _wielded(fetched_weapon, caster)
-            activities = [a for a in fetched_weapon.activities if _rides_the_swing(a)]
+            activities = [
+                a for a in fetched_weapon.activities if _rides_the_swing(fetched_weapon, a)
+            ]
             # SRD §Weapon Attacks — most mundane weapons ship the AttackActivity
             # on ``Weapon.activities``; a handful of magic weapons whose attack
             # rides their base weapon ship empty activities. Synthesize one from

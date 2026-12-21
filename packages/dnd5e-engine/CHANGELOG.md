@@ -187,6 +187,10 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   It spent the charges and the Action and resolved nothing. No bundled item
   reaches that; an item a host defines can (a level 5 cast, no stated maximum,
   a pool of 6 charges or more).
+- An `attack` with a Staff of Power or a Staff of the Magi resolves. It fired
+  the staff's Retributive Strike save on every swing, which raised `ValueError`
+  after the attack was spent and rolled. Breaking the staff is a Magic action,
+  taken through `use_item`.
 
 ### Documentation
 

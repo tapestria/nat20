@@ -23,7 +23,7 @@ from dnd5e_srd_data.loader import BundledAssetLoader, MemoryAssetLoader
 
 from dnd5e_engine.activities.context import ActivityResolutionContext
 from dnd5e_engine.activities.formula import resolve_roll_data
-from dnd5e_engine.events import AreaTargeted, CastFailed, DamageApplied, SaveRolled
+from dnd5e_engine.events import AreaTargeted, AttackRolled, CastFailed, DamageApplied, SaveRolled
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
@@ -121,6 +121,20 @@ def test_a_strike_counts_the_charges_an_earlier_spell_spent() -> None:
     _use(handle, _POWER, _STRIKE_SELF[_POWER])
     [hit] = [e for e in live.event_log[mark:] if isinstance(e, DamageApplied)]
     assert (hit.target_id, hit.amount) == (_HERO, 16 * 15)
+
+
+@pytest.mark.parametrize("item_id", [_POWER, _MAGI])
+def test_a_swing_of_the_staff_does_not_break_it(item_id: str) -> None:
+    """ "You can take a Magic action to break the staff": an attack rolls to
+    hit and deals the staff's own damage. The one save is the Quarterstaff's
+    Topple ("a Constitution saving throw"), not the strike's Dexterity save."""
+    handle, live = _start(item_id)
+    act(handle, _HERO, intent_type="attack", weapon_id=item_id, target_id=_FOE)
+    assert [e.is_hit for e in events(live, AttackRolled)] == [True]
+    assert [(e.target_id, e.damage_type) for e in events(live, DamageApplied)] == [
+        (_FOE, "bludgeoning")
+    ]
+    assert [e.ability for e in events(live, SaveRolled)] == ["con"]
 
 
 def test_an_empty_staff_deals_nothing() -> None:

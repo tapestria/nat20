@@ -304,8 +304,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Thrower's throw) and resolves every activation-less activity on every
   swing, hit or miss: optional on-hit riders that should spend a charge (the
   Staff of Withering, the Staff of Thunder and Lightning's Thunder and
-  Lightning) fire free, and the follow-ups of an activated ability (the Staff
-  of Power's and Staff of the Magi's Retributive Strike save, Thunderous
+  Lightning) fire free, and the follow-ups of an activated ability (Thunderous
   Greatclub's Earthquake fissure and object damage) fire as if it had been
   activated. An on-hit rider the data gives an activation (the Hammer of
   Thunderbolts' critical-hit save, the Staff of Striking's charge damage)
@@ -1140,14 +1139,14 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Elemental Command's Tsunami, both are 5. An item a host defines that casts
   either spell from another pool rolls the wrong number of dice.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py::delegate_cast`)
-- **An `attack` with a Staff of Power or a Staff of the Magi raises
-  (2026-12-21, pre-existing).** Their "Retributive Strike: Save" activity
-  states no activation, so `_rides_the_swing` takes it for a rider of the
-  hit, and its `@item.uses.value` damage raises `ValueError` after the attack
-  is spent and rolled. A swing should not fire it at all: breaking the staff
-  is an action of its own. `activities/preflight.py` covers casts and item
-  uses, not attacks.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_rides_the_swing`)
+- **An attack with an unknown weapon and a `use_item` with an unknown
+  `activity_id` cost the Action and do nothing (2026-12-21, pre-existing).** An
+  `attack` whose `weapon_id` the dataset does not hold, or a `use_item` whose
+  `activity_id` names no activity of the item, is accepted: the Action is spent,
+  nothing resolves and the turn ends, with a log warning
+  (`activity_resolution_empty`). `unknown_content` covers `spell_id` and
+  `item_id` only.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_unknown_content_failure`)
 - **Three casts that should be refused cost the Action and the turn
   (2026-12-21, pre-existing).** `CastFailed` with `no_slot`,
   `ritual_in_combat`, or `target_invalid` for too many or unknown targets is
