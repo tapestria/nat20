@@ -88,7 +88,8 @@ def test_view_is_a_snapshot_not_a_live_handle():
     view = get_live(handle)
     live = _get_live(handle)
     # mutate live engine state after the snapshot is taken
-    live.dead_ids.add("mon:111111111111")
+    next(c for c in live.initiative if c.entity_id == "mon:111111111111").is_alive = False
+    assert "mon:111111111111" in live.dead_ids
     live.active_conditions.setdefault("char:aaaaaaaaaaaa", set()).add("blessed")
     # the snapshot does not observe later mutations (outer + inner copies)
     assert "mon:111111111111" not in view.dead_ids

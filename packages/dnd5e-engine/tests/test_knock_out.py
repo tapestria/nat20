@@ -462,7 +462,7 @@ def test_a_knocked_out_party_counts_as_out_for_the_end_reason() -> None:
         target_id="char:weak",
         knock_out=True,
     )
-    live.dead_ids.add("char:hero")
+    next(c for c in live.initiative if c.entity_id == "char:hero").is_alive = False
     assert asyncio.run(end_combat(handle)).outcome.ended_reason == "defeat_tpk"
 
 

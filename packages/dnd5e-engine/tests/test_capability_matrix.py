@@ -267,12 +267,12 @@ _PROBES: dict[str, tuple[Any, str]] = {
     # C16b: Frightened's attack-roll line-of-sight gate and the "can't
     # willingly move closer" movement rule are now enforced (the residual
     # unenforced half is the ability-check gate the probe above still pins).
-    "now gated on line of sight to a known, living, tracked fear source (C16b": (
+    "now gated on line of sight to a known, tracked fear source, its body once dead (C16b": (
         lambda: (
             "_fear_source_in_sight(" in _src("orchestrator.py")
             and '"frightened",' in _event_class_body("MoveFailed")
         ),
-        "now gated on line of sight to a known, living, tracked fear source (C16b",
+        "now gated on line of sight to a known, tracked fear source, its body once dead (C16b",
     ),
     # C27: SRD 5.2 Petrified resists Poison damage and grants Immunity to
     # the Poisoned condition.

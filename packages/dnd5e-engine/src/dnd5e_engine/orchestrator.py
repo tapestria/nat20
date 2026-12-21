@@ -842,15 +842,14 @@ def _run_monster_turn_start(live: _LiveCombat, current: Combatant) -> None:
     from a ``turn_start`` hook would fire these too early relative to that
     window. Incapacitated and fleeing monsters still run all three — the SRD
     ties them to "the start of its turn", not to whether it acts. A DEAD
-    monster (in ``live.dead_ids``, not alive, or at 0 HP) has no turn start
-    at all: nothing runs, no recharge die is drawn and no ``RechargeRolled``
-    is emitted for a corpse.
+    monster (not alive, or at 0 HP) has no turn start at all: nothing runs, no
+    recharge die is drawn and no ``RechargeRolled`` is emitted for a corpse.
     """
     key = (live.round_number, current.entity_id)
     if live.monster_turn_start_done == key:
         return
     live.monster_turn_start_done = key
-    if current.entity_id in live.dead_ids or not current.is_alive or current.hp_current <= 0:
+    if not current.is_alive or current.hp_current <= 0:
         return
     if current.legendary_actions_max:
         current.legendary_actions_remaining = current.legendary_actions_max
@@ -971,7 +970,6 @@ def _occupied_cells(live: _LiveCombat, *, exclude: Collection[str]) -> set[str]:
         zone
         for c in live.initiative
         if c.is_alive
-        and c.entity_id not in live.dead_ids
         and c.entity_id not in excluded
         and (zone := live.actor_zone.get(c.entity_id)) is not None
     }
@@ -1371,12 +1369,7 @@ def _cleave_candidate(
     primary_target_ids = {t.entity_id for t in targets}
     best: tuple[int, str, Combatant] | None = None
     for other in live.initiative:
-        if (
-            other.entity_id in primary_target_ids
-            or other.entity_id in allies
-            or other.entity_id in live.dead_ids
-            or not other.is_alive
-        ):
+        if other.entity_id in primary_target_ids or other.entity_id in allies or not other.is_alive:
             continue
         other_zone = live.actor_zone.get(other.entity_id)
         if other_zone is None or not live.topology.within_range(first_zone, other_zone, 5):
@@ -1625,10 +1618,12 @@ def _fear_source_in_sight(live: _LiveCombat, combatant: Combatant) -> bool:
     ``conditions_grant_disadvantage_on_ability_checks``), "within line of
     sight" read as "can see". True (penalty stays) when ``combatant`` isn't
     Frightened, when its fear source is unknown (``_condition_source_entity``
-    returns ``None``), or when the source is dead/untracked/no longer in the
+    returns ``None``), or when the source is untracked/no longer in the
     initiative order (SRD-conservative — can't prove it's out of sight).
-    False only for a known, LIVING, tracked source that ``_combatant_can_see``
-    says the Frightened creature cannot currently see.
+    False only for a known, tracked source that ``_combatant_can_see`` says
+    the Frightened creature cannot currently see. A dead source is read the
+    same way, by whether its body is in sight: the sentence asks for line of
+    sight, not for a living source.
     """
     if not is_condition_active(Condition.FRIGHTENED, _condition_names(combatant)):
         return True
@@ -1636,7 +1631,7 @@ def _fear_source_in_sight(live: _LiveCombat, combatant: Combatant) -> bool:
     if source_id is None:
         return True
     source = next((c for c in live.initiative if c.entity_id == source_id), None)
-    if source is None or not source.is_alive:
+    if source is None:
         return True
     return _combatant_can_see(live, combatant, source)
 
@@ -1777,11 +1772,7 @@ def _hostile_adjacent_to_attacker(live: _LiveCombat, caster: Combatant) -> bool:
     if attacker_zone is None:
         return False
     for hostile in live.initiative:
-        if (
-            hostile.entity_id in allies
-            or hostile.entity_id in live.dead_ids
-            or not hostile.is_alive
-        ):
+        if hostile.entity_id in allies or not hostile.is_alive:
             continue
         if conditions_block_actions(_condition_names(hostile)):
             continue
@@ -2515,9 +2506,7 @@ def _monster_aim(
     creatures = [
         (c.entity_id, cell)
         for c in live.initiative
-        if c.is_alive
-        and c.entity_id not in live.dead_ids
-        and (cell := live.actor_zone.get(c.entity_id)) is not None
+        if c.is_alive and (cell := live.actor_zone.get(c.entity_id)) is not None
     ]
     enemy_ids = {c.entity_id for c in enemies}
     allies = _allied_ids(live, monster.entity_id)
@@ -3419,7 +3408,6 @@ class _LiveCombat:
     active_effects: dict[str, list[ActiveEffect]] = field(default_factory=dict)
     # dead encounter members, in death order (drives loot + XP projection).
     deaths_recorded: list[DeathRecord] = field(default_factory=list)
-    dead_ids: set[str] = field(default_factory=set)
     # SRD 5.2 Knocking Out a Creature — the creatures a pulled blow left
     # Unconscious at 1 Hit Point, out of the fight until they wake or die; and
     # their records, in knock-out order (``CombatOutcome.knock_outs``).
@@ -3667,6 +3655,14 @@ class _LiveCombat:
     # C21 — roster summons each owner has made: never reset and never purged,
     # so a summon id is never reused.
     summon_counts: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def dead_ids(self) -> frozenset[str]:
+        """The dead creatures in the initiative order: every combatant whose
+        ``is_alive`` is False. Derived, never stored, so it cannot disagree
+        with the combatants; ``_record_death`` is what makes a creature dead.
+        A dying character (0 Hit Points, still rolling death saves) is alive."""
+        return frozenset(c.entity_id for c in self.initiative if not c.is_alive)
 
 
 @dataclass(frozen=True)
@@ -4850,11 +4846,7 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     if cover not in ("three_quarters", "total"):
         hider_side = _allied_ids(live, actor_id)
         for hostile in live.initiative:
-            if (
-                hostile.entity_id in hider_side
-                or hostile.entity_id in live.dead_ids
-                or not hostile.is_alive
-            ):
+            if hostile.entity_id in hider_side or not hostile.is_alive:
                 continue
             if conditions_block_actions(_condition_names(hostile)):
                 continue
@@ -5034,7 +5026,7 @@ async def _handle_move_mark(live: _LiveCombat, caster: Combatant, intent: Player
     Emits ``CastFailed(reason=target_invalid)`` on any of:
       - caster not concentrating on hunters-mark
       - no live mark on any previously-marked target
-      - the previously-marked target is still alive
+      - the previously-marked target is still above 0 Hit Points
       - the new target is missing / dead / out of range
       - no bonus action available
     """
@@ -5085,17 +5077,16 @@ async def _handle_move_mark(live: _LiveCombat, caster: Combatant, intent: Player
         )
         return
 
-    # The SRD affordance is gated on the *previously*-marked target
-    # being at 0 HP. Reject if all the prior targets are still alive
-    # (rare-but-possible edge: multiple historical re-targets where the
-    # current mark is still up; we require at least one prior to be
-    # dead, since the SRD trigger is "drops to 0").
-    prior_alive = [
+    # SRD 5.2 Hunter's Mark: "If the target drops to 0 Hit Points before this
+    # spell ends, you can take a Bonus Action to move the mark to a new
+    # creature": the trigger is 0 Hit Points, so a dying character frees the
+    # mark as a dead monster does. A target that left the combat does too.
+    prior_standing = [
         tid
         for tid in old_targets
-        if any(c.entity_id == tid and c.is_alive for c in live.initiative)
+        if any(c.entity_id == tid and c.is_alive and c.hp_current > 0 for c in live.initiative)
     ]
-    if prior_alive:
+    if prior_standing:
         _emit(
             live,
             CastFailed(
@@ -5582,8 +5573,8 @@ def _emit_apply_damage(
         else:
             # SRD 5.2 "Monster Death" — a monster dies the instant it drops to
             # 0 HP. Recursion guard: _emit re-enters here for the Death, but
-            # the dead_ids set blocks double-recording, and Death's only
-            # running-state effect is to record the death.
+            # ``_record_death`` ignores a creature already dead, and Death's
+            # only running-state effect is to record the death.
             death_event = Death(target_id=event.target_id, reason="damage")
             _record_death(live, death_event, killer_id=dealer_id)
             live.event_log.append(death_event)
@@ -5708,10 +5699,6 @@ def _apply_zero_hp_to_character(
         _record_death(live, death_event, killer_id=dealer_id)
         live.event_log.append(death_event)
         live.event_queue.put_nowait(death_event)
-        for idx, c in enumerate(live.initiative):
-            if c.entity_id == event.target_id:
-                live.initiative[idx] = c.model_copy(update={"is_alive": False})
-                break
         return
     if hp_before > 0:
         if "unconscious" not in _condition_names(target):
@@ -5732,13 +5719,7 @@ def _apply_zero_hp_to_character(
     # as TWO death-save failures instead of one. ``DamageApplied.is_crit``
     # (this event) now carries that flag straight from the attack resolver.
     outcome = state.apply_damage_while_unconscious(event.is_crit)
-    update: dict[str, Any] = {"death_saves": state.to_dict()}
-    if outcome == "dead":
-        update["is_alive"] = False
-    for idx, c in enumerate(live.initiative):
-        if c.entity_id == event.target_id:
-            live.initiative[idx] = c.model_copy(update=update)
-            break
+    _update_combatant(live, event.target_id, death_saves=state.to_dict())
     if outcome == "dead":
         death_event = Death(target_id=event.target_id, reason="death_saves")
         _record_death(live, death_event, killer_id=dealer_id)
@@ -5762,12 +5743,12 @@ def _emit_apply_healing(live: _LiveCombat, event: HealingApplied) -> None:
     live.tracked_hp[event.target_id] = new_hp
     # SRD §Death Saves — "If a creature with 0 hit points regains any
     # hit points, it becomes conscious again." When tracked HP
-    # transitions 0 → positive, flip ``is_alive`` back True, clear the
-    # death-save counters, and drop the ``unconscious`` ActiveCondition
-    # bridged by the dying state. HP sync runs unconditionally so
-    # downstream readers (monster gambit targeting, hydration) observe
-    # the post-heal state even when the heal didn't cross the 0->1
-    # revive boundary.
+    # transitions 0 → positive, clear the death-save counters and drop the
+    # ``unconscious`` ActiveCondition bridged by the dying state (a dying
+    # creature was never dead, so ``is_alive`` is already True). HP sync runs
+    # unconditionally so downstream readers (monster gambit targeting,
+    # hydration) observe the post-heal state even when the heal didn't cross
+    # the 0->1 revive boundary.
     # SRD 5.2 Knocking Out a Creature: "The creature remains Unconscious until
     # it regains any Hit Points" — any heal wakes it as a revive does.
     woken = event.amount > 0 and _end_knock_out(live, event.target_id)
@@ -5778,7 +5759,6 @@ def _emit_apply_healing(live: _LiveCombat, event: HealingApplied) -> None:
         if c.entity_id == event.target_id:
             heal_update: dict[str, Any] = {"hp_current": new_hp}
             if revived:
-                heal_update["is_alive"] = True
                 heal_update["death_saves"] = {}
                 # Regaining Hit Points ends the dying or knocked-out
                 # Unconscious, not one a still-running effect imposes.
@@ -6039,7 +6019,11 @@ def _target_kind_for(live: _LiveCombat, entity_id: str) -> Literal["character", 
 
 
 def _record_death(live: _LiveCombat, event: Death, *, killer_id: str | None) -> None:
-    """Append a DeathRecord and mark the entity dead.
+    """Mark the entity dead and append its DeathRecord. Every death passes
+    here (damage to 0, massive damage, a third failed death save): it is the
+    one place a live creature becomes dead, and ``Combatant.is_alive`` the one
+    place that is stored (``_LiveCombat.dead_ids`` reads it). No path sets it
+    back: nothing the engine resolves returns the dead to life.
 
     Killer attribution: ``killer_id`` is the creature that dealt the killing
     damage (the actor of the resolution that emitted it, ``_emit``), whoever's
@@ -6053,7 +6037,7 @@ def _record_death(live: _LiveCombat, event: Death, *, killer_id: str | None) -> 
     """
     if event.target_id in live.dead_ids:
         return
-    live.dead_ids.add(event.target_id)
+    _update_combatant(live, event.target_id, is_alive=False)
     _end_knock_out(live, event.target_id)
     live.deaths_recorded.append(
         DeathRecord(
@@ -6895,7 +6879,7 @@ def _area_targets(
     the intent names affects exactly those. A template the engine can't place
     (a ``wall``, a formula size) affects the named target only.
     """
-    alive = [c for c in live.initiative if c.is_alive and c.entity_id not in live.dead_ids]
+    alive = [c for c in live.initiative if c.is_alive]
     excluded = intent.excluded_target_ids or ()
     if plan.template is None:
         _LOGGER.warning(

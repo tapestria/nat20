@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
+  Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
+  stayed `True`, and rules that asked only `is_alive` treated its body as a
+  living creature. `is_alive` is now the one stored fact, cleared on every path
+  that kills, and `dead_ids` is read from it: `dead_ids` is always exactly the
+  `initiative` entries whose `is_alive` is `False`. Both fields keep their name
+  and meaning. A dying character (0 Hit Points, rolling death saves) is still
+  alive. What a slain monster or NPC no longer does:
+  - bar the approach of a creature it had Frightened
+    (`MoveFailed(reason="frightened")`);
+  - keep Hunter's Mark from moving
+    (`CastFailed(reason="target_invalid")` on `move_mark`);
+  - give a Rogue on its side Sneak Attack by lying within 5 feet of the target.
+- `move_mark` asks whether the marked creature is at 0 Hit Points, as SRD 5.2
+  Hunter's Mark does: "If the target drops to 0 Hit Points before this spell
+  ends, you can take a Bonus Action to move the mark to a new creature you can
+  see within range." A dying character frees the mark too.
+- Frightened's Disadvantage applies "while the source of fear is within line of
+  sight", for a dead source as for a living one. A character killed outright
+  imposed it on the creature it had Frightened even out of sight.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.

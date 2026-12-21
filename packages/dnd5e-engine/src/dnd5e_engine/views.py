@@ -90,6 +90,7 @@ class LiveCombatView:
     # ``side="party"`` (``Combatant.entity_type`` tells them apart).
     party_ids: set[str]
     encounter_ids: set[str]
+    # The dead: exactly the ``initiative`` entries whose ``is_alive`` is False.
     dead_ids: set[str]
     tracked_hp: dict[str, int]
     tracked_temp_hp: dict[str, int]

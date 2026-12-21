@@ -65,6 +65,11 @@ class Combatant(BaseModel):
     hp_current: int
     # SRD §Temporary Hit Points; canonical hydration surface for the temphp evaluator
     temp_hp: int = 0
+    # False once the creature is dead: a monster dropped to 0 Hit Points, a
+    # character killed outright or by a third failed death save. A dying
+    # character (0 Hit Points, rolling death saves) is still alive.
+    # ``LiveCombatView.dead_ids`` is the set of combatants for which this is
+    # False.
     is_alive: bool = True
     conditions: list[ActiveCondition] = Field(default_factory=list)
     # Extended combat stats (populated at combat start)

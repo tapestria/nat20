@@ -368,7 +368,7 @@ def test_occupied_cells_lists_alive_combatants_minus_exclusions() -> None:
     # A downed creature no longer occupies its space for cover purposes.
     next(c for c in live.initiative if c.entity_id == "mon:x").is_alive = False
     assert _occupied_cells(live, exclude=()) == {cell(0, 0), cell(2, 0)}
-    live.dead_ids.add("mon:foe")
+    next(c for c in live.initiative if c.entity_id == "mon:foe").is_alive = False
     assert _occupied_cells(live, exclude=()) == {cell(0, 0)}
 
 
