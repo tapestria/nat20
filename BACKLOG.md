@@ -1138,12 +1138,13 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   is an action of its own. `activities/preflight.py` covers casts and item
   uses, not attacks.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_rides_the_swing`)
-- **Three refusals of a cast still cost the Action and the turn (2026-12-21,
-  pre-existing).** `CastFailed` with `no_slot`, `ritual_in_combat`, or
-  `target_invalid` for too many targets is emitted after `IntentSubmitted`,
-  with the Action spent and the turn ended (the slot is kept). Every other
-  refusal leaves the turn untouched (a countered cast is not one: SRD 5.2
-  Counterspell wastes its action).
+- **Three casts that should be refused cost the Action and the turn
+  (2026-12-21, pre-existing).** `CastFailed` with `no_slot`,
+  `ritual_in_combat`, or `target_invalid` for too many or unknown targets is
+  emitted after `IntentSubmitted`, as for an accepted cast that failed, with
+  the Action spent and the turn ended (the slot is kept). A refusal leaves the
+  turn untouched and emits no `IntentSubmitted` (a countered cast is not one:
+  SRD 5.2 Counterspell wastes its action).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_pre_slot_cast_gates`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_consume_spell_slot`)
 
