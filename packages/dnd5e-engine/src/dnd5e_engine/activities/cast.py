@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import CastActivity
+    from dnd5e_srd_data.schema.spell import Spell
 
     from .context import ActivityResolutionContext
 
@@ -52,16 +53,32 @@ _LOGGER = logging.getLogger(__name__)
 
 def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None:
     """Delegate a ``cast`` activity to its referenced spell's activities."""
+    from .resolver import resolve_activity  # function-local: breaks the resolver↔cast import cycle
+
+    delegated = delegate_cast(activity, ctx)
+    if delegated is None:
+        return
+    spell, child_ctx = delegated
+    for child_activity in spell.activities:
+        resolve_activity(child_activity, child_ctx)
+
+
+def delegate_cast(
+    activity: CastActivity, ctx: ActivityResolutionContext
+) -> tuple[Spell, ActivityResolutionContext] | None:
+    """The spell a ``cast`` activity casts and the context its activities
+    resolve in, or ``None`` (logged) when the wrapper casts nothing: a cycle, a
+    spell the book doesn't hold, a cast level out of bounds."""
     uuid = activity.spell.uuid
     # 1. Cycle guard FIRST (cheap, before lookup).
     if uuid in ctx.parent_chain:
         _LOGGER.warning("cast_spell_cycle uuid=%s chain=%s", uuid, ctx.parent_chain)
-        return
+        return None
     # 2. Lookup (loud no-op on miss — never silently skip).
     spell = ctx.spell_book.get(uuid)
     if spell is None:
         _LOGGER.warning("cast_spell_unresolved uuid=%s", uuid)
-        return
+        return None
     # 3. Cast-level resolution + bounds (SRD §Casting a Spell at a Higher Level:
     #    the ``base_level <= cast_level <= 9`` invariant).
     #    A cantrip's base level is 0 (``0 <= 0 <= 9`` passes). An out-of-range
@@ -80,7 +97,7 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
             cast_level,
             spell.level,
         )
-        return
+        return None
     # 4. Build the child context and delegate. ``spell.ability`` is the ability
     #    the wrapper casts the referenced spell with (a scroll/wand may force
     #    e.g. "wis"); Foundry stores "" to mean "use the caster's default", so a
@@ -95,8 +112,6 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
     #    never inherits a parent scroll's DC; a TOP-LEVEL wrapper (nothing above us
     #    in the chain) has no ``spellcasting_ability`` to fall through to, so it
     #    takes the user's spell DC and spell attack bonus (``_unfixed_challenge``).
-    from .resolver import resolve_activity  # function-local: breaks the resolver↔cast import cycle
-
     challenge = activity.spell.challenge
     save_dc, attack_bonus = _unfixed_challenge(activity, ctx)
     child_ctx = dataclasses.replace(
@@ -115,8 +130,7 @@ def resolve_cast(activity: CastActivity, ctx: ActivityResolutionContext) -> None
         cast_level_override=None,
         parent_chain=(*ctx.parent_chain, uuid),
     )
-    for child_activity in spell.activities:
-        resolve_activity(child_activity, child_ctx)
+    return spell, child_ctx
 
 
 def _unfixed_challenge(

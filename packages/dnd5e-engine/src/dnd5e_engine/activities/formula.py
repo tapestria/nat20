@@ -91,6 +91,13 @@ _CLASS_LEVELS_RE: Final = re.compile(r"^@classes\.([a-z0-9-]+)\.levels$")
 _SKILL_PASSIVE_RE: Final = re.compile(r"^@skills\.([a-z]{3})\.passive$")
 
 
+class MissingSpellcastingAbilityError(ValueError):
+    """A formula or DC reads the caster's spellcasting ability and it has none.
+
+    A ``ValueError`` like every other formula failure, told apart so that the
+    pre-spend gate (``activities/preflight.py``) can name the reason."""
+
+
 def resolve_roll_data(
     expr: str,
     ctx: ActivityResolutionContext,
@@ -167,15 +174,17 @@ def _resolve_token(
     if token == _TOKEN_PROF:
         return ctx.caster_proficiency_bonus
     if token == _TOKEN_MOD:
-        if ability is None:
-            raise ValueError(
-                f"@mod requires a governing ability but none was supplied for {token!r}"
-            )
-        return ctx.ability_mod(ability)
+        if ability is not None:
+            return ctx.ability_mod(ability)
+        if ctx.ungoverned_spell_modifier is not None:
+            return ctx.ungoverned_spell_modifier
+        raise MissingSpellcastingAbilityError(
+            f"@mod requires a governing ability but none was supplied for {token!r}"
+        )
     if token == _TOKEN_SPELL_MOD:
-        return ctx.ability_mod(_spellcasting_ability(ctx, token))
+        return _spellcasting_modifier(ctx, token)
     if token == _TOKEN_SPELL_DC:
-        return 8 + ctx.caster_proficiency_bonus + ctx.ability_mod(_spellcasting_ability(ctx, token))
+        return 8 + ctx.caster_proficiency_bonus + _spellcasting_modifier(ctx, token)
 
     ability_match = _ABILITY_MOD_RE.match(token)
     if ability_match is not None:
@@ -237,8 +246,11 @@ def _resolve_skill_passive(code: str, ctx: ActivityResolutionContext, token: str
     return 10 + ctx.ability_mod(ability) + prof
 
 
-def _spellcasting_ability(ctx: ActivityResolutionContext, token: str) -> str:
-    spellcasting = ctx.spellcasting_ability
-    if spellcasting is None:
-        raise ValueError(f"{token!r} requires a spellcasting ability but the caster has none")
-    return spellcasting
+def _spellcasting_modifier(ctx: ActivityResolutionContext, token: str) -> int:
+    if ctx.spellcasting_ability is not None:
+        return ctx.ability_mod(ctx.spellcasting_ability)
+    if ctx.ungoverned_spell_modifier is not None:
+        return ctx.ungoverned_spell_modifier
+    raise MissingSpellcastingAbilityError(
+        f"{token!r} requires a spellcasting ability but the caster has none"
+    )

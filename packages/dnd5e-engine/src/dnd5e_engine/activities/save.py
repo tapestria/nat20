@@ -48,7 +48,11 @@ from typing import TYPE_CHECKING, Final, get_args
 from dnd5e_engine.activities.apply import apply_damage
 from dnd5e_engine.activities.dice import roll_damage_part, roll_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
-from dnd5e_engine.activities.formula import resolve_damage_block, resolve_roll_data
+from dnd5e_engine.activities.formula import (
+    MissingSpellcastingAbilityError,
+    resolve_damage_block,
+    resolve_roll_data,
+)
 from dnd5e_engine.activities.save_primitive import roll_save
 from dnd5e_engine.events import Ability, LegendaryResistanceUsed, SaveRolled
 
@@ -163,7 +167,7 @@ def _resolve_dc(activity: SaveActivity, ctx: ActivityResolutionContext) -> int:
     formula = activity.save.dc.formula
     if calculation == "spellcasting":
         if ctx.spellcasting_ability is None:
-            raise ValueError(
+            raise MissingSpellcastingAbilityError(
                 "save.dc.calculation == 'spellcasting' requires a caster "
                 "spellcasting ability but the context supplies none"
             )

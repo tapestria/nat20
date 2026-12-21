@@ -315,18 +315,13 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   resolver guards the one visible symptom (none of these intents ever
   area-expands), but the proper fix resolves only the chosen activity,
   requiring `activity_id` when an item carries alternatives, as a feature
-  already does, and gates on-hit riders on the hit. For the Hat of Many
-  Spells and the Helm of Brilliance an unchosen
-  use raises `ValueError: Unhandled roll-data token: '@scaling'` after the
-  Action and the `IntentSubmitted` event are already spent (amended
-  2026-11-14): the Hat's Unknown Spell Check `dc.formula` (`10 + @scaling`)
-  raises in `activities/check.py::_resolve_dc`, right after the intent
-  event; the Helm's Explosive Emanation damage bonus (`@scaling`) raises in
-  `activities/save.py::_roll_shared_damage`, after its other activities have
-  already applied damage and conditions. The Staff of Striking's Charge
-  Damage (`(@scaling)d6`, its charges spent) raises the same way in
-  `activities/damage.py::resolve_damage` (amended 2026-11-27). All three reach
-  the raise through `activities/formula.py::resolve_roll_data`.
+  already does, and gates on-hit riders on the hit. Three items also
+  carry a formula that reads `@scaling`, which the item path never supplies:
+  the Hat of Many Spells' Unknown Spell Check (`10 + @scaling`), the Helm of
+  Brilliance's Explosive Emanation and the Staff of Striking's Charge Damage
+  (`(@scaling)d6`). An unchosen use resolves that activity too, so it is
+  refused `unsupported_activity` with nothing spent (amended 2026-12-21;
+  before, it raised `ValueError` after the Action was spent).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_intent_activities`)
 - **An `attack` naming a magic weapon whose activities hold no attack makes
   no attack roll (2026-11-14).** Flame Tongue, Frost Brand, Vorpal Sword,
@@ -453,9 +448,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   one spellcasting ability, the user chooses which one to use with the item."
   `PlayerIntent` has no field for that choice, so a character's spell cast
   from an item takes the ability with the highest modifier among its classes'
-  and its feat spells' (`spell_abilities`). The item's spell still resolves
-  any `@mod` term with no ability (see "An item's cast of a healing spell
-  raises").
+  and its feat spells' (`spell_abilities`).
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/build_context.py::_item_cast_magnitudes`)
 - **Every item cast with no fixed challenge uses the user's spellcasting
   ability (2026-12-04).** SRD 5.2 Spells Cast from Items: "A magic item may
@@ -471,7 +464,10 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   its feat spells' (`spell_abilities`), so a host-defined subclass caster (an
   Eldritch Knight, an Arcane Trickster) or a species caster with no other
   spellcasting adds +0. The SRD 5.2 dataset ships no such subclass;
-  `cast_spell` has the same limit.
+  `cast_spell` has the same limit: a spell that adds the modifier itself (Cure
+  Wounds) is refused `no_spellcasting` for such a caster until the host names
+  the spell's ability in `PartyMemberSpec.spell_abilities`, and any other uses
+  the flat approximation (amended 2026-12-21).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_spellcasting_abilities_of`)
 - **A monster's or an NPC's spell cast from an item ignores its spellcasting
   ability (2026-12-04).** SRD 5.2 Spells Cast from Items reads the user's own
@@ -563,13 +559,12 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   (C17 slot tables; C19 per-class features, HP, hit dice, proficiencies and
   non-stacking Extra Attack), and `PartyMemberSpec.classes` carries it into
   combat (C20: features, scale values and `@classes.<class>.levels` per
-  class). `_resolve_caster_spellcasting_ability` still reads only
-  `class_slug`, so every spell a multiclass caster casts uses that class's
-  ability: a Cleric/Wizard whose `class_slug` is the Cleric casts its Wizard
-  spells with Wisdom, and a non-caster `class_slug` falls back to the flat
-  approximation. A host can name a spell's ability in
-  `PartyMemberSpec.spell_abilities` meanwhile (amended 2026-10-06, C28: Magic
-  Initiate's carrier).
+  class). `_resolve_caster_spellcasting_ability` reads one class for every
+  spell, `class_slug`'s or, when that has no spellcasting ability, the first
+  other class that has one (amended 2026-12-21): a Cleric/Wizard whose
+  `class_slug` is the Cleric casts its Wizard spells with Wisdom. A host can
+  name a spell's ability in `PartyMemberSpec.spell_abilities` meanwhile
+  (amended 2026-10-06, C28: Magic Initiate's carrier).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_caster_spellcasting_ability`)
 - **Most feat benefits are recorded, not applied (amended 2026-10-06,
   C28).** The engine applies the four SRD 5.2 Fighting Style feats (C20), and
@@ -1122,22 +1117,35 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   catches allies and non-Beasts alike and can Frighten creatures the item
   text excludes.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_delegated_cast`)
-- **Poisoned Darts raise on a `use_item` (2026-11-27).** Three of its four
-  trap triggers roll a multiplied damage formula (`(1d3) * 2d6` poison
-  damage), which `activities/dice.py` cannot evaluate (`ValueError:
-  Unsupported binary op in dice expression: '*'`), so an unchosen use raises
-  after the intent is accepted.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/dice.py::roll_damage_part`)
-- **An item's cast of a healing spell raises (2026-11-14).** The item path
-  supplies no spellcasting ability, so a delegated heal whose formula adds
-  the caster's modifier raises `ValueError: @mod requires a governing
-  ability but none was supplied for '@mod'` (raised by
-  `activities/formula.py::resolve_roll_data` under
-  `activities/heal.py::resolve_heal`), after the Action and
-  `IntentSubmitted` are spent. Reproduced: the Staff of Healing's Cure Wounds and Mass Cure
-  Wounds, the Dragon Orb's Cure Wounds, and the Necklace of Prayer Beads'
-  Cure Wounds bead. Mass Cure Wounds emits `AreaTargeted` before it raises.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/heal.py::resolve_heal`)
+- **Item formulas the engine cannot evaluate (2026-11-27; amended
+  2026-12-21).** A `use_item` that resolves one is refused
+  `unsupported_activity` with nothing spent (`activities/preflight.py`); it
+  used to raise `ValueError` after the intent was accepted. By cause:
+  - a multiplied dice formula, which `activities/dice.py` cannot evaluate:
+    three of the Poisoned Darts' four trap triggers (`(1d3) * 2d6`) and the
+    Wand of Wonder's damage activity;
+  - `@item.uses.value`: the Retributive Strikes of the Staff of Power and the
+    Staff of the Magi, and the Tsunami a Ring of Elemental Command casts;
+  - `@mod` in the Shield of the Cavalier's own melee attack, which names no
+    ability and which `use_item` resolves without its weapon;
+  - `@scaling`: see the Hat of Many Spells and the Helm of Brilliance above.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/preflight.py`)
+- **An `attack` with a Staff of Power or a Staff of the Magi raises
+  (2026-12-21, pre-existing).** Their "Retributive Strike: Save" activity
+  states no activation, so `_rides_the_swing` takes it for a rider of the
+  hit, and its `@item.uses.value` damage raises `ValueError` after the attack
+  is spent and rolled. A swing should not fire it at all: breaking the staff
+  is an action of its own. `activities/preflight.py` covers casts and item
+  uses, not attacks.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_rides_the_swing`)
+- **Three refusals of a cast still cost the Action and the turn (2026-12-21,
+  pre-existing).** `CastFailed` with `no_slot`, `ritual_in_combat`, or
+  `target_invalid` for too many targets is emitted after `IntentSubmitted`,
+  with the Action spent and the turn ended (the slot is kept). Every other
+  refusal leaves the turn untouched (a countered cast is not one: SRD 5.2
+  Counterspell wastes its action).
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_pre_slot_cast_gates`,
+  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_consume_spell_slot`)
 
 ### Passive-stat projection (`activities/passive_stats.py`)
 
@@ -1587,14 +1595,14 @@ zone + apply logic:
 - **Absorb Elements has no reaction path**; Hellish Rebuke is only a
   `last_damaged_by` target validator, not a trigger. (See "Reactions are not
   data-driven" above.)
-- **Three concentration spells raise after spending their slot (2026-09-26,
-  pre-existing).** Delayed Blast Fireball and Tsunami read `@item.uses.value`,
-  and Phantasmal Killer's save names no ability; the formula resolver has no
-  handler for that token and the save resolver refuses an empty ability, so
-  `submit_player_intent` raises `ValueError` once the slot is spent. All three
-  are SRD 5.2 spells ("When you cast a spell, you expend a slot"): the cast
-  should resolve, or be refused before the slot goes.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/formula.py::_resolve_token`)
+- **Four spells the engine cannot evaluate are refused (2026-09-26; amended
+  2026-12-21).** Delayed Blast Fireball and Tsunami read `@item.uses.value`,
+  Phantasmal Killer's save names no ability, and Sorcerous Burst's damage is an
+  exploding-dice formula (`1d8x@mod=8`) `activities/dice.py` cannot parse.
+  `cast_spell` and `ready` refuse them `unsupported_activity` before anything
+  is spent (before, they raised `ValueError` once the slot was gone; Sorcerous
+  Burst only on a hit). All four are SRD 5.2 spells and should resolve.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/preflight.py`)
 - **A readied spell always targets its own caster (2026-09-26,
   pre-existing).** SRD 5.2 Ready: "When you Ready a spell, you cast it as
   normal ... but hold its energy, which you release with your Reaction when

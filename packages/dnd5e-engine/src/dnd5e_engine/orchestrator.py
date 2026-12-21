@@ -56,7 +56,7 @@ import re
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, cast
 
 from dnd5e_srd_data.schema.common import (
     ActivationBlock,
@@ -121,6 +121,7 @@ from dnd5e_engine.activities.d20 import AdvantageSources, roll_d20_test
 from dnd5e_engine.activities.dice import roll_damage_part
 from dnd5e_engine.activities.effects import is_condition_immune
 from dnd5e_engine.activities.forced_movement import FORCED_MOVEMENT_RIDERS
+from dnd5e_engine.activities.formula import MissingSpellcastingAbilityError
 from dnd5e_engine.activities.monster_actions import (
     expand_action_to_activities,
     expand_action_to_parts,
@@ -132,6 +133,7 @@ from dnd5e_engine.activities.passive_stats import (
     CombatantSenses,
     interpret_passive_stats,
 )
+from dnd5e_engine.activities.preflight import unresolvable_formula
 from dnd5e_engine.activities.resolver import resolve_activity
 from dnd5e_engine.activities.scale import build_scale_values, feature_owners
 from dnd5e_engine.areas import (
@@ -12320,29 +12322,33 @@ class _ResolvedActivities:
     # A Character's item use: every spellcasting ability the user has
     # (``build_activity_context``'s ``item_user_abilities``). None otherwise.
     item_user_abilities: tuple[str, ...] | None = None
+    # Any creature's item use: ``_item_spell_modifier``. None otherwise.
+    item_spell_modifier: int | None = None
 
 
 def _resolve_caster_spellcasting_ability(caster: Combatant) -> str | None:
     """SRD 5.2 §Spellcasting — the ability that governs a caster's spell
     attacks and save DCs is a per-CLASS mapping (cleric -> wis, wizard -> int,
-    druid -> wis, ...), read from the caster's class doc's
-    ``spellcasting.ability``. Returns ``None`` when the caster has no
-    ``class_slug``, the class is unknown to the lib, or the class carries no
-    spellcasting ability (a non-caster class) — callers fall back to the
-    legacy flat approximation in that case."""
-    if not caster.class_slug:
-        return None
-    cls = get_lib_loader().get_class(caster.class_slug)
-    if cls is None or not cls.spellcasting.ability:
-        return None
-    return cls.spellcasting.ability
+    druid -> wis, ...), read from the class doc's ``spellcasting.ability``:
+    ``class_slug``'s, else the first of its other classes that has one (a
+    Rogue 3 / Cleric 2 casts with Wisdom). Returns ``None`` when no class of
+    the caster's is known to the lib and has a spellcasting ability — callers
+    fall back to the legacy flat approximation in that case, and a spell that
+    reads the modifier itself is refused (``_unresolvable_formula_failure``)."""
+    loader = get_lib_loader()
+    for class_slug in (caster.class_slug, *_class_levels(caster)):
+        cls = loader.get_class(class_slug) if class_slug else None
+        if cls is not None and cls.spellcasting.ability:
+            return cls.spellcasting.ability
+    return None
 
 
 def _spellcasting_ability_for(caster: Combatant, spell_slug: str) -> str | None:
     """The ability ``caster`` casts ``spell_slug`` with: its own entry in
     ``Combatant.spell_abilities`` (SRD 5.2 Magic Initiate: "Intelligence,
-    Wisdom, or Charisma is your spellcasting ability for this feat's spells"),
-    else its class's (``_resolve_caster_spellcasting_ability``)."""
+    Wisdom, or Charisma is your spellcasting ability for this feat's spells";
+    a species' lineage or legacy spells say the same), else its class's
+    (``_resolve_caster_spellcasting_ability``)."""
     return caster.spell_abilities.get(spell_slug) or _resolve_caster_spellcasting_ability(caster)
 
 
@@ -12359,6 +12365,20 @@ def _spellcasting_abilities_of(user: Combatant) -> tuple[str, ...]:
             found.append(cls.spellcasting.ability)
     found.extend(user.spell_abilities.values())
     return tuple(dict.fromkeys(found))
+
+
+def _item_spell_modifier(user: Combatant) -> int:
+    """The spellcasting ability modifier ``user`` adds to a spell an item
+    casts. SRD 5.2 Spells Cast from Items: "If the user doesn't have a
+    spellcasting ability, their spellcasting ability modifier is +0 for the
+    item". The best of a character's (``_spellcasting_abilities_of``), or a
+    monster's own."""
+    abilities = (
+        _spellcasting_abilities_of(user)
+        if user.entity_type == "Character"
+        else (user.spellcasting_ability,)
+    )
+    return max((ability_modifier_of(user, cast("Ability", a)) for a in abilities if a), default=0)
 
 
 def _rides_the_swing(activity: Any) -> bool:
@@ -12406,6 +12426,7 @@ def _resolve_intent_activities(
     # their own. Empty for kinds with no rider source.
     source_passive_effects: list[Any] = []
     item_user_abilities: tuple[str, ...] | None = None
+    item_spell_modifier: int | None = None
     if intent.intent_type == "attack" and intent.weapon_id:
         fetched_weapon = get_lib_loader().get_weapon(intent.weapon_id)
         if fetched_weapon is not None:
@@ -12445,6 +12466,7 @@ def _resolve_intent_activities(
         if fetched_item is not None:
             source_passive_effects = list(fetched_item.passive_effects)
             activities = _item_activities(fetched_item, intent.activity_id)
+            item_spell_modifier = _item_spell_modifier(caster)
             # SRD 5.2 Spells Cast from Items: a spell the item casts uses the
             # user's spellcasting ability. A monster's or an NPC's item use
             # keeps its stat-block-derived numbers.
@@ -12473,6 +12495,60 @@ def _resolve_intent_activities(
         spellcasting_ability=spellcasting_ability,
         source_passive_effects=source_passive_effects,
         item_user_abilities=item_user_abilities,
+        item_spell_modifier=item_spell_modifier,
+    )
+
+
+def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
+    """The refusal for a cast, a readied spell or an item use whose formulas
+    the engine cannot evaluate (``activities/preflight.py``), or ``None``.
+
+    ``no_spellcasting`` for a spell that adds the caster's spellcasting ability
+    modifier (Cure Wounds) when nothing gives the caster one: no entry in
+    ``spell_abilities`` (a feat's or a species' spell) and no class of its own
+    with Spellcasting. ``unsupported_activity`` for a formula the engine
+    evaluates for nobody. One of ``submit_player_intent``'s
+    ``pre_resolution_gates``: nothing is spent. A readied spell is refused when
+    it is readied (SRD 5.2 Ready: "you cast it as normal")."""
+    casts_spell = intent.intent_type in ("cast_spell", "ready") and bool(intent.spell_id)
+    if not casts_spell and intent.intent_type != "use_item":
+        return None
+    request = intent.model_copy(update={"intent_type": "cast_spell"}) if casts_spell else intent
+    resolved = _resolve_intent_activities(request, None, current)
+    spell = resolved.cast_spell
+    ctx = build_activity_context(
+        current,
+        [],
+        rng=random.Random(0),  # nosec B311 - a scratch stream, never the combat's
+        event_emitter=lambda _event: None,
+        slot_level=intent.slot_level,
+        base_spell_level=spell.level if spell is not None else None,
+        spellcasting_ability=resolved.spellcasting_ability,
+        concentration=False,
+        source_passive_effects=resolved.source_passive_effects,
+        spell_book=_build_cast_spell_book(resolved.activities),
+        passive_damage_modifiers={},
+        save_modifiers={},
+        scale_values=_scale_values_of(current),
+        class_levels=_class_levels(current),
+        cast_level_override=_item_cast_level_override(intent),
+        activities_state_own_dc=not casts_spell,
+        item_user_abilities=resolved.item_user_abilities,
+        item_spell_modifier=resolved.item_spell_modifier,
+    )
+    error = unresolvable_formula(resolved.activities, ctx)
+    if error is None:
+        return None
+    _LOGGER.warning(
+        "activity_formula_unresolvable slug=%s error=%s",
+        intent.spell_id if casts_spell else intent.item_id,
+        error,
+    )
+    no_ability = casts_spell and isinstance(error, MissingSpellcastingAbilityError)
+    return CastFailed(
+        actor_id=current.entity_id,
+        spell_id=(intent.spell_id or "") if casts_spell else "",
+        reason="no_spellcasting" if no_ability else "unsupported_activity",
     )
 
 
@@ -13422,9 +13498,10 @@ async def submit_player_intent(
     # die it cannot roll -> an allowlisted conjuration's own refusals
     # (``_conjuration_gate_failure``) -> a feature activity's own refusals
     # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
-    # on Hands' Remove Poison target). The first gate whose failure-builder
-    # returns a non-``None`` event wins; that event is emitted and the intent
-    # is rejected.
+    # on Hands' Remove Poison target) -> a cast or an item use whose formulas
+    # cannot be evaluated (``_unresolvable_formula_failure``). The first gate
+    # whose failure-builder returns a non-``None`` event wins; that event is
+    # emitted and the intent is rejected.
     pre_resolution_gates: tuple[Callable[[], CombatEvent | None], ...] = (
         lambda: _spell_out_of_range_failure(live, actor_id, intent, cast_spell_for_timing),
         lambda: _attack_out_of_range_failure(live, actor_id, intent),
@@ -13441,6 +13518,7 @@ async def submit_player_intent(
         lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
         lambda: _feature_damage_type_failure(current, intent, feature_invocation),
         lambda: _second_exhalation_failure(live, current, intent),
+        lambda: _unresolvable_formula_failure(current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13712,6 +13790,7 @@ async def submit_player_intent(
             # caster's spell DC is a spell's (and an item cast's) alone.
             activities_state_own_dc=bool(intent.feature_id) or intent.intent_type == "use_item",
             item_user_abilities=resolved.item_user_abilities,
+            item_spell_modifier=resolved.item_spell_modifier,
             # SRD 5.2 Light: the extra attack adds no positive ability modifier —
             # unless Two-Weapon Fighting: "you can add your ability modifier to
             # the damage of that attack if you aren't already adding it".

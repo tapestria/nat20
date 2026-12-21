@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, Final, get_args
 from dnd5e_engine.activities.d20 import AdvantageSources, D20Result, roll_d20_test
 from dnd5e_engine.activities.dice import roll_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
-from dnd5e_engine.activities.formula import resolve_roll_data
+from dnd5e_engine.activities.formula import MissingSpellcastingAbilityError, resolve_roll_data
 from dnd5e_engine.events import Ability, AdvantageSource, CheckRolled
 from dnd5e_engine.rules.skills import SKILL_CODE_TO_SLUG
 
@@ -166,7 +166,7 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
 
     if calculation == "spellcasting":
         if ctx.spellcasting_ability is None:
-            raise ValueError(
+            raise MissingSpellcastingAbilityError(
                 "check.dc.calculation == 'spellcasting' requires a caster "
                 "spellcasting ability but the context supplies none"
             )
