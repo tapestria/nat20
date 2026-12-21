@@ -3431,6 +3431,11 @@ class _LiveCombat:
     # current actor (set at TurnStarted). Kill and knock-out credit go to the
     # creature that dealt the damage instead (``_resolution_emitter``).
     current_actor_id: str | None = None
+    # The movement Speed 0 keeps from the current actor this turn: what it had
+    # left when its Speed became 0, or its whole Speed when the turn opened at
+    # Speed 0. Given back if its Speed returns before the turn ends
+    # (``_restore_withheld_movement``); reset at every ``TurnStarted``.
+    movement_withheld: int = 0
     # SRD §Spellcasting + class features — caster resource pools, indexed by
     # entity_id. Populated at ``start_combat`` from ``PartyMemberSpec``;
     # consumed by ``_build_hydration_payload`` to project the per-caster
@@ -4009,14 +4014,37 @@ def _clamp_movement_budget(live: _LiveCombat, entity_id: str) -> None:
     """Re-project one combatant's ``movement_remaining`` after its conditions
     changed mid-turn: never above the effective Speed (a creature grappled
     mid-move loses the rest of its budget; the budget is never RAISED here —
-    only the turn-start reset and Dash add movement)."""
+    only the turn-start reset, Dash and ``_restore_withheld_movement`` add
+    movement). What Speed 0 takes from the current actor is withheld, not
+    lost."""
     for idx, c in enumerate(live.initiative):
         if c.entity_id != entity_id:
             continue
         cap = _effective_speed(c, live)
         if c.movement_remaining > cap:
+            if cap == 0 and entity_id == live.current_actor_id:
+                live.movement_withheld = c.movement_remaining
             live.initiative[idx] = c.model_copy(update={"movement_remaining": cap})
         break
+
+
+def _restore_withheld_movement(live: _LiveCombat, entity_id: str) -> None:
+    """Give the current actor back the movement Speed 0 withheld, once its
+    Speed is above 0 again. SRD 5.2 Unconscious, Grappled, Restrained,
+    Paralyzed and Petrified set Speed 0 "while you have the ... condition", so
+    a creature freed on its own turn has its Speed for the rest of it, less
+    the movement it already spent. A no-op for any other creature, and while
+    another source still holds its Speed at 0."""
+    if entity_id != live.current_actor_id or live.movement_withheld == 0:
+        return
+    c = _find_combatant(live, entity_id)
+    if c is None:
+        return
+    speed = _effective_speed(c, live)
+    if speed == 0:
+        return
+    _update_combatant(live, entity_id, movement_remaining=min(speed, live.movement_withheld))
+    live.movement_withheld = 0
 
 
 #: SRD 5.2 Incapacitated — intents that spend NO action, Bonus Action or
@@ -5274,6 +5302,7 @@ def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None
     if isinstance(event, ConditionRemoved):
         live.active_conditions.get(event.target_id, set()).discard(event.condition)
         _strip_condition_from_combatant(live, event.target_id, event.condition)
+        _restore_withheld_movement(live, event.target_id)
         return
 
     if isinstance(event, EffectApplied):
@@ -5282,6 +5311,7 @@ def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None
 
     if isinstance(event, EffectExpired):
         _emit_apply_effect_expired(live, event)
+        _restore_withheld_movement(live, event.target_id)
         return
 
     if isinstance(event, Death):
@@ -5297,6 +5327,7 @@ def _emit_apply_turn_started(live: _LiveCombat, event: TurnStarted) -> None:
     refresh that actor's per-turn Action / Bonus Action / Reaction / movement
     budgets on the initiative slot."""
     live.current_actor_id = event.actor_id
+    live.movement_withheld = 0
     # SRD §Action Economy — refresh the actor's per-turn budgets on the
     # start of their own turn. The reaction line ("You regain your
     # reaction at the start of your turn") and the Action/Bonus Action
@@ -5305,6 +5336,13 @@ def _emit_apply_turn_started(live: _LiveCombat, event: TurnStarted) -> None:
     # writers that flip these False.
     for idx, c in enumerate(live.initiative):
         if c.entity_id == event.actor_id:
+            speed = _effective_speed(c, live)
+            if speed == 0:
+                # Nothing is spent yet: the whole Speed the creature has
+                # without its conditions waits for the Speed 0 to end.
+                live.movement_withheld = _effective_speed(
+                    c.model_copy(update={"conditions": []}), live
+                )
             live.initiative[idx] = c.model_copy(
                 update={
                     "action_available": True,
@@ -5312,9 +5350,8 @@ def _emit_apply_turn_started(live: _LiveCombat, event: TurnStarted) -> None:
                     "reaction_available": True,
                     # SRD §Movement — the budget refreshes to the actor's
                     # EFFECTIVE Speed (Speed-0 conditions, Exhaustion) at the
-                    # start of their turn. Per-MOVE-intent decrement is the
-                    # only other writer; this is the only reset.
-                    "movement_remaining": _effective_speed(c, live),
+                    # start of their turn; this is the only reset.
+                    "movement_remaining": speed,
                     # SRD §Disengage — "for the rest of the turn"; this is
                     # the start of a NEW turn, so the suppression lapses.
                     "disengaging_this_turn": False,
@@ -6013,7 +6050,8 @@ def _maybe_roll_death_save(live: _LiveCombat) -> None:
     # PC can act on their next turn, and mirror the healing revive's condition
     # events so ``live.active_conditions`` (read by ``views.py`` and by effect
     # expiry) does not keep a stale ``unconscious``. SRD 5.2 Unconscious:
-    # "When this condition ends, you remain Prone."
+    # "When this condition ends, you remain Prone." Its Speed 0 ends with it:
+    # the ``ConditionRemoved`` fold gives the turn's movement back.
     if result.outcome == "critical_success":
         live.tracked_hp[actor.entity_id] = result.combatant.hp_current
         _emit(live, ConditionRemoved(target_id=actor.entity_id, condition="unconscious"))
