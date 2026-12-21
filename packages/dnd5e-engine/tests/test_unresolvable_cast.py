@@ -31,6 +31,7 @@ from dnd5e_srd_data.loader import BundledAssetLoader, MemoryAssetLoader
 from dnd5e_engine.events import (
     AttackRolled,
     CastFailed,
+    DamageApplied,
     EffectApplied,
     HealingApplied,
     IntentSubmitted,
@@ -296,7 +297,7 @@ def test_a_spell_the_engine_cannot_evaluate_is_refused(spell_id: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "item_id", ["hat-of-many-spells", "helm-of-brilliance", "poisoned-darts", "staff-of-striking"]
+    "item_id", ["hat-of-many-spells", "helm-of-brilliance", "staff-of-striking"]
 )
 def test_an_item_the_engine_cannot_evaluate_is_refused(item_id: str) -> None:
     handle, live = _start(**_CLERIC, attuned_items=(item_id,))
@@ -308,6 +309,30 @@ def test_an_item_the_engine_cannot_evaluate_is_refused(item_id: str) -> None:
         item_id=item_id,
         target_id=_FOE,
     )
+
+
+@pytest.mark.parametrize(
+    ("item_id", "activity_id"),
+    [
+        ("poisoned-darts", None),  # resolves its (1d3) * 2d6 trigger among the four
+        ("wand-of-wonder", "R4TuLg6r7fTmIMF9"),  # Stream of Gems, 1d4 * 10
+    ],
+)
+def test_an_item_whose_formula_is_a_product_is_not_refused(
+    item_id: str, activity_id: str | None
+) -> None:
+    handle, live = _start(**_CLERIC, attuned_items=(item_id,))
+    act(
+        handle,
+        _HERO,
+        intent_type="use_item",
+        item_id=item_id,
+        activity_id=activity_id,
+        target_id=_FOE,
+    )
+    assert events(live, CastFailed) == []
+    assert events(live, IntentSubmitted)
+    assert events(live, DamageApplied)
 
 
 # ── the whole dataset ────────────────────────────────────────────────────────

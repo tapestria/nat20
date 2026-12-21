@@ -125,7 +125,7 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - A spell or an item use with a formula the engine evaluates for nobody is
   refused `CastFailed(reason="unsupported_activity")` with nothing spent:
   Delayed Blast Fireball, Phantasmal Killer, Sorcerous Burst and Tsunami, and
-  activities of nine items (`BACKLOG.md`).
+  activities of seven items (`BACKLOG.md`).
 - A multiclass caster whose `class_slug` has no spellcasting ability casts with
   that of its first other class that has one. A Rogue 3 / Cleric 2 with
   `class_slug="rogue"` cast its Cleric spells at the flat DC 10, and raised on
