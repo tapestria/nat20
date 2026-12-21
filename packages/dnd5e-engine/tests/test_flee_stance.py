@@ -10,8 +10,10 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
+
 from dnd5e_engine import ActiveEffect
-from dnd5e_engine.events import ActorMoved, AttackRolled, IntentSubmitted
+from dnd5e_engine.events import ActorMoved, AttackRolled, HealingApplied, IntentSubmitted
 from dnd5e_engine.orchestrator import (
     _current_actor,
     _get_live,
@@ -21,6 +23,8 @@ from dnd5e_engine.orchestrator import (
 )
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.specs import EncounterMemberSpec, GridScene, PartyMemberSpec
+from tests.c21_support import combatant, events, foe, monster_turn, pc
+from tests.c21_support import start as c21_start
 
 
 def _fight(goblin_cell: str, *, hero: dict[str, Any] | None = None, effects=()) -> _LiveCombat:
@@ -112,3 +116,23 @@ def test_a_fleeing_monster_killed_by_an_opportunity_attack_stops_and_passes() ->
     assert live.actor_zone["mon:goblin"] == cell_id(1, 0)
     assert _goblin_intents(live) == ["pass"]
     assert _current_actor(live).entity_id == "char:hero"
+
+
+@pytest.mark.parametrize(("hp", "flees"), [(5, False), (4, True)])
+def test_the_flee_check_reads_hit_points_after_regeneration(hp: int, flees: bool) -> None:
+    """A troll of 150 maximum Hit Points flees below 15. Its Regeneration heals
+    10 at the start of the turn, before it decides: from 5 it stands at 15 and
+    attacks, from 4 it is at 14 and flees."""
+    handle, live = c21_start(
+        [pc(initiative=1)],
+        seed=1,
+        encounter=[
+            foe(monster_template_slug="troll", initiative=20, hp_current=hp, hp_max=150),
+        ],
+    )
+    monster_turn(handle)
+    assert [e.amount for e in events(live, HealingApplied)] == [10]
+    assert combatant(live, "mon:foe").has_fled is flees
+    kinds = [e.intent_type for e in events(live, IntentSubmitted) if e.actor_id == "mon:foe"]
+    assert kinds == ["pass" if flees else "attack"]
+    assert bool([e for e in events(live, ActorMoved) if e.actor_id == "mon:foe"]) is flees

@@ -244,6 +244,13 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   `actor_incapacitated`. The bundled SRD text has no rule sentence for instant
   death; it only tells it apart from dying (Relentless Endurance: "When you are
   reduced to 0 Hit Points but not killed outright").
+- `advance_monster_turn` decides a monster's turn after its Regeneration, not on
+  a copy taken before it. SRD 5.2 Regeneration heals "at the start of each of its
+  turns if it has at least 1 Hit Point", and any heal wakes a knocked-out
+  creature, so a knocked-out Troll now wakes and acts on that turn, where it
+  passed it. A monster Regeneration lifts back over its flee threshold no longer
+  flees. A seeded fight with such a monster plays out differently from there; no
+  other seeded fight changes.
 
 ### Documentation
 

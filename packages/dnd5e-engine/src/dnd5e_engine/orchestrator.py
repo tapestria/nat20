@@ -14769,6 +14769,10 @@ async def advance_monster_turn(
     # incapacitated gate below (SRD ties these to turn start, not to
     # whether the monster acts); a dead monster has no turn start at all.
     _run_monster_turn_start(live, current)
+    # ``current`` is a snapshot from before the turn start. Regeneration heals
+    # there, and SRD 5.2 Knocking Out a Creature wakes a creature that "regains
+    # any Hit Points", so everything below decides on the creature as it is now.
+    current = _current_actor(live)
 
     # SRD 5.2 Summon Dragon: "It obeys your verbal commands (no action
     # required by you). If you don't issue any, it takes the Dodge action
