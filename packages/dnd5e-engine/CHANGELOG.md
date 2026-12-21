@@ -79,6 +79,27 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `ActivityResolutionContext.item_uses_remaining`, and the same optional
   argument of `build_activity_context`: the uses an item has left, which the
   roll-data token `@item.uses.value` resolves to.
+- `SaveRolled.cause`, `SaveRolled.source_id` and `SaveRolled.source_entity_id`:
+  what forced a save, so a host can attribute it from the event alone. `cause`
+  is the new `SaveCause` literal: `activity` (a spell, item, feature, weapon
+  rider or stat-block action), `mastery` (Topple), `contest` (Grapple, Shove),
+  `repeat` (an end-of-turn repeat save) or `trait` (Undead Fortitude).
+  `source_id` is the slug of what forced it, or `mastery:<slug>`,
+  `contest:<option>` or `trait:<slug>`. `source_entity_id` is the creature
+  behind it; for a trait's save, the saving creature itself. Set at every site
+  that rolls a save, and `None` by default, so existing constructors and stored
+  events stay valid. No random draw changes.
+- `ActivityResolutionContext.activity_source_id`, the same optional argument of
+  `build_activity_context`, and the `save_source_id` property: the weapon or
+  stat-block action a resolution's save activity belongs to.
+- `CastFailed.item_id` and `CastFailed.feature_id`: the item or feature a
+  refused `use_item` or `use_feature` named, whichever gate refused it. The
+  event said only that something was refused: its `spell_id` is empty for both,
+  as before. A spell's refusal is unchanged.
+- `IntentSubmitted.feature_id`, beside `item_id`. A `use_feature` of Cunning
+  Action still reports the `dash`, `disengage` or `hide` it takes, with no
+  `feature_id`. All three fields default to `None`, so existing constructors and
+  stored events stay valid.
 
 ### Changed
 

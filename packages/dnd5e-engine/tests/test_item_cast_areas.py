@@ -205,6 +205,7 @@ def test_a_single_target_item_cast_resolves_as_before() -> None:
             "spell_id": None,
             "target_id": "mon:a",
             "item_id": "circlet-of-blasting",
+            "feature_id": None,
         },
         {
             "type": "attack_rolled",

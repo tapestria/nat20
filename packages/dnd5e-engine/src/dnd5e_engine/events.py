@@ -74,6 +74,13 @@ AdvantageSource = Literal[
     "trait",
 ]
 
+# What kind of thing forced a saving throw: an activity of a spell, item,
+# feature, weapon rider or stat-block action; a weapon mastery (Topple); an
+# Unarmed Strike's Grapple or Shove; the repeat of a save at the end of the
+# target's turn (Hold Person); or the saving creature's own trait (Undead
+# Fortitude).
+SaveCause = Literal["activity", "mastery", "contest", "repeat", "trait"]
+
 EffectExpiryReason = Literal[
     "duration",
     "concentration_drop",
@@ -263,7 +270,8 @@ class IntentSubmitted(BaseModel):
     actor, before any other event of the call; a refused intent emits none.
     ``intent_type`` is the submitted one, except that a ``use_feature`` of
     Cunning Action reports the action it takes (``dash``, ``disengage`` or
-    ``hide``). A failure event after it means the accepted intent did not
+    ``hide``), with no ``feature_id``: the event is the same however the action
+    is paid for. A failure event after it means the accepted intent did not
     succeed (a countered cast), not that it was refused.
 
     ``advance_monster_turn`` emits one per turn driven, after the creature's
@@ -281,6 +289,7 @@ class IntentSubmitted(BaseModel):
     spell_id: str | None = None
     target_id: str | None = None
     item_id: str | None = None
+    feature_id: str | None = None
 
 
 # ── roll resolution ─────────────────────────────────────────────────────────
@@ -334,6 +343,27 @@ class AttackRolled(BaseModel):
 
 
 class SaveRolled(BaseModel):
+    """One saving throw, and what forced it.
+
+    ``cause`` says what kind of thing forced the save, ``source_id`` which one,
+    in the form ``DamageApplied.source_id`` uses, and ``source_entity_id`` whose:
+
+    * ``activity``: the slug of the spell, item, feature, weapon or stat-block
+      action (a spell cast from an item is the spell), and the creature that
+      used it.
+    * ``mastery``: ``"mastery:topple"`` and the attacker.
+    * ``contest``: ``"contest:grapple"`` or ``"contest:shove"`` and the
+      grappler or shover.
+    * ``repeat``: the ``source_id`` of the save being repeated, and the
+      creature that forced that one.
+    * ``trait``: ``"trait:undead-fortitude"`` and the saving creature itself.
+      The ``DamageApplied`` it answers follows it.
+
+    The engine sets all three on every save it rolls in a combat. They are
+    ``None`` on an event stored by an earlier version, and ``source_id`` is
+    ``None`` when an activity is resolved outside a combat without a source.
+    """
+
     type: Literal["save_rolled"] = "save_rolled"
     target_id: str
     ability: Ability
@@ -347,6 +377,9 @@ class SaveRolled(BaseModel):
     natural: int | None = None
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
+    source_entity_id: str | None = None
+    source_id: str | None = None
+    cause: SaveCause | None = None
 
 
 class CheckRolled(BaseModel):
@@ -725,10 +758,20 @@ class AreaTargeted(BaseModel):
 
 
 class CastFailed(BaseModel):
+    """A spell, an item use or a feature use the engine refused, or an accepted
+    cast that failed.
+
+    What was refused is ``spell_id`` for a spell, ``item_id`` for a ``use_item``
+    and ``feature_id`` for a ``use_feature``, as the intent named it. The last
+    two leave ``spell_id`` empty.
+    """
+
     type: Literal["cast_failed"] = "cast_failed"
     actor_id: str
     spell_id: str
     reason: CastFailedReason
+    item_id: str | None = None
+    feature_id: str | None = None
 
 
 class SpellCast(BaseModel):
@@ -980,6 +1023,7 @@ __all__ = [
     "RechargeRolled",
     "RoundEnded",
     "RoundStarted",
+    "SaveCause",
     "SaveRolled",
     "SpellCast",
     "Stabilized",

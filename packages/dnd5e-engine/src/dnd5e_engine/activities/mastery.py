@@ -256,6 +256,9 @@ def _resolve_topple(
             natural=roll.natural,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            source_entity_id=ctx.caster.entity_id,
+            source_id="mastery:topple",
+            cause="mastery",
         )
     )
     if roll.legendary_resistance_remaining is not None:

@@ -266,6 +266,7 @@ def build_activity_context(
     effect_source: EffectSource | None = None,
     item_spell_modifier: int | None = None,
     item_uses_remaining: int | None = None,
+    activity_source_id: str | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -594,6 +595,7 @@ def build_activity_context(
         check_modifiers=_check_modifier_sidecar(check_modifiers),
         source_passive_effects=source_passive_effects,
         effect_source=effect_source,
+        activity_source_id=activity_source_id,
         spell_book=spell_book,
         scale_values=scale_values or {},
         class_levels=class_levels or {},
