@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `DeathSaveRolled.natural` and `DeathSaveRolled.modifier`, with the same
+  meaning as on `SaveRolled`: the kept d20 face and the sum of everything added
+  to it. A host can now show the die of a death save whose total is reduced by
+  Exhaustion. Both are optional and default to `None`, so existing
+  constructors and serialized events stay valid. No random draw changes.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.
