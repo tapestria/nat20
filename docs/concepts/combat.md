@@ -196,7 +196,9 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   attack. Some intents have nothing to add (`"disengage"`, `"dodge"`).
 - **A refused intent** emits no `IntentSubmitted` and spends nothing. It either
   raises `IntentRejectedError` and emits nothing, or emits one `CastFailed`,
-  `AttackFailed` or `MoveFailed` as its only event.
+  `AttackFailed` or `MoveFailed` as its only event. A cast or an item use that
+  names a spell or an item the loaded dataset does not hold is refused
+  `CastFailed(reason="unknown_content")`.
 - **Accepted is not successful.** A cast that is countered, finds no spell slot,
   names too many or unknown targets or asks for a Ritual in combat emits `CastFailed`
   *after* its `IntentSubmitted`, with its casting time spent.

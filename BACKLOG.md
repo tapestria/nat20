@@ -2257,6 +2257,13 @@ pool entries.
   says, for one, how the Stream of Gems' `1d4 * 10` damage falls on several
   creatures in its Line, and the engine deals each of them the whole amount.
   (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/wand-of-wonder.json`)
+- **The Rod of Alertness' Detect Evil and Good points at a spell the dataset
+  does not hold (2026-12-21).** Its first `cast` activity carries a uuid of the
+  2014 spell pack (`Compendium.dnd5e.spells.Item.Mzh95utKDPIrjiH8`); its other
+  three point at the 2024 pack the dataset is built from. A `use_item` that
+  selects it is refused `unknown_content` with nothing spent. The fix is a
+  translator correction to the 2024 spell's uuid.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/rod-of-alertness.json`)
 - **A monster action's effect riders ship no effect definitions (2026-10-06,
   C27).** 245 action and legendary-action activities across 176 SRD
   monsters reference effects

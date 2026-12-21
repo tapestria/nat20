@@ -61,6 +61,8 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   to it. A host can now show the die of a death save whose total is reduced by
   Exhaustion. Both are optional and default to `None`, so existing
   constructors and serialized events stay valid. No random draw changes.
+- `CastFailedReason` gains `"unknown_content"`: the intent names a spell or an
+  item the loaded dataset does not hold.
 
 ### Changed
 
@@ -160,6 +162,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   Hit and a die floor act on the right side alone. Any other product
   multiplies the two totals. The left side draws first; an expression without
   a product draws exactly as before. Every other operator still raises.
+- A `cast_spell` or a `ready` whose `spell_id`, or a `use_item` whose
+  `item_id`, is not in the loaded dataset is refused
+  `CastFailed(reason="unknown_content")` before any Action, slot or charge is
+  spent, and the turn is kept. It was accepted: it emitted `IntentSubmitted`,
+  spent the Action, resolved nothing and ended the turn, with only a log
+  warning to say so. An item use that resolves a `cast` activity whose spell
+  the dataset does not hold is refused the same way; one bundled item has one,
+  the Rod of Alertness (its *Detect Evil and Good*).
 
 ### Documentation
 
@@ -171,6 +181,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 A host that caught `ValueError` around a cast can drop the handler and read the
 `CastFailed`. Sorcerous Burst used to resolve when its attack missed and to
 raise when it hit; it is now always refused.
+
+A host that matches exhaustively on `CastFailedReason` must add
+`"unknown_content"`. One whose loader holds an item but not the spell the item
+casts could spend the item's charges for no effect; that use is now refused, so
+load the spell too (a `MemoryAssetLoader` holding only the item is the usual
+case).
 
 ## [0.8.6]
 

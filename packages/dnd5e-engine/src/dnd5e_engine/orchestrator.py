@@ -9153,7 +9153,7 @@ def _item_charge_gate(live: _LiveCombat, actor_id: str, intent: PlayerIntent) ->
         return False
     item = get_lib_loader().get_item(intent.item_id)
     if item is None:
-        return False  # unknown slug falls through to the existing empty-resolution path
+        return False  # refused by ``_unknown_content_failure``
     cap = _item_charge_cap(item)
     requested = intent.charges_to_spend
     if cap is None:
@@ -12609,6 +12609,48 @@ def _resolve_intent_activities(
     )
 
 
+def _cast_or_item_request(intent: PlayerIntent) -> PlayerIntent | None:
+    """``intent`` when it casts a spell or uses an item, a readied spell as the
+    cast it holds (SRD 5.2 Ready: "you cast it as normal"); ``None`` for every
+    other intent, and for one that names no spell or item."""
+    if intent.intent_type in ("cast_spell", "ready") and intent.spell_id:
+        return intent.model_copy(update={"intent_type": "cast_spell"})
+    if intent.intent_type == "use_item" and intent.item_id:
+        return intent
+    return None
+
+
+def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
+    """``CastFailed(reason="unknown_content")`` for a cast, a readied spell or
+    an item use that names content the loaded dataset does not hold: the
+    ``spell_id``, the ``item_id``, or the spell a ``cast`` activity it resolves
+    points at (the Rod of Alertness' Detect Evil and Good). ``None`` otherwise. One of
+    ``submit_player_intent``'s ``pre_resolution_gates``: nothing is spent."""
+    request = _cast_or_item_request(intent)
+    if request is None:
+        return None
+    loader = get_lib_loader()
+    casts_spell = request.intent_type == "cast_spell"
+    named = (
+        loader.get_spell(request.spell_id or "")
+        if casts_spell
+        else loader.get_item(request.item_id or "")
+    )
+    if named is not None:
+        activities = _resolve_intent_activities(request, None, current).activities
+        book = _build_cast_spell_book(activities)
+        if all(a.spell.uuid in book for a in activities if isinstance(a, CastActivity)):
+            return None
+    _LOGGER.warning(
+        "intent_content_unknown slug=%s", request.spell_id if casts_spell else request.item_id
+    )
+    return CastFailed(
+        actor_id=current.entity_id,
+        spell_id=(request.spell_id or "") if casts_spell else "",
+        reason="unknown_content",
+    )
+
+
 def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
     """The refusal for a cast, a readied spell or an item use whose formulas
     the engine cannot evaluate (``activities/preflight.py``), or ``None``.
@@ -12620,10 +12662,10 @@ def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> C
     evaluates for nobody. One of ``submit_player_intent``'s
     ``pre_resolution_gates``: nothing is spent. A readied spell is refused when
     it is readied (SRD 5.2 Ready: "you cast it as normal")."""
-    casts_spell = intent.intent_type in ("cast_spell", "ready") and bool(intent.spell_id)
-    if not casts_spell and intent.intent_type != "use_item":
+    request = _cast_or_item_request(intent)
+    if request is None:
         return None
-    request = intent.model_copy(update={"intent_type": "cast_spell"}) if casts_spell else intent
+    casts_spell = request.intent_type == "cast_spell"
     resolved = _resolve_intent_activities(request, None, current)
     spell = resolved.cast_spell
     ctx = build_activity_context(
@@ -13618,8 +13660,9 @@ async def submit_player_intent(
     # die it cannot roll -> an allowlisted conjuration's own refusals
     # (``_conjuration_gate_failure``) -> a feature activity's own refusals
     # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
-    # on Hands' Remove Poison target) -> a cast or an item use whose formulas
-    # cannot be evaluated (``_unresolvable_formula_failure``). The first gate
+    # on Hands' Remove Poison target) -> a cast or an item use naming a spell or
+    # item the dataset does not hold (``_unknown_content_failure``) -> one whose
+    # formulas cannot be evaluated (``_unresolvable_formula_failure``). The first gate
     # whose failure-builder returns a non-``None`` event wins; that event is
     # emitted and the intent is rejected.
     pre_resolution_gates: tuple[Callable[[], CombatEvent | None], ...] = (
@@ -13638,6 +13681,7 @@ async def submit_player_intent(
         lambda: _feature_out_of_range_failure(live, actor_id, intent, feature_invocation),
         lambda: _feature_damage_type_failure(current, intent, feature_invocation),
         lambda: _second_exhalation_failure(live, current, intent),
+        lambda: _unknown_content_failure(current, intent),
         lambda: _unresolvable_formula_failure(current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
@@ -13830,9 +13874,10 @@ async def submit_player_intent(
     actx: ActivityResolutionContext | None = None
 
     if not activities:
-        # Slug absent from the lib (e.g. a wrapper-only spell) or a non-
-        # resolving intent kind. Emit nothing, but log the loss — never a
-        # silent no-op. The divergence triage classifies these.
+        # A spell or item with no activities, a weapon absent from the lib, or
+        # a non-resolving intent kind. Emit nothing, but log the loss — never a
+        # silent no-op. (An unknown spell or item was refused before anything
+        # was spent: ``_unknown_content_failure``.)
         if intent.intent_type == "cast_spell" and intent.spell_id:
             _LOGGER.warning("activity_resolution_empty slug=%s", intent.spell_id)
         elif intent.intent_type == "attack" and intent.weapon_id:
