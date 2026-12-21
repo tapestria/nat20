@@ -7939,6 +7939,7 @@ def _build_pc_combatants(
                 chosen_features=tuple(pc.chosen_features),
                 chosen_traits=tuple(pc.chosen_traits),
                 attuned_items=tuple(pc.attuned_items),
+                equipment=tuple(pc.equipment),
                 spell_abilities=dict(pc.spell_abilities),
                 slotless_casts=tuple(pc.slotless_casts),
                 worn_armor=worn_armor,
@@ -11513,6 +11514,18 @@ def _consume_attack_budget(live: _LiveCombat, actor_id: str, current: Combatant)
     return _current_actor(live)
 
 
+def _is_different_light_weapon(current: Combatant, weapon: Weapon) -> bool:
+    """SRD 5.2 Light property: "That extra attack must be made with a
+    different Light weapon" — True when ``weapon`` can be another weapon than
+    the one ``current`` made its Light main-hand swing with. An intent names a
+    kind of weapon (its slug), not a copy of it: another slug is always another
+    weapon, and the same slug is one only when ``current.equipment`` holds a
+    second copy. A creature with no equipment listed has no second copy."""
+    if weapon.slug != current.light_weapon_swing_slug:
+        return True
+    return current.equipment.count(weapon.slug) >= 2
+
+
 def _is_offhand_attack_swing(
     current: Combatant, intent: PlayerIntent, weapon: Weapon | None
 ) -> bool:
@@ -11521,10 +11534,11 @@ def _is_offhand_attack_swing(
     attack this same turn: the actor has already engaged its Attack action,
     swung a Light weapon (``light_weapon_swing_slug``), the off-hand swing
     hasn't already fired, the Bonus Action is still available, the weapon
-    now being swung is Light, and it is a DIFFERENT weapon slug than the
-    main-hand swing (SRD: "you can make an attack with a different light
-    melee weapon"). ``weapon`` is the intent's resolved ``Weapon`` (``None``
-    for a missing/non-weapon slug -> never Light -> never off-hand).
+    now being swung is Light, and it is a different weapon than the
+    main-hand swing's (``_is_different_light_weapon``: another kind of
+    weapon, or a second copy of the same kind). ``weapon``
+    is the intent's resolved ``Weapon`` (``None`` for a missing/non-weapon
+    slug -> never Light -> never off-hand).
 
     MAIN-ACTION SWINGS TAKE PRIORITY: an
     Extra-Attack actor with budget left (``attacks_remaining > 0``) swinging
@@ -11554,7 +11568,7 @@ def _is_offhand_attack_swing(
         intent.intent_type == "attack"
         and current.attack_action_engaged
         and window_open
-        and intent.weapon_id != current.light_weapon_swing_slug
+        and _is_different_light_weapon(current, weapon)
         and (current.attacks_remaining <= 0 or intent.use_bonus_action)
     )
 

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Combatant.equipment`: the items a character carries, copied from
+  `PartyMemberSpec.equipment` at `start_combat`, one entry per copy. Empty by
+  default.
+
+### Fixed
+
+- The Light property's extra attack was refused
+  (`AttackFailed(reason="no_action_economy")`) when both weapons had the same
+  slug, so a character with two Shortswords could not make it. SRD 5.2 Light
+  asks for "a different Light weapon", and a second Shortsword is one. The
+  extra attack now resolves with the same slug when `equipment` lists that
+  weapon at least twice. With one copy, or with no `equipment` listed, it is
+  still refused, so a host that builds its own `PartyMemberSpec` lists the
+  weapon twice. Its cost (the Bonus Action, or none with Nick), its once per
+  turn cap and its damage without a positive ability modifier are unchanged.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-srd-data` 0.8.6 and `nat20-bridge` 0.8.6.
