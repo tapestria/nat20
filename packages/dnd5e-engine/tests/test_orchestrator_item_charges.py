@@ -299,11 +299,7 @@ def test_multi_activity_item_usable_at_full_pool():
     """``staff-of-frost`` (cap 10) has 4 consuming cast activities whose
     itemUses costs SUM to 14 > 10 — under the old summing cost model this item
     was rejected even at a full, unspent pool (the same defect class as
-    ``staff-of-the-magi``, cap 50 cost 56 — swapped in here because
-    ``staff-of-the-magi``'s Retributive Strike activity hits an unrelated,
-    pre-existing formula-resolution gap (``@item.uses.value`` token) once the
-    charge gate stops rejecting it before resolution; out of scope for this
-    charge-cost fix). A plain use_item (no activity_id) must resolve exactly
+    ``staff-of-the-magi``, cap 50 cost 56). A plain use_item (no activity_id) must resolve exactly
     the FIRST consuming activity's cost, not the sum of all of them."""
     item = BundledAssetLoader().get_item("staff-of-frost")
     assert item is not None

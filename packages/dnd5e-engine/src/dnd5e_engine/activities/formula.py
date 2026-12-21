@@ -40,6 +40,24 @@ feature activity whose own-pool cost scales by amount (Lay on Hands' Heal).
 Spell upcasting stays with ``dice.py``'s ``DamageScalingBlock`` path; a spell
 formula that names ``@scaling`` still reaches the unknown-token guard below.
 
+``@item.uses.value`` resolves only when the context carries
+``item_uses_remaining``: the uses the item being used has left, read BEFORE this
+use's own charge is deducted. Three bundled items read it:
+
+* Staff of Power and Staff of the Magi, Retributive Strike: "you take Force
+  damage equal to 16 times the number of charges in the staff", and each other
+  creature that fails its save "takes Force damage equal to 4 times [the Magi's:
+  6 times] the number of charges in the staff". Breaking the staff expends no
+  charge, so before and after are the same number.
+* Ring of Elemental Command (water), "Tsunami (5 charges)" of the ring's 5: the
+  spell's later damage is "5d10 Bludgeoning damage", which the ring's charges
+  give before the 5 are deducted and never after (0d10).
+
+Tsunami's own token counts the rounds the wall has left ("The limited uses value
+of this spell tracks the number of rounds remaining from its initial 6"), which
+the engine does not track; the ring's 5 charges equal it on the wall's first
+move. A spell cast with a slot has no item, so the token stays unhandled there.
+
 Any other ``@``-token reaching this resolver is out of scope: rather
 than leave it (``d20.parse`` would fail to parse and the failure site would be
 opaque), we log ``roll_data_token_unhandled`` at WARNING and raise ``ValueError``
@@ -75,6 +93,7 @@ _TOKEN_MOD: Final = "@mod"
 _TOKEN_SPELL_MOD: Final = "@attributes.spell.mod"
 _TOKEN_SPELL_DC: Final = "@attributes.spell.dc"
 _TOKEN_SCALING: Final = "@scaling"
+_TOKEN_ITEM_USES: Final = "@item.uses.value"
 _TOKEN_WALK_SPEED: Final = "@attributes.movement.walk"
 
 # ``@abilities.<abil>.mod`` — capture the three-letter ability key.
@@ -207,6 +226,9 @@ def _resolve_token(
 
     if token == _TOKEN_SCALING and ctx.scaling_value is not None:
         return ctx.scaling_value
+
+    if token == _TOKEN_ITEM_USES and ctx.item_uses_remaining is not None:
+        return ctx.item_uses_remaining
 
     class_levels_match = _CLASS_LEVELS_RE.match(token)
     if class_levels_match is not None:

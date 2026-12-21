@@ -63,6 +63,9 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   constructors and serialized events stay valid. No random draw changes.
 - `CastFailedReason` gains `"unknown_content"`: the intent names a spell or an
   item the loaded dataset does not hold.
+- `ActivityResolutionContext.item_uses_remaining`, and the same optional
+  argument of `build_activity_context`: the uses an item has left, which the
+  roll-data token `@item.uses.value` resolves to.
 
 ### Changed
 
@@ -127,7 +130,7 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - A spell or an item use with a formula the engine evaluates for nobody is
   refused `CastFailed(reason="unsupported_activity")` with nothing spent:
   Delayed Blast Fireball, Phantasmal Killer, Sorcerous Burst and Tsunami, and
-  activities of seven items (`BACKLOG.md`).
+  activities of four items (`BACKLOG.md`).
 - A multiclass caster whose `class_slug` has no spellcasting ability casts with
   that of its first other class that has one. A Rogue 3 / Cleric 2 with
   `class_slug="rogue"` cast its Cleric spells at the flat DC 10, and raised on
@@ -170,6 +173,15 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   warning to say so. An item use that resolves a `cast` activity whose spell
   the dataset does not hold is refused the same way; one bundled item has one,
   the Rod of Alertness (its *Detect Evil and Good*).
+- The Retributive Strikes of the Staff of Power and the Staff of the Magi, and
+  the *Tsunami* a Ring of Elemental Command casts, resolve. Their formulas read
+  the charges left in the item (`@item.uses.value`), which raised `ValueError`
+  after the Action and the charges were spent. The value is read before the
+  use's own charge is deducted. A strike deals 16 times the staff's charges to
+  its wielder, whatever `target_id` names ("you take Force damage"), and 4 or 6
+  times to each other creature in the 30-foot Emanation, by the activity chosen.
+  The token stays unsupported for a spell cast with a slot, which has no item
+  (Delayed Blast Fireball, Tsunami).
 
 ### Documentation
 

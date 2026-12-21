@@ -6961,6 +6961,17 @@ def _activities_target_self(activities: Sequence[Any]) -> bool:
     )
 
 
+def _item_damages_its_user(intent: PlayerIntent, activities: Sequence[Any]) -> bool:
+    """True iff a ``use_item`` resolves only damage whose ``target.affects`` is
+    its user (the Staff of Power's and the Staff of the Magi's Retributive
+    Strike)."""
+    return (
+        intent.intent_type == "use_item"
+        and bool(activities)
+        and all(a.kind == "damage" and a.target.affects.type == "self" for a in activities)
+    )
+
+
 def _spell_is_self_or_targetless(cast_spell: Spell | None, named_target_id: str | None) -> bool:
     """True iff a cast resolves onto the caster rather than a named foe.
 
@@ -9089,6 +9100,21 @@ def _item_charges_spent(live: _LiveCombat, entity_id: str, item_id: str) -> int:
         .get(_item_use_counter_key(item_id), {})
         .get("spent", 0)
     )
+
+
+def _item_uses_remaining(live: _LiveCombat, actor_id: str, intent: PlayerIntent) -> int | None:
+    """The uses the item a ``use_item`` names has left (``@item.uses.value``):
+    its cap minus what ``actor_id`` has spent. Read before
+    ``_record_item_charge_spend`` deducts this use's own charge
+    (``activities/formula.py`` quotes why). ``None`` for any other intent and
+    for an item with no numeric cap."""
+    if intent.intent_type != "use_item" or not intent.item_id:
+        return None
+    item = get_lib_loader().get_item(intent.item_id)
+    cap = _item_charge_cap(item) if item is not None else None
+    if cap is None:
+        return None
+    return max(0, cap - _item_charges_spent(live, actor_id, intent.item_id))
 
 
 def _resolve_charge_request(
@@ -12651,7 +12677,9 @@ def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> Combat
     )
 
 
-def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
+def _unresolvable_formula_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
     """The refusal for a cast, a readied spell or an item use whose formulas
     the engine cannot evaluate (``activities/preflight.py``), or ``None``.
 
@@ -12687,6 +12715,7 @@ def _unresolvable_formula_failure(current: Combatant, intent: PlayerIntent) -> C
         activities_state_own_dc=not casts_spell,
         item_user_abilities=resolved.item_user_abilities,
         item_spell_modifier=resolved.item_spell_modifier,
+        item_uses_remaining=_item_uses_remaining(live, current.entity_id, intent),
     )
     error = unresolvable_formula(resolved.activities, ctx)
     if error is None:
@@ -12908,6 +12937,10 @@ def _resolve_targets(
         # Wind: "you ... regain Hit Points") affects its user, whatever
         # ``target_id`` names.
         if intent.feature_id and activities and _activities_target_self(activities):
+            targets = [current]
+        # So does an item's damage to its own user (Staff of Power's Retributive
+        # Strike: "you take Force damage").
+        if _item_damages_its_user(intent, activities):
             targets = [current]
         # SRD §Range: Self — an effect-bearing self/targetless buff (Shield,
         # Mirror Image, Disguise Self) names no foe, so the named-target filter
@@ -13682,7 +13715,7 @@ async def submit_player_intent(
         lambda: _feature_damage_type_failure(current, intent, feature_invocation),
         lambda: _second_exhalation_failure(live, current, intent),
         lambda: _unknown_content_failure(current, intent),
-        lambda: _unresolvable_formula_failure(current, intent),
+        lambda: _unresolvable_formula_failure(live, current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -13823,7 +13856,8 @@ async def submit_player_intent(
 
     # SRD §Item Charges — the item-charge gate above has passed; commit the
     # spend on the actor's per-rest charge counter (no-op for uncapped /
-    # non-use_item intents).
+    # non-use_item intents). ``@item.uses.value`` reads the pool before it.
+    item_uses_remaining = _item_uses_remaining(live, actor_id, intent)
     _record_item_charge_spend(live, actor_id, intent)
 
     # ── Typed-Activity resolution ─────────────────────────────────
@@ -13957,6 +13991,7 @@ async def submit_player_intent(
             activities_state_own_dc=bool(intent.feature_id) or intent.intent_type == "use_item",
             item_user_abilities=resolved.item_user_abilities,
             item_spell_modifier=resolved.item_spell_modifier,
+            item_uses_remaining=item_uses_remaining,
             # SRD 5.2 Light: the extra attack adds no positive ability modifier —
             # unless Two-Weapon Fighting: "you can add your ability modifier to
             # the damage of that attack if you aren't already adding it".

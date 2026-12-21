@@ -265,6 +265,7 @@ def build_activity_context(
     item_user_abilities: Sequence[str] | None = None,
     effect_source: EffectSource | None = None,
     item_spell_modifier: int | None = None,
+    item_uses_remaining: int | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -325,6 +326,11 @@ def build_activity_context(
     ``item_spell_modifier`` is any item user's spellcasting ability modifier
     (+0 with none), which a spell the item casts adds where its formulas read
     one (Cure Wounds' healing). ``None`` on every path but an item use.
+
+    ``item_uses_remaining`` is what ``@item.uses.value`` resolves to: the uses
+    the item has left before this use's own charge is deducted
+    (``activities/formula.py``). ``None`` (the default) keeps the token
+    unhandled, as for a spell cast with a slot.
 
     ``cast_level_override`` passes straight through to
     ``ActivityResolutionContext`` — a ``use_item`` charges_to_spend
@@ -506,6 +512,7 @@ def build_activity_context(
         spell_save_dc_bonus=spell_save_dc_bonus,
         spell_attack_bonus=item_cast[1] if item_cast is not None else None,
         item_spell_modifier=item_spell_modifier,
+        item_uses_remaining=item_uses_remaining,
         # C15: ``None`` here (host never set ``PartyMemberSpec.attack_bonus``)
         # correctly falls through in ``attack.py::_attack_bonus`` to the real
         # governing-ability-mod + proficiency-bonus computation instead of a

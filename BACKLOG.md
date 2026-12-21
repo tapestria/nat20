@@ -1119,12 +1119,27 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   2026-12-21).** A `use_item` that resolves one is refused
   `unsupported_activity` with nothing spent (`activities/preflight.py`); it
   used to raise `ValueError` after the intent was accepted. By cause:
-  - `@item.uses.value`: the Retributive Strikes of the Staff of Power and the
-    Staff of the Magi, and the Tsunami a Ring of Elemental Command casts;
   - `@mod` in the Shield of the Cavalier's own melee attack, which names no
     ability and which `use_item` resolves without its weapon;
   - `@scaling`: see the Hat of Many Spells and the Helm of Brilliance above.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/preflight.py`)
+- **A Retributive Strike is two uses, and leaves the staff whole
+  (2026-12-21).** SRD 5.2 Staff of Power: "You can take a Magic action to break
+  the staff ... The staff is destroyed ... You have a 50 percent chance to
+  instantly travel to a random plane of existence, avoiding the explosion."
+  The dataset splits the wielder's damage and the others' save into two
+  activities, and a `use_item` resolves the one it names, so the whole strike
+  takes two Actions. The staff keeps its charges and can strike again, and the
+  50 percent chance is not rolled. The Staff of the Magi has the same shape.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_item_activities`)
+- **`@item.uses.value` inside a spell an item casts reads the item's charges,
+  not the spell's own count (2026-12-21).** Tsunami's and Delayed Blast
+  Fireball's formulas mean the spell's uses, a round counter Foundry keeps on
+  the spell; the engine has no such counter and reads the item's remaining
+  charges (`activities/formula.py`). For the one bundled case, the Ring of
+  Elemental Command's Tsunami, both are 5. An item a host defines that casts
+  either spell from another pool rolls the wrong number of dice.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py::delegate_cast`)
 - **An `attack` with a Staff of Power or a Staff of the Magi raises
   (2026-12-21, pre-existing).** Their "Retributive Strike: Save" activity
   states no activation, so `_rides_the_swing` takes it for a rider of the
@@ -1617,6 +1632,8 @@ zone + apply logic:
   data-driven" above.)
 - **Four spells the engine cannot evaluate are refused (2026-09-26; amended
   2026-12-21).** Delayed Blast Fireball and Tsunami read `@item.uses.value`,
+  which resolves for an item use only: a spell cast with a slot has no item
+  whose uses it could read, and the rounds it counts are not tracked.
   Phantasmal Killer's save names no ability, and Sorcerous Burst's damage is an
   exploding-dice formula (`1d8x@mod=8`) `activities/dice.py` cannot parse.
   `cast_spell` and `ready` refuse them `unsupported_activity` before anything
