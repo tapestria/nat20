@@ -149,6 +149,17 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   escaped with an action still left, or the end of an effect that made it
   Grappled, Restrained, Paralyzed, Petrified or Unconscious. The creature gets
   its effective Speed, less the movement it had already spent that turn.
+- A dice expression may hold a product. `activities.dice.roll_expr` and
+  `roll_damage_part` raised `ValueError: Unsupported binary op in dice
+  expression: '*'` on one, so a `use_item` of the Poisoned Darts' level 5-10
+  trigger (`(1d3) * 2d6`, also resolved by a use that names no activity) or of
+  the Wand of Wonder's Stream of Gems (`1d4 * 10`) raised after the Action,
+  and the wand's charge, were spent. Dice on both sides roll the left side
+  once and the right side that many times, as SRD 5.2 Poisoned Darts says
+  ("struck by 1d3 darts, taking 3 (1d6) Poison damage per dart"); a Critical
+  Hit and a die floor act on the right side alone. Any other product
+  multiplies the two totals. The left side draws first; an expression without
+  a product draws exactly as before. Every other operator still raises.
 
 ### Documentation
 
