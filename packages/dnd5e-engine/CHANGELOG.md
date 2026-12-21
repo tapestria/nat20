@@ -125,6 +125,20 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   that of its first other class that has one. A Rogue 3 / Cleric 2 with
   `class_slug="rogue"` cast its Cleric spells at the flat DC 10, and raised on
   Cure Wounds.
+- Every accepted intent emits exactly one `IntentSubmitted` for its actor,
+  before any other event of the call. Three intent types emitted none: `dash`
+  (the Action's, Cunning Action's `use_bonus_action`, and `use_feature
+  cunning-action` with its Dash activity), `move` and `stand_up`. A host that
+  read `IntentSubmitted` as "accepted" took them for refused. `DashTaken`,
+  `ActorMoved` and `ConditionRemoved` are unchanged and follow it; a `move`'s
+  comes before the opportunity attacks it provokes. No die roll changes. A host
+  that counts events, or pins an exact event list, sees one more event for each
+  of these intents.
+
+### Documentation
+
+- `docs/concepts/combat.md` states the event contract of a submitted intent:
+  what an accepted intent, a refused one and a creature's own turn emit.
 
 ### Migration
 

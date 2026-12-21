@@ -251,6 +251,22 @@ class TurnPhase(BaseModel):
 
 
 class IntentSubmitted(BaseModel):
+    """An intent the engine accepted: the acting creature's choice this turn.
+
+    Every intent type ``submit_player_intent`` accepts emits exactly one for its
+    actor, before any other event of the call; a refused intent emits none.
+    ``intent_type`` is the submitted one, except that a ``use_feature`` of
+    Cunning Action reports the action it takes (``dash``, ``disengage`` or
+    ``hide``). A failure event after it means the accepted intent did not
+    succeed (a countered cast), not that it was refused.
+
+    ``advance_monster_turn`` emits one per turn driven, after the creature's
+    own movement (``DashTaken``, ``ActorMoved``) and before its attack or cast;
+    a legendary action emits ``LegendaryActionUsed`` instead. An opportunity
+    attack emits one for its reactor, with ``intent_type="reaction"``, so match
+    ``actor_id`` as well as the type.
+    """
+
     type: Literal["intent_submitted"] = "intent_submitted"
     actor_id: str
     intent_type: IntentType
@@ -573,7 +589,8 @@ class CombatantMoved(BaseModel):
 
 
 class DashTaken(BaseModel):
-    """Emitted when a Dash intent succeeds.
+    """Emitted when a Dash intent succeeds, after its ``IntentSubmitted`` (a
+    monster's Dash emits this one first).
 
     SRD §Combat — Dash: the actor's movement budget is doubled for the
     current turn (``movement_remaining += base_speed``). ``budget_consumed``

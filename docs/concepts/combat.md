@@ -185,6 +185,36 @@ emits a stream of typed `CombatEvent`s (attacks, damage, deaths, turn and
 round boundaries) that a host renders or narrates. The end of an effect names
 itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
 
+### What a submitted intent emits
+
+`IntentSubmitted` means "accepted". For `submit_player_intent`:
+
+- **An accepted intent**, of any `intent_type`, emits exactly one
+  `IntentSubmitted` for its actor, before any other event of the call. What the
+  intent did follows it: `DashTaken` after a `"dash"`, `ActorMoved` after a
+  `"move"`, `ConditionRemoved` after a `"stand_up"`, rolls and damage after an
+  attack. Some intents have nothing to add (`"disengage"`, `"dodge"`).
+- **A refused intent** emits no `IntentSubmitted` and spends nothing. It either
+  raises `IntentRejectedError` and emits nothing, or emits one `CastFailed`,
+  `AttackFailed` or `MoveFailed` as its only event.
+- **Accepted is not successful.** A cast that is countered, finds no spell slot,
+  names too many or unknown targets or asks for a Ritual in combat emits `CastFailed`
+  *after* its `IntentSubmitted`, with its casting time spent.
+
+`IntentSubmitted.intent_type` is the submitted type, with one exception: a
+`"use_feature"` of Cunning Action runs, and reports, the action it takes
+(`"dash"`, `"disengage"` or `"hide"`).
+
+Match `actor_id` as well as the type: an opportunity attack emits an
+`IntentSubmitted` of its own for the reactor, with `intent_type="reaction"`,
+after the one of the move that provoked it.
+
+`advance_monster_turn` differs, because the engine makes the choice. It emits
+one `IntentSubmitted` for the creature, naming what its turn came to
+(`"attack"`, `"cast_spell"`, `"dash"`, `"dodge"` or `"pass"`), after any
+`DashTaken` and `ActorMoved` of its walk and before its attack or cast. A
+legendary action emits `LegendaryActionUsed` instead.
+
 ## Closing out
 
 Between combats, `resolve_short_rest` / `resolve_long_rest` restore hit points,
