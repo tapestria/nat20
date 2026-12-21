@@ -16,6 +16,7 @@ from typing import Any
 
 import dnd5e_srd_data
 import pytest
+from dnd5e_srd_data.loader import MemoryAssetLoader
 
 from dnd5e_engine import (
     AreaPreview,
@@ -26,8 +27,8 @@ from dnd5e_engine import (
     preview_area,
 )
 from dnd5e_engine.areas import area_activity, area_template
-from dnd5e_engine.events import AreaTargeted, SaveRolled
-from dnd5e_engine.lib_loader import get_lib_loader
+from dnd5e_engine.events import AreaTargeted, CastFailed, SaveRolled
+from dnd5e_engine.lib_loader import get_lib_loader, set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import (
     IntentRejectedError,
     UnknownHandleError,
@@ -306,6 +307,59 @@ def test_an_intent_that_places_no_area_previews_none(intent: PlayerIntent) -> No
     assert _preview(handle, WIZ, intent) is None
     asyncio.run(submit_player_intent(handle, WIZ, intent))
     assert events(live, AreaTargeted) == []
+
+
+def _assert_unknown_content(intent: PlayerIntent) -> None:
+    """``intent`` previews nothing, and its submission is refused for content
+    the dataset does not hold."""
+    attuned = (intent.item_id,) if intent.item_id else ()
+    handle, live = _start([_caster(0, 5, attuned_items=attuned)], [_goblin("a", 5, 5)])
+    assert _preview(handle, WIZ, intent) is None
+    asyncio.run(submit_player_intent(handle, WIZ, intent))
+    assert [e.reason for e in events(live, CastFailed)] == ["unknown_content"]
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        pytest.param(_cast("no-such-spell", target_id="mon:a"), id="spell"),
+        pytest.param(
+            PlayerIntent(intent_type="use_item", item_id="no-such-item", target_id="mon:a"),
+            id="item",
+        ),
+    ],
+)
+def test_unknown_content_previews_none(intent: PlayerIntent) -> None:
+    _assert_unknown_content(intent)
+
+
+def test_an_area_beside_a_spell_the_dataset_lacks_previews_none() -> None:
+    """A host's Fireball that also casts a spell its loader does not hold: the
+    engine refuses the whole cast, so the Sphere it could place is not shown."""
+    loader = get_lib_loader()
+    fireball, wand = loader.get_spell("fireball"), loader.get_item("wand-of-fireballs")
+    assert fireball is not None
+    assert wand is not None
+    [cast] = [a for a in wand.activities if a.kind == "cast"]
+    missing = cast.model_copy(
+        update={"spell": cast.spell.model_copy(update={"uuid": "no-such-uuid"})}
+    )
+    broken = fireball.model_copy(update={"activities": [*fireball.activities, missing]})
+    set_lib_loader_for_tests(MemoryAssetLoader(spells=[broken]))
+    try:
+        _assert_unknown_content(_cast("fireball", target_id="mon:a", slot_level=3))
+    finally:
+        set_lib_loader_for_tests(None)
+
+
+def test_a_formula_that_reads_the_items_charges_previews_its_area() -> None:
+    """Staff of Power, Retributive Strike: "Each other creature in the area"."""
+    staff = "staff-of-power"
+    handle, _ = _start([_caster(5, 5, attuned_items=(staff,)), _ally(6, 6)], [_goblin("a", 7, 5)])
+    strike = PlayerIntent(intent_type="use_item", item_id=staff, activity_id="3CrTUVjWDAG17HYK")
+    preview = _previewed_then_submitted(handle, WIZ, strike)
+    assert (preview.shape, preview.size_ft) == ("emanation", 30)
+    assert preview.affected_ids == (ALLY, "mon:a")
 
 
 def test_it_answers_off_turn_and_with_nothing_left_to_pay() -> None:

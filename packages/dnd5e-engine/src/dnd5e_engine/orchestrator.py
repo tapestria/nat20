@@ -3910,8 +3910,8 @@ def preview_area(handle: CombatHandle, actor_id: str, intent: PlayerIntent) -> A
       spell aimed at the creature's charmer, a Cone, Cube or Line with no
       direction, an exclusion the area does not allow;
     - the engine does not resolve it: a feature activity ``use_feature`` refuses
-      (``resolved_feature_activities``), a spell whose formula it cannot
-      evaluate.
+      (``resolved_feature_activities``), a spell or an item the dataset does
+      not hold, a formula it cannot evaluate.
 
     It does not check whether the actor could pay for the intent or act now. It
     answers on another creature's turn, and with no action, spell slot, charge
@@ -3942,7 +3942,8 @@ def preview_area(handle: CombatHandle, actor_id: str, intent: PlayerIntent) -> A
         or _charmed_target_failure(live, actor_id, actor, intent)
         or _area_target_failure(live, actor, actor_id, intent, invocation)
         or _feature_out_of_range_failure(live, actor_id, intent, invocation)
-        or _unresolvable_formula_failure(actor, intent)
+        or _unknown_content_failure(actor, intent)
+        or _unresolvable_formula_failure(live, actor, intent)
     )
     return None if refused else _placed_area(live, actor, intent, plan, plan.template)
 
