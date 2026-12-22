@@ -209,6 +209,7 @@ def _undead_fortitude_holds(
             natural=roll.kept,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            dice=list(roll.dice),
             source_entity_id=target.entity_id,
             source_id="trait:undead-fortitude",
             cause="trait",

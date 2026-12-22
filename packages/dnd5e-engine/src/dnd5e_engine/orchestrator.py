@@ -4994,6 +4994,7 @@ def _roll_unarmed_option_save(
         natural: int | None = None
         roll_modifier = 0
         roll_sources: list[AdvantageSource] = []
+        dice: list[int] = []
     else:
         modifier = save_modifier(target, ability).total + d20_test_penalty(target.conditions)
         dis: tuple[AdvantageSource, ...] = (
@@ -5003,6 +5004,7 @@ def _roll_unarmed_option_save(
         roll_total, succeeded = roll.total, roll.total >= dc
         mode, natural, roll_modifier = roll.mode, roll.kept, roll.modifier
         roll_sources = list(roll.sources)
+        dice = list(roll.dice)
     lr_remaining = None if succeeded else _consume_armed_legendary_resistance(live, target)
     if lr_remaining is not None:
         succeeded = True
@@ -5016,6 +5018,7 @@ def _roll_unarmed_option_save(
         natural=natural,
         modifier=roll_modifier,
         sources=roll_sources,
+        dice=dice,
         source_entity_id=attacker.entity_id,
         source_id=f"contest:{option}",
         cause="contest",
@@ -5182,6 +5185,7 @@ def _handle_escape_grapple(live: _LiveCombat, current: Combatant, intent: Player
             natural=roll.kept,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            dice=list(roll.dice),
         ),
     )
     if succeeded:
@@ -5475,6 +5479,7 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
             natural=roll.kept,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            dice=list(roll.dice),
         ),
     )
     if succeeded and _emit_condition_applied(live, current, "invisible"):
@@ -6274,6 +6279,7 @@ def _emit_apply_damage(
                 natural=roll.kept,
                 modifier=roll.modifier,
                 sources=list(roll.sources),
+                dice=list(roll.dice),
             ),
         )
         if lr_remaining is not None:
@@ -8504,6 +8510,7 @@ def _run_end_of_turn_saves(live: _LiveCombat, actor_id: str) -> None:
                 natural: int | None = None
                 roll_modifier = 0
                 roll_sources: list[AdvantageSource] = []
+                dice: list[int] = []
             else:
                 modifier = (
                     save_modifier(target, ability).total + d20_test_penalty(target.conditions)
@@ -8519,6 +8526,7 @@ def _run_end_of_turn_saves(live: _LiveCombat, actor_id: str) -> None:
                 roll_total, succeeded = roll.total, roll.total >= dc
                 mode, natural, roll_modifier = roll.mode, roll.kept, roll.modifier
                 roll_sources = list(roll.sources)
+                dice = list(roll.dice)
             # C18 §Monster action economy — Legendary Resistance: this save
             # bypasses ``activities/save_primitive.roll_save`` entirely (it
             # rolls its own d20 above), so the conversion is decided here,
@@ -8545,6 +8553,7 @@ def _run_end_of_turn_saves(live: _LiveCombat, actor_id: str) -> None:
                     natural=natural,
                     modifier=roll_modifier,
                     sources=roll_sources,
+                    dice=dice,
                     source_entity_id=caster_id,
                     source_id=spec.get("source_id"),
                     cause="repeat",

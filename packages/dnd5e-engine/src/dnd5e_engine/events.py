@@ -316,10 +316,13 @@ class AttackRolled(BaseModel):
     # ``natural`` is the KEPT die after advantage — the face actually used
     # for the total once advantage/disadvantage has picked higher/lower, and
     # the die the natural-20 crit / natural-1 fumble test reads. Under
-    # advantage/disadvantage it is therefore NOT the first draw; the
-    # discarded die is not currently reported (``D20Result.first`` holds it
-    # inside the resolver).
+    # advantage/disadvantage it is therefore not always the first draw.
     natural: int | None = None
+    # Every d20 drawn for the test, in draw order: ``[17, 4]`` with ``natural``
+    # 17 under Advantage, one die on a normal roll. Empty when none was drawn
+    # (an automatic failure) and on an event stored by an earlier version.
+    # Dice added to the total (Bless, Bardic Inspiration) are not in it.
+    dice: list[int] = Field(default_factory=list)
     # ``modifier`` is the FLAT attack bonus (ability mod + proficiency +
     # parsed ``attack.bonus`` + the weapon's magical bonus). It deliberately
     # EXCLUDES the per-attacker ``passive_*attack_bonus`` dice sidecars (SRD
@@ -375,6 +378,7 @@ class SaveRolled(BaseModel):
     advantage: AdvantageMode = "normal"
     # F2 — optional D20 Test provenance; see ``AttackRolled``.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
     source_entity_id: str | None = None
@@ -395,6 +399,7 @@ class CheckRolled(BaseModel):
     advantage: AdvantageMode = "normal"
     # F2 — optional D20 Test provenance; see ``AttackRolled``.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
 
@@ -515,6 +520,7 @@ class ConcentrationCheck(BaseModel):
     advantage: AdvantageMode = "normal"
     # F2 — optional D20 Test provenance; see ``AttackRolled``.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
 
@@ -557,8 +563,10 @@ class DeathSaveRolled(BaseModel):
     running_failures: int
     # The D20 Test breakdown, as on ``SaveRolled``: ``natural`` is the kept d20
     # face and ``modifier`` the sum of everything added to it (the Exhaustion
-    # penalty), so ``roll_total == natural + modifier``.
+    # penalty), so ``roll_total == natural + modifier``. ``dice`` is the one d20
+    # drawn.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
 
 

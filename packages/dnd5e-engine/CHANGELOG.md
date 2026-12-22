@@ -129,6 +129,13 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `Combatant.equipment`: the items a character carries, copied from
   `PartyMemberSpec.equipment` at `start_combat`, one entry per copy. Empty by
   default.
+- `dice` on `AttackRolled`, `SaveRolled`, `CheckRolled`, `ConcentrationCheck` and
+  `DeathSaveRolled`: every d20 drawn for the test, in draw order, so a host can
+  show "17 and 4, kept 17" for a roll with Advantage or Disadvantage. One die on
+  a normal roll, none on an automatic failure. Dice added to the total (Bless)
+  are not in it. It defaults to an empty list, so existing constructors and
+  stored events stay valid. No random draw is added or reordered.
+- `D20Result.dice` and `SaveRoll.dice`, the same dice as a tuple.
 
 ### Changed
 
