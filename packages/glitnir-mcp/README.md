@@ -1,15 +1,16 @@
-# nat20-mcp
+# glitnir-mcp
 
-[Nat20](https://github.com/tapestria/nat20) over the
-[Model Context Protocol](https://modelcontextprotocol.io): a 5e SRD 5.2 rules referee
-for AI chat apps. The assistant tells the story. This server rolls the dice, does the
-arithmetic, runs the fights and remembers the characters between chats.
+A 5e SRD 5.2 rules referee for AI chat apps, over the
+[Model Context Protocol](https://modelcontextprotocol.io), built on the
+[Nat20](https://github.com/tapestria/nat20) rules engine. The assistant tells the story.
+This server rolls the dice, does the arithmetic, runs the fights and remembers the
+characters between chats.
 
 Not on PyPI yet. It runs from a checkout of this repository:
 
 ```bash
-uv run --package nat20-mcp nat20-mcp          # one app on this machine, over stdio
-uv run --package nat20-mcp nat20-mcp --http   # over HTTP, at http://127.0.0.1:8030/mcp
+uv run --package glitnir-mcp glitnir-mcp          # one app on this machine, over stdio
+uv run --package glitnir-mcp glitnir-mcp --http   # over HTTP, at http://127.0.0.1:8030/mcp
 ```
 
 [The documentation](https://tapestria.github.io/nat20/mcp/) covers connecting an app,

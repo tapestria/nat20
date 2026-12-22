@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from nat20_mcp.server import create_server
-from nat20_mcp.store import Store
+from glitnir_mcp.server import create_server
+from glitnir_mcp.store import Store
 from tests.conftest import BROM, MIRA, Player
 
 

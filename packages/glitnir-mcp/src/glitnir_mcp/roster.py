@@ -31,11 +31,11 @@ from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import ABILITY_ALIASES, BuildRequest, full_ability, slugify
 from nat20_bridge.sheet import derive_sheet as build_member
 
-from nat20_mcp import srd
-from nat20_mcp.campaign import Campaign, Character
-from nat20_mcp.dice import roll
-from nat20_mcp.errors import GameError
-from nat20_mcp.prose import signed
+from glitnir_mcp import srd
+from glitnir_mcp.campaign import Campaign, Character
+from glitnir_mcp.dice import roll
+from glitnir_mcp.errors import GameError
+from glitnir_mcp.prose import signed
 
 MAX_LIVING = 6
 MAX_CHARACTERS = 20

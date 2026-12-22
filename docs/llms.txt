@@ -15,7 +15,7 @@ Four packages in one uv workspace. The first three are released together:
   Foundry-aligned dataset loaded via `BundledAssetLoader`.
 - `nat20-bridge` — a localhost HTTP sidecar that puts the engine behind a
   JSON API for non-Python clients.
-- `nat20-mcp` — an MCP server that gives an AI chat app a 5e rules referee.
+- `glitnir-mcp` — an MCP server that gives an AI chat app a 5e rules referee.
   Not on PyPI yet; runs from a checkout.
 
 Core public API (`dnd5e_engine.__all__`):

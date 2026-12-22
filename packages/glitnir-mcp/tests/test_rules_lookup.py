@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from nat20_mcp import srd
+from glitnir_mcp import srd
 from tests.conftest import Player
 
 

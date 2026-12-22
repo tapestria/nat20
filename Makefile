@@ -16,7 +16,7 @@ check-bridge:
 	$(MAKE) -C packages/nat20-bridge check
 
 check-mcp:
-	$(MAKE) -C packages/nat20-mcp check
+	$(MAKE) -C packages/glitnir-mcp check
 
 check-demo:
 	$(MAKE) -C apps/demo check
@@ -37,4 +37,4 @@ format:
 	$(MAKE) -C packages/dnd5e-engine format
 	cd packages/dnd5e-srd-data && uv run ruff format src tests tools
 	cd packages/nat20-bridge && uv run ruff format src tests
-	cd packages/nat20-mcp && uv run ruff format src tests
+	cd packages/glitnir-mcp && uv run ruff format src tests

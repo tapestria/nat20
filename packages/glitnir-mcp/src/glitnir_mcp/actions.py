@@ -15,9 +15,9 @@ from dnd5e_engine import (
 from dnd5e_engine.events import DamageType, IntentType
 from dnd5e_engine.types.combat import Combatant
 
-from nat20_mcp import srd
-from nat20_mcp.battle import GRID_HEIGHT, GRID_WIDTH
-from nat20_mcp.errors import GameError
+from glitnir_mcp import srd
+from glitnir_mcp.battle import GRID_HEIGHT, GRID_WIDTH
+from glitnir_mcp.errors import GameError
 
 Action = Literal[
     "attack",

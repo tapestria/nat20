@@ -14,8 +14,8 @@ from dnd5e_engine.types.effects import ActiveEffect
 from nat20_bridge.encounter import monster_member
 from nat20_bridge.narrate import narrate
 
-from nat20_mcp import srd
-from nat20_mcp.actions import (
+from glitnir_mcp import srd
+from glitnir_mcp.actions import (
     UNARMED,
     Request,
     Scene,
@@ -24,10 +24,10 @@ from nat20_mcp.actions import (
     distance_ft,
     stat_block_of,
 )
-from nat20_mcp.battle import GRID_HEIGHT, Battle, Decision, ReplayError, replayed, rules_version
-from nat20_mcp.campaign import Campaign, Character, Command, Fight
-from nat20_mcp.errors import GameError
-from nat20_mcp.roster import discard_used_up, member_spec, summary
+from glitnir_mcp.battle import GRID_HEIGHT, Battle, Decision, ReplayError, replayed, rules_version
+from glitnir_mcp.campaign import Campaign, Character, Command, Fight
+from glitnir_mcp.errors import GameError
+from glitnir_mcp.roster import discard_used_up, member_spec, summary
 
 MAX_FOES = 12
 MAX_COMMANDS = 300

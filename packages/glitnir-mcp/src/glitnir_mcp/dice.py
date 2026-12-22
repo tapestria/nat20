@@ -11,7 +11,7 @@ import re
 import secrets
 from dataclasses import dataclass
 
-from nat20_mcp.errors import GameError
+from glitnir_mcp.errors import GameError
 
 MAX_DICE = 100
 MAX_SIDES = 1000

@@ -16,8 +16,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from nat20_mcp.campaign import Campaign
-from nat20_mcp.errors import GameError
+from glitnir_mcp.campaign import Campaign
+from glitnir_mcp.errors import GameError
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (

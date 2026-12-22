@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 from mcp import Client
 
-from nat20_mcp import fights
-from nat20_mcp.server import create_server
-from nat20_mcp.store import Store
+from glitnir_mcp import fights
+from glitnir_mcp.server import create_server
+from glitnir_mcp.store import Store
 
 BROM: dict[str, Any] = {
     "name": "Brom",

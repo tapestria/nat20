@@ -13,8 +13,8 @@ from dnd5e_srd_data import BundledAssetLoader
 from nat20_bridge.models import ABILITY_ALIASES
 from pydantic import BaseModel
 
-from nat20_mcp.errors import GameError
-from nat20_mcp.prose import Speaker, plain, signed
+from glitnir_mcp.errors import GameError
+from glitnir_mcp.prose import Speaker, plain, signed
 
 Category = Literal[
     "spells",

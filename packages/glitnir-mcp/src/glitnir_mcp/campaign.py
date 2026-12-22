@@ -8,7 +8,7 @@ from dnd5e_engine import EncounterMemberSpec, PartyMemberSpec, PlayerIntent
 from nat20_bridge.models import BuildRequest
 from pydantic import BaseModel, Field, field_serializer
 
-from nat20_mcp.errors import GameError
+from glitnir_mcp.errors import GameError
 
 
 class Character(BaseModel):

@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 from mcp import Client, StdioServerParameters
 
-from nat20_mcp.limits import Limits
-from nat20_mcp.server import create_server
-from nat20_mcp.store import Store, code_key
+from glitnir_mcp.limits import Limits
+from glitnir_mcp.server import create_server
+from glitnir_mcp.store import Store, code_key
 from tests.conftest import BROM, Player
 
-_RUN = "from nat20_mcp.cli import main; main()"
+_RUN = "from glitnir_mcp.cli import main; main()"
 
 
 async def test_the_tools_say_what_they_are(player: Player) -> None:
@@ -51,10 +51,10 @@ async def test_the_instructions_credit_the_srd(player: Player) -> None:
 
 
 async def test_the_log_never_holds_a_code(player: Player, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="nat20_mcp"):
+    with caplog.at_level(logging.INFO, logger="glitnir_mcp"):
         await player.begin(BROM)
         await player.denied("make_check", character="Zed", kind="skill", name="stealth")
-    lines = [r.getMessage() for r in caplog.records if r.name == "nat20_mcp"]
+    lines = [r.getMessage() for r in caplog.records if r.name == "glitnir_mcp"]
     assert [line.split()[:2] for line in lines] == [
         ["tool=start_campaign", "outcome=ok"],
         ["tool=add_character", "outcome=ok"],

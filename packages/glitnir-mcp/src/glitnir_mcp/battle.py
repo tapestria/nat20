@@ -37,8 +37,8 @@ from dnd5e_engine.events import CombatantJoined
 from dnd5e_engine.types.combat import Combatant
 from nat20_bridge.encounter import sanitize_name
 
-from nat20_mcp.campaign import Command, Fight
-from nat20_mcp.srd import library
+from glitnir_mcp.campaign import Command, Fight
+from glitnir_mcp.srd import library
 
 GRID_WIDTH = 24
 GRID_HEIGHT = 16
@@ -57,7 +57,7 @@ class ReplayError(Exception):
 
 def rules_version() -> str:
     """The versions a recorded fight depends on. The driver below is one of them."""
-    return "/".join(version(name) for name in ("dnd5e-engine", "dnd5e-srd-data", "nat20-mcp"))
+    return "/".join(version(name) for name in ("dnd5e-engine", "dnd5e-srd-data", "glitnir-mcp"))
 
 
 _REFUSALS = frozenset({"cast_failed", "attack_failed", "move_failed"})

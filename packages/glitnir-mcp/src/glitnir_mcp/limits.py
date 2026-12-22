@@ -6,7 +6,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 
-from nat20_mcp.errors import GameError
+from glitnir_mcp.errors import GameError
 
 _MINUTE = 60.0
 

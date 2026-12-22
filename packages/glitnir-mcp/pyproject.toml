@@ -1,9 +1,9 @@
 [project]
-name = "nat20-mcp"
+name = "glitnir-mcp"
 version = "0.8.6"
-description = "Nat20 over MCP: a 5e SRD 5.2 rules referee for AI chat apps. Dice, checks, rests and full combat, with characters it remembers."
+description = "Glitnir: a 5e SRD 5.2 rules referee for AI chat apps, over MCP. Dice, checks, rests and full combat, with characters it remembers."
 readme = "README.md"
-keywords = ["nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
+keywords = ["glitnir", "nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: End Users/Desktop",
@@ -33,7 +33,7 @@ Issues = "https://github.com/tapestria/nat20/issues"
 Changelog = "https://github.com/tapestria/nat20/releases"
 
 [project.scripts]
-nat20-mcp = "nat20_mcp.cli:main"
+glitnir-mcp = "glitnir_mcp.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -55,7 +55,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/nat20_mcp"]
+packages = ["src/glitnir_mcp"]
 
 [tool.ruff]
 line-length = 100
@@ -90,7 +90,7 @@ pythonpath = [".", "src"]
 asyncio_mode = "auto"
 
 [tool.coverage.run]
-source = ["nat20_mcp"]
+source = ["glitnir_mcp"]
 
 [tool.coverage.report]
 exclude_also = [

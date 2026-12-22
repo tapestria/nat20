@@ -1,6 +1,6 @@
-# nat20-mcp: a rules referee for AI chat apps
+# glitnir-mcp: a rules referee for AI chat apps
 
-`nat20-mcp` connects Nat20 to an AI chat app through the
+`glitnir-mcp` connects the Nat20 rules engine to an AI chat app through the
 [Model Context Protocol](https://modelcontextprotocol.io). The assistant tells the story.
 The server rolls the dice, does the arithmetic, runs the fights and remembers the
 characters between chats.
@@ -13,7 +13,7 @@ It is not on PyPI yet, so it runs from a checkout of this repository. Install
 **Claude Code**
 
 ```bash
-claude mcp add nat20 -- uv run --directory /path/to/nat20 --package nat20-mcp nat20-mcp
+claude mcp add glitnir -- uv run --directory /path/to/nat20 --package glitnir-mcp glitnir-mcp
 ```
 
 **Claude Desktop**, and other apps that read the same settings file
@@ -22,9 +22,9 @@ claude mcp add nat20 -- uv run --directory /path/to/nat20 --package nat20-mcp na
 ```json
 {
   "mcpServers": {
-    "nat20": {
+    "glitnir": {
       "command": "uv",
-      "args": ["run", "--directory", "/path/to/nat20", "--package", "nat20-mcp", "nat20-mcp"]
+      "args": ["run", "--directory", "/path/to/nat20", "--package", "glitnir-mcp", "glitnir-mcp"]
     }
   }
 }
@@ -57,8 +57,8 @@ action only when a player has something to choose.
 A campaign's code is the only way back to it, and anyone who has it can play. The database
 keeps a hash of the code, never the code, so a lost code can't be recovered.
 
-Campaigns are saved in `~/.nat20-mcp/campaigns.db`. Change the folder with `--data-dir` or
-`NAT20_MCP_DATA_DIR`.
+Campaigns are saved in `~/.glitnir-mcp/campaigns.db`. Change the folder with `--data-dir` or
+`GLITNIR_MCP_DATA_DIR`.
 
 A fight is saved as its starting point, a dice seed and the actions taken, and each call
 plays it back. It survives a restart. It doesn't survive an update of the engine or the
@@ -68,7 +68,7 @@ fight, and the characters keep what they had after the last one.
 ## Serving over HTTP
 
 ```bash
-uv run --package nat20-mcp nat20-mcp --http --port 8030 --public-host rules.example.com
+uv run --package glitnir-mcp glitnir-mcp --http --port 8030 --public-host rules.example.com
 ```
 
 - `--host` and `--port`: where to listen, `127.0.0.1:8030` by default. Put a proxy with

@@ -16,15 +16,15 @@ from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import AbilityScoresModel
 from pydantic import Field
 
-from nat20_mcp import __version__, fights, roster, srd
-from nat20_mcp.actions import Action, Request
-from nat20_mcp.campaign import Campaign
-from nat20_mcp.dice import new_rng, roll
-from nat20_mcp.errors import GameError
-from nat20_mcp.limits import Limits
-from nat20_mcp.store import Row, Store, code_key
+from glitnir_mcp import __version__, fights, roster, srd
+from glitnir_mcp.actions import Action, Request
+from glitnir_mcp.campaign import Campaign
+from glitnir_mcp.dice import new_rng, roll
+from glitnir_mcp.errors import GameError
+from glitnir_mcp.limits import Limits
+from glitnir_mcp.store import Row, Store, code_key
 
-_LOGGER = logging.getLogger("nat20_mcp")
+_LOGGER = logging.getLogger("glitnir_mcp")
 
 INSTRUCTIONS = """\
 You are the storyteller. This server is the rules referee for fifth edition
@@ -506,8 +506,8 @@ def create_server(store: Store, limits: Limits | None = None) -> MCPServer:
     """The server over ``store``. Without ``limits`` calls are not counted, as
     suits one player's own machine."""
     server = MCPServer(
-        "nat20",
-        title="Nat20",
+        "glitnir",
+        title="Glitnir",
         description="A fifth edition (SRD 5.2) rules referee: dice, checks, characters, fights.",
         instructions=INSTRUCTIONS,
         website_url="https://tapestria.github.io/nat20/mcp/",

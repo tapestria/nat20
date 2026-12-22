@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from nat20_mcp import srd
+from glitnir_mcp import srd
 from tests.conftest import BROM, Player
 from tests.test_fights import foes, turn
 

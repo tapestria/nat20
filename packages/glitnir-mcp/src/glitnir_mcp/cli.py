@@ -1,4 +1,4 @@
-"""``nat20-mcp``: the server on standard input and output, or over HTTP."""
+"""``glitnir-mcp``: the server on standard input and output, or over HTTP."""
 
 from __future__ import annotations
 
@@ -9,21 +9,21 @@ from pathlib import Path
 
 from mcp.server.transport_security import TransportSecuritySettings
 
-from nat20_mcp.limits import Limits
-from nat20_mcp.server import create_server
-from nat20_mcp.store import Store
+from glitnir_mcp.limits import Limits
+from glitnir_mcp.server import create_server
+from glitnir_mcp.store import Store
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="nat20-mcp",
+        prog="glitnir-mcp",
         description="A 5e SRD 5.2 rules referee for AI chat apps, over MCP.",
     )
     parser.add_argument(
         "--data-dir",
         type=Path,
-        default=Path(os.environ.get("NAT20_MCP_DATA_DIR", Path.home() / ".nat20-mcp")),
-        help="where campaigns are saved (default: ~/.nat20-mcp, or NAT20_MCP_DATA_DIR)",
+        default=Path(os.environ.get("GLITNIR_MCP_DATA_DIR", Path.home() / ".glitnir-mcp")),
+        help="where campaigns are saved (default: ~/.glitnir-mcp, or GLITNIR_MCP_DATA_DIR)",
     )
     parser.add_argument(
         "--http",
@@ -57,7 +57,7 @@ def main() -> None:
     # Only this package's own lines: the SDK's name what a call was given, and
     # the engine repeats its notes on every replay of a fight.
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
-    logging.getLogger("nat20_mcp").setLevel(logging.INFO)
+    logging.getLogger("glitnir_mcp").setLevel(logging.INFO)
     logging.getLogger("dnd5e_engine").setLevel(logging.ERROR)
     store = Store(args.data_dir / "campaigns.db")
     if not args.http:
