@@ -1990,13 +1990,6 @@ re-discovered.
 The SillyTavern sidecar (`packages/nat20-bridge`) is a thin FastAPI routing
 layer over the engine — see `docs/bridge.md`. Gaps found while shipping it:
 
-- **`over` is always `false` (2026-10-07, C29).** An intent or
-  advance-monster response's `over` is `LiveCombatView.ended`, which only
-  `/end` sets, and an ended combat's id answers 404, so no response reports
-  `true`, not even for a fight whose last foe or last character has dropped.
-  A "fight decided" flag, with the outcome and the combat ended for the
-  client, needs a client release that reads it.
-  (`packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_envelope`)
 - **No legendary routes (2026-10-07, C29).** `/advance-monster` takes no
   body, so a client can't spend a legendary action
   (`advance_monster_turn(legendary=True, actor_id=...)`) or arm a Legendary
@@ -2019,12 +2012,6 @@ layer over the engine — see `docs/bridge.md`. Gaps found while shipping it:
   `legendary_actions_by_entity`, `legendary_resistances_by_entity`) too.
   (`packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_build_party_specs`,
   `packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_view_route`)
-- **Two party members with one name share an entity id (2026-10-07, C29).**
-  `/v1/combat` derives `char:<name>` when a member omits `entity_id`, and
-  `start_combat` accepts two combatants with one `entity_id`: the initiative
-  order lists both, but their cells, HP and turns collide.
-  (`packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_build_party_specs`,
-  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::start_combat`)
 - **Sixteen event types narrate through the generic fallback (2026-10-07,
   C29).** `spell_cast`, `effect_applied`, `effect_expired`, `temphp_applied`,
   `recharge_rolled`, `concentration_dropped`, `death_save_started`,

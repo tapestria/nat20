@@ -53,7 +53,7 @@ import itertools
 import logging
 import random
 import re
-from collections import deque
+from collections import Counter, deque
 from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -9088,7 +9088,8 @@ async def start_combat(
 
     An ``encounter`` member seated with ``side="party"`` fights with the
     party (it joins ``party_ids``); at least one member must fight on the
-    encounter side, else ``ValueError``.
+    encounter side, else ``ValueError``. So is an ``entity_id`` two of them
+    share: it keys a combatant's cell, Hit Points and turn.
     """
     if not party:
         raise ValueError("start_combat: party must be non-empty")
@@ -9098,6 +9099,9 @@ async def start_combat(
         raise ValueError(
             "start_combat: encounter must hold at least one member on the encounter side"
         )
+    ids = Counter([*(p.entity_id for p in party), *(e.entity_id for e in encounter)])
+    if shared := sorted(entity_id for entity_id, count in ids.items() if count > 1):
+        raise ValueError(f"start_combat: entity_id used by more than one combatant: {shared}")
 
     # Hoisted so the SAME instance seeds both the initiative-rolling draws
     # below and every subsequent in-combat draw via ``_LiveCombat.rng``.

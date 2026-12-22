@@ -181,6 +181,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   now deals none; each weapon or spell attack roll of the caster's that hits the
   creature adds it, doubled on a Critical Hit, until the spell ends, and a moved
   mark takes it along.
+- `start_combat` refuses two combatants with one `entity_id` with a `ValueError`.
+  They shared a cell, Hit Points and a turn. `nat20-bridge` numbers characters
+  who share a name (`char:brom`, `char:brom-2`) where it gave both one id.
+- `nat20-bridge` reports a decided fight: `over` was always `false`, and is now
+  `true` once every foe, or everyone on the party's side, is dead or knocked out.
+  `/end` still closes the combat.
 - A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
   Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
   stayed `True`, and rules that asked only `is_alive` treated its body as a

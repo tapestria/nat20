@@ -215,6 +215,7 @@ def test_a_pulled_blow_knocks_the_foe_out(client: TestClient) -> None:
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
+    assert body["over"] is True
     assert {"type": "knocked_out", "target_id": f"mon:{slug}-1", "attacker_id": "char:brom"} in (
         body["events"]
     )
@@ -250,6 +251,7 @@ def test_a_kill_shows_in_the_views_deaths(client: TestClient) -> None:
         },
     )
     assert resp.status_code == 200, resp.text
+    assert resp.json()["over"] is False  # the second goblin still stands
     view = _view(client, cid)
     [death] = view["deaths"]
     assert (death["target_id"], death["target_kind"], death["reason"], death["killer_id"]) == (
@@ -288,3 +290,20 @@ def test_a_pulled_blow_that_is_not_melee_is_409(client: TestClient) -> None:
         f"/v1/combat/{cid}/intent", json={"actor_id": "char:brom", "intent_type": "pass"}
     ).json()
     assert [e["type"] for e in turn["events"]].count("intent_submitted") == 1
+
+
+def test_two_characters_with_one_name_are_two_combatants(client: TestClient) -> None:
+    named = _BROM | {"entity_id": "char:brom-2"}
+    cid = _start(client, party=[_BROM, _BROM, named], monsters=["goblin-warrior"])["combat_id"]
+    rows = [r for r in _view(client, cid)["order"] if r["entity_id"].startswith("char:")]
+    assert {r["entity_id"] for r in rows} == {"char:brom", "char:brom-2", "char:brom-3"}
+    assert len({r["zone"] for r in rows}) == 3
+
+
+def test_one_entity_id_given_twice_is_422(client: TestClient) -> None:
+    twin = _BROM | {"entity_id": "char:twin"}
+    resp = client.post(
+        "/v1/combat", json={"party": [twin, twin], "monsters": ["goblin-warrior"], "seed": 1}
+    )
+    assert resp.status_code == 422
+    assert "char:twin" in resp.json()["detail"]

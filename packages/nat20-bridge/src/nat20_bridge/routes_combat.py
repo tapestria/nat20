@@ -116,15 +116,39 @@ def _refused(session: CombatSession, status_code: int, detail: str) -> HTTPExcep
     return HTTPException(status_code=status_code, detail=detail)
 
 
-def _envelope(
-    cid: str, events: list[CombatEvent], names: dict[str, str], over: bool
-) -> dict[str, Any]:
+def _is_over(session: CombatSession) -> bool:
+    """Whether the fight is decided: every foe, or everyone on the party's side,
+    is dead or knocked out. A dying character can still get up, so it isn't."""
+    view = get_live(session.handle)
+    out = view.dead_ids | view.knocked_out_ids
+    return view.encounter_ids <= out or view.party_ids <= out
+
+
+def _envelope(cid: str, session: CombatSession, events: list[CombatEvent]) -> dict[str, Any]:
     return {
         "combat_id": cid,
         "events": [e.model_dump() for e in events],
-        "narration": narrate(events, names),
-        "over": over,
+        "narration": narrate(events, session.names),
+        "over": _is_over(session),
     }
+
+
+def _entity_ids(party: list[PartyValidateRequest]) -> list[str]:
+    """Each member's ``entity_id``, or ``char:<name>`` for one that gives none,
+    numbered when that id is taken (``char:brom``, ``char:brom-2``)."""
+    taken = {member.entity_id for member in party if member.entity_id}
+    ids: list[str] = []
+    for member in party:
+        entity_id = member.entity_id
+        if not entity_id:
+            base = entity_id = f"char:{slugify(member.name)}"
+            number = 2
+            while entity_id in taken:
+                entity_id = f"{base}-{number}"
+                number += 1
+            taken.add(entity_id)
+        ids.append(entity_id)
+    return ids
 
 
 def _build_party_specs(
@@ -134,8 +158,7 @@ def _build_party_specs(
     loader = state.loader
     party_specs = []
     names: dict[str, str] = {}
-    for i, member_req in enumerate(party):
-        entity_id = member_req.entity_id or f"char:{slugify(member_req.name)}"
+    for i, (member_req, entity_id) in enumerate(zip(party, _entity_ids(party), strict=True)):
         try:
             member = derive_sheet(
                 member_req.build.to_build_spec(),
@@ -238,14 +261,15 @@ async def _start_route(state: BridgeState, req: _CombatStartRequest) -> dict[str
             rng_seed=seed,
         )
     except ValueError as exc:
-        # An empty side, or more combatants than the grid has start cells.
+        # An empty side, an entity_id two members share, or more combatants than
+        # the grid has start cells.
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     session = CombatSession(handle=result.handle, names=names, grid=grid_scene, seed=seed)
     state.sessions[cid] = session
     events = _drain(session)
     await _evict_least_recently_used(state)
-    return _envelope(cid, events, names, over=False)
+    return _envelope(cid, session, events)
 
 
 async def _intent_route(state: BridgeState, cid: str, req: _IntentRequest) -> dict[str, Any]:
@@ -264,7 +288,7 @@ async def _intent_route(state: BridgeState, cid: str, req: _IntentRequest) -> di
         # 422, not a 500; what the engine spent before it raised stays spent.
         raise _refused(session, 422, str(exc)) from exc
     events = _drain(session)
-    return _envelope(cid, events, session.names, over=get_live(session.handle).ended)
+    return _envelope(cid, session, events)
 
 
 async def _advance_monster_route(
@@ -278,7 +302,7 @@ async def _advance_monster_route(
     except IntentRejectedError as exc:
         raise _refused(session, 409, exc.reason) from exc
     events = _drain(session)
-    return _envelope(cid, events, session.names, over=get_live(session.handle).ended)
+    return _envelope(cid, session, events)
 
 
 def _order_row(combatant: Any, names: dict[str, str], live_view: Any) -> dict[str, Any]:
