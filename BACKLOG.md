@@ -1313,10 +1313,11 @@ zone + apply logic:
 - **Only Summon Dragon seats a creature (2026-09-26, C21b).** `SUMMONS` maps
   one spell to its stat block. Giant Insect's SRD stat block is variant-gated
   (its profiles point at excluded variant actors). Animate Objects needs
-  objects as targets, count formulas and its Slam's
-  `@flags.dnd5e.summon.mod`, and with it the `activities/formula.py` carrier
-  for summon roll data (`@flags.dnd5e.summon.*` and `@item.level` still raise
-  there). Finger of Death's Zombie ("A Humanoid killed by this spell rises at
+  objects as targets, count formulas and the caster's own level and modifier in
+  `ActivityResolutionContext.summon_roll_data`, which today only the stat
+  block's printed level fills (`UNSUMMONED_ROLL_DATA`, for an Animated Object
+  fought as a foe, amended 2026-12-22); `@item.level` still raises in
+  `activities/formula.py`. Finger of Death's Zombie ("A Humanoid killed by this spell rises at
   the start of your next turn as a Zombie") joins a turn later, with no
   concentration to end it. The remaining spell summons — illusions, sensors,
   lights, Mage Hand, Unseen Servant, Floating Disk, Secret Chest, Arcane Eye,
@@ -1757,21 +1758,26 @@ now calls the engine rather than standing in for it. Residual gaps:
 - **Bridge does not serve the `conditions` / `traits` categories**
   (2026-08-27) — `routes_content._CATEGORIES` predates C22.
   (`packages/nat20-bridge/src/nat20_bridge/routes_content.py`)
-- **Six stat blocks raise `ValueError` on their own turn (2026-10-07,
-  C29; narrowed 2026-12-21).** `advance_monster_turn` raises out of the activity layer whenever
-  the turn picks one of these actions, so the monster's turn fails (over
-  HTTP, `/advance-monster` answers 500): the Night Hag's Phantasmal Killer
-  (Spellcasting) saves with no ability; the Air Elemental's Whirlwind and,
-  fought as foes, the Draconic Spirit's Rend and the Giant Insect's attacks
-  roll `@mod` with no governing ability; and the Large and Huge Animated
-  Objects' Slam reads `@flags.dnd5e.summon.level`. Four of them — the Draconic
-  Spirit, the Giant Insect and the two Animated Objects — raise the same way
-  from their opportunity attack: a character moving away from one answers
-  422 mid-move, left partway down its path, with the move's own events
-  dropped too.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/save.py::_resolve_save_ability`,
-  `packages/dnd5e-engine/src/dnd5e_engine/activities/formula.py::_resolve_token`,
-  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_opportunity_attack`)
+- **One stat block's act is refused: the Night Hag's Phantasmal Killer
+  (2026-10-07, C29; corrected 2026-12-22).** Its Spellcasting picks the 2/Day
+  spell first, whose record names no save ability (see "Four spells the engine
+  cannot evaluate are refused"), so each of its turns opens with a `CastFailed`
+  and goes on with its Claws. This row listed six stat blocks that raised
+  `ValueError`; there were eleven, all resolved but this one:
+  `test_every_stat_block_resolves.py` fights the whole corpus and lists what is
+  still refused. An act the engine can't evaluate no longer raises from a
+  monster's turn, a legendary action or an opportunity attack.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_choose_monster_act`)
+- **On its own turn, a stat-block attack still resolves what it does at a later
+  turn boundary (2026-12-22).** The Stirge's Proboscis deals its attached 2d4
+  Necrotic ("at the start of each of the stirge's turns") with the attack
+  itself, and the Cockatrice's Petrifying Bite forces its second save at once.
+  Their opportunity attacks leave those activities out. Resolving them when they
+  are due needs a per-turn rider on the target, which would also deal the Pit
+  Fiend's 6d6 Poison: its Bite is made by Multiattack, which takes the attack
+  alone, so that damage is never dealt.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::expand_action_to_parts`,
+  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_TURN_BOUNDARY_ACTIVATIONS`)
 
 ## Not modelled by design (recorded so nobody re-audits them)
 
