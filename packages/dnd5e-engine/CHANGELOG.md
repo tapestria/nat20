@@ -129,11 +129,25 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 
 ### Changed
 
+- `EncounterMemberSpec.attack_bonus` is `int | None`, `None` by default (it was
+  `int = 0`): unset, a template monster's to-hit comes from its stat block. A
+  number, `0` included, is the to-hit of every attack it makes and changes nothing
+  else; it used to be its damage modifier where the data names `@mod`, and its save
+  DC. A foe without a template still reads it for all of those, and +0 when unset.
 - `nat20-bridge` narration reads the new fields: "Hunter's Mark on Goblin ends
   (moved)." and "Elara loses concentration on Bless." instead of the effect id.
 
 ### Fixed
 
+- **A monster rolls at the numbers its stat block prints.** A foe seated with a
+  `monster_template_slug` attacked at `EncounterMemberSpec.attack_bonus`, +0 unless
+  the host set it, added no ability modifier to its damage and built its save DCs
+  as `8 + attack_bonus`. An Ogre rolled d20 + 0 for 2d8 where SRD 5.2 prints +6 and
+  2d8 + 4, and an Adult Red Dragon's Fire Breath was DC 8 where it prints 21. Its
+  to-hit, damage modifiers, save DCs and escape DCs now come from its ability
+  scores and Proficiency Bonus, on its own turn, for legendary actions and
+  opportunity attacks, and when a host commands the action. An `NPC` seated from a
+  stat block casts its spells at that block's numbers too.
 - A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
   Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
   stayed `True`, and rules that asked only `is_alive` treated its body as a
@@ -364,6 +378,16 @@ Nothing public was removed or renamed. What a host may have to change comes
 first; the paragraphs after "Seeded fights" list what plays out differently with
 no change to a host's code. Upgrade `dnd5e-srd-data` together with the engine:
 four of the fixes above are in its data.
+
+**Monsters hit harder.** Every template monster that ran at the default +0 now
+hits at its printed bonus, for its printed damage, against its printed save DCs, so
+a fight that was balanced against the old numbers is much more dangerous. A host
+that computed a to-hit and passed it as `attack_bonus` keeps exactly that to-hit;
+stop passing it to get each attack's own (a Tough's Mace is +4 and its Heavy
+Crossbow +3). One that passed `0` to mean "none" now pins +0: omit it. One that
+added the ability modifier to a monster's damage itself must stop. Code that reads
+`attack_bonus` off a spec or a foe's `Combatant` as an `int` must allow `None`.
+Upgrade `dnd5e-srd-data` too: it names the ability each Finesse attack uses.
 
 **Refusals.** A host that caught `ValueError` around a cast can drop the handler
 and read the `CastFailed`. Sorcerous Burst used to resolve when its attack missed

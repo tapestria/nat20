@@ -301,6 +301,12 @@ SUMMONS: Final[Mapping[str, SummonSpec]] = MappingProxyType(
     {"summon-dragon": SummonSpec(stat_block_slug="draconic-spirit")}
 )
 
+#: The stat blocks those spells seat, whose to-hit and save DC are their
+#: summoner's.
+SUMMONED_STAT_BLOCKS: Final[frozenset[str]] = frozenset(
+    spec.stat_block_slug for spec in SUMMONS.values()
+)
+
 
 @dataclass(frozen=True)
 class SummonRollData:
@@ -477,6 +483,7 @@ __all__ = [
     "CONJURATION_ALLOWLIST",
     "CONSTRUCTS",
     "ENCHANTED_WEAPON_FLAG",
+    "SUMMONED_STAT_BLOCKS",
     "SUMMONS",
     "TRANSFORM_FORM_FLAG",
     "TRANSFORM_RIDERS",

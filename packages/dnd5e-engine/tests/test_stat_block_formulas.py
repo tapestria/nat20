@@ -54,22 +54,23 @@ def _walk_away(handle: CombatHandle) -> None:
 def test_a_cloakers_attach_reads_its_detach_dc_by_ability() -> None:
     """SRD 5.2 Cloaker, Attach: the check to detach it has a DC from its
     Strength; the dataset names the ability where a save does."""
-    handle, live = _fight("cloaker", attack_bonus=3)
+    handle, live = _fight("cloaker")
 
     _walk_away(handle)
 
     (check,) = events(live, CheckRolled)
-    assert check.dc == 8 + 2 + 3
+    assert check.dc == 8 + 3 + 3  # Proficiency Bonus 3 (CR 8), Strength 17
 
 
 @pytest.mark.parametrize(
     ("slug", "damage"),
-    [("draconic-spirit", 1 + 4), ("giant-insect", (1 + 4) + 1)],
+    [("draconic-spirit", 1 + 4), ("giant-insect", (1 + 3) + 1)],
 )
 def test_a_foes_stat_block_attack_adds_its_own_modifier(slug: str, damage: int) -> None:
     """Rend (1d6 + @mod) and Poison Jab (1d6 + @mod, and 1d4 Poison) name no
-    ability, so a melee attack reads Strength, as a weapon's does. A foe seated
-    from a stat block has its ``attack_bonus`` for every modifier."""
+    ability, so a melee attack reads Strength, as a weapon's does: the Giant
+    Insect's 17. The Draconic Spirit's numbers are its summoner's, so fought
+    with none it has the spec's ``attack_bonus`` for every modifier."""
     handle, live = _fight(slug, attack_bonus=4)
 
     _walk_away(handle)

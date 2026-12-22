@@ -19,6 +19,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Every monster attack and save resolves to the to-hit, damage and DC its SRD 5.2
+  stat block prints, checked action by action against the printed text
+  (`tests/oracle/srd_monster_action_oracle.json`). The one exception is the Giant
+  Frog's Bite, whose printed damage disagrees with its own Strength. The records
+  that changed:
+  - A Finesse weapon's attack names the ability it uses, the higher of Strength and
+    Dexterity. It named none, so a reader fell back to Strength and gave the Goblin
+    Warrior's Scimitar (Str 8, Dex 15) +1 where it prints +4. The weapon property
+    itself is not in a monster action. 22 monsters.
+  - The Iron Golem's Fiery Bolt and the Stone Golem's Force Bolt use Constitution.
+  - The Djinni's Storm Bolt and the Specter's and Wraith's Life Drain add no
+    second ability modifier (`include_base` is `false`; the dice are in `parts`).
+  - The Awakened Tree's Slam is 2d8 and the Axe Beak's Beak 1d6 Slashing.
+  - The Tarrasque's Thunderous Bellow, the Rust Monster's Antennae and the bites of
+    the Werebear, Wereboar, Wererat and Weretiger name Constitution for their DC,
+    which named no ability.
+  - The Adult Gold Dragon's Weakening Breath is DC 21, the Ancient White Dragon's
+    Freezing Burst DC 20, the Bugbear Stalker's Quick Grapple DC 13 and the
+    Constitution save of the Purple Worm's Swallow DC 21.
 - The Homunculus's Bite carries its damage, a flat 1 Piercing. Upstream ships it
   as an enabled custom formula on the weapon's base damage, which the translator
   dropped, leaving a part with a damage type and nothing to roll. It is the only
@@ -42,10 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Migration
 
 Dumping one of the seven features that carry `variants` yields that new key; every
-other feature dumps as before. Four monsters' and items' records change values: the
-Homunculus, the Pit Fiend, the Air Elemental and the Wand of Fear. A host that
-stores its own copy of the canonical files, or hashes them, refreshes those and the
-seven features. Upgrade `dnd5e-engine` with this package: an earlier engine ignores
+other feature dumps as before. The records of
+the 39 monsters whose attacks and saves are corrected above change values, as do
+those of the Homunculus, the Pit Fiend, the Air Elemental and the Wand of Fear. A
+host that stores its own copy of the canonical files, or hashes them, refreshes
+those and the seven features. Upgrade `dnd5e-engine` with this package: an earlier engine ignores
 the Wand of Fear's larger Cone.
 
 ## [0.8.6]

@@ -365,13 +365,14 @@ def test_the_actions_open_to_every_creature_stay_open(intent: dict[str, Any]) ->
 def test_a_broken_concentration_dismisses_the_spirit_on_seed_4() -> None:
     """S02's combat, seed 4. The cast and the spirit's Dodge draw nothing. The
     hill giant ``mon:breaker`` attacks the druid, the lowest-HP enemy at 15
-    against the spirit's 50: d20 8 misses AC 10, d20 10 hits, and Tree Club's
-    3d8 is 2 + 7 + 8 = 17. SRD 5.2 Concentration: "The DC equals 10 or half the
-    damage taken (round down)" — DC 10; the save's d20 5 fails. The drop comes
+    against the spirit's 50, at +8: d20 8 misses AC 17, d20 10 hits, and Tree
+    Club's 3d8 + 5 is 2 + 7 + 8 + 5 = 22. SRD 5.2 Concentration: "The DC equals 10
+    or half the damage taken (round down)" — DC 11; the save's d20 5 fails. The drop comes
     before the 0-HP branch, so the spirit leaves with ``concentration_drop``
     and the druid then falls Unconscious."""
     druid = pc(
         "char:druid",
+        ac=17,
         character_level=9,
         spells_known=["summon-dragon"],
         spell_slots={5: 1},
@@ -408,11 +409,11 @@ def test_a_broken_concentration_dismisses_the_spirit_on_seed_4() -> None:
     [damage] = events(live, DamageApplied)
     assert (damage.target_id, damage.amount, damage.damage_type) == (
         "char:druid",
-        17,
+        22,
         "bludgeoning",
     )
     [check] = events(live, ConcentrationCheck)
-    assert (check.dc, check.natural, check.succeeded) == (10, 5, False)
+    assert (check.dc, check.natural, check.succeeded) == (11, 5, False)
     cascade = [
         e
         for e in live.event_log[first:]

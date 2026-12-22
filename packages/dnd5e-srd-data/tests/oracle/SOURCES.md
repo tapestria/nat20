@@ -53,3 +53,10 @@ spells (no 2024 file; see Decision D1 below).
 - `class_slug` parent reference.
 
 Slug is `index` (kebab-case) in both files — matches our canonical slug.
+
+## Monster actions: open5e `srd-2024/CreatureAction.json` + `Creature.json`
+- `srd_monster_action_oracle.json`: per monster and action slug, the printed
+  `to_hit` ("Attack Roll: +4") and the first damage roll after it (`dice`,
+  `damage_bonus`; a flat "1 Piercing damage" has `dice: null`), and every DC of
+  an action that calls for a save (`save_dcs`). Asserted by
+  `tests/test_monster_action_oracle.py`.

@@ -85,6 +85,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from dnd5e_engine.activities.actor_stats import (
     ABILITY_CODES,
     ability_modifier_of,
+    ability_scores_of,
     check_modifier,
     proficiency_bonus_of,
     save_modifier,
@@ -102,6 +103,7 @@ from dnd5e_engine.activities.conjuration import (
     CONJURATION_ALLOWLIST,
     CONSTRUCTS,
     ENCHANTED_WEAPON_FLAG,
+    SUMMONED_STAT_BLOCKS,
     SUMMONS,
     TRANSFORM_FORM_FLAG,
     TRANSFORM_RIDERS,
@@ -3208,7 +3210,9 @@ def _monster_context_kwargs(
         # object itself, never a copy.
         "undead_fortitude_holds": live.undead_fortitude_holds,
         # C21: a transformed monster's turn rolls at its form's real
-        # scores and Proficiency Bonus; ``None`` (the legacy model) otherwise.
+        # scores and Proficiency Bonus. A template monster's own actions take
+        # its stat block's instead (``_monster_attack_context``); its spells
+        # keep the spellcasting model (``build_context._casts_from_stat_block``).
         "stat_block_magnitudes": _stat_block_magnitudes_of(live, current),
         # A summon stat block seated with no summoner (an Animated Object
         # fought as a foe) reads the level its spell prints it at.
@@ -3231,15 +3235,16 @@ def _monster_attack_context(
 ) -> ActivityResolutionContext:
     """The context a stat-block action's activities resolve in.
 
-    Monster magnitudes (save DC = 8 + attack_bonus, mod = attack_bonus)
-    are reproduced by ``build_activity_context``'s ``entity_type ==
-    "Monster"`` branch — no per-call slot/spell parameters apply to a
-    mundane monster attack. SRD 5.2 §Weapon Proficiency — "A monster is
-    proficient with any weapon in its stat block": left on the default
-    (True) — a monster's ``Combatant.weapon_proficiencies`` is never
-    explicitly set (the unset sentinel), so it would resolve to True via
-    ``_is_proficient_with_weapon`` anyway; the SRD rule makes the gate
-    a no-op for every monster."""
+    A creature with a stat block rolls with that block's numbers
+    (``_own_attack_magnitudes_of``). Without one, the uniform magnitudes (save
+    DC = 8 + attack_bonus, mod = attack_bonus) are reproduced by
+    ``build_activity_context``'s ``entity_type == "Monster"`` branch.
+    No per-call slot/spell parameters apply to a mundane monster attack. SRD
+    5.2 §Weapon Proficiency — "A monster is proficient with any weapon in its
+    stat block": left on the default (True) — a monster's
+    ``Combatant.weapon_proficiencies`` is never explicitly set (the unset
+    sentinel), so it would resolve to True via ``_is_proficient_with_weapon``
+    anyway; the SRD rule makes the gate a no-op for every monster."""
     return build_activity_context(
         actor,
         target_list,
@@ -3255,7 +3260,10 @@ def _monster_attack_context(
         # is a recorded follow-up.
         spell_book={},
         is_opportunity_attack=is_opportunity_attack,
-        **_monster_context_kwargs(live, actor, target_list, payload, origin_cell=cover_origin),
+        **(
+            _monster_context_kwargs(live, actor, target_list, payload, origin_cell=cover_origin)
+            | {"stat_block_magnitudes": _own_attack_magnitudes_of(live, actor)}
+        ),
     )
 
 
@@ -11842,15 +11850,33 @@ def _stat_block_magnitudes_of(live: _LiveCombat, current: Combatant) -> StatBloc
         summon = live.summons.get(current.entity_id)
         return summon.magnitudes if summon is not None else None
     return StatBlockMagnitudes(
-        ability_scores={
-            "str": current.strength,
-            "dex": current.dexterity,
-            "con": current.constitution,
-            "int": current.intelligence,
-            "wis": current.wisdom,
-            "cha": current.charisma,
-        },
+        ability_scores=ability_scores_of(current),
         proficiency_bonus=transform.form_proficiency_bonus,
+    )
+
+
+def _own_attack_magnitudes_of(live: _LiveCombat, current: Combatant) -> StatBlockMagnitudes | None:
+    """The numbers ``current``'s own stat-block actions roll with: a transformed
+    creature's or a summon's (``_stat_block_magnitudes_of``), else a template
+    monster's current six scores and its stat block's Proficiency Bonus. SRD 5.2
+    prints an action's to-hit, damage modifier and save DC from those: the
+    Tough's Mace is "+4 ... 1d6 + 2", the Adult Red Dragon's Fire Breath DC 21.
+    A to-hit the host pinned (``EncounterMemberSpec.attack_bonus``) replaces the
+    attacks' own and nothing else. ``None``, which keeps the uniform
+    ``attack_bonus`` model, for a creature with no stat block and for one whose
+    block prints its summoner's numbers (Draconic Spirit: "Bonus equals your
+    spell attack modifier"), fought with no summoner."""
+    magnitudes = _stat_block_magnitudes_of(live, current)
+    if (
+        magnitudes is not None
+        or current.proficiency_bonus_override is None
+        or live.monster_slug_by_entity.get(current.entity_id) in SUMMONED_STAT_BLOCKS
+    ):
+        return magnitudes
+    return StatBlockMagnitudes(
+        ability_scores=ability_scores_of(current),
+        proficiency_bonus=current.proficiency_bonus_override,
+        attack_bonus=current.attack_bonus,
     )
 
 
@@ -14712,7 +14738,7 @@ async def _resolve_player_intent(
             # A stat-block command (C21) rolls at the stat block's
             # own scores and Proficiency Bonus.
             stat_block_magnitudes=(
-                _stat_block_magnitudes_of(live, current) if intent.stat_block_action_id else None
+                _own_attack_magnitudes_of(live, current) if intent.stat_block_action_id else None
             ),
             # SRD 5.2 Knocking Out a Creature — the attacker's choice, for its
             # own ``attack`` only (``_reject_knock_out_not_melee`` vetted it).

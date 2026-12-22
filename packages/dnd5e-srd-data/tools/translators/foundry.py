@@ -8,7 +8,7 @@ import math
 import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -1475,7 +1475,20 @@ def _daily_uses_max(uses: dict[str, Any]) -> int | None:
     return value if value > 0 else None
 
 
-def _resolve_monster_activities(system: dict[str, Any]) -> list[Activity]:
+def _finesse_ability(system: dict[str, Any], scores: AbilityScores) -> str | None:
+    """The ability a stat block's Finesse weapon attacks with, ``None`` for any
+    other weapon. SRD 5.2 Finesse: "use your choice of your Strength or Dexterity
+    modifier for the attack and damage rolls"; a stat block prints the higher one
+    (the Goblin Warrior's Scimitar, Str 8 and Dex 15, is +4). A canonical action
+    carries no weapon properties, so the choice is made here."""
+    if "fin" not in (system.get("properties") or []):
+        return None
+    return "dex" if scores.dex > scores.str else "str"
+
+
+def _resolve_monster_activities(
+    system: dict[str, Any], scores: AbilityScores | None = None
+) -> list[Activity]:
     """Translate an embedded monster item's ``system.activities`` and resolve
     weapon base damage inline.
 
@@ -1495,8 +1508,21 @@ def _resolve_monster_activities(system: dict[str, Any]) -> list[Activity]:
     A base whose damage is an enabled ``custom`` formula (the Homunculus's Bite:
     a flat ``"1"``, no die) keeps it: that formula is the damage, and without it
     the part would be blank. A disabled one is stale editor state that upstream
-    ignores, so it is not carried."""
+    ignores, so it is not carried.
+
+    ``scores`` are the creature's own: a Finesse weapon's attack that names no
+    ability gets the one it uses (``_finesse_ability``)."""
     activities = _translate_activities(system)
+    finesse = _finesse_ability(system, scores) if scores is not None else None
+    if finesse is not None:
+        activities = [
+            activity.model_copy(
+                update={"attack": activity.attack.model_copy(update={"ability": finesse})}
+            )
+            if isinstance(activity, AttackActivity) and not activity.attack.ability
+            else activity
+            for activity in activities
+        ]
     base = (system.get("damage") or {}).get("base")
     if not isinstance(base, dict):
         return activities
@@ -1603,7 +1629,10 @@ def _label_bare_item_tokens(description: str, item_names: Mapping[str, str]) -> 
 
 
 def _build_monster_action(
-    item: dict[str, Any], *, item_names: Mapping[str, str] | None = None
+    item: dict[str, Any],
+    *,
+    item_names: Mapping[str, str] | None = None,
+    scores: AbilityScores | None = None,
 ) -> tuple[MonsterAction, MonsterActionKind]:
     """Translate one embedded item document into a ``MonsterAction``. Returns
     the action plus its resolved kind so the caller can bucket it."""
@@ -1634,7 +1663,7 @@ def _build_monster_action(
         name=name,
         kind=kind,
         description=description,
-        activities=_resolve_monster_activities(system),
+        activities=_resolve_monster_activities(system, scores),
         recharge=recharge,
         uses_per_day=uses_per_day,
         legendary_cost=legendary_cost,
@@ -1647,8 +1676,11 @@ def _build_monster_action(
 class _ActionCorrection:
     """The SRD 5.2 values a monster action's pinned Foundry data gets wrong:
     its recharge, its area activity's template and affected creatures, the
-    ability of a save activity that names none, and the number a save's damage
-    adds where Foundry's ``@mod`` has no ability to read."""
+    ability of a save activity that names none, the number a save's damage adds
+    where Foundry's ``@mod`` has no ability to read, the ability an attack uses,
+    an attack whose printed damage adds no ability modifier, and the DC of the
+    save made with a given ability (the ability code it is built from, or the
+    printed number)."""
 
     recharge: str | None = None
     template_type: str | None = None
@@ -1656,6 +1688,11 @@ class _ActionCorrection:
     affects_type: str | None = None
     save_ability: str | None = None
     save_damage_bonus: str | None = None
+    attack_ability: str | None = None
+    no_damage_modifier: bool = False
+    save_dc: Mapping[str, str] = field(default_factory=dict)
+    base_dice: tuple[int, int] | None = None
+    base_type: str | None = None
 
 
 # SRD 5.2 corrections for monster actions whose pinned Foundry data
@@ -1703,13 +1740,44 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     ("centaur-trooper", "trampling-charge"): _ActionCorrection(recharge="5-6"),
     # "Thunderous Bellow (Recharge 5–6). ... each creature and each object
     # that isn't being worn or carried in a 150-foot Cone."
-    ("tarrasque", "thunderous-bellow"): _ActionCorrection(recharge="5-6"),
+    # "Constitution Saving Throw: DC 27": Con 30 and Proficiency Bonus 9.
+    ("tarrasque", "thunderous-bellow"): _ActionCorrection(recharge="5-6", save_dc={"con": "con"}),
     # "Bite. ... Constitution Saving Throw: DC 21." Foundry leaves the save's
     # ability empty.
     ("pit-fiend", "bite"): _ActionCorrection(save_ability="con"),
     # "Whirlwind (Recharge 4-6). ... 24 (4d10 + 2) Thunder damage". Foundry adds
     # ``@mod``, and its flat DC names no ability for it.
     ("air-elemental", "whirlwind"): _ActionCorrection(save_damage_bonus="2"),
+    # "Fiery Bolt. Ranged Attack Roll: +10": Con 20 and Proficiency Bonus 5.
+    ("iron-golem", "fiery-bolt"): _ActionCorrection(attack_ability="con"),
+    # "Force Bolt. Ranged Attack Roll: +9": Con 20 and Proficiency Bonus 4.
+    ("stone-golem", "force-bolt"): _ActionCorrection(attack_ability="con"),
+    # "Storm Bolt. ... 13 (3d8) Thunder damage."
+    ("djinni", "storm-bolt"): _ActionCorrection(no_damage_modifier=True),
+    # "Life Drain. ... 7 (2d6) Necrotic damage."
+    ("specter", "life-drain"): _ActionCorrection(no_damage_modifier=True),
+    # "Life Drain. ... 21 (4d8 + 3) Necrotic damage." Foundry's base damage
+    # already carries the Dexterity modifier.
+    ("wraith", "life-drain"): _ActionCorrection(no_damage_modifier=True),
+    # "Slam. ... 13 (2d8 + 4) Bludgeoning damage."
+    ("awakened-tree", "slam"): _ActionCorrection(base_dice=(2, 8)),
+    # "Beak. ... 5 (1d6 + 2) Slashing damage."
+    ("axe-beak", "beak"): _ActionCorrection(base_dice=(1, 6), base_type="slashing"),
+    # Saves whose DC upstream builds from no ability ("8 + @mod + @prof" alone)
+    # or from the wrong number; each comment quotes the printed DC.
+    ("rust-monster", "antennae"): _ActionCorrection(save_dc={"dex": "con"}),  # "DC 11"
+    ("werebear", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 14"
+    ("wereboar", "gore"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 12"
+    ("wererat", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 11"
+    ("weretiger", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 13"
+    # "Weakening Breath. Strength Saving Throw: DC 21."
+    ("adult-gold-dragon", "weakening-breath"): _ActionCorrection(save_dc={"str": "21"}),
+    # "Freezing Burst. Constitution Saving Throw: DC 20."
+    ("ancient-white-dragon", "freezing-burst"): _ActionCorrection(save_dc={"con": "20"}),
+    # "Quick Grapple. Dexterity Saving Throw: DC 13": Str 17, Proficiency Bonus 2.
+    ("bugbear-stalker", "quick-grapple"): _ActionCorrection(save_dc={"dex": "str"}),
+    # Swallow. "it must succeed on a DC 21 Constitution saving throw".
+    ("purple-worm", "swallow"): _ActionCorrection(save_dc={"con": "21"}),
 }
 
 
@@ -1718,7 +1786,8 @@ def _apply_monster_action_corrections(
 ) -> list[MonsterAction]:
     """Apply ``_MONSTER_ACTION_CORRECTIONS``: the recharge on the action, the
     template and affected creatures on its templated activities, the ability on
-    a save activity that names none, the flat bonus for its damage's ``@mod``.
+    a save activity that names none, the flat bonus for its damage's ``@mod``,
+    an attack's ability, base damage and whether it adds a modifier, a save's DC.
     Copy-on-write."""
     out: list[MonsterAction] = []
     for action in actions:
@@ -1756,6 +1825,32 @@ def _apply_monster_action_corrections(
                 ]
                 damage = act.damage.model_copy(update={"parts": parts})
                 act = act.model_copy(update={"damage": damage})
+            if fix.attack_ability and isinstance(act, AttackActivity):
+                attack = act.attack.model_copy(update={"ability": fix.attack_ability})
+                act = act.model_copy(update={"attack": attack})
+            if fix.no_damage_modifier and isinstance(act, AttackActivity):
+                # ``include_base`` is what tells a reader to add the modifier; the
+                # base damage itself is already in ``parts``.
+                swing = act.damage.model_copy(update={"include_base": False})
+                act = act.model_copy(update={"damage": swing})
+            if isinstance(act, SaveActivity):
+                stated = next((fix.save_dc[a] for a in act.save.ability if a in fix.save_dc), None)
+                if stated is not None:
+                    dc = act.save.dc.model_copy(
+                        update={"calculation": "", "formula": stated}
+                        if stated.isdigit()
+                        else {"calculation": stated}
+                    )
+                    save = act.save.model_copy(update={"dc": dc})
+                    act = act.model_copy(update={"save": save})
+            if fix.base_dice and isinstance(act, AttackActivity):
+                number, denomination = fix.base_dice
+                base = act.damage.parts[0].model_copy(
+                    update={"number": number, "denomination": denomination}
+                    | ({"types": [fix.base_type]} if fix.base_type else {})
+                )
+                swing = act.damage.model_copy(update={"parts": [base, *act.damage.parts[1:]]})
+                act = act.model_copy(update={"damage": swing})
             activities.append(act)
         update: dict[str, Any] = {"activities": activities}
         if fix.recharge:
@@ -1765,7 +1860,7 @@ def _apply_monster_action_corrections(
 
 
 def _monster_actions(
-    doc: dict[str, Any],
+    doc: dict[str, Any], scores: AbilityScores | None = None
 ) -> tuple[list[MonsterAction], list[MonsterAction], list[MonsterAction], list[MonsterAction]]:
     """Partition a monster's embedded ``items[]`` into the four canonical
     action buckets. Foundry NPC packs store actions/traits/legendary actions
@@ -1795,7 +1890,7 @@ def _monster_actions(
             continue
         if item_type not in {"weapon", "feat"}:
             continue
-        action, kind = _build_monster_action(item, item_names=item_names)
+        action, kind = _build_monster_action(item, item_names=item_names, scores=scores)
         if kind is MonsterActionKind.LEGENDARY:
             legendary_actions.append(action)
         elif kind is MonsterActionKind.LAIR or kind is MonsterActionKind.REGIONAL:
@@ -1953,9 +2048,12 @@ def translate_monster_yaml(
     ac_doc = _with_actor_ac_calc(attrs.get("ac", {}) or {}, doc.get("effects") or [])
     hp_doc = attrs.get("hp", {}) or {}
 
-    actions, legendary_actions, lair_actions, special_abilities = _monster_actions(doc)
+    actions, legendary_actions, lair_actions, special_abilities = _monster_actions(
+        doc, ability_scores
+    )
     slug = _slug(doc, yaml_path)
     actions = _apply_monster_action_corrections(slug, actions)
+    legendary_actions = _apply_monster_action_corrections(slug, legendary_actions)
 
     return Monster(
         slug=slug,

@@ -251,20 +251,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   the bearer's HP but together exceed it never triggers the save at all and
   the bearer drops without rolling.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/apply.py`)
-- **A template monster attacks at its spec's `attack_bonus`, +0 by default
-  (2026-09-25, C21a).** Its to-hit, every `@mod` it rolls, its passive skill
-  scores (`@skills.<code>.passive`: a template Crocodile's grapple escape DC is
-  `10 + attack_bonus`, where SRD 5.2 says 12) and its fallback save DC
-  (`8 + attack_bonus`) come from `EncounterMemberSpec.attack_bonus`, not its
-  stat block, and a natural weapon's base damage (folded into
-  `parts[0]` without Foundry's implicit `@mod`) adds no ability modifier: by
-  default a Tough's Mace rolls d20 + 0 for 1d6 where SRD 5.2 says +4 and
-  1d6 + 2. Only a transformed creature gets its stat block's real numbers
-  (`StatBlockMagnitudes`); giving them to every template monster re-pins
-  every template-monster fixture. The bridge's `/v1/combat` passes no
-  `attack_bonus`, so every foe it builds rolls at +0.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/build_context.py::_attack_bonus_override`,
-  `packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_build_encounter_specs`)
 
 ## Core combat rules not modelled (2026-08-22)
 
@@ -2251,9 +2237,11 @@ pool entries.
   values are kept as shipped), and `flying-snake` derives 12 against 14 (a
   recorded divergence in `tests/oracle/known_oracle_divergence.json`).
   (`packages/dnd5e-srd-data/tools/translators/foundry.py::_monster_ac`)
-- **Five Beast attacks differ from SRD 5.2 (2026-09-26, C21a).** Foundry data
+- **Five Beast attacks differ from SRD 5.2 (2026-09-26, C21a; amended
+  2026-12-22).** Foundry data
   that Wild Shape and Polymorph now put in a creature's hands: Giant Frog Bite
-  1d6 + 1 (SRD "5 (1d6 + 2) Piercing"), Giant Crab Claw and Giant Octopus
+  1d6 + 1 (SRD "5 (1d6 + 2) Piercing", though its Strength of 12 and printed +3
+  to hit give + 1), Giant Crab Claw and Giant Octopus
   Tentacles Slashing (SRD Bludgeoning), Swarm of Insects Bites Piercing (SRD
   "6 (2d4 + 1) Poison"), and Swarm of Venomous Snakes Bites with no Poison
   rider (SRD "plus 10 (3d6) Poison damage"). Canonical content flows only

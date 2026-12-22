@@ -474,8 +474,8 @@
               "con"
             ],
             "dc": {
-              "calculation": "con",
-              "formula": "8 + @mod + @prof"
+              "calculation": "",
+              "formula": "20"
             },
             "ignore_cover": false
           },

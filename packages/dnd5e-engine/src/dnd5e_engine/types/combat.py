@@ -82,9 +82,9 @@ class Combatant(BaseModel):
     # already treats ``None`` as "no override" — so an unset PC now correctly
     # falls through to the real governing-ability-mod + proficiency-bonus
     # computation (SRD §Weapon Proficiency gate) instead of being silently
-    # pinned to a 0 to-hit bonus. A host-supplied value (including a
-    # real monster's, always threaded as a concrete int) is unaffected —
-    # byte-identical to every pre-C15 fixture. Every direct arithmetic reader
+    # pinned to a 0 to-hit bonus. A foe's unset one takes each attack's to-hit
+    # from its stat block (``orchestrator._own_attack_magnitudes_of``). A
+    # host-supplied value is used verbatim. Every direct arithmetic reader
     # (``build_context._caster_mod`` / ``_save_dc``, the two opportunity-
     # attack fire sites in ``orchestrator.py``) guards with ``or 0``.
     attack_bonus: int | None = None

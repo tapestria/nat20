@@ -52,7 +52,7 @@
                   "enabled": false,
                   "formula": ""
                 },
-                "denomination": 8,
+                "denomination": 6,
                 "number": 1,
                 "scaling": {
                   "formula": "",
@@ -60,7 +60,7 @@
                   "number": 1
                 },
                 "types": [
-                  "piercing"
+                  "slashing"
                 ]
               }
             ]

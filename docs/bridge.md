@@ -241,6 +241,4 @@ at `http://127.0.0.1:8020`.
   character strikes with the first melee weapon in its build's `equipment`,
   else an Unarmed Strike; the bridge doesn't expose
   `opportunity_attack_weapon_id` yet.
-- A foe's attacks roll at +0, the encounter spec's default `attack_bonus`,
-  not at its stat block's bonus.
 - No route spends a legendary action or a Legendary Resistance.

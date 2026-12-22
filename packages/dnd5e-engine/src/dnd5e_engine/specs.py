@@ -273,7 +273,12 @@ class EncounterMemberSpec(BaseModel):
     hp_current: int
     hp_max: int
     ac: int = 10
-    attack_bonus: int = 0
+    # The to-hit of this creature's own attacks. ``None`` (the default) takes it
+    # from the ``monster_template_slug`` stat block, attack by attack (the Tough's
+    # Mace is +4, its Heavy Crossbow +3), or +0 without one. A number is used
+    # verbatim for every attack; the stat block still gives the damage modifier,
+    # the save DCs and the spell attack bonus.
+    attack_bonus: int | None = None
     damage_dice: str = "1d4"
     damage_type: str = "bludgeoning"
     behavior_profile: str = "AGGRESSIVE"

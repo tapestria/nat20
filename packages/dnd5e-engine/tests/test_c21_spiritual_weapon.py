@@ -420,9 +420,13 @@ def test_duration_expiry_removes_the_force() -> None:
 @pytest.mark.parametrize(
     ("seed", "rolls", "damage"),
     [
-        (1, [(5, False), (19, True)], [(1, "bludgeoning"), (4, "radiant")]),
+        (1, [(5, True), (4, False)], [(8, "bludgeoning"), (4, "radiant")]),
         (2, [(2, False), (3, False)], []),
-        (9, [(15, True), (5, False)], [(5, "bludgeoning"), (6, "radiant")]),
+        (
+            9,
+            [(15, True), (5, True)],
+            [(8, "bludgeoning"), (6, "radiant"), (5, "bludgeoning"), (4, "radiant")],
+        ),
     ],
 )
 def test_the_priest_opens_with_its_multiattack(

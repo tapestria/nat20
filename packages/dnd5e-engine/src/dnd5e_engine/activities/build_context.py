@@ -16,7 +16,11 @@ import random
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from dnd5e_engine.activities.actor_stats import ability_modifier_of, proficiency_bonus_of
+from dnd5e_engine.activities.actor_stats import (
+    ability_modifier_of,
+    ability_scores_of,
+    proficiency_bonus_of,
+)
 from dnd5e_engine.activities.context import ActivityResolutionContext
 from dnd5e_engine.activities.dice import roll_expr
 from dnd5e_engine.events import Ability, CombatEvent
@@ -44,13 +48,23 @@ def _caster_mod(caster: Combatant) -> int:
     Monster: ``attack_bonus`` (``monster_ai``). PC: ``max(0, attack_bonus-2)``
     (``intent_resolver._spellcasting_mod``).
     """
-    # C15: ``caster.attack_bonus`` is ``int | None`` (``None`` = host never
-    # set ``PartyMemberSpec.attack_bonus``); ``or 0`` reproduces the old
-    # int-default behaviour exactly for that case. A monster's is always a
-    # concrete int (unaffected).
+    # ``caster.attack_bonus`` is ``None`` when the host set none; ``or 0``
+    # reproduces the old int-default behaviour exactly for that case.
     if caster.entity_type == "Monster":
         return caster.attack_bonus or 0
     return max(0, (caster.attack_bonus or 0) - 2)
+
+
+def _casts_from_stat_block(caster: Combatant, spellcasting_ability: str | None) -> bool:
+    """Whether ``caster`` is a foe or NPC casting with its stat block's own
+    spellcasting ability, so its spell attack, save DC and ``@mod`` come from
+    that block's scores and Proficiency Bonus. Only a stat block sets
+    ``proficiency_bonus_override``."""
+    return (
+        bool(spellcasting_ability)
+        and caster.entity_type != "Character"
+        and caster.proficiency_bonus_override is not None
+    )
 
 
 def _save_dc(
@@ -88,13 +102,13 @@ def _save_dc(
     mod`` (``pb`` hardcoded to ``2``). A Character's ``use_item`` takes
     ``_item_cast_magnitudes`` instead.
     """
+    if _casts_from_stat_block(caster, spellcasting_ability):
+        return (
+            8
+            + proficiency_bonus_of(caster)
+            + ability_modifier_of(caster, cast("Ability", spellcasting_ability))
+        )
     if caster.entity_type == "Monster":
-        if spellcasting_ability:
-            return (
-                8
-                + proficiency_bonus_of(caster)
-                + ability_modifier_of(caster, cast("Ability", spellcasting_ability))
-            )
         return 8 + (caster.attack_bonus or 0)
     if spellcasting_ability:
         ability_mod = (caster_abilities.get(spellcasting_ability, 10) - 10) // 2
@@ -117,7 +131,7 @@ def _attack_bonus_override(caster: Combatant, spellcasting_ability: str | None) 
     ``caster.attack_bonus`` byte-for-byte (a monster's weapon to-hit; C15's
     ``None`` for a PC whose host never set one).
     """
-    if caster.entity_type == "Monster" and spellcasting_ability:
+    if _casts_from_stat_block(caster, spellcasting_ability):
         return proficiency_bonus_of(caster) + ability_modifier_of(
             caster, cast("Ability", spellcasting_ability)
         )
@@ -353,21 +367,15 @@ def build_activity_context(
         # DC overrides they imply, do not apply.
         caster_abilities = dict(stat_block_magnitudes.ability_scores)
         caster_proficiency_bonus = stat_block_magnitudes.proficiency_bonus
-    elif caster.entity_type == "Character":
-        # PCs carry real six-ability scores + character_level, so the
-        # `@mod`/`@prof`/`@abilities.<ab>.mod` tokens resolve to honest values.
-        caster_abilities = {
-            "str": caster.strength,
-            "dex": caster.dexterity,
-            "con": caster.constitution,
-            "int": caster.intelligence,
-            "wis": caster.wisdom,
-            "cha": caster.charisma,
-        }
-        caster_proficiency_bonus = proficiency_bonus(caster.character_level)
+    elif caster.entity_type == "Character" or _casts_from_stat_block(caster, spellcasting_ability):
+        # PCs carry real six-ability scores + character_level, and a stat
+        # block's caster its template's, so the `@mod`/`@prof`/
+        # `@abilities.<ab>.mod` tokens resolve to honest values.
+        caster_abilities = ability_scores_of(caster)
+        caster_proficiency_bonus = proficiency_bonus_of(caster)
     else:
-        # Monsters/NPCs have no per-ability sheet here: keep the
-        # uniform fake (10 + 2*mod across all six abilities, PB 2) so the
+        # A foe or NPC with no stat block has no per-ability sheet here: keep
+        # the uniform fake (10 + 2*mod across all six abilities, PB 2) so the
         # dynamic governing-ability resolution in attack.py reproduces the old
         # uniform @mod for any ability it picks.
         caster_abilities = {ability: 10 + 2 * mod for ability in _ABILITIES}

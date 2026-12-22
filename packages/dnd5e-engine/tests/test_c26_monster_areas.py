@@ -189,8 +189,8 @@ def test_a_multiattack_resolves_its_area_part_against_its_area() -> None:
     # sphinx itself and it takes its Multiattack.
     handle, live = start(
         [
-            pc(hp_current=20, hp_max=20, zone_id=cell_id(5, 6)),
-            pc("char:far", zone_id=cell_id(7, 7)),
+            pc(hp_current=300, hp_max=300, zone_id=cell_id(5, 6)),
+            pc("char:far", hp_current=400, hp_max=400, zone_id=cell_id(7, 7)),
         ],
         seed=1,
         encounter=[_monster("sphinx-of-valor", 5, 5)],

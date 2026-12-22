@@ -1,0 +1,3676 @@
+{
+  "aboleth": {
+    "consume-memories": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "dominate-mind": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "tentacle": {
+      "to_hit": 9,
+      "dice": "2d6",
+      "damage_bonus": 5
+    }
+  },
+  "adult-black-dragon": {
+    "acid-breath": {
+      "save_dcs": [
+        18
+      ]
+    },
+    "cloud-of-insects": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "rend": {
+      "to_hit": 11,
+      "dice": "2d6",
+      "damage_bonus": 6
+    }
+  },
+  "adult-blue-dragon": {
+    "lightning-breath": {
+      "save_dcs": [
+        19
+      ]
+    },
+    "rend": {
+      "to_hit": 12,
+      "dice": "2d8",
+      "damage_bonus": 7
+    }
+  },
+  "adult-brass-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        18
+      ]
+    },
+    "rend": {
+      "to_hit": 11,
+      "dice": "2d10",
+      "damage_bonus": 6
+    },
+    "scorching-sands": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "sleep-breath": {
+      "save_dcs": [
+        18
+      ]
+    }
+  },
+  "adult-bronze-dragon": {
+    "lightning-breath": {
+      "save_dcs": [
+        19
+      ]
+    },
+    "rend": {
+      "to_hit": 12,
+      "dice": "2d8",
+      "damage_bonus": 7
+    },
+    "repulsion-breath": {
+      "save_dcs": [
+        19
+      ]
+    },
+    "thunderclap": {
+      "save_dcs": [
+        17
+      ]
+    }
+  },
+  "adult-copper-dragon": {
+    "acid-breath": {
+      "save_dcs": [
+        18
+      ]
+    },
+    "giggling-magic": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "rend": {
+      "to_hit": 11,
+      "dice": "2d10",
+      "damage_bonus": 6
+    },
+    "slowing-breath": {
+      "save_dcs": [
+        18
+      ]
+    }
+  },
+  "adult-gold-dragon": {
+    "banish": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "fire-breath": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "rend": {
+      "to_hit": 14,
+      "dice": "2d8",
+      "damage_bonus": 8
+    },
+    "weakening-breath": {
+      "save_dcs": [
+        21
+      ]
+    }
+  },
+  "adult-green-dragon": {
+    "noxious-miasma": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "poison-breath": {
+      "save_dcs": [
+        18
+      ]
+    },
+    "rend": {
+      "to_hit": 11,
+      "dice": "2d8",
+      "damage_bonus": 6
+    }
+  },
+  "adult-red-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "rend": {
+      "to_hit": 14,
+      "dice": "1d10",
+      "damage_bonus": 8
+    }
+  },
+  "adult-silver-dragon": {
+    "cold-breath": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "cold-gale": {
+      "save_dcs": [
+        19
+      ]
+    },
+    "paralyzing-breath": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "rend": {
+      "to_hit": 13,
+      "dice": "2d8",
+      "damage_bonus": 8
+    }
+  },
+  "adult-white-dragon": {
+    "cold-breath": {
+      "save_dcs": [
+        19
+      ]
+    },
+    "freezing-burst": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "rend": {
+      "to_hit": 11,
+      "dice": "2d6",
+      "damage_bonus": 6
+    }
+  },
+  "air-elemental": {
+    "thunderous-slam": {
+      "to_hit": 8,
+      "dice": "2d8",
+      "damage_bonus": 5
+    },
+    "whirlwind": {
+      "save_dcs": [
+        13
+      ]
+    }
+  },
+  "allosaurus": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "2d10",
+      "damage_bonus": 4
+    },
+    "claws": {
+      "to_hit": 6,
+      "dice": "1d8",
+      "damage_bonus": 4
+    }
+  },
+  "ancient-black-dragon": {
+    "acid-breath": {
+      "save_dcs": [
+        22
+      ]
+    },
+    "cloud-of-insects": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "rend": {
+      "to_hit": 15,
+      "dice": "2d8",
+      "damage_bonus": 8
+    }
+  },
+  "ancient-blue-dragon": {
+    "lightning-breath": {
+      "save_dcs": [
+        23
+      ]
+    },
+    "rend": {
+      "to_hit": 16,
+      "dice": "2d8",
+      "damage_bonus": 9
+    }
+  },
+  "ancient-brass-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "rend": {
+      "to_hit": 14,
+      "dice": "2d10",
+      "damage_bonus": 8
+    },
+    "scorching-sands": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "sleep-breath": {
+      "save_dcs": [
+        21
+      ]
+    }
+  },
+  "ancient-bronze-dragon": {
+    "lightning-breath": {
+      "save_dcs": [
+        23
+      ]
+    },
+    "rend": {
+      "to_hit": 16,
+      "dice": "2d8",
+      "damage_bonus": 9
+    },
+    "repulsion-breath": {
+      "save_dcs": [
+        23
+      ]
+    },
+    "thunderclap": {
+      "save_dcs": [
+        22
+      ]
+    }
+  },
+  "ancient-copper-dragon": {
+    "acid-breath": {
+      "save_dcs": [
+        22
+      ]
+    },
+    "giggling-magic": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "rend": {
+      "to_hit": 15,
+      "dice": "2d10",
+      "damage_bonus": 8
+    },
+    "slowing-breath": {
+      "save_dcs": [
+        22
+      ]
+    }
+  },
+  "ancient-gold-dragon": {
+    "banish": {
+      "save_dcs": [
+        24
+      ]
+    },
+    "fire-breath": {
+      "save_dcs": [
+        24
+      ]
+    },
+    "rend": {
+      "to_hit": 17,
+      "dice": "2d8",
+      "damage_bonus": 10
+    },
+    "weakening-breath": {
+      "save_dcs": [
+        24
+      ]
+    }
+  },
+  "ancient-green-dragon": {
+    "noxious-miasma": {
+      "save_dcs": [
+        21
+      ]
+    },
+    "poison-breath": {
+      "save_dcs": [
+        22
+      ]
+    },
+    "rend": {
+      "to_hit": 15,
+      "dice": "2d8",
+      "damage_bonus": 8
+    }
+  },
+  "ancient-red-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        24
+      ]
+    },
+    "rend": {
+      "to_hit": 17,
+      "dice": "2d8",
+      "damage_bonus": 10
+    }
+  },
+  "ancient-silver-dragon": {
+    "cold-breath": {
+      "save_dcs": [
+        24
+      ]
+    },
+    "cold-gale": {
+      "save_dcs": [
+        23
+      ]
+    },
+    "paralyzing-breath": {
+      "save_dcs": [
+        24
+      ]
+    },
+    "rend": {
+      "to_hit": 17,
+      "dice": "2d8",
+      "damage_bonus": 10
+    }
+  },
+  "ancient-white-dragon": {
+    "cold-breath": {
+      "save_dcs": [
+        22
+      ]
+    },
+    "freezing-burst": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "rend": {
+      "to_hit": 14,
+      "dice": "2d8",
+      "damage_bonus": 8
+    }
+  },
+  "animated-armor": {
+    "slam": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "animated-flying-sword": {
+    "slash": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "animated-rug-of-smothering": {
+    "smother": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "ankheg": {
+    "acid-spray": {
+      "save_dcs": [
+        12
+      ]
+    },
+    "bite": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "ankylosaurus": {
+    "tail": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 4
+    }
+  },
+  "ape": {
+    "fist": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    },
+    "rock": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "archelon": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "3d6",
+      "damage_bonus": 4
+    }
+  },
+  "archmage": {
+    "arcane-burst": {
+      "to_hit": 9,
+      "dice": "4d10",
+      "damage_bonus": 5
+    }
+  },
+  "assassin": {
+    "light-crossbow": {
+      "to_hit": 7,
+      "dice": "1d8",
+      "damage_bonus": 4
+    },
+    "shortsword": {
+      "to_hit": 7,
+      "dice": "1d6",
+      "damage_bonus": 4
+    }
+  },
+  "awakened-shrub": {
+    "rake": {
+      "to_hit": 1,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "awakened-tree": {
+    "slam": {
+      "to_hit": 6,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "axe-beak": {
+    "beak": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "azer-sentinel": {
+    "burning-hammer": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "baboon": {
+    "bite": {
+      "to_hit": 1,
+      "dice": "1d4",
+      "damage_bonus": -1
+    }
+  },
+  "badger": {
+    "bite": {
+      "to_hit": 2,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "balor": {
+    "flame-whip": {
+      "to_hit": 14,
+      "dice": "3d6",
+      "damage_bonus": 8
+    },
+    "lightning-blade": {
+      "to_hit": 14,
+      "dice": "3d8",
+      "damage_bonus": 8
+    }
+  },
+  "bandit": {
+    "light-crossbow": {
+      "to_hit": 3,
+      "dice": "1d8",
+      "damage_bonus": 1
+    },
+    "scimitar": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "bandit-captain": {
+    "pistol": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    },
+    "scimitar": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "barbed-devil": {
+    "claws": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "hurl-flame": {
+      "to_hit": 5,
+      "dice": "5d6",
+      "damage_bonus": 0
+    },
+    "tail": {
+      "to_hit": 6,
+      "dice": "2d10",
+      "damage_bonus": 3
+    }
+  },
+  "basilisk": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "petrifying-gaze": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "bat": {
+    "bite": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "bearded-devil": {
+    "beard": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "infernal-glaive": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3,
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "behir": {
+    "bite": {
+      "to_hit": 10,
+      "dice": "2d12",
+      "damage_bonus": 6
+    },
+    "constrict": {
+      "save_dcs": [
+        16,
+        18
+      ]
+    },
+    "lightning-breath": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "swallow": {
+      "save_dcs": [
+        14,
+        18
+      ]
+    }
+  },
+  "berserker": {
+    "greataxe": {
+      "to_hit": 5,
+      "dice": "1d12",
+      "damage_bonus": 3
+    }
+  },
+  "black-bear": {
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "black-dragon-wyrmling": {
+    "acid-breath": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "black-pudding": {
+    "dissolving-pseudopod": {
+      "to_hit": 5,
+      "dice": "4d6",
+      "damage_bonus": 3
+    }
+  },
+  "blink-dog": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "blood-hawk": {
+    "beak": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "blue-dragon-wyrmling": {
+    "lightning-breath": {
+      "save_dcs": [
+        12
+      ]
+    },
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "boar": {
+    "gore": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "bone-devil": {
+    "claw": {
+      "to_hit": 8,
+      "dice": "2d8",
+      "damage_bonus": 4
+    },
+    "infernal-sting": {
+      "to_hit": 8,
+      "dice": "2d10",
+      "damage_bonus": 4
+    }
+  },
+  "brass-dragon-wyrmling": {
+    "fire-breath": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d10",
+      "damage_bonus": 2
+    },
+    "sleep-breath": {
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "bronze-dragon-wyrmling": {
+    "lightning-breath": {
+      "save_dcs": [
+        12
+      ]
+    },
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    },
+    "repulsion-breath": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "brown-bear": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "claw": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "bugbear-stalker": {
+    "javelin": {
+      "to_hit": 5,
+      "dice": "3d6",
+      "damage_bonus": 3
+    },
+    "morningstar": {
+      "to_hit": 5,
+      "dice": "2d8",
+      "damage_bonus": 3
+    },
+    "quick-grapple": {
+      "save_dcs": [
+        13
+      ]
+    }
+  },
+  "bugbear-warrior": {
+    "grab": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 2
+    },
+    "light-hammer": {
+      "to_hit": 4,
+      "dice": "3d4",
+      "damage_bonus": 2
+    }
+  },
+  "bulette": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "2d12",
+      "damage_bonus": 4
+    },
+    "deadly-leap": {
+      "save_dcs": [
+        15
+      ]
+    }
+  },
+  "camel": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "cat": {
+    "scratch": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "centaur-trooper": {
+    "longbow": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    },
+    "pike": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 4
+    },
+    "trampling-charge": {
+      "save_dcs": [
+        14
+      ]
+    }
+  },
+  "chain-devil": {
+    "chain": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "conjure-infernal-chain": {
+      "save_dcs": [
+        15
+      ]
+    }
+  },
+  "chimera": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "claw": {
+      "to_hit": 7,
+      "dice": "1d6",
+      "damage_bonus": 4
+    },
+    "fire-breath": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "ram": {
+      "to_hit": 7,
+      "dice": "1d12",
+      "damage_bonus": 4
+    }
+  },
+  "chuul": {
+    "paralyzing-tentacles": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "pincer": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 4
+    }
+  },
+  "clay-golem": {
+    "slam": {
+      "to_hit": 9,
+      "dice": "1d10",
+      "damage_bonus": 5
+    }
+  },
+  "cloaker": {
+    "attach": {
+      "to_hit": 6,
+      "dice": "3d6",
+      "damage_bonus": 3
+    },
+    "moan": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "tail": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "cloud-giant": {
+    "thundercloud": {
+      "to_hit": 12,
+      "dice": "3d6",
+      "damage_bonus": 8
+    },
+    "thunderous-mace": {
+      "to_hit": 12,
+      "dice": "3d8",
+      "damage_bonus": 8
+    }
+  },
+  "cockatrice": {
+    "petrifying-bite": {
+      "to_hit": 3,
+      "dice": "1d4",
+      "damage_bonus": 1,
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "commoner": {
+    "club": {
+      "to_hit": 2,
+      "dice": "1d4",
+      "damage_bonus": 0
+    }
+  },
+  "constrictor-snake": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    },
+    "constrict": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "copper-dragon-wyrmling": {
+    "acid-breath": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d10",
+      "damage_bonus": 2
+    },
+    "slowing-breath": {
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "couatl": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "1d12",
+      "damage_bonus": 5
+    },
+    "constrict": {
+      "save_dcs": [
+        13,
+        15
+      ]
+    }
+  },
+  "crab": {
+    "claw": {
+      "to_hit": 2,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "crocodile": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "cultist": {
+    "ritual-sickle": {
+      "to_hit": 3,
+      "dice": "1d4",
+      "damage_bonus": 1
+    }
+  },
+  "cultist-fanatic": {
+    "pact-blade": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "darkmantle": {
+    "crush": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "death-dog": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2,
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "deer": {
+    "ram": {
+      "to_hit": 2,
+      "dice": "1d4",
+      "damage_bonus": 0
+    }
+  },
+  "deva": {
+    "holy-mace": {
+      "to_hit": 8,
+      "dice": "1d6",
+      "damage_bonus": 4
+    }
+  },
+  "dire-wolf": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "djinni": {
+    "create-whirlwind": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "storm-blade": {
+      "to_hit": 9,
+      "dice": "2d6",
+      "damage_bonus": 5
+    },
+    "storm-bolt": {
+      "to_hit": 9,
+      "dice": "3d8",
+      "damage_bonus": 0
+    }
+  },
+  "doppelganger": {
+    "slam": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "unsettling-visage": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "draft-horse": {
+    "hooves": {
+      "to_hit": 6,
+      "dice": "1d4",
+      "damage_bonus": 4
+    }
+  },
+  "dragon-turtle": {
+    "bite": {
+      "to_hit": 13,
+      "dice": "3d10",
+      "damage_bonus": 7
+    },
+    "steam-breath": {
+      "save_dcs": [
+        19
+      ]
+    },
+    "tail": {
+      "to_hit": 13,
+      "dice": "2d10",
+      "damage_bonus": 7
+    }
+  },
+  "dretch": {
+    "fetid-cloud": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "rend": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "drider": {
+    "foreleg": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    },
+    "poison-burst": {
+      "to_hit": 6,
+      "dice": "3d6",
+      "damage_bonus": 3
+    }
+  },
+  "druid": {
+    "verdant-wisp": {
+      "to_hit": 5,
+      "dice": "3d6",
+      "damage_bonus": 0
+    },
+    "vine-staff": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "dryad": {
+    "thorn-burst": {
+      "to_hit": 6,
+      "dice": "1d6",
+      "damage_bonus": 4
+    },
+    "vine-lash": {
+      "to_hit": 6,
+      "dice": "1d8",
+      "damage_bonus": 4
+    }
+  },
+  "dust-mephit": {
+    "blinding-breath": {
+      "save_dcs": [
+        10
+      ]
+    },
+    "claw": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "eagle": {
+    "talons": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "earth-elemental": {
+    "rock-launch": {
+      "to_hit": 8,
+      "dice": "1d6",
+      "damage_bonus": 5
+    },
+    "slam": {
+      "to_hit": 8,
+      "dice": "2d8",
+      "damage_bonus": 5
+    }
+  },
+  "efreeti": {
+    "heated-blade": {
+      "to_hit": 10,
+      "dice": "2d6",
+      "damage_bonus": 6
+    },
+    "hurl-flame": {
+      "to_hit": 8,
+      "dice": "7d6",
+      "damage_bonus": 0
+    }
+  },
+  "elephant": {
+    "gore": {
+      "to_hit": 8,
+      "dice": "2d8",
+      "damage_bonus": 6
+    },
+    "trample": {
+      "save_dcs": [
+        16
+      ]
+    }
+  },
+  "elk": {
+    "ram": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "erinyes": {
+    "entangling-rope": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "withering-sword": {
+      "to_hit": 8,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "ettercap": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "claw": {
+      "to_hit": 4,
+      "dice": "2d4",
+      "damage_bonus": 2
+    },
+    "web-strand": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "ettin": {
+    "battleaxe": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 5
+    },
+    "morningstar": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 5
+    }
+  },
+  "fire-elemental": {
+    "burn": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "fire-giant": {
+    "flame-sword": {
+      "to_hit": 11,
+      "dice": "4d6",
+      "damage_bonus": 7
+    },
+    "hammer-throw": {
+      "to_hit": 11,
+      "dice": "3d10",
+      "damage_bonus": 7
+    }
+  },
+  "flesh-golem": {
+    "slam": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "flying-snake": {
+    "bite": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "frog": {
+    "bite": {
+      "to_hit": 3,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "frost-giant": {
+    "frost-axe": {
+      "to_hit": 9,
+      "dice": "2d12",
+      "damage_bonus": 6
+    },
+    "great-bow": {
+      "to_hit": 9,
+      "dice": "2d10",
+      "damage_bonus": 6
+    }
+  },
+  "gargoyle": {
+    "claw": {
+      "to_hit": 4,
+      "dice": "2d4",
+      "damage_bonus": 2
+    }
+  },
+  "gelatinous-cube": {
+    "engulf": {
+      "save_dcs": [
+        12
+      ]
+    },
+    "pseudopod": {
+      "to_hit": 4,
+      "dice": "3d6",
+      "damage_bonus": 2
+    }
+  },
+  "ghast": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "claw": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3,
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "ghost": {
+    "horrific-visage": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "possession": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "withering-touch": {
+      "to_hit": 5,
+      "dice": "3d10",
+      "damage_bonus": 3
+    }
+  },
+  "ghoul": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "claw": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2,
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "giant-ape": {
+    "boulder-toss": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "fist": {
+      "to_hit": 9,
+      "dice": "3d10",
+      "damage_bonus": 6
+    }
+  },
+  "giant-badger": {
+    "bite": {
+      "to_hit": 3,
+      "dice": "2d4",
+      "damage_bonus": 1
+    }
+  },
+  "giant-bat": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "giant-boar": {
+    "gore": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "giant-centipede": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "giant-constrictor-snake": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "constrict": {
+      "save_dcs": [
+        14
+      ]
+    }
+  },
+  "giant-crab": {
+    "claw": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "giant-crocodile": {
+    "bite": {
+      "to_hit": 8,
+      "dice": "3d10",
+      "damage_bonus": 5
+    },
+    "tail": {
+      "to_hit": 8,
+      "dice": "3d8",
+      "damage_bonus": 5
+    }
+  },
+  "giant-eagle": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "giant-elk": {
+    "ram": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "giant-fire-beetle": {
+    "bite": {
+      "to_hit": 1,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "giant-frog": {
+    "bite": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "giant-goat": {
+    "ram": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "giant-hyena": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "giant-lizard": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "giant-octopus": {
+    "tentacles": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "giant-owl": {
+    "talons": {
+      "to_hit": 4,
+      "dice": "1d10",
+      "damage_bonus": 2
+    }
+  },
+  "giant-rat": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "giant-scorpion": {
+    "claw": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    },
+    "sting": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "giant-seahorse": {
+    "ram": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 2
+    }
+  },
+  "giant-shark": {
+    "bite": {
+      "to_hit": 9,
+      "dice": "3d10",
+      "damage_bonus": 6
+    }
+  },
+  "giant-spider": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "web": {
+      "save_dcs": [
+        13
+      ]
+    }
+  },
+  "giant-toad": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "giant-venomous-snake": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "1d4",
+      "damage_bonus": 4
+    }
+  },
+  "giant-vulture": {
+    "gouge": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 2
+    }
+  },
+  "giant-wasp": {
+    "sting": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "giant-weasel": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "giant-wolf-spider": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "gibbering-mouther": {
+    "bite": {
+      "to_hit": 2,
+      "dice": "2d6",
+      "damage_bonus": 0
+    },
+    "blinding-spittle": {
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "glabrezu": {
+    "pincer": {
+      "to_hit": 9,
+      "dice": "2d10",
+      "damage_bonus": 5
+    },
+    "pummel": {
+      "save_dcs": [
+        17
+      ]
+    }
+  },
+  "gladiator": {
+    "shield-bash": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "spear": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "gnoll-warrior": {
+    "bone-bow": {
+      "to_hit": 3,
+      "dice": "1d10",
+      "damage_bonus": 1
+    },
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "goat": {
+    "ram": {
+      "to_hit": 2,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "goblin-boss": {
+    "scimitar": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "shortbow": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "goblin-minion": {
+    "dagger": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "goblin-warrior": {
+    "scimitar": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "shortbow": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "gold-dragon-wyrmling": {
+    "fire-breath": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "rend": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 4
+    },
+    "weakening-breath": {
+      "save_dcs": [
+        13
+      ]
+    }
+  },
+  "gorgon": {
+    "gore": {
+      "to_hit": 8,
+      "dice": "2d12",
+      "damage_bonus": 5
+    },
+    "petrifying-breath": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "trample": {
+      "save_dcs": [
+        16
+      ]
+    }
+  },
+  "gray-ooze": {
+    "pseudopod": {
+      "to_hit": 3,
+      "dice": "2d8",
+      "damage_bonus": 1
+    }
+  },
+  "green-dragon-wyrmling": {
+    "poison-breath": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d10",
+      "damage_bonus": 2
+    }
+  },
+  "green-hag": {
+    "claw": {
+      "to_hit": 6,
+      "dice": "1d8",
+      "damage_bonus": 4
+    }
+  },
+  "grick": {
+    "beak": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 2
+    },
+    "tentacles": {
+      "to_hit": 4,
+      "dice": "1d10",
+      "damage_bonus": 2
+    }
+  },
+  "griffon": {
+    "rend": {
+      "to_hit": 6,
+      "dice": "1d8",
+      "damage_bonus": 4
+    }
+  },
+  "grimlock": {
+    "bone-cudgel": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "guard": {
+    "spear": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "guard-captain": {
+    "javelin": {
+      "to_hit": 6,
+      "dice": "3d6",
+      "damage_bonus": 4
+    },
+    "longsword": {
+      "to_hit": 6,
+      "dice": "2d10",
+      "damage_bonus": 4
+    }
+  },
+  "guardian-naga": {
+    "bite": {
+      "to_hit": 8,
+      "dice": "2d12",
+      "damage_bonus": 4
+    },
+    "poisonous-spittle": {
+      "save_dcs": [
+        16
+      ]
+    }
+  },
+  "half-dragon": {
+    "claw": {
+      "to_hit": 7,
+      "dice": "1d4",
+      "damage_bonus": 4
+    },
+    "dragons-breath": {
+      "save_dcs": [
+        14
+      ]
+    }
+  },
+  "harpy": {
+    "claw": {
+      "to_hit": 3,
+      "dice": "2d4",
+      "damage_bonus": 1
+    },
+    "luring-song": {
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "hawk": {
+    "talons": {
+      "to_hit": 5,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "hell-hound": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "fire-breath": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "hezrou": {
+    "rend": {
+      "to_hit": 7,
+      "dice": "1d4",
+      "damage_bonus": 4
+    }
+  },
+  "hill-giant": {
+    "trash-lob": {
+      "to_hit": 8,
+      "dice": "2d10",
+      "damage_bonus": 5
+    },
+    "tree-club": {
+      "to_hit": 8,
+      "dice": "3d8",
+      "damage_bonus": 5
+    }
+  },
+  "hippogriff": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "hippopotamus": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "2d10",
+      "damage_bonus": 5
+    }
+  },
+  "hobgoblin-captain": {
+    "greatsword": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 2
+    },
+    "longbow": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "hobgoblin-warrior": {
+    "longbow": {
+      "to_hit": 3,
+      "dice": "1d8",
+      "damage_bonus": 1
+    },
+    "longsword": {
+      "to_hit": 3,
+      "dice": "2d10",
+      "damage_bonus": 1
+    }
+  },
+  "homunculus": {
+    "bite": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1,
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "horned-devil": {
+    "hurl-flame": {
+      "to_hit": 8,
+      "dice": "5d8",
+      "damage_bonus": 4
+    },
+    "infernal-tail": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "searing-fork": {
+      "to_hit": 10,
+      "dice": "2d8",
+      "damage_bonus": 6
+    }
+  },
+  "hunter-shark": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "3d6",
+      "damage_bonus": 4
+    }
+  },
+  "hydra": {
+    "bite": {
+      "to_hit": 8,
+      "dice": "1d10",
+      "damage_bonus": 5
+    }
+  },
+  "hyena": {
+    "bite": {
+      "to_hit": 2,
+      "dice": "1d6",
+      "damage_bonus": 0
+    }
+  },
+  "ice-devil": {
+    "ice-spear": {
+      "to_hit": 10,
+      "dice": "2d8",
+      "damage_bonus": 5
+    },
+    "tail": {
+      "to_hit": 10,
+      "dice": "3d6",
+      "damage_bonus": 5
+    }
+  },
+  "ice-mephit": {
+    "claw": {
+      "to_hit": 3,
+      "dice": "1d4",
+      "damage_bonus": 1
+    },
+    "frost-breath": {
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "imp": {
+    "sting": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "incubus": {
+    "nightmare": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "restless-touch": {
+      "to_hit": 7,
+      "dice": "3d6",
+      "damage_bonus": 5
+    }
+  },
+  "invisible-stalker": {
+    "vortex": {
+      "save_dcs": [
+        13,
+        14
+      ]
+    },
+    "wind-swipe": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "iron-golem": {
+    "bladed-arm": {
+      "to_hit": 12,
+      "dice": "3d8",
+      "damage_bonus": 7
+    },
+    "fiery-bolt": {
+      "to_hit": 10,
+      "dice": "8d8",
+      "damage_bonus": 0
+    },
+    "poison-breath": {
+      "save_dcs": [
+        18
+      ]
+    }
+  },
+  "jackal": {
+    "bite": {
+      "to_hit": 1,
+      "dice": "1d4",
+      "damage_bonus": -1
+    }
+  },
+  "killer-whale": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "5d6",
+      "damage_bonus": 4
+    }
+  },
+  "knight": {
+    "greatsword": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "heavy-crossbow": {
+      "to_hit": 2,
+      "dice": "2d10",
+      "damage_bonus": 0
+    }
+  },
+  "kobold-warrior": {
+    "dagger": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "kraken": {
+    "fling": {
+      "save_dcs": [
+        25
+      ]
+    },
+    "lightning-strike": {
+      "save_dcs": [
+        23
+      ]
+    },
+    "swallow": {
+      "save_dcs": [
+        25
+      ]
+    },
+    "tentacle": {
+      "to_hit": 17,
+      "dice": "4d6",
+      "damage_bonus": 10
+    },
+    "toxic-ink": {
+      "save_dcs": [
+        23
+      ]
+    }
+  },
+  "lamia": {
+    "claw": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "corrupting-touch": {
+      "save_dcs": [
+        13
+      ]
+    }
+  },
+  "lemure": {
+    "vile-slime": {
+      "to_hit": 2,
+      "dice": "1d4",
+      "damage_bonus": 0
+    }
+  },
+  "lich": {
+    "disrupt-life": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "eldritch-burst": {
+      "to_hit": 12,
+      "dice": "4d12",
+      "damage_bonus": 5
+    },
+    "paralyzing-touch": {
+      "to_hit": 12,
+      "dice": "3d6",
+      "damage_bonus": 5
+    }
+  },
+  "lion": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "roar": {
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "lizard": {
+    "bite": {
+      "to_hit": 2,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "mage": {
+    "arcane-burst": {
+      "to_hit": 6,
+      "dice": "3d8",
+      "damage_bonus": 3
+    }
+  },
+  "magma-mephit": {
+    "claw": {
+      "to_hit": 3,
+      "dice": "1d4",
+      "damage_bonus": 1
+    },
+    "fire-breath": {
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "magmin": {
+    "touch": {
+      "to_hit": 4,
+      "dice": "2d4",
+      "damage_bonus": 2
+    }
+  },
+  "mammoth": {
+    "gore": {
+      "to_hit": 10,
+      "dice": "2d10",
+      "damage_bonus": 7
+    },
+    "trample": {
+      "save_dcs": [
+        18
+      ]
+    }
+  },
+  "manticore": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "tail-spike": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "marilith": {
+    "constrict": {
+      "save_dcs": [
+        14,
+        17
+      ]
+    },
+    "pact-blade": {
+      "to_hit": 10,
+      "dice": "1d10",
+      "damage_bonus": 5
+    }
+  },
+  "mastiff": {
+    "bite": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "medusa": {
+    "claw": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "petrifying-gaze": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "poison-ray": {
+      "to_hit": 5,
+      "dice": "2d8",
+      "damage_bonus": 2
+    },
+    "snake-hair": {
+      "to_hit": 6,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "merfolk-skirmisher": {
+    "ocean-spear": {
+      "to_hit": 2,
+      "dice": "1d6",
+      "damage_bonus": 0
+    }
+  },
+  "merrow": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "1d4",
+      "damage_bonus": 4
+    },
+    "claw": {
+      "to_hit": 6,
+      "dice": "2d4",
+      "damage_bonus": 4
+    },
+    "harpoon": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "mimic": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    },
+    "pseudopod": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "minotaur-of-baphomet": {
+    "abyssal-glaive": {
+      "to_hit": 6,
+      "dice": "1d12",
+      "damage_bonus": 4
+    },
+    "gore": {
+      "to_hit": 6,
+      "dice": "4d6",
+      "damage_bonus": 4
+    }
+  },
+  "minotaur-skeleton": {
+    "gore": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "slam": {
+      "to_hit": 6,
+      "dice": "2d10",
+      "damage_bonus": 4
+    }
+  },
+  "mule": {
+    "hooves": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "mummy": {
+    "dreadful-glare": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "rotting-fist": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "mummy-lord": {
+    "channel-negative-energy": {
+      "to_hit": 9,
+      "dice": "6d6",
+      "damage_bonus": 4
+    },
+    "dreadful-glare": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "rotting-fist": {
+      "to_hit": 9,
+      "dice": "2d10",
+      "damage_bonus": 4
+    }
+  },
+  "nalfeshnee": {
+    "horror-nimbus": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "rend": {
+      "to_hit": 10,
+      "dice": "2d10",
+      "damage_bonus": 5
+    }
+  },
+  "night-hag": {
+    "claw": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "nightmare": {
+    "hooves": {
+      "to_hit": 6,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "noble": {
+    "rapier": {
+      "to_hit": 3,
+      "dice": "1d8",
+      "damage_bonus": 1
+    }
+  },
+  "ochre-jelly": {
+    "pseudopod": {
+      "to_hit": 4,
+      "dice": "3d6",
+      "damage_bonus": 2
+    }
+  },
+  "octopus": {
+    "tentacles": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "ogre": {
+    "greatclub": {
+      "to_hit": 6,
+      "dice": "2d8",
+      "damage_bonus": 4
+    },
+    "javelin": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "ogre-zombie": {
+    "slam": {
+      "to_hit": 6,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "oni": {
+    "claw": {
+      "to_hit": 7,
+      "dice": "1d12",
+      "damage_bonus": 4
+    },
+    "nightmare-ray": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 2
+    }
+  },
+  "otyugh": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "2d8",
+      "damage_bonus": 3,
+      "save_dcs": [
+        15
+      ]
+    },
+    "tentacle": {
+      "to_hit": 6,
+      "dice": "2d8",
+      "damage_bonus": 3
+    },
+    "tentacle-slam": {
+      "save_dcs": [
+        14
+      ]
+    }
+  },
+  "owl": {
+    "talons": {
+      "to_hit": 3,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "owlbear": {
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 5
+    }
+  },
+  "panther": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "pegasus": {
+    "hooves": {
+      "to_hit": 6,
+      "dice": "1d6",
+      "damage_bonus": 4
+    }
+  },
+  "phase-spider": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "piranha": {
+    "bite": {
+      "to_hit": 5,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "pirate": {
+    "dagger": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    },
+    "enthralling-panache": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "pirate-captain": {
+    "captains-charm": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "pistol": {
+      "to_hit": 7,
+      "dice": "2d10",
+      "damage_bonus": 4
+    },
+    "rapier": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "pit-fiend": {
+    "bite": {
+      "to_hit": 14,
+      "dice": "3d6",
+      "damage_bonus": 8,
+      "save_dcs": [
+        21
+      ]
+    },
+    "devilish-claw": {
+      "to_hit": 14,
+      "dice": "4d8",
+      "damage_bonus": 8
+    },
+    "fiery-mace": {
+      "to_hit": 14,
+      "dice": "4d6",
+      "damage_bonus": 8
+    }
+  },
+  "planetar": {
+    "holy-burst": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "radiant-sword": {
+      "to_hit": 12,
+      "dice": "2d6",
+      "damage_bonus": 7
+    }
+  },
+  "plesiosaurus": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "polar-bear": {
+    "rend": {
+      "to_hit": 7,
+      "dice": "1d8",
+      "damage_bonus": 5
+    }
+  },
+  "pony": {
+    "hooves": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "priest": {
+    "mace": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    },
+    "radiant-flame": {
+      "to_hit": 5,
+      "dice": "2d10",
+      "damage_bonus": 0
+    }
+  },
+  "priest-acolyte": {
+    "mace": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "radiant-flame": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 0
+    }
+  },
+  "pseudodragon": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    },
+    "sting": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "pteranodon": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "purple-worm": {
+    "bite": {
+      "to_hit": 14,
+      "dice": "3d8",
+      "damage_bonus": 9
+    },
+    "swallow": {
+      "save_dcs": [
+        19,
+        21
+      ]
+    },
+    "tail-stinger": {
+      "to_hit": 14,
+      "dice": "2d6",
+      "damage_bonus": 9
+    }
+  },
+  "quasit": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    },
+    "scare": {
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "rakshasa": {
+    "baleful-command": {
+      "save_dcs": [
+        18
+      ]
+    },
+    "cursed-touch": {
+      "to_hit": 10,
+      "dice": "2d6",
+      "damage_bonus": 5
+    }
+  },
+  "rat": {
+    "bite": {
+      "to_hit": 2,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "raven": {
+    "beak": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "red-dragon-wyrmling": {
+    "fire-breath": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "rend": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 4
+    }
+  },
+  "reef-shark": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "2d4",
+      "damage_bonus": 2
+    }
+  },
+  "remorhaz": {
+    "bite": {
+      "to_hit": 11,
+      "dice": "2d10",
+      "damage_bonus": 7
+    },
+    "swallow": {
+      "save_dcs": [
+        15,
+        19
+      ]
+    }
+  },
+  "rhinoceros": {
+    "gore": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 5
+    }
+  },
+  "riding-horse": {
+    "hooves": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "roc": {
+    "beak": {
+      "to_hit": 13,
+      "dice": "3d12",
+      "damage_bonus": 9
+    },
+    "talons": {
+      "to_hit": 13,
+      "dice": "4d6",
+      "damage_bonus": 9
+    }
+  },
+  "roper": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "3d8",
+      "damage_bonus": 4
+    },
+    "tentacle": {
+      "to_hit": 7
+    }
+  },
+  "rust-monster": {
+    "antennae": {
+      "save_dcs": [
+        11
+      ]
+    },
+    "bite": {
+      "to_hit": 3,
+      "dice": "1d8",
+      "damage_bonus": 1
+    }
+  },
+  "saber-toothed-tiger": {
+    "rend": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "sahuagin-warrior": {
+    "claw": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "salamander": {
+    "constrict": {
+      "save_dcs": [
+        14,
+        15
+      ]
+    },
+    "flame-spear": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "satyr": {
+    "hooves": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    },
+    "mockery": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "scorpion": {
+    "sting": {
+      "to_hit": 2,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "scout": {
+    "longbow": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    },
+    "shortsword": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "sea-hag": {
+    "claw": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "death-glare": {
+      "save_dcs": [
+        11
+      ]
+    }
+  },
+  "shadow": {
+    "draining-swipe": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "shambling-mound": {
+    "charged-tendril": {
+      "to_hit": 7,
+      "dice": "1d6",
+      "damage_bonus": 4
+    },
+    "engulf": {
+      "save_dcs": [
+        14,
+        15
+      ]
+    }
+  },
+  "shield-guardian": {
+    "fist": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "silver-dragon-wyrmling": {
+    "cold-breath": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "paralyzing-breath": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "rend": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 4
+    }
+  },
+  "skeleton": {
+    "shortbow": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    },
+    "shortsword": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "solar": {
+    "blinding-gaze": {
+      "save_dcs": [
+        25
+      ]
+    },
+    "flying-sword": {
+      "to_hit": 15,
+      "dice": "4d6",
+      "damage_bonus": 8
+    },
+    "radiant-teleport": {
+      "save_dcs": [
+        25
+      ]
+    },
+    "slaying-bow": {
+      "save_dcs": [
+        21
+      ]
+    }
+  },
+  "specter": {
+    "life-drain": {
+      "to_hit": 4,
+      "dice": "2d6",
+      "damage_bonus": 0
+    }
+  },
+  "sphinx-of-lore": {
+    "claw": {
+      "to_hit": 8,
+      "dice": "3d6",
+      "damage_bonus": 4
+    },
+    "mind-rending-roar": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "weight-of-years": {
+      "save_dcs": [
+        16
+      ]
+    }
+  },
+  "sphinx-of-valor": {
+    "claw": {
+      "to_hit": 12,
+      "dice": "4d6",
+      "damage_bonus": 6
+    },
+    "roar": {
+      "save_dcs": [
+        20
+      ]
+    },
+    "weight-of-years": {
+      "save_dcs": [
+        16
+      ]
+    }
+  },
+  "sphinx-of-wonder": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "spider": {
+    "bite": {
+      "to_hit": 4,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "spirit-naga": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "1d6",
+      "damage_bonus": 4
+    },
+    "necrotic-ray": {
+      "to_hit": 6,
+      "dice": "6d6",
+      "damage_bonus": 0
+    }
+  },
+  "sprite": {
+    "enchanting-bow": {
+      "to_hit": 6,
+      "dice": null,
+      "damage_bonus": 1
+    },
+    "heart-sight": {
+      "save_dcs": [
+        10
+      ]
+    },
+    "needle-sword": {
+      "to_hit": 6,
+      "dice": "1d4",
+      "damage_bonus": 4
+    }
+  },
+  "spy": {
+    "hand-crossbow": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "shortsword": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "steam-mephit": {
+    "claw": {
+      "to_hit": 2,
+      "dice": "1d4",
+      "damage_bonus": 0
+    },
+    "steam-breath": {
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "stirge": {
+    "proboscis": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "stone-giant": {
+    "boulder": {
+      "to_hit": 9,
+      "dice": "2d8",
+      "damage_bonus": 6
+    },
+    "stone-club": {
+      "to_hit": 9,
+      "dice": "3d10",
+      "damage_bonus": 6
+    }
+  },
+  "stone-golem": {
+    "force-bolt": {
+      "to_hit": 9,
+      "dice": "4d10",
+      "damage_bonus": 0
+    },
+    "slam": {
+      "to_hit": 10,
+      "dice": "2d8",
+      "damage_bonus": 6
+    }
+  },
+  "storm-giant": {
+    "lightning-storm": {
+      "save_dcs": [
+        18
+      ]
+    },
+    "storm-sword": {
+      "to_hit": 14,
+      "dice": "4d6",
+      "damage_bonus": 9
+    },
+    "thunderbolt": {
+      "to_hit": 14,
+      "dice": "2d12",
+      "damage_bonus": 9
+    }
+  },
+  "succubus": {
+    "draining-kiss": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "fiendish-touch": {
+      "to_hit": 7,
+      "dice": "2d10",
+      "damage_bonus": 5
+    }
+  },
+  "swarm-of-bats": {
+    "bites": {
+      "to_hit": 4,
+      "dice": "2d4",
+      "damage_bonus": 0
+    }
+  },
+  "swarm-of-crawling-claws": {
+    "swarm-of-grasping-hands": {
+      "to_hit": 4,
+      "dice": "4d8",
+      "damage_bonus": 2
+    }
+  },
+  "swarm-of-insects": {
+    "bites": {
+      "to_hit": 3,
+      "dice": "2d4",
+      "damage_bonus": 1
+    }
+  },
+  "swarm-of-piranhas": {
+    "bites": {
+      "to_hit": 5,
+      "dice": "2d4",
+      "damage_bonus": 3
+    }
+  },
+  "swarm-of-rats": {
+    "bites": {
+      "to_hit": 2,
+      "dice": "2d4",
+      "damage_bonus": 0
+    }
+  },
+  "swarm-of-ravens": {
+    "beaks": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    },
+    "cacophony": {
+      "save_dcs": [
+        10
+      ]
+    }
+  },
+  "swarm-of-venomous-snakes": {
+    "bites": {
+      "to_hit": 6,
+      "dice": "1d8",
+      "damage_bonus": 4
+    }
+  },
+  "tarrasque": {
+    "bite": {
+      "to_hit": 19,
+      "dice": "4d12",
+      "damage_bonus": 10
+    },
+    "claw": {
+      "to_hit": 19,
+      "dice": "4d8",
+      "damage_bonus": 10
+    },
+    "swallow": {
+      "save_dcs": [
+        20,
+        27
+      ]
+    },
+    "tail": {
+      "to_hit": 19,
+      "dice": "3d8",
+      "damage_bonus": 10
+    },
+    "thunderous-bellow": {
+      "save_dcs": [
+        27
+      ]
+    }
+  },
+  "tiger": {
+    "rend": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "tough": {
+    "heavy-crossbow": {
+      "to_hit": 3,
+      "dice": "1d10",
+      "damage_bonus": 1
+    },
+    "mace": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "tough-boss": {
+    "heavy-crossbow": {
+      "to_hit": 4,
+      "dice": "2d10",
+      "damage_bonus": 2
+    },
+    "warhammer": {
+      "to_hit": 5,
+      "dice": "2d8",
+      "damage_bonus": 3
+    }
+  },
+  "treant": {
+    "hail-of-bark": {
+      "to_hit": 10,
+      "dice": "4d10",
+      "damage_bonus": 6
+    },
+    "slam": {
+      "to_hit": 10,
+      "dice": "3d6",
+      "damage_bonus": 6
+    }
+  },
+  "triceratops": {
+    "gore": {
+      "to_hit": 9,
+      "dice": "2d12",
+      "damage_bonus": 6
+    }
+  },
+  "troll": {
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "troll-limb": {
+    "rend": {
+      "to_hit": 6,
+      "dice": "2d4",
+      "damage_bonus": 4
+    }
+  },
+  "tyrannosaurus-rex": {
+    "bite": {
+      "to_hit": 10,
+      "dice": "4d12",
+      "damage_bonus": 7
+    },
+    "tail": {
+      "to_hit": 10,
+      "dice": "4d8",
+      "damage_bonus": 7
+    }
+  },
+  "unicorn": {
+    "hooves": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "radiant-horn": {
+      "to_hit": 7,
+      "dice": "1d10",
+      "damage_bonus": 4
+    }
+  },
+  "vampire": {
+    "bite": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "grave-strike": {
+      "to_hit": 9,
+      "dice": "1d8",
+      "damage_bonus": 4
+    }
+  },
+  "vampire-familiar": {
+    "umbral-dagger": {
+      "to_hit": 5,
+      "dice": "1d4",
+      "damage_bonus": 3
+    }
+  },
+  "vampire-spawn": {
+    "bite": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "claw": {
+      "to_hit": 6,
+      "dice": "2d4",
+      "damage_bonus": 3
+    }
+  },
+  "venomous-snake": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d4",
+      "damage_bonus": 2
+    }
+  },
+  "violet-fungus": {
+    "rotting-touch": {
+      "to_hit": 2,
+      "dice": "1d8",
+      "damage_bonus": 0
+    }
+  },
+  "vrock": {
+    "shred": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "spores": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "stunning-screech": {
+      "save_dcs": [
+        15
+      ]
+    }
+  },
+  "vulture": {
+    "beak": {
+      "to_hit": 2,
+      "dice": "1d4",
+      "damage_bonus": 0
+    }
+  },
+  "warhorse": {
+    "hooves": {
+      "to_hit": 6,
+      "dice": "2d4",
+      "damage_bonus": 4
+    }
+  },
+  "warhorse-skeleton": {
+    "hooves": {
+      "to_hit": 6,
+      "dice": "1d6",
+      "damage_bonus": 4
+    }
+  },
+  "warrior-infantry": {
+    "spear": {
+      "to_hit": 3,
+      "dice": "1d6",
+      "damage_bonus": 1
+    }
+  },
+  "warrior-veteran": {
+    "greatsword": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    },
+    "heavy-crossbow": {
+      "to_hit": 3,
+      "dice": "2d10",
+      "damage_bonus": 1
+    }
+  },
+  "water-elemental": {
+    "slam": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    },
+    "whelm": {
+      "save_dcs": [
+        14,
+        15
+      ]
+    }
+  },
+  "weasel": {
+    "bite": {
+      "to_hit": 5,
+      "dice": null,
+      "damage_bonus": 1
+    }
+  },
+  "werebear": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "2d12",
+      "damage_bonus": 4,
+      "save_dcs": [
+        14
+      ]
+    },
+    "handaxe": {
+      "to_hit": 7,
+      "dice": "3d6",
+      "damage_bonus": 4
+    },
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    }
+  },
+  "wereboar": {
+    "gore": {
+      "to_hit": 5,
+      "dice": "2d8",
+      "damage_bonus": 3,
+      "save_dcs": [
+        12
+      ]
+    },
+    "javelin": {
+      "to_hit": 5,
+      "dice": "3d6",
+      "damage_bonus": 3
+    },
+    "tusk": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "wererat": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "2d4",
+      "damage_bonus": 3,
+      "save_dcs": [
+        11
+      ]
+    },
+    "hand-crossbow": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    },
+    "scratch": {
+      "to_hit": 5,
+      "dice": "1d6",
+      "damage_bonus": 3
+    }
+  },
+  "weretiger": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "2d8",
+      "damage_bonus": 3,
+      "save_dcs": [
+        13
+      ]
+    },
+    "longbow": {
+      "to_hit": 4,
+      "dice": "2d8",
+      "damage_bonus": 2
+    },
+    "scratch": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "werewolf": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "2d8",
+      "damage_bonus": 3,
+      "save_dcs": [
+        12
+      ]
+    },
+    "longbow": {
+      "to_hit": 4,
+      "dice": "2d8",
+      "damage_bonus": 2
+    },
+    "scratch": {
+      "to_hit": 5,
+      "dice": "2d6",
+      "damage_bonus": 3
+    }
+  },
+  "white-dragon-wyrmling": {
+    "cold-breath": {
+      "save_dcs": [
+        12
+      ]
+    },
+    "rend": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "wight": {
+    "life-drain": {
+      "save_dcs": [
+        13
+      ]
+    },
+    "necrotic-bow": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    },
+    "necrotic-sword": {
+      "to_hit": 4,
+      "dice": "1d8",
+      "damage_bonus": 2
+    }
+  },
+  "will-o-wisp": {
+    "consume-life": {
+      "save_dcs": [
+        10
+      ]
+    },
+    "shock": {
+      "to_hit": 4,
+      "dice": "2d8",
+      "damage_bonus": 2
+    }
+  },
+  "winter-wolf": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "2d6",
+      "damage_bonus": 4
+    },
+    "cold-breath": {
+      "save_dcs": [
+        12
+      ]
+    }
+  },
+  "wolf": {
+    "bite": {
+      "to_hit": 4,
+      "dice": "1d6",
+      "damage_bonus": 2
+    }
+  },
+  "worg": {
+    "bite": {
+      "to_hit": 5,
+      "dice": "1d8",
+      "damage_bonus": 3
+    }
+  },
+  "wraith": {
+    "life-drain": {
+      "to_hit": 6,
+      "dice": "4d8",
+      "damage_bonus": 3
+    }
+  },
+  "wyvern": {
+    "bite": {
+      "to_hit": 7,
+      "dice": "2d8",
+      "damage_bonus": 4
+    },
+    "sting": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "xorn": {
+    "bite": {
+      "to_hit": 6,
+      "dice": "4d6",
+      "damage_bonus": 3
+    },
+    "claw": {
+      "to_hit": 6,
+      "dice": "1d10",
+      "damage_bonus": 3
+    }
+  },
+  "young-black-dragon": {
+    "acid-breath": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d4",
+      "damage_bonus": 4
+    }
+  },
+  "young-blue-dragon": {
+    "lightning-breath": {
+      "save_dcs": [
+        16
+      ]
+    },
+    "rend": {
+      "to_hit": 9,
+      "dice": "2d6",
+      "damage_bonus": 5
+    }
+  },
+  "young-brass-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d10",
+      "damage_bonus": 4
+    },
+    "sleep-breath": {
+      "save_dcs": [
+        14
+      ]
+    }
+  },
+  "young-bronze-dragon": {
+    "lightning-breath": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "rend": {
+      "to_hit": 8,
+      "dice": "2d10",
+      "damage_bonus": 5
+    },
+    "repulsion-breath": {
+      "save_dcs": [
+        15
+      ]
+    }
+  },
+  "young-copper-dragon": {
+    "acid-breath": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d10",
+      "damage_bonus": 4
+    },
+    "slowing-breath": {
+      "save_dcs": [
+        14
+      ]
+    }
+  },
+  "young-gold-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "rend": {
+      "to_hit": 10,
+      "dice": "2d10",
+      "damage_bonus": 6
+    },
+    "weakening-breath": {
+      "save_dcs": [
+        17
+      ]
+    }
+  },
+  "young-green-dragon": {
+    "poison-breath": {
+      "save_dcs": [
+        14
+      ]
+    },
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d6",
+      "damage_bonus": 4
+    }
+  },
+  "young-red-dragon": {
+    "fire-breath": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "rend": {
+      "to_hit": 10,
+      "dice": "2d6",
+      "damage_bonus": 6
+    }
+  },
+  "young-silver-dragon": {
+    "cold-breath": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "paralyzing-breath": {
+      "save_dcs": [
+        17
+      ]
+    },
+    "rend": {
+      "to_hit": 10,
+      "dice": "2d8",
+      "damage_bonus": 6
+    }
+  },
+  "young-white-dragon": {
+    "cold-breath": {
+      "save_dcs": [
+        15
+      ]
+    },
+    "rend": {
+      "to_hit": 7,
+      "dice": "2d4",
+      "damage_bonus": 4
+    }
+  },
+  "zombie": {
+    "slam": {
+      "to_hit": 3,
+      "dice": "1d8",
+      "damage_bonus": 1
+    }
+  }
+}
