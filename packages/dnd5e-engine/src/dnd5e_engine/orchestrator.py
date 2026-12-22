@@ -105,6 +105,7 @@ from dnd5e_engine.activities.conjuration import (
     SUMMONS,
     TRANSFORM_FORM_FLAG,
     TRANSFORM_RIDERS,
+    UNSUMMONED_ROLL_DATA,
     ConjurationCarrier,
     StatBlockMagnitudes,
     SummonRequest,
@@ -3034,6 +3035,11 @@ def _monster_context_kwargs(
         # C21: a transformed monster's turn rolls at its form's real
         # scores and Proficiency Bonus; ``None`` (the legacy model) otherwise.
         "stat_block_magnitudes": _stat_block_magnitudes_of(live, current),
+        # A summon stat block seated with no summoner (an Animated Object
+        # fought as a foe) reads the level its spell prints it at.
+        "summon_roll_data": UNSUMMONED_ROLL_DATA.get(
+            _current_stat_block_slug(live, current.entity_id) or ""
+        ),
     }
 
 

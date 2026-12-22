@@ -78,3 +78,26 @@ def test_a_foes_stat_block_attack_adds_its_own_modifier(slug: str, damage: int) 
     assert roll.is_opportunity_attack
     assert roll.is_hit
     assert sum(e.amount for e in events(live, DamageApplied)) == damage
+
+
+@pytest.mark.parametrize(
+    ("slug", "dice"),
+    [
+        ("tiny-animated-object", 1),
+        ("small-animated-object", 1),
+        ("medium-animated-object", 1),
+        ("large-animated-object", 2),
+        ("huge-animated-object", 2),
+    ],
+)
+def test_an_animated_object_fought_as_a_foe_slams_at_its_spells_level(slug: str, dice: int) -> None:
+    """SRD 5.2 Animated Object, Slam: "1d4 + 3 (Medium or smaller), 2d6 + 3 +
+    your spellcasting ability modifier (Large), or 2d12 + 3 + your spellcasting
+    ability modifier (Huge)". A foe has no caster, so that modifier is 0; its
+    Strength modifier is the ``attack_bonus`` a host seats it with."""
+    handle, live = _fight(slug, attack_bonus=3)
+
+    _walk_away(handle)
+
+    (damage,) = events(live, DamageApplied)
+    assert (damage.amount, damage.damage_type) == (dice + 3, "force")

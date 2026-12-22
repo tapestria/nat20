@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         ConstructRequest,
         StatBlockMagnitudes,
         SummonRequest,
+        SummonRollData,
         TransformRequest,
     )
     from dnd5e_engine.types.effects import ActiveEffect, EffectSource
@@ -643,6 +644,11 @@ class ActivityResolutionContext:
     # The slug of the weapon or stat-block action whose activity is being
     # resolved, for the resolutions that have no ``effect_source``.
     activity_source_id: str | None = None
+    # What ``@flags.dnd5e.summon.level`` / ``.mod`` read in a summon stat
+    # block's own formulas: the summoning spell's level and its caster's
+    # modifier (SRD 5.2 Animated Object's Slam). ``None`` leaves both tokens
+    # unhandled.
+    summon_roll_data: SummonRollData | None = None
 
     @property
     def save_source_id(self) -> str | None:

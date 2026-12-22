@@ -114,6 +114,10 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   Action still reports the `dash`, `disengage` or `hide` it takes, with no
   `feature_id`. All three fields default to `None`, so existing constructors and
   stored events stay valid.
+- `ActivityResolutionContext.summon_roll_data`, the same optional argument of
+  `build_activity_context`, and `activities.conjuration.UNSUMMONED_ROLL_DATA`: the
+  spell level and caster's modifier a summon stat block's own formulas read, and
+  the values a block fought with no summoner takes.
 
 ### Changed
 
@@ -315,6 +319,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   its opportunity attack. Such an attack now reads Strength, or Dexterity when it
   is ranged, as it already did for a transformed or summoned creature. The
   modifier is still the foe's `attack_bonus`, as for its other numbers.
+- An Animated Object fought as a foe slams. Its damage reads the summoning
+  spell's level and its caster's modifier (`(@flags.dnd5e.summon.level - 3)d6 +
+  @mod + @flags.dnd5e.summon.mod`), and all five sizes raised `ValueError` on their
+  own turn and from their opportunity attack. With no caster, a Slam resolves as
+  the stat block prints it at the spell's own level 5 (1d4, 2d6 or 2d12) and
+  adds no spellcasting modifier.
 
 ### Documentation
 

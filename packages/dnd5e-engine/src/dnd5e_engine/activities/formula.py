@@ -58,6 +58,10 @@ of this spell tracks the number of rounds remaining from its initial 6"), which
 the engine does not track; the ring's 5 charges equal it on the wall's first
 move. A spell cast with a slot has no item, so the token stays unhandled there.
 
+``@flags.dnd5e.summon.level`` and ``@flags.dnd5e.summon.mod`` resolve only when
+the context carries ``summon_roll_data``: the level and the caster's modifier of
+the spell a summon stat block belongs to (an Animated Object's Slam).
+
 Any other ``@``-token reaching this resolver is out of scope: rather
 than leave it (``d20.parse`` would fail to parse and the failure site would be
 opaque), we log ``roll_data_token_unhandled`` at WARNING and raise ``ValueError``
@@ -95,6 +99,8 @@ _TOKEN_SPELL_DC: Final = "@attributes.spell.dc"
 _TOKEN_SCALING: Final = "@scaling"
 _TOKEN_ITEM_USES: Final = "@item.uses.value"
 _TOKEN_WALK_SPEED: Final = "@attributes.movement.walk"
+_TOKEN_SUMMON_LEVEL: Final = "@flags.dnd5e.summon.level"
+_TOKEN_SUMMON_MOD: Final = "@flags.dnd5e.summon.mod"
 
 # ``@abilities.<abil>.mod`` — capture the three-letter ability key.
 _ABILITY_MOD_RE: Final = re.compile(r"^@abilities\.([a-z]{3})\.mod$")
@@ -139,16 +145,24 @@ def resolve_roll_data(
     return _normalize_paren_dice_count(resolved)
 
 
-# Foundry wraps a scale-valued dice COUNT in parens — ``(@scale.x)d8`` (Divine
-# Spark's ``(@scale.channel-divinity-cleric.spark)d8``). After token
-# substitution that leaves ``(1)d8``, which ``d20.parse`` rejects (a
-# parenthesized group may not be a dice count). Collapse a paren-wrapped bare
-# integer immediately preceding ``d<size>`` back to a plain ``NdM``.
-_PAREN_DICE_COUNT_RE: Final = re.compile(r"\((\d+)\)(d\d)")
+# Foundry wraps a computed dice COUNT in parens — ``(@scale.x)d8`` (Divine
+# Spark's ``(@scale.channel-divinity-cleric.spark)d8``), ``(@flags.dnd5e.summon.level
+# - 3)d6`` (a Large Animated Object's Slam). After token substitution that leaves
+# ``(1)d8`` or ``(5 - 3)d6``, which ``d20.parse`` rejects (a parenthesized group
+# may not be a dice count). Collapse a group of whole numbers added and
+# subtracted, immediately preceding ``d<size>``, to a plain ``NdM``.
+_PAREN_DICE_COUNT_RE: Final = re.compile(r"\(\s*(\d+(?:\s*[+-]\s*\d+)*)\s*\)(?=d\d)")
+_SIGNED_INTEGER_RE: Final = re.compile(r"([+-]?)\s*(\d+)")
 
 
 def _normalize_paren_dice_count(expr: str) -> str:
-    return _PAREN_DICE_COUNT_RE.sub(r"\1\2", expr)
+    return _PAREN_DICE_COUNT_RE.sub(_dice_count, expr)
+
+
+def _dice_count(group: re.Match[str]) -> str:
+    count = sum(int(sign + digits) for sign, digits in _SIGNED_INTEGER_RE.findall(group.group(1)))
+    # A negative count stays as written, for ``d20.parse`` to reject.
+    return str(count) if count >= 0 else group.group(0)
 
 
 def resolve_damage_block(
@@ -229,6 +243,12 @@ def _resolve_token(
 
     if token == _TOKEN_ITEM_USES and ctx.item_uses_remaining is not None:
         return ctx.item_uses_remaining
+
+    if ctx.summon_roll_data is not None:
+        if token == _TOKEN_SUMMON_LEVEL:
+            return ctx.summon_roll_data.level
+        if token == _TOKEN_SUMMON_MOD:
+            return ctx.summon_roll_data.mod
 
     class_levels_match = _CLASS_LEVELS_RE.match(token)
     if class_levels_match is not None:

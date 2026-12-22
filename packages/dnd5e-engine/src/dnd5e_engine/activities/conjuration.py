@@ -316,6 +316,28 @@ class SummonRollData:
     mod: int
 
 
+# SRD 5.2 Animate Objects is a "Level 5 Transmutation" whose "Slam damage
+# increases ... for each spell slot level above 5", so the Animated Object stat
+# block prints its Slam at level 5: "1d4 + 3 (Medium or smaller), 2d6 + 3 + your
+# spellcasting ability modifier (Large), or 2d12 + 3 + your spellcasting ability
+# modifier (Huge)". A foe seated from the block has no caster, so that modifier
+# is 0.
+_ANIMATED_OBJECT: Final = SummonRollData(level=5, mod=0)
+
+#: The roll data of a summon stat block fought with nobody behind it: its
+#: spell's own level and no caster's modifier. Only the blocks whose attack or
+#: damage formulas read it are listed.
+UNSUMMONED_ROLL_DATA: Final[Mapping[str, SummonRollData]] = MappingProxyType(
+    {
+        "tiny-animated-object": _ANIMATED_OBJECT,
+        "small-animated-object": _ANIMATED_OBJECT,
+        "medium-animated-object": _ANIMATED_OBJECT,
+        "large-animated-object": _ANIMATED_OBJECT,
+        "huge-animated-object": _ANIMATED_OBJECT,
+    }
+)
+
+
 _SUMMON_TOKEN: Final = re.compile(r"@[A-Za-z_][\w.]*")
 _INLINE_FORMULA: Final = re.compile(r"\[\[([^\[\]]*)\]\]")
 _MULTIATTACK: Final = "multiattack"
@@ -458,6 +480,7 @@ __all__ = [
     "SUMMONS",
     "TRANSFORM_FORM_FLAG",
     "TRANSFORM_RIDERS",
+    "UNSUMMONED_ROLL_DATA",
     "WILD_SHAPE_TIERS",
     "ConjurationCarrier",
     "ConjurationKind",
