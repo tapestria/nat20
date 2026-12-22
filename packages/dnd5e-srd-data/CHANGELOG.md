@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ("Fear (60-foot Cone)") as a `target.override` with a `cone` template of size
   60, the shape the Cloak of Arachnida's *Web* already ships. Upstream states the
   Cone in the text alone. No other record changes.
+- The Pit Fiend's Bite names the Constitution saving throw of its description
+  ("Constitution Saving Throw: DC 21"). Upstream leaves the save's ability empty,
+  so an engine had nothing to roll. No other record changes.
 
 ## [0.8.6]
 

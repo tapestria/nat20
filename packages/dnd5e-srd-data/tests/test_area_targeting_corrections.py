@@ -189,6 +189,29 @@ def test_every_monster_correction_reached_the_corpus() -> None:
                 fix.affects_type or got[2],
             )
             assert got == want, (monster, action)
+        if fix.save_ability:
+            [save] = [a for a in _action(monster, action).activities if a.kind == "save"]
+            assert save.save.ability == [fix.save_ability], (monster, action)
+
+
+def test_only_phantasmal_killer_saves_with_no_ability() -> None:
+    """A save activity must name what is rolled. The Pit Fiend's Bite is corrected
+    ("Constitution Saving Throw: DC 21"); *Phantasmal Killer* is the one record
+    that still ships an empty ability."""
+    unnamed = set()
+    for category, get in (("monsters", LOADER.get_monster), ("spells", LOADER.get_spell)):
+        for slug in LOADER.list_slugs(category):
+            record = get(slug)
+            sources = (
+                [record]
+                if category == "spells"
+                else [*record.actions, *record.legendary_actions, *record.special_abilities]
+            )
+            for source in sources:
+                for activity in source.activities:
+                    if activity.kind == "save" and not activity.save.ability:
+                        unnamed.add((slug, source.slug))
+    assert unnamed == {("phantasmal-killer", "phantasmal-killer")}
 
 
 @pytest.mark.parametrize(

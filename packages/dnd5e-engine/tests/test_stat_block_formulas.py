@@ -16,7 +16,7 @@ import pytest
 from dnd5e_srd_data import BundledAssetLoader
 
 from dnd5e_engine import CombatHandle
-from dnd5e_engine.events import AttackRolled, CheckRolled, DamageApplied
+from dnd5e_engine.events import AttackRolled, CheckRolled, DamageApplied, SaveRolled
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
@@ -101,6 +101,20 @@ def test_an_animated_object_fought_as_a_foe_slams_at_its_spells_level(slug: str,
 
     (damage,) = events(live, DamageApplied)
     assert (damage.amount, damage.damage_type) == (dice + 3, "force")
+
+
+def test_a_pit_fiends_bite_forces_a_constitution_save_and_deals_no_later_damage() -> None:
+    """SRD 5.2 Pit Fiend, Bite: "18 (3d6 + 8) Piercing damage. If the target is a
+    creature, it must make the following saving throw. Constitution Saving
+    Throw: DC 21"; the 6d6 Poison damage comes "at the start of each of its
+    turns", so the opportunity attack itself does not deal it."""
+    handle, live = _fight("pit-fiend")
+
+    _walk_away(handle)
+
+    (save,) = events(live, SaveRolled)
+    assert (save.ability, save.source_id) == ("con", "bite")
+    assert [e.damage_type for e in events(live, DamageApplied)] == ["piercing"]
 
 
 def test_a_stirges_opportunity_attack_deals_only_its_attack() -> None:

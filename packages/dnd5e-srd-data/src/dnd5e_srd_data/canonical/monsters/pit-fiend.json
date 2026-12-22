@@ -272,7 +272,9 @@
             "value": null
           },
           "save": {
-            "ability": [],
+            "ability": [
+              "con"
+            ],
             "dc": {
               "calculation": "cha",
               "formula": "8 + @mod + @prof"

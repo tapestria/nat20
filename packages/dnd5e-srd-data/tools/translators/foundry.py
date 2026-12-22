@@ -1646,15 +1646,17 @@ def _build_monster_action(
 @dataclass(frozen=True)
 class _ActionCorrection:
     """The SRD 5.2 values a monster action's pinned Foundry data gets wrong:
-    its recharge, and its area activity's template and affected creatures."""
+    its recharge, its area activity's template and affected creatures, and the
+    ability of a save activity that names none."""
 
     recharge: str | None = None
     template_type: str | None = None
     template_size: str | None = None
     affects_type: str | None = None
+    save_ability: str | None = None
 
 
-# SRD 5.2 corrections for monster area actions whose pinned Foundry data
+# SRD 5.2 corrections for monster actions whose pinned Foundry data
 # disagrees with the SRD 5.2 stat block (quoted per row from the SRD 5.2
 # creature text). Keyed by ``(monster slug, action slug)``; the pins live in
 # ``tests/test_area_targeting_corrections.py``.
@@ -1700,6 +1702,9 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     # "Thunderous Bellow (Recharge 5–6). ... each creature and each object
     # that isn't being worn or carried in a 150-foot Cone."
     ("tarrasque", "thunderous-bellow"): _ActionCorrection(recharge="5-6"),
+    # "Bite. ... Constitution Saving Throw: DC 21." Foundry leaves the save's
+    # ability empty.
+    ("pit-fiend", "bite"): _ActionCorrection(save_ability="con"),
 }
 
 
@@ -1707,7 +1712,8 @@ def _apply_monster_action_corrections(
     monster_slug: str, actions: list[MonsterAction]
 ) -> list[MonsterAction]:
     """Apply ``_MONSTER_ACTION_CORRECTIONS``: the recharge on the action, the
-    template and affected creatures on its templated activities. Copy-on-write."""
+    template and affected creatures on its templated activities, the ability on
+    a save activity that names none. Copy-on-write."""
     out: list[MonsterAction] = []
     for action in actions:
         fix = _MONSTER_ACTION_CORRECTIONS.get((monster_slug, action.slug))
@@ -1732,6 +1738,9 @@ def _apply_monster_action_corrections(
                     }
                 )
                 act = act.model_copy(update={"target": target})
+            if fix.save_ability and isinstance(act, SaveActivity) and not act.save.ability:
+                save = act.save.model_copy(update={"ability": [fix.save_ability]})
+                act = act.model_copy(update={"save": save})
             activities.append(act)
         update: dict[str, Any] = {"activities": activities}
         if fix.recharge:

@@ -331,6 +331,9 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   attached 2d4 Necrotic, the Pit Fiend's 6d6 Poison and the Cockatrice's second
   save. A seeded fight in which one of them makes an opportunity attack plays out
   differently from there.
+- The Pit Fiend's opportunity attack no longer raises `ValueError`: its Bite
+  forces the Constitution save its stat block states. It needs the matching
+  `dnd5e-srd-data`.
 
 ### Documentation
 
