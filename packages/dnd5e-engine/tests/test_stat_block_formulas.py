@@ -16,7 +16,7 @@ import pytest
 from dnd5e_srd_data import BundledAssetLoader
 
 from dnd5e_engine import CombatHandle
-from dnd5e_engine.events import CheckRolled
+from dnd5e_engine.events import AttackRolled, CheckRolled, DamageApplied
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
@@ -60,3 +60,21 @@ def test_a_cloakers_attach_reads_its_detach_dc_by_ability() -> None:
 
     (check,) = events(live, CheckRolled)
     assert check.dc == 8 + 2 + 3
+
+
+@pytest.mark.parametrize(
+    ("slug", "damage"),
+    [("draconic-spirit", 1 + 4), ("giant-insect", (1 + 4) + 1)],
+)
+def test_a_foes_stat_block_attack_adds_its_own_modifier(slug: str, damage: int) -> None:
+    """Rend (1d6 + @mod) and Poison Jab (1d6 + @mod, and 1d4 Poison) name no
+    ability, so a melee attack reads Strength, as a weapon's does. A foe seated
+    from a stat block has its ``attack_bonus`` for every modifier."""
+    handle, live = _fight(slug, attack_bonus=4)
+
+    _walk_away(handle)
+
+    (roll,) = events(live, AttackRolled)
+    assert roll.is_opportunity_attack
+    assert roll.is_hit
+    assert sum(e.amount for e in events(live, DamageApplied)) == damage

@@ -743,8 +743,8 @@ def _governing_ability(
        (``_weapon_default_ability``): a melee non-finesse weapon uses STR, a
        ranged weapon uses DEX, and a finesse weapon uses whichever of STR/DEX
        has the higher modifier.
-    3. else under a stat-block carrier (``ctx.stat_block_magnitudes``, C21) →
-       DEX for a ranged attack, STR otherwise;
+    3. else for a stat block's own attack (``_is_stat_block_attack``) → DEX for
+       a ranged attack, STR otherwise;
     4. else (a spell attack with no weapon) → the caster's spellcasting ability.
 
     ``None`` only when neither a weapon nor a spellcasting ability is available
@@ -758,12 +758,29 @@ def _governing_ability(
         return activity.attack.ability
     if weapon is not None:
         return _weapon_default_ability(weapon, ctx)
-    if ctx.stat_block_magnitudes is not None:
-        # A stat-block natural weapon (C21: a transformed creature's form).
+    if _is_stat_block_attack(activity, ctx):
         # Foundry gives an attack with no ability of its own the weapon's
         # default: DEX for a ranged attack, STR otherwise.
         return "dex" if activity.attack.type.value == "ranged" else "str"
     return ctx.spellcasting_ability
+
+
+def _is_stat_block_attack(activity: AttackActivity, ctx: ActivityResolutionContext) -> bool:
+    """Whether an attack made with no ``Weapon`` is a stat block's own.
+
+    It is under a stat-block carrier (``ctx.stat_block_magnitudes``, C21: a
+    transformed creature's form, a summon), and for any other Monster or NPC
+    that isn't casting a spell or rolling an attack marked as a spell attack (a
+    Draconic Spirit seated as a foe: its Rend adds ``@mod`` and names no
+    ability). A character's weaponless attack is a spell's or an item's."""
+    if ctx.stat_block_magnitudes is not None:
+        return True
+    return (
+        ctx.caster.entity_type != "Character"
+        and ctx.spellcasting_ability is None
+        and ctx.base_spell_level is None
+        and activity.attack.type.classification != "spell"
+    )
 
 
 # Foundry ``weapon_category`` values that are ranged (DEX-governed by default).

@@ -309,6 +309,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   check activity now reads as a save activity does: 8 + Proficiency Bonus + that
   ability's modifier. The Flesh Golem's Berserk and the Gelatinous Cube's Engulf
   carry the same form.
+- A stat block's attack that adds `@mod` and names no ability resolves when its
+  creature is fought as a foe. The Draconic Spirit's Rend and the Giant Insect's
+  Poison Jab and Web Bolt raised `ValueError` on the creature's own turn and from
+  its opportunity attack. Such an attack now reads Strength, or Dexterity when it
+  is ranged, as it already did for a transformed or summoned creature. The
+  modifier is still the foe's `attack_bonus`, as for its other numbers.
 
 ### Documentation
 
