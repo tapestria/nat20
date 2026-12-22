@@ -238,6 +238,19 @@ def test_a_single_target_item_cast_resolves_as_before() -> None:
             "is_crit": True,
             "knock_out": False,
             "hit_continues": False,
+            "roll": {
+                "dice": (
+                    {
+                        "die_size": 6,
+                        "faces": (3, 6, 3, 6),
+                        "role": "damage",
+                        "minimum": 1,
+                        "multiplier": 1,
+                    },
+                ),
+                "flat_bonus": 0,
+                "total": 18,
+            },
         },
         {"type": "turn_phase", "actor_id": "char:hero", "phase": "turn_end", "round_number": 1},
         {"type": "turn_ended", "actor_id": "char:hero"},

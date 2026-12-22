@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
@@ -407,6 +407,49 @@ class CheckRolled(BaseModel):
 # ── damage / healing / temp HP ──────────────────────────────────────────────
 
 
+# What a rolled dice group did: its faces are damage; they say how many times
+# the groups after it are rolled (a ``(1d3) * 2d6`` rolls the 2d6 once per dart);
+# or they were rolled and not used (Savage Attacker keeps one of two rolls).
+DiceRole = Literal["damage", "count", "dropped"]
+
+
+class DiceGroup(BaseModel):
+    """Dice of one size rolled together: ``2d6`` that came up 3 and 4 is
+    ``DiceGroup(die_size=6, faces=(3, 4))``.
+
+    ``faces`` are the faces drawn, in draw order; a Critical Hit's extra dice are
+    in the same group. A ``"damage"`` group adds ``multiplier`` times the sum of
+    its faces, a face below ``minimum`` counting as ``minimum`` (Great Weapon
+    Fighting's 3). ``multiplier`` is 1 but for a product with a number
+    (``1d4 * 10`` is 10) or a subtracted group (-1). A ``"count"`` or
+    ``"dropped"`` group adds nothing."""
+
+    model_config = ConfigDict(frozen=True)
+
+    die_size: int
+    faces: tuple[int, ...]
+    role: DiceRole = "damage"
+    minimum: int = 1
+    multiplier: int = 1
+
+
+class DamageRoll(BaseModel):
+    """The roll behind one ``DamageApplied``: everything rolled for that event's
+    damage type, whichever part, critical hit or bonus added it.
+
+    ``total`` is the roll before the target's vulnerability, resistance or
+    immunity and before a successful save's halving; ``DamageApplied.amount`` is
+    what they leave of it. It is ``flat_bonus`` plus what each group of ``dice``
+    adds (see ``DiceGroup``). ``dice`` is in draw order, empty for damage with no
+    dice."""
+
+    model_config = ConfigDict(frozen=True)
+
+    dice: tuple[DiceGroup, ...] = ()
+    flat_bonus: int = 0
+    total: int
+
+
 class DamageApplied(BaseModel):
     type: Literal["damage_applied"] = "damage_applied"
     target_id: str
@@ -429,6 +472,10 @@ class DamageApplied(BaseModel):
     # Concentration save, a drop to 0 Hit Points, a death-save failure) comes
     # after the last one, once for the whole hit.
     hit_continues: bool = False
+    # The dice, flat bonus and total ``amount`` was worked out from. One roll
+    # shared by several targets or darts is repeated on each one's event.
+    # ``None`` on an event stored before the engine reported it.
+    roll: DamageRoll | None = None
 
 
 class HealingApplied(BaseModel):
@@ -1030,11 +1077,14 @@ __all__ = [
     "ConditionRemoved",
     "ConditionType",
     "DamageApplied",
+    "DamageRoll",
     "DamageType",
     "DashTaken",
     "Death",
     "DeathSaveRolled",
     "DeathSaveStarted",
+    "DiceGroup",
+    "DiceRole",
     "EffectApplied",
     "EffectExpired",
     "EffectExpiryReason",

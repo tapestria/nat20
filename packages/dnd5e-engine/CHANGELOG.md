@@ -28,6 +28,20 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   turn open for it without copying the engine's rules. The answer comes from the
   checks `submit_player_intent` runs; only the target is not checked. It emits
   no events, draws no dice and changes nothing.
+- **`DamageApplied.roll`**, a `DamageRoll`: the dice, flat bonus and total behind
+  the event's `amount`, so a combat log can say "2d6 (3, 4)". `dice` lists each
+  group rolled for that damage type as a `DiceGroup` (die size and the faces
+  drawn, in draw order), a Critical Hit's and every bonus's dice included.
+  `total` is the roll before vulnerability, resistance, immunity and a successful
+  save's halving. A product keeps its shape: `(1d3) * 2d6` is the count and then
+  one 2d6 group per dart, `1d4 * 10` one die with `multiplier=10`. A roll shared
+  by several targets or darts is repeated on each event. Set on every path that
+  deals damage and `None` by default, so existing constructors and stored events
+  stay valid. No random draw changes. A host that compares a dumped event against
+  an exact stored shape sees the new key.
+- `activities.dice.rolled_expr` and `rolled_damage_part`, which return the
+  breakdown (`RolledDice`) whose total `roll_expr` and `roll_damage_part` return,
+  and the optional `rolls` argument of `activities.apply.apply_damage`.
 - **`preview_area(handle, actor_id, intent)`** and its result `AreaPreview`:
   where an intent nobody has submitted yet would place its area of effect (its
   shape, size, origin, direction and cells) and the creatures it would affect

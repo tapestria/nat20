@@ -176,6 +176,9 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
       members_order: source
       members:
         - CombatEvent
+        - DamageApplied
+        - DamageRoll
+        - DiceGroup
         - EffectApplied
         - EffectExpired
         - ConcentrationDropped

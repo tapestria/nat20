@@ -48,7 +48,7 @@ from .cast import delegate_cast
 from .check import _resolve_dc as _check_dc
 from .check import _resolve_skill_ability
 from .damage import _resolve_critical_bonus as _damage_critical_bonus
-from .dice import roll_damage_part, roll_expr
+from .dice import RolledDice, roll_damage_part, roll_expr
 from .effects import passive_effect_to_active_effect
 from .formula import resolve_damage_block
 from .heal import has_healing
@@ -142,7 +142,7 @@ def _evaluate_attack(
     for expr in [*([to_hit] if to_hit else []), *_passive_damage_exprs(activity, ctx, weapon)]:
         roll_expr(expr, ctx.rng)
     if activity.damage.include_base and weapon is not None:
-        _roll_base_weapon_damage(weapon, ctx, defaultdict(int), ability, is_crit=False)
+        _roll_base_weapon_damage(weapon, ctx, defaultdict(RolledDice), ability, is_crit=False)
     _roll_parts(_stat_block_damage_parts(activity, ctx, weapon), ctx, ability)
     if activity.damage.critical.bonus:
         _attack_critical_bonus(activity.damage.critical.bonus, ctx, ability)

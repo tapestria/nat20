@@ -24,6 +24,7 @@ multi-type application).
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final, cast, get_args
 
 from dnd5e_srd_data.schema.monster import MonsterTraitMechanic
@@ -34,6 +35,7 @@ from dnd5e_engine.events import DamageApplied, DamageType, SaveRolled
 
 if TYPE_CHECKING:
     from dnd5e_engine.activities.context import ActivityResolutionContext
+    from dnd5e_engine.activities.dice import RolledDice
     from dnd5e_engine.types.combat import Combatant
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,6 +89,7 @@ def apply_damage(
     source_id: str | None = None,
     is_crit: bool = False,
     knock_out: bool = False,
+    rolls: Mapping[str, RolledDice] | None = None,
 ) -> int:
     """Apply a per-damage-type rolled amount to ``target`` and emit one
     ``DamageApplied`` per valid type.
@@ -114,6 +117,10 @@ def apply_damage(
     attack chose to pull the blow. Stamped on every emitted ``DamageApplied``;
     the orchestrator's fold leaves a creature it would have dropped at 1 Hit
     Point, Unconscious.
+
+    ``rolls`` — the roll behind each type's amount, reported as
+    ``DamageApplied.roll``. ``rolled_by_type`` is what is applied: a successful
+    save's halving is in it and not in ``rolls``.
 
     Returns the TOTAL final (post-modifier) amount actually dealt across every
     valid type — Vex: "hit a creature ... and deal damage to the
@@ -145,6 +152,7 @@ def apply_damage(
     total_dealt = sum(amount for _, amount in dealt)
     held_on = _undead_fortitude_holds(target, dealt, ctx, is_crit=is_crit, knock_out=knock_out)
     for part, (srd_type, amount) in enumerate(dealt, start=1):
+        rolled = rolls.get(srd_type) if rolls is not None else None
         ctx.event_emitter(
             DamageApplied(
                 target_id=target.entity_id,
@@ -155,6 +163,7 @@ def apply_damage(
                 is_crit=is_crit,
                 knock_out=knock_out,
                 hit_continues=part < len(dealt),
+                roll=rolled.as_damage_roll() if rolled is not None else None,
             )
         )
     if held_on:

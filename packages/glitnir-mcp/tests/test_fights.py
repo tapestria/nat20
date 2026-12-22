@@ -326,3 +326,19 @@ async def test_a_harmful_aura_does_not_fall_on_its_caster(player: Player, dice: 
     text = await player.play("fight_action", **cast, targets=["ogre"])
     assert "Ogre 1 rolls a wis save" in text
     assert "Mira rolls a wis save" not in text
+
+
+async def test_two_shortswords_strike_twice(player: Player, dice: Dice) -> None:
+    dice(5)
+    await player.begin(BROM | {"equipment": ["shortsword", "shortsword", "chain mail"]})
+    text = await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+    assert turn(text) == "Brom"
+    for _ in range(2):  # Extra Attack
+        text = await player.play(
+            "fight_action", action="attack", weapon="shortsword", targets=["ogre"]
+        )
+    assert "shortsword" in text.split("bonus attack")[1]
+    text = await player.play(
+        "fight_action", action="attack", weapon="shortsword", targets=["ogre"], bonus_action=True
+    )
+    assert "Brom attacks Ogre" in text
