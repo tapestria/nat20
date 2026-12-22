@@ -8,13 +8,15 @@
 > the host. Not affiliated with, endorsed by, or sponsored by Wizards of the
 > Coast; it uses only System Reference Document (SRD 5.2) content.
 
-Three packages in one uv workspace, released together:
+Four packages in one uv workspace. The first three are released together:
 
 - `dnd5e-engine` — the rules engine (combat loop, checks, effects, grid).
 - `dnd5e-srd-data` — the CC-BY-4.0 SRD 5.2 content corpus, a typed
   Foundry-aligned dataset loaded via `BundledAssetLoader`.
 - `nat20-bridge` — a localhost HTTP sidecar that puts the engine behind a
   JSON API for non-Python clients.
+- `nat20-mcp` — an MCP server that gives an AI chat app a 5e rules referee.
+  Not on PyPI yet; runs from a checkout.
 
 Core public API (`dnd5e_engine.__all__`):
 

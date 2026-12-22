@@ -21,19 +21,22 @@ no database, no game host required.
   hits, damage, saves and conditions, and the same seed gives the same dice.
 - **SillyTavern roleplay with real 5e mechanics**, through `nat20-bridge` and the
   [SillyTavern-nat20](https://github.com/tapestria/SillyTavern-nat20) extension.
+- **Playing 5e in an AI chat app** such as Claude, through
+  [`nat20-mcp`](docs/mcp.md): the assistant narrates and the server rolls.
 - **A Discord bot, a virtual tabletop or a solo-play tool** that needs 5e combat and
   checks without writing them.
 - **A typed SRD 5.2 lookup** for monsters, spells, items, classes and feats.
 
 ## What is Nat20
 
-Nat20 is a `uv` workspace of three packages:
+Nat20 is a `uv` workspace of four packages:
 
 | Package | What it is | License |
 |---------|-----------|---------|
 | [`dnd5e-engine`](packages/dnd5e-engine) | Pure-Python 5e SRD rules engine — combat, checks, effects, grid movement. Ships no rules data; reads the dataset at runtime. | **MIT** (code) |
 | [`dnd5e-srd-data`](packages/dnd5e-srd-data) | The typed, canonical SRD 5.2 dataset the engine consumes via `BundledAssetLoader`. | **CC-BY-4.0** (data) |
 | [`nat20-bridge`](packages/nat20-bridge) | Localhost FastAPI sidecar that exposes the engine over HTTP — rolls, checks, rests, party validation, full combat lifecycle, SRD browsing, and homebrew content. | **MIT** (code) |
+| [`nat20-mcp`](packages/nat20-mcp) | MCP server that gives an AI chat app a rules referee: saved characters, dice, checks, rests and full fights. Not on PyPI yet. | **MIT** (code) |
 
 The engine is edition-agnostic: it resolves whatever typed content it is handed —
 install your own loader with `set_asset_loader` to drive it from a different corpus.

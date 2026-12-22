@@ -1,0 +1,530 @@
+"""The MCP server: twelve tools over the campaign store and the rules."""
+
+from __future__ import annotations
+
+import functools
+import inspect
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from typing import Annotated, Literal
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import ToolAnnotations
+from nat20_bridge.encounter import sanitize_name
+from nat20_bridge.models import AbilityScoresModel
+from pydantic import Field
+
+from nat20_mcp import __version__, fights, roster, srd
+from nat20_mcp.actions import Action, Request
+from nat20_mcp.campaign import Campaign
+from nat20_mcp.dice import new_rng, roll
+from nat20_mcp.errors import GameError
+from nat20_mcp.limits import Limits
+from nat20_mcp.store import Row, Store, code_key
+
+_LOGGER = logging.getLogger("nat20_mcp")
+
+INSTRUCTIONS = """\
+You are the storyteller. This server is the rules referee for fifth edition
+(SRD 5.2): it rolls every die, does the arithmetic and remembers the characters.
+
+- Never invent a roll, a hit, damage or a character's Hit Points. Call a tool, then tell the
+  story around its result.
+- Start with start_campaign, or get_campaign when the player has a code. Every campaign tool
+  takes that code. Give the code to the player: it is the only way back to the campaign.
+- add_character for each hero. Look names up with search_srd when you are unsure of one.
+- make_check for skill checks, ability checks and saving throws. You choose the DC.
+- For a fight: start_fight, then one fight_action for each thing a character does. Monsters,
+  death saves and turn order are played for you, and each reply says whose turn it is. Let the
+  player choose for their own character.
+- Outside a fight: change_hp for traps, falls and healing, take_rest for rests, roll_dice for
+  anything else.
+
+This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the
+Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative
+Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode. This server is not affiliated with or
+endorsed by Wizards of the Coast.
+"""
+
+_CODE = Annotated[str, Field(description="The campaign code.", max_length=64)]
+_NAME = Annotated[str, Field(max_length=80)]
+_LOOK = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+_ADD = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+_CHANGE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
+
+
+def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str]]:
+    """Log each call by name, time and outcome, and turn a refusal into a tool
+    error the assistant reads. The campaign shows up as a piece of its hash."""
+
+    @functools.wraps(tool)
+    async def call(*args: P.args, **kwargs: P.kwargs) -> str:
+        began = time.perf_counter()
+        outcome = "failed"
+        try:
+            text = await tool(*args, **kwargs)
+        except GameError as exc:
+            outcome = "refused"
+            raise ToolError(str(exc)) from exc
+        else:
+            outcome = "ok"
+            return text
+        finally:
+            code = kwargs.get("campaign")
+            _LOGGER.info(
+                "tool=%s outcome=%s ms=%d campaign=%s",
+                tool.__name__,
+                outcome,
+                (time.perf_counter() - began) * 1000,
+                code_key(code)[:8] if isinstance(code, str) else "-",
+            )
+
+    return call
+
+
+class _Tools:
+    """The tools. A method's docstring is the description the assistant reads."""
+
+    def __init__(self, store: Store, limits: Limits) -> None:
+        self._store = store
+        self._limits = limits
+
+    def _open(self, code: str) -> Row:
+        self._limits.campaign_call(code_key(code))
+        return self._store.load(code)
+
+    # ── campaigns ────────────────────────────────────────────────────────────
+
+    async def start_campaign(
+        self, name: Annotated[str, Field(description="A name for the story.", max_length=80)]
+    ) -> str:
+        """Begin a new campaign. Returns its code: the key to the saved characters and any
+        fight in progress. Show the code to the player and ask them to keep it."""
+        self._limits.new_campaign()
+        title = sanitize_name(name) or "Untitled campaign"
+        code = self._store.create(Campaign(name=title))
+        return (
+            f"Campaign {title!r} is ready. Its code is {code}\n"
+            "Give this code to the player to keep: with it, the campaign continues in any later "
+            "chat, and anyone who has it can play. Next: add_character for each hero."
+        )
+
+    async def get_campaign(self, campaign: _CODE) -> str:
+        """Show a campaign: each character's full sheet with current Hit Points, spell slots and
+        uses, and where a running fight stands. Call it to continue in a new chat, or whenever
+        you are unsure of the state."""
+        state = self._open(campaign).campaign
+        parts = [f"Campaign {state.name!r}."]
+        parts += [roster.full_sheet(c) for c in state.characters] or [
+            "No characters yet. Add one with add_character."
+        ]
+        if state.fight is not None:
+            parts.append(f"A fight is running.\n{await fights.show(state)}")
+        return "\n\n".join(parts)
+
+    async def add_character(
+        self,
+        campaign: _CODE,
+        name: _NAME,
+        species: Annotated[
+            _NAME,
+            Field(
+                description="One of: dragonborn, dwarf, elf-drow, elf-high, elf-wood, "
+                "gnome-forest, gnome-rock, goliath, halfling, human, orc, tiefling-abyssal, "
+                "tiefling-chthonic, tiefling-infernal."
+            ),
+        ],
+        class_levels: Annotated[
+            dict[str, Annotated[int, Field(ge=1, le=20)]],
+            Field(
+                description='Class and level, such as {"fighter": 3}. For a multiclass '
+                "character, list the classes in the order they were taken.",
+                min_length=1,
+                max_length=12,
+            ),
+        ],
+        ability_scores: Annotated[
+            AbilityScoresModel,
+            Field(
+                description="The six scores as str, dex, con, int, wis, cha, before the "
+                "increases listed in `choices`."
+            ),
+        ],
+        subclass: Annotated[
+            str | None,
+            Field(description="From level 3: the SRD has one subclass for each class."),
+        ] = None,
+        background: Annotated[
+            str | None, Field(description="acolyte, criminal, sage or soldier.")
+        ] = None,
+        equipment: Annotated[
+            list[_NAME] | None,
+            Field(
+                description="Everything carried, one entry per copy. Armor and a Shield listed "
+                "here are worn.",
+                max_length=60,
+            ),
+        ] = None,
+        spells: Annotated[
+            list[_NAME] | None,
+            Field(description="Every cantrip and prepared spell.", max_length=80),
+        ] = None,
+        choices: Annotated[
+            list[Annotated[str, Field(max_length=200)]] | None,
+            Field(
+                description="Picks, one entry each: `skill:athletics`, `expertise:stealth`, "
+                "`background:strength+2,constitution+1`, `asi:fighter:4:strength+2`, "
+                "`feat:fighter:6:grappler`, "
+                "`magic-initiate:cleric:wis:guidance,sacred-flame:guiding-bolt`, "
+                "`dr:fire` for a Dragonborn's ancestry, or the name of an option a class "
+                "offers, such as `defense` for a Fighting Style.",
+                max_length=60,
+            ),
+        ] = None,
+        attuned_items: Annotated[
+            list[_NAME] | None,
+            Field(description="Magic items the character is attuned to.", max_length=4),
+        ] = None,
+        replaces: Annotated[
+            str | None,
+            Field(
+                description="The character this one takes the place of: to correct a mistake or "
+                "to level up. The new version starts at full Hit Points."
+            ),
+        ] = None,
+    ) -> str:
+        """Add a player's character. The rules work out Hit Points, Armor Class, proficiencies,
+        spell slots and features from the choices given, and the sheet comes back in full.
+        get_srd_entry on a class or background lists what it offers."""
+        row = self._open(campaign)
+        build = roster.resolve_build(
+            species=species,
+            class_levels=class_levels,
+            ability_scores=ability_scores,
+            subclass=subclass,
+            background=background,
+            equipment=equipment or [],
+            attuned_items=attuned_items or [],
+            choices=choices or [],
+        )
+        character = roster.add(
+            row.campaign, name=name, build=build, spells=spells or [], replaces=replaces
+        )
+        self._store.save(row)
+        return roster.full_sheet(character)
+
+    # ── rules ────────────────────────────────────────────────────────────────
+
+    async def search_srd(
+        self,
+        query: Annotated[str, Field(description="A name or words from the text.", max_length=80)],
+        category: Annotated[srd.Category | None, Field(description="Search only here.")] = None,
+    ) -> str:
+        """Search the SRD 5.2 rules: spells, monsters, items, conditions, classes, species,
+        backgrounds, feats and features. Returns names to pass to the other tools."""
+        return srd.search(query, category)
+
+    async def get_srd_entry(
+        self,
+        name: Annotated[str, Field(description="The entry's name.", max_length=80)],
+        category: Annotated[
+            srd.Category | None,
+            Field(description="Needed when two entries share a name, such as Shield."),
+        ] = None,
+    ) -> str:
+        """Read one SRD 5.2 entry in full: a spell's text, a monster's stat block, an item, a
+        condition, a class. Use it to answer rules questions instead of memory."""
+        return srd.entry_text(name, category)
+
+    async def roll_dice(
+        self,
+        dice: Annotated[
+            str, Field(description="Such as 2d6+3, d20 or 4d6kh3 (keep the 3 highest).")
+        ],
+        reason: Annotated[str | None, Field(max_length=120)] = None,
+    ) -> str:
+        """Roll dice for anything the other tools don't cover: a random table, a monster's
+        check outside a fight, rolled ability scores. Real random rolls, not made up."""
+        rolled = roll(dice, new_rng())
+        label = f"{sanitize_name(reason, 120)}: " if reason else ""
+        return f"{label}{rolled.total} = {rolled.working}"
+
+    # ── between fights ───────────────────────────────────────────────────────
+
+    async def make_check(
+        self,
+        campaign: _CODE,
+        character: _NAME,
+        kind: Literal["skill", "ability", "saving_throw"],
+        name: Annotated[
+            str,
+            Field(description="The skill, such as stealth, or the ability, such as dexterity."),
+        ],
+        dc: Annotated[
+            int | None,
+            Field(
+                description="5 very easy, 10 easy, 15 medium, 20 hard, 25 very hard.", ge=1, le=40
+            ),
+        ] = None,
+        advantage: bool = False,
+        disadvantage: bool = False,
+    ) -> str:
+        """Roll a character's skill check, ability check or saving throw outside a fight, with
+        the modifiers from their sheet, against the DC you set."""
+        who = self._open(campaign).campaign.character(character)
+        return roster.check(
+            who,
+            kind=kind,
+            name=name,
+            dc=dc,
+            advantage=advantage,
+            disadvantage=disadvantage,
+            rng=new_rng(),
+        )
+
+    async def change_hp(
+        self,
+        campaign: _CODE,
+        character: _NAME,
+        kind: Literal["damage", "healing"],
+        amount: Annotated[str, Field(description="Dice or a number: 2d6, 1d8+3, 7.")],
+        damage_type: Annotated[
+            str | None,
+            Field(description="Such as fire. Resistance and Immunity on the sheet apply."),
+        ] = None,
+    ) -> str:
+        """Damage or heal a character outside a fight: a trap, a fall, a healing spell. Rolls
+        the amount and saves the new Hit Points. In a fight use fight_action."""
+        row = self._open(campaign)
+        if row.campaign.fight is not None:
+            raise GameError("A fight is running: Hit Points change there, through fight_action.")
+        text = roster.change_hp(
+            row.campaign.character(character),
+            kind=kind,
+            amount=amount,
+            damage_type=damage_type.strip().lower() if damage_type else None,
+            rng=new_rng(),
+        )
+        self._store.save(row)
+        return text
+
+    async def take_rest(
+        self,
+        campaign: _CODE,
+        kind: Literal["short", "long"],
+        hit_dice: Annotated[
+            dict[str, Annotated[int, Field(ge=0, le=20)]] | None,
+            Field(
+                description="Short Rest only: how many Hit Point Dice each character spends to "
+                'heal, such as {"Brom": 2}. Ask the players.'
+            ),
+        ] = None,
+        characters: Annotated[
+            list[_NAME] | None,
+            Field(description="Who rests. Everyone who can, if left out.", max_length=6),
+        ] = None,
+    ) -> str:
+        """Give characters a Short Rest (1 hour) or a Long Rest (8 hours): Hit Points, Hit Point
+        Dice, spell slots and feature uses come back as the rules say."""
+        row = self._open(campaign)
+        state = row.campaign
+        if state.fight is not None:
+            raise GameError("Nobody rests during a fight. Finish it first.")
+        if characters is None:
+            resting = [c for c in state.living() if c.hp > 0]
+        else:
+            named = {state.character(name).id for name in characters}
+            resting = [c for c in state.characters if c.id in named]
+        if not resting:
+            raise GameError("Nobody can rest: a rest needs a living character with 1 HP or more.")
+        spend = {state.character(name).id: count for name, count in (hit_dice or {}).items()}
+        if kind == "long" and any(spend.values()):
+            raise GameError("A Long Rest gives everything back. Leave hit_dice out.")
+        if not spend.keys() <= {c.id for c in resting}:
+            raise GameError("hit_dice names a character who isn't resting.")
+        rng = new_rng()
+        lines = [roster.rest(c, kind=kind, dice=spend.get(c.id, 0), rng=rng) for c in resting]
+        self._store.save(row)
+        return "\n".join([f"{kind.title()} Rest.", *lines])
+
+    # ── fights ───────────────────────────────────────────────────────────────
+
+    async def start_fight(
+        self,
+        campaign: _CODE,
+        monsters: Annotated[
+            list[_NAME],
+            Field(
+                description='One entry per monster: ["goblin warrior", "goblin warrior", "ogre"].',
+                min_length=1,
+                max_length=fights.MAX_FOES,
+            ),
+        ],
+        characters: Annotated[
+            list[_NAME] | None,
+            Field(description="Who fights. Everyone standing, if left out.", max_length=6),
+        ] = None,
+        distance_ft: Annotated[
+            int, Field(description="How far apart the sides start.", ge=5, le=60)
+        ] = 30,
+        surprised: Annotated[
+            Literal["party", "foes"] | None, Field(description="The side caught off guard.")
+        ] = None,
+    ) -> str:
+        """Start a fight against SRD monsters. Rolls Initiative and plays any monster that acts
+        first. The reply says whose turn it is and where everyone stands."""
+        row = self._open(campaign)
+        text = await fights.start(
+            row.campaign,
+            monsters=monsters,
+            characters=characters,
+            distance=distance_ft,
+            surprised=surprised,
+        )
+        self._store.save(row)
+        return text
+
+    async def fight_action(
+        self,
+        campaign: _CODE,
+        action: Action,
+        character: Annotated[
+            str | None,
+            Field(description="Who acts. Must be the one whose turn it is.", max_length=80),
+        ] = None,
+        targets: Annotated[
+            list[_NAME] | None,
+            Field(
+                description="Who it is aimed at, by the name shown. An area spell lands on, or "
+                "is aimed at, the first. For move: the creature to go to.",
+                max_length=20,
+            ),
+        ] = None,
+        weapon: Annotated[
+            str | None, Field(description="For attack: a carried weapon, or unarmed-strike.")
+        ] = None,
+        spell: Annotated[str | None, Field(description="For cast_spell.")] = None,
+        slot_level: Annotated[
+            int | None,
+            Field(description="To cast at a higher level than the spell's own.", ge=1, le=9),
+        ] = None,
+        item: Annotated[str | None, Field(description="For use_item.")] = None,
+        feature: Annotated[
+            str | None, Field(description="For use_feature, such as second-wind or rage.")
+        ] = None,
+        option: Annotated[
+            str | None,
+            Field(description="Which way to use a feature or item that has several."),
+        ] = None,
+        amount: Annotated[
+            int | None,
+            Field(description="Points from a pool (Lay on Hands), or charges of an item.", ge=1),
+        ] = None,
+        damage_type: Annotated[
+            str | None, Field(description="When a feature lets the user choose it.")
+        ] = None,
+        form: Annotated[
+            str | None, Field(description="The Beast, for Wild Shape or Polymorph.")
+        ] = None,
+        cell: Annotated[
+            str | None, Field(description="For move: a map cell, column,row, such as 7,5.")
+        ] = None,
+        bonus_action: Annotated[
+            bool,
+            Field(
+                description="Pay with the Bonus Action: a second light weapon's attack, a "
+                "potion, Cunning Action."
+            ),
+        ] = False,
+        two_handed: Annotated[bool, Field(description="Swing a versatile weapon so.")] = False,
+        knock_out: Annotated[
+            bool, Field(description="A melee attack that would kill knocks out instead.")
+        ] = False,
+        push: Annotated[
+            bool, Field(description="For shove: push 5 ft away instead of knocking Prone.")
+        ] = False,
+    ) -> str:
+        """Do one thing on the current character's turn, then play every monster until a
+        character must choose again. Move, Bonus Action and free actions come first: the main
+        action usually ends the turn, after its last attack. end_turn passes. A refused action
+        costs nothing. When the foes left only run away, close the fight with end_fight."""
+        row = self._open(campaign)
+        text = await fights.act(
+            row.campaign,
+            character,
+            Request(
+                action=action,
+                targets=tuple(targets or ()),
+                weapon=weapon,
+                spell=spell,
+                item=item,
+                feature=feature,
+                option=option,
+                slot_level=slot_level,
+                amount=amount,
+                damage_type=damage_type,
+                form=form,
+                cell=cell,
+                bonus_action=bonus_action,
+                two_handed=two_handed,
+                knock_out=knock_out,
+                push=push,
+            ),
+        )
+        self._store.save(row)
+        return text
+
+    async def end_fight(self, campaign: _CODE) -> str:
+        """Close a fight early: the foes flee or surrender, or the party escapes. A fight one
+        side wins closes by itself. Characters keep the Hit Points and slots they have left."""
+        row = self._open(campaign)
+        text = fights.end(row.campaign)
+        self._store.save(row)
+        return text
+
+
+_TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
+    ("start_campaign", "Start a campaign", _ADD),
+    ("get_campaign", "Show a campaign", _LOOK),
+    ("add_character", "Add a character", _CHANGE),
+    ("search_srd", "Search the rules", _LOOK),
+    ("get_srd_entry", "Read a rules entry", _LOOK),
+    ("roll_dice", "Roll dice", _LOOK),
+    ("make_check", "Make a check or save", _LOOK),
+    ("change_hp", "Damage or heal a character", _CHANGE),
+    ("take_rest", "Take a rest", _CHANGE),
+    ("start_fight", "Start a fight", _CHANGE),
+    ("fight_action", "Act in a fight", _CHANGE),
+    ("end_fight", "End a fight", _CHANGE),
+)
+
+
+def create_server(store: Store, limits: Limits | None = None) -> MCPServer:
+    """The server over ``store``. Without ``limits`` calls are not counted, as
+    suits one player's own machine."""
+    server = MCPServer(
+        "nat20",
+        title="Nat20",
+        description="A fifth edition (SRD 5.2) rules referee: dice, checks, characters, fights.",
+        instructions=INSTRUCTIONS,
+        website_url="https://tapestria.github.io/nat20/mcp/",
+        version=__version__,
+        log_level=None,
+    )
+    tools = _Tools(store, limits or Limits.none())
+    for name, title, hints in _TOOLS:
+        method = getattr(tools, name)
+        server.tool(
+            name=name,
+            title=title,
+            description=" ".join((inspect.getdoc(method) or "").split()),
+            annotations=hints,
+            structured_output=False,
+        )(_logged(method))
+    return server
+
+
+__all__ = ["INSTRUCTIONS", "create_server"]

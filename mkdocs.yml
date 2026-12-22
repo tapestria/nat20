@@ -42,6 +42,7 @@ nav:
   - Hosting:
       - Character-sheet contract: hosting/character-sheet-contract.md
   - nat20-bridge (SillyTavern): bridge.md
+  - nat20-mcp (AI chat apps): mcp.md
   - Comparison: comparison.md
   - Design notes:
       - Reaction queue: dev/reaction-queue.md

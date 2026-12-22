@@ -2,9 +2,9 @@
 # CI runs each package's `make check` in its own job (.github/workflows/ci.yml);
 # this target mirrors the full gate locally. Run `uv sync --all-packages --extra dev`
 # once first so both packages' dev tools (ruff/mypy/pytest-cov/bandit) are present.
-.PHONY: check check-engine check-srd-data check-bridge check-demo examples smoke format
+.PHONY: check check-engine check-srd-data check-bridge check-mcp check-demo examples smoke format
 
-check: check-srd-data check-engine check-bridge check-demo examples
+check: check-srd-data check-engine check-bridge check-mcp check-demo examples
 
 check-srd-data:
 	$(MAKE) -C packages/dnd5e-srd-data check
@@ -14,6 +14,9 @@ check-engine:
 
 check-bridge:
 	$(MAKE) -C packages/nat20-bridge check
+
+check-mcp:
+	$(MAKE) -C packages/nat20-mcp check
 
 check-demo:
 	$(MAKE) -C apps/demo check
@@ -34,3 +37,4 @@ format:
 	$(MAKE) -C packages/dnd5e-engine format
 	cd packages/dnd5e-srd-data && uv run ruff format src tests tools
 	cd packages/nat20-bridge && uv run ruff format src tests
+	cd packages/nat20-mcp && uv run ruff format src tests
