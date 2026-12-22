@@ -46,7 +46,7 @@ from dnd5e_engine.orchestrator import (
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.specs import GridScene
 from dnd5e_engine.types.conditions import ActiveCondition
-from tests.c20_support import foe, monster_turn, pc
+from tests.c20_support import act, foe, monster_turn, pc, start
 
 HERO = "char:hero"
 FOE = "mon:foe"
@@ -293,14 +293,89 @@ def test_an_intent_refused_by_raising_emits_nothing(intent: dict[str, Any]) -> N
     assert drain_pending_events(handle) == []
 
 
+WIZARD = {
+    "class_slug": "wizard",
+    "spells_known": ["magic-missile", "detect-magic", "fire-bolt", "guiding-bolt"],
+    "spell_slots": {1: 1},
+}
+
+
+@pytest.mark.parametrize(
+    ("intent", "reason"),
+    [
+        ({"intent_type": "attack", "target_id": FOE}, "no_attack"),
+        ({"intent_type": "attack", "weapon_id": "no-such", "target_id": FOE}, "no_attack"),
+        ({"intent_type": "attack", "weapon_id": "flame-tongue", "target_id": FOE}, "no_attack"),
+        ({"intent_type": "cast_spell", "target_id": FOE}, "unknown_content"),
+        ({"intent_type": "use_item"}, "unknown_content"),
+        (
+            {"intent_type": "use_item", "item_id": "potion-of-healing", "activity_id": "no-such"},
+            "unknown_content",
+        ),
+        (
+            {"intent_type": "cast_spell", "spell_id": "magic-missile", "slot_level": 2},
+            "no_slot",
+        ),
+        (
+            {"intent_type": "cast_spell", "spell_id": "magic-missile", "slot_level": 0},
+            "no_slot",
+        ),
+        ({"intent_type": "cast_spell", "spell_id": "fire-bolt", "slot_level": 1}, "no_slot"),
+        (
+            {"intent_type": "cast_spell", "spell_id": "detect-magic", "as_ritual": True},
+            "ritual_in_combat",
+        ),
+        (
+            {"intent_type": "cast_spell", "spell_id": "magic-missile", "target_ids": [FOE] * 4},
+            "target_invalid",
+        ),
+        (
+            {"intent_type": "cast_spell", "spell_id": "magic-missile", "target_ids": ["mon:no"]},
+            "target_invalid",
+        ),
+    ],
+)
+def test_an_intent_that_could_not_resolve_costs_nothing(
+    intent: dict[str, Any], reason: str
+) -> None:
+    """One failure event, and the hero still has its Action, its slot and its
+    turn."""
+    handle, live = _start(WIZARD)
+    hero = next(c for c in live.initiative if c.entity_id == HERO)
+    [failure] = _drained(handle, **intent)
+    assert isinstance(failure, (AttackFailed, CastFailed))
+    assert failure.reason == reason
+    assert next(c for c in live.initiative if c.entity_id == HERO) == hero
+    assert live.current_actor_id == HERO
+    assert live.spell_slots_by_entity[HERO] == {1: 1}
+
+
 def test_an_accepted_cast_that_fails_is_submitted_then_failed() -> None:
-    """Accepted is not successful: a cast with no slot spends its Action, so
-    ``CastFailed`` follows ``IntentSubmitted``."""
-    handle, _ = _start(
-        {"class_slug": "wizard", "spells_known": ["magic-missile"], "spell_slots": {}}
+    """Accepted is not successful: SRD 5.2 Counterspell wastes the action of the
+    spell it stops, so ``CastFailed`` follows ``IntentSubmitted``."""
+    abjurer = pc(
+        entity_id="char:abjurer",
+        class_slug="wizard",
+        intelligence=30,
+        initiative=30,
+        spells_known=["counterspell"],
+        spell_slots={3: 1},
+        zone_id=cell_id(0, 1),
+    )
+    caster = pc(**WIZARD, constitution=1)
+    handle, _ = start([abjurer, caster], seed=1)
+    act(
+        handle,
+        "char:abjurer",
+        intent_type="ready",
+        spell_id="counterspell",
+        slot_level=3,
+        reaction_trigger="cast_spell",
     )
     new = _drained(handle, intent_type="cast_spell", spell_id="magic-missile", target_id=FOE)
-    assert [type(e) for e in new[:2]] == [IntentSubmitted, CastFailed]
+    own = [e for e in new if getattr(e, "actor_id", None) == HERO]
+    assert [type(e) for e in own[:2]] == [IntentSubmitted, CastFailed]
+    assert own[1].reason == "countered"
 
 
 def test_a_monster_turn_is_submitted_once_after_its_movement() -> None:

@@ -148,6 +148,20 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   scores and Proficiency Bonus, on its own turn, for legendary actions and
   opportunity attacks, and when a host commands the action. An `NPC` seated from a
   stat block casts its spells at that block's numbers too.
+- **An intent that can't resolve costs nothing.** These spent the Action and
+  ended the turn, some without a word to the host; each is now one failure event
+  with the Action, the slot and the turn untouched:
+  - an `attack` that names no weapon, one the loaded dataset does not hold, or a
+    magic weapon the data states no damage for (Flame Tongue):
+    `AttackFailed(reason="no_attack")`, a new reason;
+  - a `use_item` whose `activity_id` the item does not have, and a `cast_spell` or
+    `use_item` that names nothing: `CastFailed(reason="unknown_content")`;
+  - a cast with no slot, a cantrip asked for at a slot level, a Ritual, and more
+    or other targets than the spell can affect: `no_slot`, `ritual_in_combat` and
+    `target_invalid`, as before, without the `IntentSubmitted`.
+- A spell can't be cast with a slot below its own level (SRD 5.2: "you expend a
+  slot of that spell's level or higher"): a Fireball asked for at `slot_level=1`
+  spent a level 1 slot and resolved. It is refused `no_slot`.
 - A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
   Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
   stayed `True`, and rules that asked only `is_alive` treated its body as a
@@ -401,6 +415,13 @@ of that kind emits the `CastFailed` where it raised
 `IntentRejectedError("no_action_economy")`: read the event as well as catching
 the error. Nothing is spent either way, and an intent the engine can resolve is
 still refused for its cost as before.
+
+A `CastFailed` with `no_slot`, `ritual_in_combat` or `target_invalid` no longer
+ends the turn, and no `IntentSubmitted` comes before it. A host that moved on to
+the next creature must let the player choose again, or submit `pass`. An `attack`
+must name a `weapon_id` or a `stat_block_action_id`; one with neither did nothing
+and is now refused `no_attack`, which a host that matches exhaustively on
+`AttackFailed.reason` must add.
 
 A host that matches exhaustively on `CastFailedReason` must add
 `"unknown_content"`. One whose loader holds an item but not the spell the item

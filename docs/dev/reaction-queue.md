@@ -108,13 +108,12 @@ that set — see below).
 
 Three call sites drain the queue, each for a different trigger:
 
-1. **`submit_player_intent`, `cast_spell` branch, BEFORE `_consume_spell_slot`**
+1. **`submit_player_intent`, `cast_spell` branch, BEFORE `_spend_spell_slot`**
    — `trigger="cast_spell"`, `triggering_actor_id` = the caster. This is
-   Counterspell's hook. It runs earlier than every other cast-time gate
-   (out-of-range / Hellish-Rebuke-target / action-economy have already been
-   validated and the Action already consumed by this point, matching "the
-   action... used to cast it is wasted" — only the SLOT gate has not yet
-   run).
+   Counterspell's hook. Every gate that refuses a cast, a missing slot
+   included, has already run and the Action is already consumed by this point,
+   matching "the action... used to cast it is wasted"; only the slot has not
+   been spent yet.
 2. **`submit_player_intent`, `cast_spell`/`attack` branches, right after
    `_resolve_targets`** — `trigger="hit_by_attack"` for an `"attack"` intent,
    `trigger="targeted_by_magic_missile"` for a `spell_id == "magic-missile"`
@@ -167,15 +166,13 @@ resolver, with the interrupted caster as sole target.
    exactly one `SaveRolled` (no damage, no effect riders — Counterspell's
    own `damage.parts` / `effects` are both empty).
 4. `succeeded=True` → return `False` (not countered); the caller proceeds
-   to `_consume_spell_slot` and resolves the triggering spell exactly as if
+   to `_spend_spell_slot` and resolves the triggering spell exactly as if
    no reaction had fired.
 5. `succeeded=False` → emit `CastFailed(actor_id=<interrupted caster>,
    spell_id=<their spell>, reason="countered")`, call `_advance_turn`
-   directly (mirroring the existing `no_slot` / `no_action_economy`
-   `CastFailed` branches' own `_advance_turn` call — the shipped precedent
-   for "a failed cast still ends the turn, with no further activity this
-   turn"), and return `True` — the caller returns immediately, **before**
-   `_consume_spell_slot` ever runs for the triggering spell. Only a slot is
+   directly (a countered cast ends the turn, with no further activity this
+   turn), and return `True` — the caller returns immediately, **before**
+   `_spend_spell_slot` ever runs for the triggering spell. Only a slot is
    spared (SRD 5.2: "If that spell was cast with a spell slot, the slot isn't
    expended"): a spell its caster's slotless cast pays for (Magic Initiate)
    still spends that cast (`_spend_countered_slotless_cast`).
@@ -184,11 +181,11 @@ resolver, with the interrupted caster as sole target.
 submission" entry)
 
 Two options were on the table (per the BACKLOG entry): move
-`_consume_spell_slot`'s decrement to resolution-time, or
+`_spend_spell_slot`'s decrement to resolution-time, or
 add a refund path that undoes an already-applied decrement. **Chosen: a
 third option, already implied by a pinned scenario — drain the
-reaction queue even earlier than `_consume_spell_slot`, so a countered cast
-never reaches the gate at all.** `_consume_spell_slot` itself is completely
+reaction queue even earlier than `_spend_spell_slot`, so a countered cast
+never reaches the gate at all.** `_spend_spell_slot` itself is completely
 unmodified. Rationale: a refund path needs to reverse a decrement + risks
 double-refund bugs across `_advance_turn` call variations; moving the gate
 later would ripple through every other cast-time check that currently runs

@@ -307,11 +307,11 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
 - **An `attack` naming a magic weapon whose activities hold no attack makes
   no attack roll (2026-11-14).** Flame Tongue, Frost Brand, Vorpal Sword,
   Holy Avenger and twelve more magic weapons in the dataset carry only
-  `enchant`, `save`, `summon`, `utility` or `cast` activities, so an `attack`
-  naming one resolves those (narrative no-ops for the enchantments) and rolls
-  nothing. A weapon with no activities at all gets a synthesized attack; one
-  with only non-attack activities does not. A pulled blow with one is
-  refused with `knock_out_not_melee`, since there is no attack to pull.
+  `enchant`, `save`, `summon`, `utility` or `cast` activities and no damage of
+  their own ("any Melee weapon"), so an `attack` naming one is refused
+  `no_attack` with nothing spent (amended 2026-12-22; before, it spent the
+  Action and rolled nothing) and a pulled blow `knock_out_not_melee`. Needed: a
+  base weapon for the enchantment to ride.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_intent_activities`)
 - **Some stat-block natural attacks carry no attack type (2026-11-14).** The
   Chimera's Bite and Claw, the Giant Scorpion's Claw, the Grick's Beak and
@@ -1125,23 +1125,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Elemental Command's Tsunami, both are 5. An item a host defines that casts
   either spell from another pool rolls the wrong number of dice.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py::delegate_cast`)
-- **An attack with an unknown weapon and a `use_item` with an unknown
-  `activity_id` cost the Action and do nothing (2026-12-21, pre-existing).** An
-  `attack` whose `weapon_id` the dataset does not hold, or a `use_item` whose
-  `activity_id` names no activity of the item, is accepted: the Action is spent,
-  nothing resolves and the turn ends, with a log warning
-  (`activity_resolution_empty`). `unknown_content` covers `spell_id` and
-  `item_id` only.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_unknown_content_failure`)
-- **Three casts that should be refused cost the Action and the turn
-  (2026-12-21, pre-existing).** `CastFailed` with `no_slot`,
-  `ritual_in_combat`, or `target_invalid` for too many or unknown targets is
-  emitted after `IntentSubmitted`, as for an accepted cast that failed, with
-  the Action spent and the turn ended (the slot is kept). A refusal leaves the
-  turn untouched and emits no `IntentSubmitted` (a countered cast is not one:
-  SRD 5.2 Counterspell wastes its action).
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_pre_slot_cast_gates`,
-  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_consume_spell_slot`)
 
 ### Passive-stat projection (`activities/passive_stats.py`)
 

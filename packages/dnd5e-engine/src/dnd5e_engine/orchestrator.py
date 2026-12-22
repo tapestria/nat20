@@ -12869,9 +12869,12 @@ def _slotless_cast_available(
 
 def _cast_payable(live: _LiveCombat, caster: Combatant, spell: Spell, slot_level: int) -> bool:
     """Can ``caster`` pay for a leveled ``spell`` at ``slot_level``: its
-    slotless cast, else a slot (``_slot_available``)?"""
-    return _slotless_cast_available(live, caster, spell, slot_level) or _slot_available(
-        live, caster.entity_id, slot_level
+    slotless cast, else a slot (``_slot_available``)? Never below the spell's
+    own level (SRD 5.2 Spell Slots: "you expend a slot of that spell's level or
+    higher")."""
+    return slot_level >= spell.level and (
+        _slotless_cast_available(live, caster, spell, slot_level)
+        or _slot_available(live, caster.entity_id, slot_level)
     )
 
 
@@ -12915,26 +12918,17 @@ def _take_spell_slot(live: _LiveCombat, entity_id: str, slot_level: int) -> bool
     return False
 
 
-def _reject_over_count_targets(
-    live: _LiveCombat, current: Combatant, actor_id: str, intent: PlayerIntent
-) -> bool:
-    """Validation-only pre-check for a cast whose resolving activity carries
-    ``target.affects.count`` (Magic Missile darts, Hold Person's extra Humanoids).
-    Runs BEFORE ``_consume_spell_slot`` so a rejected upcast never spends a slot —
-    ``_resolve_intent_activities`` (which fetches ``activities``) does not run
-    until AFTER the slot gate, so this loads the spell itself via the cached lib
-    loader and inspects ``spell.activities`` directly. An item that casts a
-    count-bearing spell (a Wand of Magic Missiles) is checked the same way,
-    before its charges are spent, against the spell its one activity casts at
-    the level its charges buy.
-
-    Returns ``True`` iff the cast was REJECTED (``CastFailed(reason=
-    "target_invalid")`` emitted and the turn already advanced — the caller must
-    return). ``False`` means not applicable (no count-bearing activity) or the
-    named targets are all live and within the resolved count N — either way the
-    cast proceeds unchanged; ``_count_scaled_targets`` later assumes validity and
-    never rejects.
-    """
+def _over_count_targets_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """``CastFailed(reason="target_invalid")`` for a cast whose resolving
+    activity carries ``target.affects.count`` (Magic Missile darts, Hold
+    Person's extra Humanoids) and that names more creatures than it affects or
+    one not in the combat, else ``None``. An item that casts a count-bearing
+    spell (a Wand of Magic Missiles) is checked the same way, against the spell
+    its one activity casts at the level its charges buy. One of
+    ``submit_player_intent``'s ``pre_resolution_gates``: nothing is spent, and
+    ``_count_scaled_targets`` later assumes the names are good."""
     if intent.intent_type == "cast_spell" and intent.spell_id:
         spell = get_lib_loader().get_spell(intent.spell_id)
         counted = (
@@ -12943,139 +12937,68 @@ def _reject_over_count_targets(
             else _count_activity_and_level(intent, list(spell.activities), spell)
         )
     elif intent.intent_type == "use_item":
-        # The charge gate has priced this use but nothing is spent until every
-        # gate here has passed (``_record_item_charge_spend``).
         item_activities = _resolve_intent_activities(intent, None, current).activities
         counted = _count_activity_and_level(intent, item_activities, None)
     else:
-        return False
+        return None
     if counted is None:
-        return False
+        return None
     activity, cast_level = counted
     n = resolve_target_count(activity.target.affects.count, cast_level=cast_level)
     if n is None:
-        return False
+        return None
     ids = (
         list(intent.target_ids)
         if intent.target_ids
         else ([intent.target_id] if intent.target_id else [])
     )
     live_ids = {c.entity_id for c in live.initiative}
-    if len(ids) > n or any(i not in live_ids for i in ids):
-        _emit(
-            live,
-            CastFailed(
-                actor_id=current.entity_id,
-                spell_id=intent.spell_id or "",
-                reason="target_invalid",
-            ),
-        )
-        _end_turn_and_advance(live, actor_id)
-        return True
-    return False
+    if len(ids) <= n and all(i in live_ids for i in ids):
+        return None
+    return CastFailed(
+        actor_id=current.entity_id, spell_id=intent.spell_id or "", reason="target_invalid"
+    )
 
 
-def _apply_pre_slot_cast_gates(
-    live: _LiveCombat, current: Combatant, actor_id: str, intent: PlayerIntent
-) -> bool:
-    """Run every gate that MUST fire before ``_consume_spell_slot`` — the
-    in-combat-ritual rejection, a Counterspell interrupt
-    (``_drain_counterspell_reaction``) and the target-count validation
-    (``_reject_over_count_targets``) all need to reject (when applicable)
-    before the slot is ever touched, so neither an illegal ritual cast, a
-    countered cast, nor a rejected-target cast spends the caster's slot.
-    Merged into one early-return call site (rather than separate ``if``s in
-    ``submit_player_intent``) to keep that function's branch count down.
-
-    The ritual check runs FIRST and unconditionally: an in-combat
-    ``as_ritual=True`` cast is illegal regardless of anything else about the
-    intent, so it must never reach ``_drain_counterspell_reaction`` — an
-    armed Counterspell must not be triggered (or its slot spent) by a cast
-    that was never going to resolve. The remaining two checks are
-    independent and order-insensitive (each returns ``False`` fast when not
-    applicable to the intent).
-
-    Returns ``True`` iff any gate emitted ``CastFailed`` and already
-    advanced the turn — the caller must return.
-    """
-    if (
-        intent.intent_type == "cast_spell"
-        and intent.spell_id
-        and intent.as_ritual
-        and get_lib_loader().get_spell(intent.spell_id) is not None
+def _uncastable_failure(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent
+) -> CombatEvent | None:
+    """The refusal for a cast its caster can't make, or ``None``:
+    ``ritual_in_combat`` for a Ritual, which takes 10 minutes longer, and
+    ``no_slot`` for a leveled spell nothing can pay for (``_cast_payable``) or a
+    cantrip asked for at a slot level (a caller bug, never silently demoted). One of
+    ``submit_player_intent``'s ``pre_resolution_gates``, so it comes before a
+    readied Counterspell can be drawn by a cast that was never going to
+    resolve, and nothing is spent."""
+    if intent.intent_type != "cast_spell" or not intent.spell_id:
+        return None
+    spell = get_lib_loader().get_spell(intent.spell_id)
+    if spell is None:
+        return None
+    slot_level = intent.slot_level if intent.slot_level is not None else spell.level
+    if intent.as_ritual:
+        reason: CastFailedReason = "ritual_in_combat"
+    elif (
+        slot_level != 0 if spell.level == 0 else not _cast_payable(live, current, spell, slot_level)
     ):
-        _emit(
-            live,
-            CastFailed(
-                actor_id=current.entity_id,
-                spell_id=intent.spell_id,
-                reason="ritual_in_combat",
-            ),
-        )
-        _end_turn_and_advance(live, actor_id)
-        return True
-    if _drain_counterspell_reaction(live, current, actor_id, intent):
-        return True
-    return _reject_over_count_targets(live, current, actor_id, intent)
+        reason = "no_slot"
+    else:
+        return None
+    return CastFailed(actor_id=current.entity_id, spell_id=intent.spell_id, reason=reason)
 
 
-def _consume_spell_slot(
-    live: _LiveCombat, current: Combatant, actor_id: str, intent: PlayerIntent
-) -> bool:
-    """SRD §Spellcasting — Spell Slots: "Whenever a character casts a
-    spell, they expend a slot of that spell's level or higher." The
-    slot gate lives on the orchestrator: the typed resolver walks the
-    spell's own activities directly (no wrapping ``CastActivity``), so it
-    never reaches a slot-consuming handler — the orchestrator owns the
-    gate + decrement for this PC seam. The decrement is final here; the
-    typed resolver does not mutate any per-evaluation slot sidecar, so there
-    is no post-resolution slot writeback to reconcile with. Two independent
-    pools may hold a slot at the same level (Spellcasting + Pact Magic); a cast
-    draws from Spellcasting first, then Pact — see ``_take_spell_slot``.
-
-    Returns ``True`` if the cast was REJECTED (a ``CastFailed`` was emitted
-    and the turn advanced — the caller must return); ``False`` otherwise.
-    """
-    if not (intent.intent_type == "cast_spell" and intent.spell_id):
-        return False
-    slot_gate_spell = get_lib_loader().get_spell(intent.spell_id)
-    if slot_gate_spell is None:
-        return False
-    base_level = slot_gate_spell.level
-    slot_level = intent.slot_level if intent.slot_level is not None else base_level
-    # SRD §Cantrips — "A cantrip is a spell that can be cast at
-    # will, without using a spell slot." Cantrips cannot be cast
-    # at higher slot levels; the engine's only correct response
-    # to an intent that requests a slot on a base_level=0 spell
-    # is to reject the cast (caller bug, not a silent demotion to
-    # base level — silent demotion would let a "buggy" intent
-    # surface as a successful cast with unintended scaling).
-    if base_level == 0 and intent.slot_level not in (None, 0):
-        _emit(
-            live,
-            CastFailed(
-                actor_id=current.entity_id,
-                spell_id=intent.spell_id,
-                reason="no_slot",
-            ),
-        )
-        _end_turn_and_advance(live, actor_id)
-        return True
-    # Consume the slot — or the spell's slotless cast (``_pay_for_cast``). The
-    # typed PC resolver does not touch ``_counter_state``, so this subtract is
-    # the authoritative decrement — no post-evaluation writeback overwrites it.
-    if base_level > 0 and not _pay_for_cast(live, current, slot_gate_spell, slot_level):
-        _emit(
-            live,
-            CastFailed(
-                actor_id=current.entity_id,
-                spell_id=intent.spell_id,
-                reason="no_slot",
-            ),
-        )
-        _end_turn_and_advance(live, actor_id)
-        return True
-    return False
+def _spend_spell_slot(live: _LiveCombat, current: Combatant, intent: PlayerIntent) -> None:
+    """Pay for an on-turn cast (``_pay_for_cast``). SRD 5.2 Spell Slots: "Whenever
+    a character casts a spell, they expend a slot of that spell's level or
+    higher." The typed resolver walks the spell's own activities and never
+    touches a slot, so this is the only place an on-turn cast is paid for.
+    ``_uncastable_failure`` has refused one nothing can pay for."""
+    if intent.intent_type != "cast_spell" or not intent.spell_id:
+        return
+    spell = get_lib_loader().get_spell(intent.spell_id)
+    if spell is not None and spell.level > 0:
+        slot_level = intent.slot_level if intent.slot_level is not None else spell.level
+        _pay_for_cast(live, current, spell, slot_level)
 
 
 def _emit_spell_cast(
@@ -13338,19 +13261,39 @@ def _resolve_intent_activities(
 def _cast_or_item_request(intent: PlayerIntent) -> PlayerIntent | None:
     """``intent`` when it casts a spell or uses an item, a readied spell as the
     cast it holds (SRD 5.2 Ready: "you cast it as normal"); ``None`` for every
-    other intent, and for one that names no spell or item."""
-    if intent.intent_type in ("cast_spell", "ready") and intent.spell_id:
+    other intent."""
+    if intent.intent_type == "ready" and intent.spell_id:
         return intent.model_copy(update={"intent_type": "cast_spell"})
-    if intent.intent_type == "use_item" and intent.item_id:
-        return intent
-    return None
+    return intent if intent.intent_type in ("cast_spell", "use_item") else None
+
+
+def _no_attack_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
+    """``AttackFailed(reason="no_attack")`` for an ``attack`` that would roll
+    nothing: it names no weapon, a weapon the dataset does not hold, or one with
+    no damage of its own (Flame Tongue is an enchantment on "any Melee weapon"
+    the dataset names no base for). ``None`` otherwise, and for an attack with a
+    stat-block action or a construct, which have gates of their own. One of
+    ``submit_player_intent``'s ``pre_resolution_gates``: nothing is spent."""
+    if intent.intent_type != "attack" or intent.stat_block_action_id or intent.spell_id:
+        return None
+    resolved = _resolve_intent_activities(intent, None, current)
+    weapon = resolved.fetched_weapon
+    if weapon is not None and any(
+        isinstance(a, AttackActivity)
+        and (a.damage.parts or (a.damage.include_base and weapon.damage_parts))
+        for a in resolved.activities
+    ):
+        return None
+    _LOGGER.warning("intent_attack_unresolvable slug=%s", intent.weapon_id)
+    return AttackFailed(actor_id=current.entity_id, target_id=intent.target_id, reason="no_attack")
 
 
 def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
     """``CastFailed(reason="unknown_content")`` for a cast, a readied spell or
     an item use that names content the loaded dataset does not hold: the
-    ``spell_id``, the ``item_id``, or the spell a ``cast`` activity it resolves
-    points at (the Rod of Alertness' Detect Evil and Good). ``None`` otherwise. One of
+    ``spell_id``, the ``item_id``, the ``activity_id`` an item use selects, or
+    the spell a ``cast`` activity it resolves points at (the Rod of Alertness'
+    Detect Evil and Good). ``None`` otherwise. One of
     ``submit_player_intent``'s ``pre_resolution_gates``: nothing is spent."""
     request = _cast_or_item_request(intent)
     if request is None:
@@ -13365,7 +13308,10 @@ def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> Combat
     if named is not None:
         activities = _resolve_intent_activities(request, None, current).activities
         book = _build_cast_spell_book(activities)
-        if all(a.spell.uuid in book for a in activities if isinstance(a, CastActivity)):
+        selected = casts_spell or not request.activity_id or bool(activities)
+        if selected and all(
+            a.spell.uuid in book for a in activities if isinstance(a, CastActivity)
+        ):
             return None
     _LOGGER.warning(
         "intent_content_unknown slug=%s", request.spell_id if casts_spell else request.item_id
@@ -13589,7 +13535,7 @@ def _count_scaled_targets(
     level above 1.").
 
     The validation half (named ids exist, count doesn't exceed the resolved N)
-    already ran in ``_reject_over_count_targets`` BEFORE the slot gate — this is a
+    already ran in ``_over_count_targets_failure`` BEFORE the slot gate — this is a
     pure expander with NO rejection branch. Returns ``None`` when not applicable
     (not a cast / no count-bearing activity / not a creature count / the formula
     resolves to no count) so the caller falls through to the plain ``target_id``
@@ -13972,7 +13918,7 @@ def _drain_counterspell_reaction(
 
     Returns ``True`` iff the triggering cast was countered (``CastFailed``
     emitted + the turn already advanced) — the caller must return
-    immediately, BEFORE ``_consume_spell_slot`` ever runs for the triggering
+    immediately, BEFORE ``_spend_spell_slot`` ever runs for the triggering
     spell (this is what preserves the interrupted caster's slot — see
     ``docs/dev/reaction-queue.md``, "Slot-consumption redesign"). ``False``
     means no reaction fired OR the save succeeded; either way the triggering
@@ -14397,8 +14343,7 @@ async def _resolve_player_intent(
 
     # Pre-resolution reject gates — each checked BEFORE any action budget is
     # consumed, so a rejection spends no Action/Bonus Action/slot and leaves
-    # the turn untouched. Order matters and is preserved from the original
-    # sequential if-chain: spell range (SRD §Spell Range) -> weapon reach
+    # the turn untouched. Order matters: spell range (SRD §Spell Range) -> weapon reach
     # (SRD §Weapon Reach / Range) -> Loading one-shot-per-turn cap (SRD 5.2
     # Loading) -> Charmed target (SRD 5.2 "You can't attack the charmer or
     # target the charmer with damaging abilities or magical effects") ->
@@ -14413,10 +14358,13 @@ async def _resolve_player_intent(
     # (``_conjuration_gate_failure``) -> a feature activity's own refusals
     # (``_feature_activity_failure``: Font of Magic's slot level and slot, Lay
     # on Hands' Remove Poison target) -> a cast or an item use naming a spell or
-    # item the dataset does not hold (``_unknown_content_failure``) -> one whose
-    # formulas cannot be evaluated (``_unresolvable_formula_failure``). The first gate
-    # whose failure-builder returns a non-``None`` event wins; that event is
-    # emitted and the intent is rejected.
+    # item the dataset does not hold (``_unknown_content_failure``) -> an attack
+    # with nothing to roll (``_no_attack_failure``) -> a cast or item use whose
+    # formulas cannot be evaluated (``_unresolvable_formula_failure``) -> a cast
+    # nothing can pay for, or a Ritual (``_uncastable_failure``) -> more named
+    # creatures than a counted spell affects (``_over_count_targets_failure``).
+    # The first gate whose failure-builder returns a non-``None`` event wins; that
+    # event is emitted and the intent is rejected.
     pre_resolution_gates: tuple[Callable[[], CombatEvent | None], ...] = (
         lambda: _spell_out_of_range_failure(live, actor_id, intent, cast_spell_for_timing),
         lambda: _attack_out_of_range_failure(live, actor_id, intent),
@@ -14434,7 +14382,10 @@ async def _resolve_player_intent(
         lambda: _feature_damage_type_failure(current, intent, feature_invocation),
         lambda: _second_exhalation_failure(live, current, intent),
         lambda: _unknown_content_failure(current, intent),
+        lambda: _no_attack_failure(current, intent),
         lambda: _unresolvable_formula_failure(live, current, intent),
+        lambda: _uncastable_failure(live, current, intent),
+        lambda: _over_count_targets_failure(live, current, intent),
     )
     for build_pre_resolution_failure in pre_resolution_gates:
         failure = build_pre_resolution_failure()
@@ -14524,22 +14475,14 @@ async def _resolve_player_intent(
             ),
         )
 
-    # SRD 5.2 Counterspell (drain a pending "cast_spell" reaction) + the
-    # count validation (a count-bearing cast's named targets — Magic Missile darts,
-    # Hold Person's extra Humanoids) — BOTH run BEFORE the slot gate, so a
-    # countered or rejected cast never reaches ``_consume_spell_slot`` and the
-    # interrupted/rejected caster's slot is never expended; see
-    # docs/dev/reaction-queue.md, "Slot-consumption redesign". Returns True
-    # iff either gate fired a ``CastFailed`` and already advanced the turn
-    # (the wasted action) — the caller must return.
-    if _apply_pre_slot_cast_gates(live, current, actor_id, intent):
+    # SRD 5.2 Counterspell — drain a pending "cast_spell" reaction BEFORE the
+    # slot is spent, so an interrupted caster keeps it (docs/dev/reaction-queue.md,
+    # "Slot-consumption redesign"). True when it fired: the cast wasted the
+    # Action and the turn has already advanced.
+    if _drain_counterspell_reaction(live, current, actor_id, intent):
         return
 
-    # SRD §Spellcasting — Spell Slots. Gate + decrement live on the
-    # orchestrator; a rejected cast emits ``CastFailed`` + advances the turn
-    # and signals the caller to return.
-    if _consume_spell_slot(live, current, actor_id, intent):
-        return
+    _spend_spell_slot(live, current, intent)
 
     # C17 — ``SpellCast`` metadata event (component/material/ritual bookkeeping,
     # never enforced). Emitted right after the slot gate passes so it is
@@ -14628,14 +14571,12 @@ async def _resolve_player_intent(
     actx: ActivityResolutionContext | None = None
 
     if not activities:
-        # A spell or item with no activities, a weapon absent from the lib, or
-        # a non-resolving intent kind. Emit nothing, but log the loss — never a
-        # silent no-op. (An unknown spell or item was refused before anything
-        # was spent: ``_unknown_content_failure``.)
+        # A spell or item with no activities, or a non-resolving intent kind.
+        # Emit nothing, but log the loss — never a silent no-op. (Unknown
+        # content was refused before anything was spent:
+        # ``_unknown_content_failure``, ``_no_attack_failure``.)
         if intent.intent_type == "cast_spell" and intent.spell_id:
             _LOGGER.warning("activity_resolution_empty slug=%s", intent.spell_id)
-        elif intent.intent_type == "attack" and intent.weapon_id:
-            _LOGGER.warning("activity_resolution_empty slug=%s", intent.weapon_id)
         elif intent.intent_type == "use_item" and intent.item_id:
             _LOGGER.warning("activity_resolution_empty slug=%s", intent.item_id)
     else:

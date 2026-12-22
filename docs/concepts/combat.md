@@ -221,12 +221,18 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   raises `IntentRejectedError` and emits nothing, or emits one `CastFailed`,
   `AttackFailed` or `MoveFailed` as its only event. `CastFailed` names what was
   refused: `spell_id`, `item_id` (a `"use_item"`) or `feature_id` (a
-  `"use_feature"`). A cast or an item use that names a spell or an item the
-  loaded dataset does not hold is refused `CastFailed(reason="unknown_content")`.
+  `"use_feature"`). A cast or an item use that names a spell, an item or an
+  item's activity the loaded dataset does not hold, or names none, is refused
+  `CastFailed(reason="unknown_content")`. One with no slot to pay for it, a slot
+  level below the spell's own, a Ritual, or more targets than the spell affects
+  is refused `no_slot`, `ritual_in_combat` or `target_invalid`. An `"attack"`
+  with nothing to roll is refused `AttackFailed(reason="no_attack")`: it names no
+  weapon, an unknown one, or a magic weapon the data states no damage for (an
+  Unarmed Strike is `weapon_id="unarmed-strike"`, and a creature with a stat
+  block names a `stat_block_action_id`).
   A dead creature (`dead_ids`) keeps its slot in the initiative order: on its
   turn every intent but `"pass"` raises `IntentRejectedError("actor_dead")`.
-- **Accepted is not successful.** A cast that is countered, finds no spell slot,
-  names too many or unknown targets or asks for a Ritual in combat emits `CastFailed`
+- **Accepted is not successful.** A cast that is countered emits `CastFailed`
   *after* its `IntentSubmitted`, with its casting time spent.
 
 Damage is followed at once by what it causes, a `Death` included, before the

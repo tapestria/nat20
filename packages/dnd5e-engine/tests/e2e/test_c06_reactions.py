@@ -216,7 +216,7 @@ def test_c06_s02_countered_cast_preserves_slot_and_wastes_action():
     cast with a spell slot, the slot isn't expended."
     (packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/spells/counterspell.json,
     description). Engine:
-    packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_consume_spell_slot
+    packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_uncastable_failure
     decrements the CASTER's own spell-slot pool unconditionally at
     cast_spell intent-submission time, strictly before
     _resolve_intent_activities ever runs — no slot-refund path exists in
