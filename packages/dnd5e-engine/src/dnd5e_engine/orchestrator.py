@@ -14769,6 +14769,11 @@ def _opportunity_attack_weapon_slug(pc: PartyMemberSpec) -> str | None:
     return None
 
 
+# ``activation.type`` of an activity that happens at a later turn boundary, not
+# as part of the attack it rides on.
+_TURN_BOUNDARY_ACTIVATIONS: Final = frozenset({"turnStart", "turnEnd"})
+
+
 def _stat_block_opportunity_attack(
     monster: Monster, melee_reach_ft: int
 ) -> _OpportunityAttack | None:
@@ -14777,7 +14782,10 @@ def _stat_block_opportunity_attack(
     Reach: "Certain creatures have melee attacks with a reach greater than 5
     feet" — a melee attack's explicit ft range is its reach (a Pike's 10 ft),
     while a melee-or-thrown attack's ft range is its throw (a Spear's "reach
-    5 ft. or range 20/60 ft."), so that one reaches ``melee_reach_ft``."""
+    5 ft. or range 20/60 ft."), so that one reaches ``melee_reach_ft``. What the
+    action does at a later turn boundary is not part of the attack (SRD 5.2 Pit
+    Fiend, Bite: the target "takes 21 (6d6) Poison damage at the start of each of
+    its turns"), so such an activity is left out."""
     for action in monster.actions:
         attack = next((a for a in action.activities if isinstance(a, AttackActivity)), None)
         if attack is None or attack.attack.type.value == "ranged":
@@ -14787,7 +14795,11 @@ def _stat_block_opportunity_attack(
         if attack.attack.type.value == "melee" and attack.range.units == "ft" and value.isdigit():
             reach = int(value) or melee_reach_ft
         return _OpportunityAttack(
-            activities=tuple(expand_action_to_activities(monster, action)),
+            activities=tuple(
+                activity
+                for activity in expand_action_to_activities(monster, action)
+                if activity.activation.type not in _TURN_BOUNDARY_ACTIVATIONS
+            ),
             weapon=None,
             reach_ft=reach,
             source_id=action.slug,

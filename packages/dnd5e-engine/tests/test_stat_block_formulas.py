@@ -101,3 +101,13 @@ def test_an_animated_object_fought_as_a_foe_slams_at_its_spells_level(slug: str,
 
     (damage,) = events(live, DamageApplied)
     assert (damage.amount, damage.damage_type) == (dice + 3, "force")
+
+
+def test_a_stirges_opportunity_attack_deals_only_its_attack() -> None:
+    """SRD 5.2 Stirge, Proboscis: while attached, the target "takes 5 (2d4)
+    Necrotic damage at the start of each of the stirge's turns"."""
+    handle, live = _fight("stirge")
+
+    _walk_away(handle)
+
+    assert [e.damage_type for e in events(live, DamageApplied)] == ["piercing"]

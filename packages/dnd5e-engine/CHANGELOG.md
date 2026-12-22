@@ -325,6 +325,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   own turn and from their opportunity attack. With no caster, a Slam resolves as
   the stat block prints it at the spell's own level 5 (1d4, 2d6 or 2d12) and
   adds no spellcasting modifier.
+- An opportunity attack no longer deals at once the damage a stat block's attack
+  deals at a later turn's start, nor forces a save it repeats at a turn's end
+  (activities whose `activation.type` is `turnStart` or `turnEnd`): the Stirge's
+  attached 2d4 Necrotic, the Pit Fiend's 6d6 Poison and the Cockatrice's second
+  save. A seeded fight in which one of them makes an opportunity attack plays out
+  differently from there.
 
 ### Documentation
 
