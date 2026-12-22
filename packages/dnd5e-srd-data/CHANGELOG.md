@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Cat Scratch, Rat and Weasel Bite, Roper Tentacle). Those parts have no damage
   type, deal nothing, and their damage, if any, is in the next part; they are
   unchanged.
+- The Wand of Fear's *Fear* activity carries the 60-foot Cone of its description
+  ("Fear (60-foot Cone)") as a `target.override` with a `cone` template of size
+  60, the shape the Cloak of Arachnida's *Web* already ships. Upstream states the
+  Cone in the text alone. No other record changes.
 
 ## [0.8.6]
 

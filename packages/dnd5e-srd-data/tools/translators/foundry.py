@@ -2032,8 +2032,9 @@ def translate_generic_item_yaml(
     requires_attunement, attunement_constraint = _attunement(system)
     rarity = _rarity(doc)
 
+    slug = _slug(doc, yaml_path)
     base_kwargs: dict[str, Any] = dict(
-        slug=_slug(doc, yaml_path),
+        slug=slug,
         name=doc.get("name", ""),
         description=_description(doc),
         weight=_weight(system),
@@ -2041,7 +2042,7 @@ def translate_generic_item_yaml(
         rarity=rarity,
         provenance=_provenance(yaml_path, ingest_date, ingest_version),
         review=ReviewState(),
-        activities=_translate_activities(system),
+        activities=_apply_cast_template_corrections(slug, _translate_activities(system)),
         passive_effects=_passive_effects(doc),
         requires_attunement=requires_attunement,
         attunement_constraint=attunement_constraint,
@@ -2272,6 +2273,34 @@ def _apply_affects_corrections(slug: str, activities: list[Activity]) -> list[Ac
             target = act.target.model_copy(
                 update={"affects": act.target.affects.model_copy(update=fields)}
             )
+            act = act.model_copy(update={"target": target})
+        out.append(act)
+    return out
+
+
+# SRD 5.2 areas an item's text gives the spell it casts. The pinned Foundry
+# sources leave ``target.override`` false on these ``cast`` activities, so the
+# spell's own area would stand. Keyed by ``(item slug, activity _id)`` → the
+# ``target.template`` fields the text gives, shipped as the ``target.override``
+# upstream itself uses (the Cloak of Arachnida's 40-foot Cube). An entry only
+# fills an activity that overrides nothing: if a future Foundry pin ships its
+# own override, upstream wins. The pins live in
+# ``tests/test_area_targeting_corrections.py``.
+_CAST_TEMPLATE_CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
+    # "Fear (60-foot Cone)", for 3 charges
+    ("wand-of-fear", "9c7SNgBZU2KJjgFg"): {"type": "cone", "size": "60"},
+}
+
+
+def _apply_cast_template_corrections(slug: str, activities: list[Activity]) -> list[Activity]:
+    """Ship the ``target.override`` templates ``_CAST_TEMPLATE_CORRECTIONS``
+    maps. Copy-on-write like ``_apply_spell_damage_type_corrections``."""
+    out: list[Activity] = []
+    for act in activities:
+        fields = _CAST_TEMPLATE_CORRECTIONS.get((slug, act.id))
+        if fields is not None and not act.target.override:
+            template = act.target.template.model_copy(update=fields)
+            target = act.target.model_copy(update={"template": template, "override": True})
             act = act.model_copy(update={"target": target})
         out.append(act)
     return out

@@ -20,6 +20,11 @@ SRD 5.2 Magic Missile: "You create three glowing darts of magical force. Each
 dart strikes a creature of your choice that you can see within range ... you
 can direct them to hit one creature or several. Using a Higher-Level Spell
 Slot. The spell creates one more dart for each spell slot level above 1."
+
+An item may give the spell an area of its own, which its ``cast`` activity
+carries as a target override. SRD 5.2 Cloak of Arachnida: "You can cast Web (save
+DC 13). The web created by the spell fills twice its normal area." SRD 5.2 Wand
+of Fear: "Fear (60-foot Cone)", 3 charges.
 """
 
 from __future__ import annotations
@@ -28,7 +33,7 @@ from collections import Counter
 
 from dnd5e_srd_data.loader import BundledAssetLoader
 
-from dnd5e_engine import PlayerIntent
+from dnd5e_engine import PlayerIntent, preview_area
 from dnd5e_engine.areas import area_activity
 from dnd5e_engine.events import AreaTargeted, CastFailed, DamageApplied, SaveRolled
 from dnd5e_engine.orchestrator import _area_plan, _item_charges_spent
@@ -237,3 +242,112 @@ def test_a_single_target_item_cast_resolves_as_before() -> None:
         {"type": "turn_started", "actor_id": "mon:b"},
         {"type": "turn_phase", "actor_id": "mon:b", "phase": "turn_start", "round_number": 1},
     ]
+
+
+# ── an area the item states for the spell it casts ───────────────────────────
+
+_FEAR_OF_THE_WAND = "9c7SNgBZU2KJjgFg"
+
+
+def _in_a_row(*cols: int):
+    """One foe in row 0 at each column, east of the hero at 0,0."""
+    return [
+        foe(entity_id=f"mon:{col}", zone_id=cell_id(col, 0), initiative=col + 1) for col in cols
+    ]
+
+
+def _place(item_id: str, cols: tuple[int, ...], **intent) -> AreaTargeted:
+    """Use ``item_id`` eastward: the area it reports, which ``preview_area``
+    announced beforehand and whose creatures are the ones that save."""
+    handle, live = start([pc(attuned_items=(item_id,))], seed=3, encounter=_in_a_row(*cols))
+    intent = {"intent_type": "use_item", "item_id": item_id, "direction": (1, 0)} | intent
+    preview = preview_area(handle, _HERO, PlayerIntent(**intent))
+    act(handle, _HERO, **intent)
+    [area] = events(live, AreaTargeted)
+    assert preview is not None
+    assert (preview.shape, preview.size_ft, preview.origin, preview.direction) == (
+        area.shape,
+        area.size_ft,
+        area.origin,
+        area.direction,
+    )
+    assert list(preview.affected_ids) == area.affected_ids
+    assert {e.target_id for e in events(live, SaveRolled)} == set(area.affected_ids)
+    return area
+
+
+def test_the_cloak_of_arachnidas_web_fills_twice_the_spells_cube() -> None:
+    """Foes 20, 40 and 45 feet away: the spell's own 20-foot Cube reaches the
+    first alone."""
+    area = _place("cloak-of-arachnida", (4, 8, 9))
+    assert (area.shape, area.size_ft) == ("cube", 40)
+    assert sorted(area.affected_ids) == ["mon:4", "mon:8"]
+
+
+def test_the_wand_of_fear_casts_a_60_foot_cone() -> None:
+    """Foes 30 and 45 feet away: the spell's own 30-foot Cone reaches the first
+    alone."""
+    area = _place("wand-of-fear", (6, 9), activity_id=_FEAR_OF_THE_WAND)
+    assert (area.shape, area.size_ft) == ("cone", 60)
+    assert sorted(area.affected_ids) == ["mon:6", "mon:9"]
+
+
+def test_the_plain_spells_keep_their_own_areas() -> None:
+    for spell_id, level, shape, size_ft in (("web", 2, "cube", 20), ("fear", 3, "cone", 30)):
+        handle, live = start(
+            [
+                pc(
+                    class_slug="wizard",
+                    character_level=5,
+                    spells_known=[spell_id],
+                    spell_slots={level: 1},
+                )
+            ],
+            seed=3,
+            encounter=_in_a_row(4, 8),
+        )
+        act(
+            handle,
+            _HERO,
+            intent_type="cast_spell",
+            spell_id=spell_id,
+            slot_level=level,
+            direction=(1, 0),
+        )
+        [area] = events(live, AreaTargeted)
+        assert (area.shape, area.size_ft, area.affected_ids) == (shape, size_ft, ["mon:4"])
+
+
+def _planned(override: dict):
+    """The area activity a Cloak of Arachnida whose cast is changed by
+    ``override`` would place, and the Web spell's own."""
+    loader = BundledAssetLoader()
+    cloak = loader.get_item("cloak-of-arachnida")
+    web = loader.get_spell("web")
+    assert cloak is not None
+    assert web is not None
+    [cast] = [a for a in cloak.activities if a.kind == "cast"]
+    cast = type(cast).model_validate(cast.model_dump(by_alias=True) | override)
+    intent = PlayerIntent(intent_type="use_item", item_id=cloak.slug, direction=(1, 0))
+    plan = _area_plan(intent, [cast])
+    assert plan is not None
+    return plan.activity, area_activity(web.activities)
+
+
+def test_an_override_brings_its_range_where_it_states_one() -> None:
+    stated, web = _planned({"range": {"override": True, "units": "ft", "value": "120"}})
+    assert (stated.range.units, stated.range.value) == ("ft", "120")
+    unstated, _ = _planned({"range": {"override": False, "units": "ft", "value": "120"}})
+    assert unstated.range == web.range
+    # Whom the area affects is still the spell's to say.
+    assert stated.target.affects == unstated.target.affects == web.target.affects
+
+
+def test_an_override_without_a_template_keeps_the_spells_area() -> None:
+    """Upstream also overrides who is targeted (Boots of Levitation: self)."""
+    for target in (
+        {"override": True, "affects": {"type": "self"}},
+        {"override": False, "template": {"type": "cube", "size": "40"}},
+    ):
+        planned, web = _planned({"target": target})
+        assert planned == web

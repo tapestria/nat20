@@ -1101,19 +1101,19 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   catch every creature, or every enemy, in range rather than only the
   named creature type.
   (`packages/dnd5e-engine/src/dnd5e_engine/areas.py::select_affected`)
-- **Item text that changes a delegated spell's area or targets is not
-  honoured (2026-11-14).** An item's one `cast` places the area of the spell
-  it casts, read off the spell's own activities, so what the item adds is
-  lost. The Wand of Fear casts "Fear (60-foot Cone)", but the plain spell's
-  30-foot Cone is placed; the typed cast activity carries no override. The
-  Cloak of Arachnida's web "fills twice its normal area", but the normal
-  20-foot Cube is placed; here the cast activity does carry a
-  `target.override` with a 40-foot `cube` template, which nothing reads. The
-  Ring of Animal Influence casts "Fear (affects Beasts only)", a restriction
-  that lives only in the activity's name and the description, so its Cone
-  catches allies and non-Beasts alike and can Frighten creatures the item
-  text excludes.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_delegated_cast`)
+- **Item text that changes whom a delegated spell targets is not honoured
+  (2026-11-14; amended 2026-12-22).** An item's one `cast` places the template
+  its own `target.override` states (the Cloak of Arachnida's 40-foot Cube, the
+  Wand of Fear's 60-foot Cone), but whom the area affects is still read off the
+  spell. The Ring of Animal Influence casts "Fear (affects Beasts only)", a
+  restriction that lives only in the activity's name and the description, so its
+  Cone catches allies and non-Beasts alike and can Frighten creatures the item
+  text excludes. The `affects` of an override is not read either: the Ring of
+  Jumping ("can target only yourself") and the Ring of Water Walking
+  ("targeting only yourself") override it to `self`, and the use still lands on
+  the creature `target_id` names. An override's range is carried onto the area,
+  but nothing checks it: see "An item's cast is not range-gated".
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_with_item_template`)
 - **Item formulas the engine cannot evaluate (2026-11-27; amended
   2026-12-21).** A `use_item` that resolves one is refused
   `unsupported_activity` with nothing spent (`activities/preflight.py`); it

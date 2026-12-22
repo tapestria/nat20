@@ -6995,20 +6995,24 @@ def _area_plan(intent: PlayerIntent, activities: Sequence[Any]) -> _AreaPlan | N
 
     An item whose one resolved activity casts a spell (a Wand of Fireballs, a
     Necklace of Fireballs bead) places that spell's area, as the spell would
-    (``_delegated_cast``).
+    (``_delegated_cast``), or the area the item states for it
+    (``_with_item_template``).
     """
     if intent.intent_type == "attack":
         return None
     if intent.intent_type == "use_item" and not intent.activity_id and len(activities) > 1:
         return None
+    wrapper: CastActivity | None = None
     delegated = _delegated_cast(intent, activities)
     if delegated is not None:
-        activities = delegated[0].activities
+        [wrapper], activities = activities, delegated[0].activities
     if any(a.kind == "attack" for a in activities):
         return None
     activity = area_activity(activities)
     if activity is None:
         return None
+    if wrapper is not None:
+        activity = _with_item_template(activity, wrapper)
     count = creature_count(activity)
     named: tuple[str, ...] = ()
     if count is not None:
@@ -7019,6 +7023,24 @@ def _area_plan(intent: PlayerIntent, activities: Sequence[Any]) -> _AreaPlan | N
     return _AreaPlan(
         activity=activity, template=area_template(activity), count=count, named_ids=named
     )
+
+
+def _with_item_template(activity: Any, wrapper: CastActivity) -> Any:
+    """``activity``, the area of the spell an item casts, with the template (and
+    the range, where it states one) of the item's own ``cast`` activity in place
+    of the spell's. ``activity`` itself when the item overrides no template.
+
+    SRD 5.2 Cloak of Arachnida: "You can cast Web (save DC 13). The web created
+    by the spell fills twice its normal area." Whom the area affects stays the
+    spell's to say: the override's ``affects`` is not read."""
+    if not (wrapper.target.override and wrapper.target.template.type):
+        return activity
+    update: dict[str, Any] = {
+        "target": activity.target.model_copy(update={"template": wrapper.target.template})
+    }
+    if wrapper.range.override:
+        update["range"] = wrapper.range
+    return activity.model_copy(update=update)
 
 
 def _aoe_direction(

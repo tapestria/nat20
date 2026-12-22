@@ -277,6 +277,16 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   holds for a volley cast from an item. Only the order of the events changes: the
   same events, damage, checks, death save failures and dice as before. Attack
   spells and areas report as before.
+- An item that states its own area for the spell it casts places that area. The
+  Cloak of Arachnida's *Web* is a 40-foot Cube (SRD 5.2: "The web created by the
+  spell fills twice its normal area") and the Wand of Fear's *Fear* a 60-foot
+  Cone ("Fear (60-foot Cone)"); both placed the plain spell's 20-foot Cube and
+  30-foot Cone. A `cast` activity whose `target.override` is set and carries a
+  template now places that template, and brings its `range` where `range.override`
+  is set, in the submission, its `AreaTargeted` and `preview_area` alike. Whom
+  the area affects is still the spell's to say. The Wand of Fear needs the
+  matching `dnd5e-srd-data`. Both items now catch creatures they missed, so a
+  seeded fight that uses one plays out differently from there.
 
 ### Documentation
 
