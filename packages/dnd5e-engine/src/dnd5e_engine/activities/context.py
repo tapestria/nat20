@@ -83,17 +83,6 @@ class ActivityResolutionContext:
     # ``attack_bonus_override``, which on an item use is a weapon to-hit. None on
     # every other path.
     spell_attack_bonus: int | None = None
-    # The spellcasting ability modifier of a creature using an item, which a
-    # spell the item casts adds where it names no ability of its own (Cure
-    # Wounds' ``@mod``): SRD 5.2 Spells Cast from Items, +0 for a user with
-    # none. None on every path but an item use. Read by that spell's own
-    # activities only (``ungoverned_spell_modifier``), never by the item's.
-    item_spell_modifier: int | None = None
-    # The uses the item being used has left, for ``@item.uses.value``: its cap
-    # minus what the user has spent, before this use's own charge is deducted
-    # (``formula.py`` says why). None on every path but an item use, and for an
-    # item with no numeric cap: the token stays unhandled there.
-    item_uses_remaining: int | None = None
     # Cast level forced by a variable-charge item invocation (wand upcast):
     # ``base activity level + extra charges``. When set, resolve_cast uses it
     # verbatim (bounds-checked) instead of the activity/spell level. None for
@@ -132,7 +121,7 @@ class ActivityResolutionContext:
     # stacked sources pre-joined). The attacker-side analogue of
     # ``passive_save_bonus``, keyed on the attacker (``ctx.caster``), not the
     # target. Bless and Bane, whose d4 applies to the affected creature's own
-    # attack rolls, fill the four category siblings below. Sourced from the
+    # attack rolls, fill the four category siblings at the end. Sourced from the
     # orchestrator's ``passive_damage_modifiers[id]["passive_to_hit_bonus"]``
     # projection; rolled through ``ctx.rng`` so the d4 lands in the same seed
     # stream as the attack d20. Absent → +0. Empty default keeps the golden
@@ -160,17 +149,6 @@ class ActivityResolutionContext:
     # with ``passive_weapon_damage_bonus``. Absent attacker → +0. Empty
     # default keeps the golden corpus identical.
     passive_weapon_attack_bonus: dict[str, str] = field(default_factory=dict)
-    # Per-ATTACKER additive to-hit bonuses for ONE attack category each, keyed
-    # entity_id -> a signed dice-expression STRING: Foundry's
-    # ``system.bonuses.{mwak,rwak,msak,rsak}.attack`` (melee weapon, ranged
-    # weapon, melee spell, ranged spell). The to-hit siblings of the four
-    # category damage bonuses below. ``attack.py`` adds only the one of the
-    # attack it rolls (``_attack_category``), so an effect that fills all four
-    # (Bless, Bane) still counts once. Absent attacker -> +0.
-    passive_melee_attack_bonus: dict[str, str] = field(default_factory=dict)
-    passive_ranged_attack_bonus: dict[str, str] = field(default_factory=dict)
-    passive_melee_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
-    passive_ranged_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
     # Per-ATTACKER additive MELEE-WEAPON damage bonus, keyed entity_id -> a signed
     # numeric/dice STRING (Rage's ``+2`` at L5; stacked sources pre-joined). The
     # melee-damage analogue of ``passive_attack_bonus``: Foundry's
@@ -637,6 +615,28 @@ class ActivityResolutionContext:
     # Points whatever the attacker chose (a summon). A blow against one still
     # reduces it to 0, so Undead Fortitude's save is rolled as usual.
     knock_out_exempt_ids: frozenset[str] = frozenset()
+    # The spellcasting ability modifier of a creature using an item, which a
+    # spell the item casts adds where it names no ability of its own (Cure
+    # Wounds' ``@mod``): SRD 5.2 Spells Cast from Items, +0 for a user with
+    # none. None on every path but an item use. Read by that spell's own
+    # activities only (``ungoverned_spell_modifier``), never by the item's.
+    item_spell_modifier: int | None = None
+    # The uses the item being used has left, for ``@item.uses.value``: its cap
+    # minus what the user has spent, before this use's own charge is deducted
+    # (``formula.py`` says why). None on every path but an item use, and for an
+    # item with no numeric cap: the token stays unhandled there.
+    item_uses_remaining: int | None = None
+    # Per-ATTACKER additive to-hit bonuses for ONE attack category each, keyed
+    # entity_id -> a signed dice-expression STRING: Foundry's
+    # ``system.bonuses.{mwak,rwak,msak,rsak}.attack`` (melee weapon, ranged
+    # weapon, melee spell, ranged spell). The to-hit siblings of the four
+    # category damage bonuses above. ``attack.py`` adds only the one of the
+    # attack it rolls (``_attack_category``), so an effect that fills all four
+    # (Bless, Bane) still counts once. Absent attacker -> +0.
+    passive_melee_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_ranged_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_melee_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_ranged_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
     # The spell, item or feature ``source_passive_effects`` belong to, stamped
     # on each ``ActiveEffect`` built from them. ``resolve_cast`` replaces it
     # with the delegated spell, together with the definitions.
