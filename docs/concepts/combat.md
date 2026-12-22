@@ -27,6 +27,29 @@ fewest-cells legal route there in one intent ([Grid](grid.md#pathing)). Off-turn
 (Shield, Counterspell, opportunity attacks) are never prompted for
 mid-resolution; they must be [pre-armed](reactions.md).
 
+### Bonus attacks still open
+
+A creature can have an attack left outside its Attack action: the Light
+property's extra attack, a Monk's Bonus Unarmed Strike, or strikes a Flurry of
+Blows still owes. `open_bonus_attacks(handle, actor_id)` lists the ones the
+engine would accept now, so a host can offer them as buttons, or keep a turn
+open while one is left:
+
+```python
+held = {"shortsword", "scimitar"}  # the engine does not know what a creature holds
+for attack in open_bonus_attacks(handle, "char:hero"):
+    attack.kind  # "light_offhand", "martial_arts_bonus" or "flurry"
+    attack.paid_by  # "bonus_action", "attack_action" (Nick) or "already_paid" (Flurry)
+    attack.count  # the strikes a Flurry still owes, else 1
+    usable = [w for w in attack.weapon_ids if w in held or w == "unarmed-strike"]
+```
+
+To make one, submit an `attack` with one of its `weapon_ids` and
+`use_bonus_action=True`. The query runs the submission's own checks, all but
+those on the target (reach, line of sight, a charmer). It returns nothing when
+it is not the creature's turn. After a Light swing, the weapon just swung is not
+listed: a second weapon of the same slug does not make the extra attack.
+
 ### Summoned creatures
 
 The initiative order can grow and shrink mid-combat. SRD 5.2 Summon Dragon

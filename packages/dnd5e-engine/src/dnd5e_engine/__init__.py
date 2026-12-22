@@ -52,6 +52,7 @@ from dnd5e_engine.orchestrator import (
     get_actor_active_effects,
     get_live,
     narration_events,
+    open_bonus_attacks,
     preview_area,
     resolve_legendary_resistance,
     resolved_feature_activities,
@@ -90,7 +91,7 @@ from dnd5e_engine.types.effects import (
     ActiveEffectDuration,
     EffectSource,
 )
-from dnd5e_engine.views import AreaPreview
+from dnd5e_engine.views import AreaPreview, BonusAttack
 
 __all__ = [
     "AbilityScores",
@@ -99,6 +100,7 @@ __all__ = [
     "ActiveEffectDuration",
     "AdvantageSource",
     "AreaPreview",
+    "BonusAttack",
     "CharacterBuildSpec",
     "CheckKind",
     "CheckResult",
@@ -140,6 +142,7 @@ __all__ = [
     "get_live",
     "make_build_spec",
     "narration_events",
+    "open_bonus_attacks",
     "parse_cell",
     "preview_area",
     "recover_feature_uses",

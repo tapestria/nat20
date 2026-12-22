@@ -257,7 +257,13 @@ from dnd5e_engine.types.effects import (
     ActiveEffectDuration,
     EffectSource,
 )
-from dnd5e_engine.views import AreaPreview, LiveCombatView
+from dnd5e_engine.views import (
+    AreaPreview,
+    BonusAttack,
+    BonusAttackKind,
+    BonusAttackPayment,
+    LiveCombatView,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -3986,6 +3992,93 @@ def preview_area(handle: CombatHandle, actor_id: str, intent: PlayerIntent) -> A
         or _unresolvable_formula_failure(live, actor, intent)
     )
     return None if refused else _placed_area(live, actor, intent, plan, plan.template)
+
+
+def open_bonus_attacks(handle: CombatHandle, actor_id: str) -> tuple[BonusAttack, ...]:
+    """The bonus attacks ``actor_id`` could make now, each with what pays for
+    it: the Light property's extra attack, a Monk's Bonus Unarmed Strike, and
+    the Unarmed Strikes a Flurry of Blows still owes. Read-only: it emits no
+    events, draws no dice and changes nothing.
+
+    A host reads it to offer these attacks, or to hold a turn open while one is
+    left. To make one, submit an ``attack`` with one of its ``weapon_ids`` and
+    ``use_bonus_action=True``. The answer comes from the checks that submission
+    runs, so an attack listed here is one it accepts and pays for as
+    ``BonusAttack.paid_by`` says. Only the target is left to check: its reach,
+    line of sight, or a charmer the creature can't attack.
+
+    The Light extra attack is listed once for each way to pay. Weapons with the
+    Nick mastery are paid by the Attack action and stay open once the Bonus
+    Action is spent; other Light weapons need the Bonus Action. The weapon the
+    creature already swung is never listed, not even for a creature holding two
+    of them: the engine tells weapons apart by slug alone.
+
+    Empty when there is none, when it is not ``actor_id``'s turn, and for a
+    creature that is dead, Incapacitated or in another form. Not listed: a
+    Flurry of Blows not used yet (a ``use_feature``), and a spell's repeat
+    attack (Spiritual Weapon).
+
+    Raises ``UnknownHandleError`` for an unknown handle, and
+    ``IntentRejectedError`` with ``combat_ended`` or ``actor_not_in_initiative``.
+    """
+    live = _get_live(handle)
+    try:
+        current = _validate_intent_preconditions(
+            live, handle, actor_id, intent=PlayerIntent(intent_type="attack")
+        )
+    except IntentRejectedError as refused:
+        if refused.reason in _NO_BONUS_ATTACK_REASONS:
+            return ()
+        raise
+    loader = get_lib_loader()
+    # Reading every weapon is only worth it while the Light window is open.
+    light_weapons = loader.list_slugs("items") if _offhand_window_open(current) else ()
+    found: dict[tuple[BonusAttackKind, BonusAttackPayment], list[str]] = {}
+    for weapon_id in dict.fromkeys((_UNARMED_STRIKE, *light_weapons)):
+        intent = PlayerIntent(intent_type="attack", weapon_id=weapon_id, use_bonus_action=True)
+        attack = _bonus_attack_of(live, current, intent, loader.get_weapon(weapon_id))
+        if attack is not None:
+            found.setdefault(attack, []).append(weapon_id)
+    return tuple(
+        BonusAttack(
+            kind=kind,
+            paid_by=paid_by,
+            weapon_ids=tuple(weapon_ids),
+            count=current.flurry_strikes_remaining if kind == "flurry" else 1,
+        )
+        for (kind, paid_by), weapon_ids in found.items()
+    )
+
+
+# The refusals that mean "this creature can make no attack now", which
+# ``open_bonus_attacks`` answers with nothing rather than raising.
+_NO_BONUS_ATTACK_REASONS: Final[frozenset[str]] = frozenset(
+    {"not_actor_turn", "actor_dead", "actor_incapacitated"}
+)
+
+
+def _bonus_attack_of(
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent, weapon: Weapon | None
+) -> tuple[BonusAttackKind, BonusAttackPayment] | None:
+    """The bonus attack this ``attack`` intent would make and what would pay for
+    it, or ``None`` for an Attack-action swing or a refused one. Asks what the
+    submission asks: the funding (``_classify_attack_funding``) and every
+    refusal that does not depend on the target."""
+    funding = _classify_attack_funding(current, intent, weapon)
+    if funding == "action" or funding == "construct_bonus":
+        return None
+    refused = (
+        _loading_weapon_already_fired_failure(current, current.entity_id, intent, weapon)
+        or _conjuration_gate_failure(live, current, intent)
+        or _intent_economy_failure(current, intent, _classify_action_cost(intent, None), funding)
+    )
+    if refused is not None:
+        return None
+    if funding == "flurry":
+        return funding, "already_paid"
+    if funding == "light_offhand" and _is_nick_weapon(weapon):
+        return funding, "attack_action"
+    return funding, "bonus_action"
 
 
 def _current_actor(live: _LiveCombat) -> Combatant:
@@ -11951,6 +12044,12 @@ def _consume_attack_budget(live: _LiveCombat, actor_id: str, current: Combatant)
     return _current_actor(live)
 
 
+def _is_nick_weapon(weapon: Weapon | None) -> bool:
+    """SRD 5.2 Nick: the Light property's extra attack made with ``weapon`` is
+    part of the Attack action, not a Bonus Action."""
+    return weapon is not None and weapon.mastery == "nick"
+
+
 def _is_offhand_attack_swing(
     current: Combatant, intent: PlayerIntent, weapon: Weapon | None
 ) -> bool:
@@ -11986,7 +12085,7 @@ def _is_offhand_attack_swing(
     if weapon is None or WeaponProperty.LIGHT not in weapon.properties:
         return False
     window_open = _twf_window_open(current) or (
-        weapon.mastery == "nick" and _offhand_window_open(current)
+        _is_nick_weapon(weapon) and _offhand_window_open(current)
     )
     return (
         intent.intent_type == "attack"
@@ -12017,9 +12116,8 @@ def _consume_offhand_attack_budget(
     in ``_is_offhand_attack_swing``, the ``offhand_attack_spent``
     once-per-turn cap (the SRD's own "only once per turn"), and the
     positive-ability-mod suppression on the swing's damage."""
-    is_nick = weapon is not None and weapon.mastery == "nick"
     update: dict[str, bool] = {"offhand_attack_spent": True}
-    if not is_nick:
+    if not _is_nick_weapon(weapon):
         update["bonus_action_available"] = False
     for idx, c in enumerate(live.initiative):
         if c.entity_id == actor_id:
@@ -15264,6 +15362,7 @@ def _reset_registry_for_tests() -> None:
 
 __all__ = [
     "AreaPreview",
+    "BonusAttack",
     "CombatHandle",
     "CombatSeamError",
     "EncounterMemberSpec",
@@ -15281,6 +15380,7 @@ __all__ = [
     "get_actor_active_effects",
     "get_live",
     "narration_events",
+    "open_bonus_attacks",
     "preview_area",
     "resolved_feature_activities",
     "start_combat",

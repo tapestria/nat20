@@ -19,6 +19,15 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   with `unsupported_activity` (or `not_in_combat`), so a host can build an
   action menu from this instead of keeping its own copy of the list. It
   includes Cunning Action's Dash, Disengage and Hide.
+- **`open_bonus_attacks(handle, actor_id)`** and its result `BonusAttack`: the
+  bonus attacks a creature could make now, each with what pays for it. It covers
+  the Light property's extra attack (the Bonus Action, or the Attack action with
+  a Nick weapon), a Monk's Bonus Unarmed Strike (the Bonus Action) and the
+  strikes a Flurry of Blows still owes (already paid). `weapon_ids` lists the
+  weapons the engine would accept, so a host can offer the attack or hold the
+  turn open for it without copying the engine's rules. The answer comes from the
+  checks `submit_player_intent` runs; only the target is not checked. It emits
+  no events, draws no dice and changes nothing.
 - **`preview_area(handle, actor_id, intent)`** and its result `AreaPreview`:
   where an intent nobody has submitted yet would place its area of effect (its
   shape, size, origin, direction and cells) and the creatures it would affect

@@ -12,7 +12,7 @@ mutates them).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from dnd5e_engine.activities.conjuration import TransformSource
 from dnd5e_engine.events import AreaShape
@@ -84,6 +84,39 @@ class AreaPreview:
     cells: tuple[str, ...]
     affected_ids: tuple[str, ...]
     spared_ids: tuple[str, ...]
+
+
+# Which attack outside the Attack action's own swings a ``BonusAttack`` is.
+BonusAttackKind = Literal["light_offhand", "flurry", "martial_arts_bonus"]
+# What pays for one: the Bonus Action, the Attack action already taken (Nick),
+# or nothing more (a Flurry of Blows strike, bought when the Flurry was used).
+BonusAttackPayment = Literal["bonus_action", "attack_action", "already_paid"]
+
+
+@dataclass(frozen=True)
+class BonusAttack:
+    """One bonus attack a creature can make now (``open_bonus_attacks``).
+
+    ``kind`` is ``"light_offhand"`` (the Light property's extra attack),
+    ``"martial_arts_bonus"`` (a Monk's Bonus Unarmed Strike) or ``"flurry"``
+    (an Unarmed Strike a Flurry of Blows still owes).
+
+    ``paid_by`` is what the attack spends: ``"bonus_action"``;
+    ``"attack_action"``, for a Light extra attack with a Nick weapon, which is
+    part of the Attack action and leaves the Bonus Action alone; or
+    ``"already_paid"``, for a Flurry strike.
+
+    ``weapon_ids`` are the ``PlayerIntent.weapon_id`` values that make it, in
+    the loader's order: ``("unarmed-strike",)`` for the two Monk kinds, and for
+    the Light attack every weapon the engine would accept. The engine does not
+    know which weapons a creature holds, so a host keeps the ones it does.
+
+    ``count`` is how many are left: the strikes a Flurry owes, else 1."""
+
+    kind: BonusAttackKind
+    paid_by: BonusAttackPayment
+    weapon_ids: tuple[str, ...]
+    count: int = 1
 
 
 @dataclass(frozen=True)
@@ -272,6 +305,9 @@ class LiveCombatView:
 
 __all__ = [
     "AreaPreview",
+    "BonusAttack",
+    "BonusAttackKind",
+    "BonusAttackPayment",
     "ConstructView",
     "LiveCombatView",
     "MonsterActionUsesView",
