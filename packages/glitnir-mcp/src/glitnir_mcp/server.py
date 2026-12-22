@@ -1,4 +1,4 @@
-"""The MCP server: thirteen tools over the campaign store and the rules."""
+"""The MCP server: sixteen tools over the campaign store and the rules."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import AbilityScoresModel
 from pydantic import Field
 
-from glitnir_mcp import __version__, fights, roster, srd
+from glitnir_mcp import __version__, fights, inventory, items, roster, srd
 from glitnir_mcp.actions import Action, Request
 from glitnir_mcp.campaign import Campaign
 from glitnir_mcp.dice import new_rng, roll
@@ -42,6 +42,10 @@ You are the storyteller. This server is the rules referee for fifth edition
 - Outside a fight: change_hp for traps, falls and healing, take_rest for rests, roll_dice for
   anything else. When a character casts a spell or uses an item such as a potion, call
   cast_or_use first: only that takes the slot or the item off the sheet.
+- Treasure, shopping and gifts: change_inventory, for every item and coin that changes hands.
+  A thing is on the sheet only if a tool put it there. find_items browses what exists, with
+  prices. create_item makes a new item that works in the rules: when you invent a treasure, make
+  it there first, then give it.
 - Tell every result as it came out: a miss is a miss, and nobody is hurt, healed or out of a
   spell unless a result says so. If monsters acted before the player's turn, tell that first.
 
@@ -54,6 +58,7 @@ endorsed by Wizards of the Coast.
 
 _CODE = Annotated[str, Field(description="The campaign code.", max_length=64)]
 _NAME = Annotated[str, Field(max_length=80)]
+_COUNTS = dict[str, Annotated[int, Field(ge=1, le=100)]]
 _LOOK = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 _ADD = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 _CHANGE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
@@ -65,6 +70,7 @@ def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str
 
     @functools.wraps(tool)
     async def call(*args: P.args, **kwargs: P.kwargs) -> str:
+        srd.use_items(())  # what the last call on this connection left
         began = time.perf_counter()
         outcome = "failed"
         try:
@@ -88,6 +94,10 @@ def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str
     return call
 
 
+def _use_items(campaign: Campaign) -> None:
+    srd.use_items(items.build(item) for item in campaign.items)
+
+
 class _Tools:
     """The tools. A method's docstring is the description the assistant reads."""
 
@@ -97,7 +107,9 @@ class _Tools:
 
     def _open(self, code: str) -> Row:
         self._limits.campaign_call(code_key(code))
-        return self._store.load(code)
+        row = self._store.load(code)
+        _use_items(row.campaign)
+        return row
 
     # ── campaigns ────────────────────────────────────────────────────────────
 
@@ -124,6 +136,9 @@ class _Tools:
         parts += [roster.full_sheet(c) for c in state.characters] or [
             "No characters yet. Add one with add_character."
         ]
+        if state.items:
+            names = ", ".join(item.name for item in state.items)
+            parts.append(f"Items made for this campaign (read one with find_items): {names}.")
         if state.fight is not None:
             parts.append(f"A fight is running.\n{await fights.show(state)}")
         return "\n\n".join(parts)
@@ -167,7 +182,7 @@ class _Tools:
             list[_NAME] | None,
             Field(
                 description="Everything carried, one entry per copy. Armor and a Shield listed "
-                "here are worn.",
+                "here are worn. With `replaces`, leave it out to keep what they carry.",
                 max_length=60,
             ),
         ] = None,
@@ -195,7 +210,7 @@ class _Tools:
             str | None,
             Field(
                 description="The character this one takes the place of: to correct a mistake or "
-                "to level up. The new version starts at full Hit Points."
+                "to level up. The new version starts at full Hit Points and keeps the money."
             ),
         ] = None,
     ) -> str:
@@ -344,6 +359,182 @@ class _Tools:
             text = roster.use_item(who, item or "")
         self._store.save(row)
         return text
+
+    # ── belongings ───────────────────────────────────────────────────────────
+
+    async def change_inventory(
+        self,
+        campaign: _CODE,
+        character: _NAME,
+        gain: Annotated[
+            _COUNTS | None,
+            Field(
+                description="Items received and how many: "
+                '{"rope": 1, "potion of healing": 2}. SRD items, or ones from create_item.',
+                max_length=30,
+            ),
+        ] = None,
+        lose: Annotated[
+            _COUNTS | None,
+            Field(description="Items sold, dropped, given away or stolen.", max_length=30),
+        ] = None,
+        gold: Annotated[
+            float,
+            Field(
+                description="Gold Pieces gained, or paid if negative: 25, -1.5.",
+                ge=-1_000_000,
+                le=1_000_000,
+                allow_inf_nan=False,
+            ),
+        ] = 0,
+        wear: Annotated[
+            list[_NAME] | None,
+            Field(description="Armor or a Shield to put on, in place of the old.", max_length=2),
+        ] = None,
+        take_off: Annotated[
+            list[_NAME] | None,
+            Field(description="Armor or a Shield to take off and keep.", max_length=2),
+        ] = None,
+        attuned_items: Annotated[
+            list[_NAME] | None,
+            Field(
+                description="Every item they are attuned to from now on, at most 3. Attuning "
+                "takes a Short Rest.",
+                max_length=4,
+            ),
+        ] = None,
+    ) -> str:
+        """Change what a character owns: loot, buying and selling, gifts, armor put on, money,
+        attunement. Hit Points and spell slots stay as they are. To hand a thing over, take it
+        from one character and give it to the other. Not during a fight."""
+        row = self._open(campaign)
+        if row.campaign.fight is not None:
+            raise GameError("A fight is running. Hand things out when it is over.")
+        who = row.campaign.character(character)
+        text = inventory.change(
+            who,
+            gain=gain or {},
+            lose=lose or {},
+            gold=gold,
+            wear=wear or [],
+            take_off=take_off or [],
+            attuned_items=attuned_items,
+        )
+        self._store.save(row)
+        return f"{text}\n{roster.belongings(who)}"
+
+    async def find_items(
+        self,
+        campaign: _CODE,
+        query: Annotated[str | None, Field(description="Words of the name.", max_length=80)] = None,
+        kind: items.Kind | None = None,
+        rarity: items.Rarity | None = None,
+        max_price_gp: Annotated[float | None, Field(ge=0, allow_inf_nan=False)] = None,
+    ) -> str:
+        """Browse the items of this world: about 540 from the SRD and the ones made for this
+        campaign, with rarity and price. Use it to stock a shop, to choose a treasure, or with
+        an item's name to read it in full."""
+        self._open(campaign)
+        return items.browse(query=query, kind=kind, rarity=rarity, max_price=max_price_gp)
+
+    async def create_item(
+        self,
+        campaign: _CODE,
+        name: _NAME,
+        description: Annotated[
+            str, Field(description="How it looks, and its story.", max_length=1000)
+        ],
+        kind: items.Kind,
+        rarity: items.Rarity,
+        base: Annotated[
+            str | None,
+            Field(
+                description="For a weapon or armor, the ordinary one it is: longsword, chain "
+                "mail, shield. It keeps its dice, weight and properties.",
+                max_length=80,
+            ),
+        ] = None,
+        bonus: Annotated[
+            int,
+            Field(
+                description="A +1 to +3 weapon (attack and damage) or armor (Armor Class).",
+                ge=0,
+                le=3,
+            ),
+        ] = 0,
+        extra_damage: Annotated[
+            str | None,
+            Field(description="A weapon's extra dice on a hit: 1d6 fire.", max_length=40),
+        ] = None,
+        ac_bonus: Annotated[
+            int, Field(description="To Armor Class, as a ring or cloak gives.", ge=0, le=3)
+        ] = 0,
+        save_bonus: Annotated[int, Field(description="To all saving throws.", ge=0, le=3)] = 0,
+        spell_bonus: Annotated[
+            int, Field(description="To spell attacks and spell save DC.", ge=0, le=3)
+        ] = 0,
+        ability_scores: Annotated[
+            dict[str, Annotated[int, Field(ge=1, le=30)]] | None,
+            Field(description='A score it raises to a number: {"strength": 19}.', max_length=6),
+        ] = None,
+        resistances: Annotated[
+            list[_NAME] | None,
+            Field(description="Damage types it gives Resistance to: fire.", max_length=13),
+        ] = None,
+        heals: Annotated[
+            str | None, Field(description="Hit Points it gives back: 4d4+4.", max_length=20)
+        ] = None,
+        casts: Annotated[
+            str | None, Field(description="An SRD spell it casts, at its lowest level.")
+        ] = None,
+        charges: Annotated[
+            int | None, Field(description="Uses each day, back at dawn.", ge=1, le=20)
+        ] = None,
+        single_use: Annotated[
+            bool, Field(description="Gone after one use: a potion, a scroll.")
+        ] = False,
+        requires_attunement: bool = False,
+        price_gp: Annotated[
+            float | None,
+            Field(
+                description="Set by the rarity if left out.",
+                ge=0,
+                le=10_000_000,
+                allow_inf_nan=False,
+            ),
+        ] = None,
+    ) -> str:
+        """Make a new item for this campaign: a magic weapon, a potion, a ring, a keepsake.
+        What you set here works in fights and checks. A power that is only in the description
+        is a story, which you must apply yourself. Fit it to the party: uncommon from level 1,
+        rare from 5, very rare from 11, legendary from 17. The same name again corrects the
+        item. Then change_inventory gives it to someone."""
+        row = self._open(campaign)
+        item = items.design(
+            name=name,
+            description=description,
+            kind=kind,
+            rarity=rarity,
+            base=base,
+            bonus=bonus,
+            extra_damage=extra_damage,
+            ac_bonus=ac_bonus,
+            save_bonus=save_bonus,
+            spell_bonus=spell_bonus,
+            ability_scores=ability_scores or {},
+            resistances=resistances or [],
+            heals=heals,
+            casts=casts,
+            charges=charges,
+            single_use=single_use,
+            requires_attunement=requires_attunement,
+            price_gp=price_gp,
+        )
+        verb = inventory.add_item(row.campaign, item)
+        self._store.save(row)
+        return f"{verb}: {srd.item_text(item.slug)}"
+
+    # ── rests ────────────────────────────────────────────────────────────────
 
     async def take_rest(
         self,
@@ -530,6 +721,9 @@ _TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
     ("make_check", "Make a check or save", _LOOK),
     ("change_hp", "Damage or heal a character", _CHANGE),
     ("cast_or_use", "Cast a spell or use an item", _CHANGE),
+    ("change_inventory", "Change what a character owns", _CHANGE),
+    ("find_items", "Browse items", _LOOK),
+    ("create_item", "Make a new item", _CHANGE),
     ("take_rest", "Take a rest", _CHANGE),
     ("start_fight", "Start a fight", _CHANGE),
     ("fight_action", "Act in a fight", _CHANGE),

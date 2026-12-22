@@ -45,6 +45,9 @@ a campaign. I want to play a dwarf cleric."
 | `make_check` | Rolls a skill check, an ability check or a saving throw from the sheet |
 | `change_hp` | Damages or heals a character outside a fight |
 | `cast_or_use` | Spends a spell slot, a charge or a potion outside a fight, and gives the rules text to apply |
+| `change_inventory` | Adds and removes items and gold, puts on armor, attunes to magic items |
+| `find_items` | Browses the SRD's items and the campaign's own, by name, kind, rarity and price |
+| `create_item` | Makes a new item for the campaign |
 | `take_rest` | Gives a Short or Long Rest |
 | `start_fight` | Starts a fight against SRD monsters |
 | `fight_action` | Takes one action for the character whose turn it is |
@@ -52,6 +55,28 @@ a campaign. I want to play a dwarf cleric."
 
 The server plays the monsters, their Legendary Actions and death saves. It asks for an
 action only when a player has something to choose.
+
+## Items
+
+A character's things and money are part of the saved sheet. Armor that isn't worn waits in the
+pack. What a worn or attuned magic item changes shows on the sheet and counts in checks and
+fights: Armor Class, ability scores, saving throws, spell attacks, Resistances, senses.
+
+The assistant can make items of its own with `create_item`. They work like the SRD's, because
+they are built from the same parts:
+
+- A weapon or armor takes an ordinary one as its base, and can add a bonus of up to +3. A weapon
+  can also add damage dice, such as 1d6 fire.
+- Any item can raise Armor Class, saving throws, spell attacks or an ability score, or give
+  Resistance, for as long as it is carried.
+- An item can heal, or cast an SRD spell, once or a number of times each day.
+
+Anything else in an item's description is story, and the assistant applies it. The items belong
+to one campaign and never show up in another. They are not SRD content.
+
+About 20 SRD items have a lasting effect that isn't applied, or only in part, such as a Ring of
+Resistance, whose damage type is the storyteller's to choose. The server says so when a character
+gets one.
 
 ## Campaigns
 
@@ -91,7 +116,10 @@ what was said.
   the assistant applies it.
 - Damage in a fight that no creature deals, such as a falling tree.
 - Temporary Hit Points and lasting effects don't carry from one fight to the next.
-- Experience points, treasure and homebrew content.
+- Experience points, and homebrew monsters, spells and classes.
+- People who aren't in the party. An SRD stat block can stand in for one in a fight, but the server
+  keeps nothing about them afterwards.
+- The map of a fight is an open field of 24 by 16 cells, without walls, cover or terrain.
 - About 65 spell effects, such as Vicious Mockery's Disadvantage, and the spells and items the
   engine doesn't resolve. They are accepted, and the reply gives their text for the assistant to
   apply. The [capability matrix](capabilities.md) lists what resolves.

@@ -87,6 +87,11 @@ def signed(number: int) -> str:
     return f"{number:+d}"
 
 
+def coins(copper: int) -> str:
+    """Money in Gold Pieces: 1250 is "12.50 GP"."""
+    return f"{copper / 100:,.2f}".removesuffix(".00") + " GP"
+
+
 def _reference(body: str) -> str:
     return _WORDS_RE.sub(" ", re.sub(r"\s+\w+=\S+", "", body)).strip().title()
 
@@ -358,4 +363,4 @@ _COMMANDS: dict[str, Callable[[str, Speaker], str]] = {
 }
 
 
-__all__ = ["Speaker", "damage_text", "plain", "save_dc", "signed", "to_hit"]
+__all__ = ["Speaker", "coins", "damage_text", "plain", "save_dc", "signed", "to_hit"]

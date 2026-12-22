@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import random
 import re
-from functools import lru_cache
+from collections import Counter
+from collections.abc import Iterable
 from typing import Any, Literal, get_args
 
 from dnd5e_engine import (
@@ -31,11 +32,11 @@ from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import ABILITY_ALIASES, BuildRequest, full_ability, slugify
 from nat20_bridge.sheet import derive_sheet as build_member
 
-from glitnir_mcp import srd
+from glitnir_mcp import gear, srd
 from glitnir_mcp.campaign import Campaign, Character
 from glitnir_mcp.dice import roll
 from glitnir_mcp.errors import GameError
-from glitnir_mcp.prose import signed
+from glitnir_mcp.prose import coins, signed
 
 MAX_LIVING = 6
 MAX_CHARACTERS = 20
@@ -45,15 +46,13 @@ _SHORT_REST: tuple[RecoveryPeriod, ...] = ("sr",)
 _LONG_REST: tuple[RecoveryPeriod, ...] = ("lr", "sr", "day", "dawn", "dusk")
 
 
-@lru_cache(maxsize=256)
-def _sheet(build_json: str) -> DerivedSheet:
-    build = BuildRequest.model_validate_json(build_json)
-    return derive_sheet(build.to_build_spec(), loader=srd.library())
+def _sheet(build: BuildRequest) -> DerivedSheet:
+    return gear.dressed(derive_sheet(build.to_build_spec(), loader=srd.library()), build)
 
 
 def sheet_of(character: Character) -> DerivedSheet:
-    """The numbers the rules derive from the character's choices."""
-    return _sheet(character.build.model_dump_json(by_alias=True))
+    """The numbers the rules derive from the character's choices and gear."""
+    return _sheet(character.build)
 
 
 # ── making a character ───────────────────────────────────────────────────────
@@ -110,8 +109,15 @@ def add(
             "Use `replaces` to change one."
         )
     known = [srd.find("spells", spell) for spell in spells]
+    if old is not None and not build.equipment:
+        build = build.model_copy(
+            update={
+                "equipment": old.build.equipment,
+                "attuned_items": build.attuned_items or old.build.attuned_items,
+            }
+        )
     try:
-        sheet = _sheet(build.model_dump_json(by_alias=True))
+        sheet = _sheet(build)
     except ValueError as exc:
         raise GameError(f"The rules refuse this character: {exc}") from exc
     character = Character(
@@ -123,6 +129,8 @@ def add(
         spell_slots=dict(sheet.spell_slots),
         pact_slots=dict(sheet.pact_slots),
         hit_dice=dict(sheet.hit_dice),
+        stowed=old.stowed if old else [],
+        copper=old.copper if old else 0,
     )
     campaign.characters = [character if c is old else c for c in campaign.characters]
     if old is None:
@@ -151,8 +159,18 @@ def member_spec(
         zone_id=zone_id,
         initiative=None,
     )
+    sheet = sheet_of(character)
     return member.model_copy(
         update={
+            **sheet.ability_scores.model_dump(),
+            "hp_max": sheet.hp_max,
+            "ac": sheet.ac,
+            "base_speed": sheet.base_speed,
+            "senses": sheet.senses,
+            "movement_modes": sheet.movement_modes,
+            "damage_resistances": list(sheet.damage_resistances),
+            "damage_immunities": list(sheet.damage_immunities),
+            "condition_immunities": list(sheet.condition_immunities),
             "is_surprised": is_surprised,
             "spell_slots": dict(character.spell_slots),
             "pact_slots": dict(character.pact_slots),
@@ -217,10 +235,6 @@ def full_sheet(character: Character) -> str:
         f"{skill.replace('_', ' ')}{' (Expertise)' if skill in sheet.skill_expertise else ''}"
         for skill in sorted(sheet.skill_proficiencies)
     ]
-    carried = [
-        f"{slug}{f' x{n}' if (n := character.build.equipment.count(slug)) > 1 else ''}"
-        for slug in dict.fromkeys(character.build.equipment)
-    ]
     rows = {
         "Abilities": scores,
         "Proficiency Bonus": signed(sheet.proficiency_bonus),
@@ -232,10 +246,32 @@ def full_sheet(character: Character) -> str:
         "Immune to": ", ".join([*sheet.damage_immunities, *sheet.condition_immunities]),
         "Features": ", ".join(sheet.features),
         "Feats": ", ".join(sheet.feats),
-        "Carries": ", ".join(carried),
         "Spells": ", ".join(character.spells),
     }
-    return "\n".join([summary(character), *(f"  {k}: {v}" for k, v in rows.items() if v)])
+    lines = [f"  {name}: {value}" for name, value in rows.items() if value]
+    return "\n".join([summary(character), *lines, _owned(character)])
+
+
+def _owned(character: Character) -> str:
+    rows = {
+        "Carries": counted(character.build.equipment) or "nothing",
+        "In the pack, not worn": counted(character.stowed),
+        "Attuned to": ", ".join(character.build.attuned_items),
+        "Money": coins(character.copper),
+    }
+    return "\n".join(f"  {name}: {value}" for name, value in rows.items() if value)
+
+
+def belongings(character: Character) -> str:
+    """How the character stands and what it owns."""
+    return f"{summary(character)}\n{_owned(character)}"
+
+
+def counted(slugs: Iterable[str]) -> str:
+    """ "javelin x4, rope": each thing once, with how many there are."""
+    return ", ".join(
+        f"{slug} x{count}" if count > 1 else slug for slug, count in Counter(slugs).items()
+    )
 
 
 # ── checks ───────────────────────────────────────────────────────────────────
@@ -272,6 +308,7 @@ def check(
             expertise_skills=tuple(sheet.skill_expertise),
             jack_of_all_trades=sheet.jack_of_all_trades,
             reliable_talent=sheet.reliable_talent,
+            active_effects=gear.check_bonuses(character.id, character.build),
             rng=rng,
         )
     )
@@ -538,9 +575,11 @@ __all__ = [
     "MAX_CHARACTERS",
     "MAX_LIVING",
     "add",
+    "belongings",
     "cast",
     "change_hp",
     "check",
+    "counted",
     "discard_used_up",
     "full_sheet",
     "member_spec",

@@ -27,6 +27,7 @@ from glitnir_mcp.actions import (
 from glitnir_mcp.battle import GRID_HEIGHT, Battle, Decision, ReplayError, replayed, rules_version
 from glitnir_mcp.campaign import Campaign, Character, Command, Fight
 from glitnir_mcp.errors import GameError
+from glitnir_mcp.gear import roll_bonuses
 from glitnir_mcp.roster import discard_used_up, member_spec, summary
 
 MAX_FOES = 12
@@ -73,6 +74,7 @@ async def start(
             )
             for row, character in zip(_rows(len(party)), party, strict=True)
         ],
+        effects=[effect for c in party for effect in roll_bonuses(c.id, c.build)],
         foes=[
             monster_member(
                 srd.lookup("monsters", srd.find("monsters", name)),

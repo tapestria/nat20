@@ -186,6 +186,7 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
         encounter=[member.model_copy(deep=True) for member in fight.foes],
         grid_scene=GridScene(width=GRID_WIDTH, height=GRID_HEIGHT),
         rng_seed=fight.seed,
+        active_effects=[effect.model_copy(deep=True) for effect in fight.effects],
     )
     battle = Battle(
         handle=started.handle,

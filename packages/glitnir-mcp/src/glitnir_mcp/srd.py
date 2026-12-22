@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import difflib
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
+from contextvars import ContextVar
 from functools import lru_cache
+from types import MappingProxyType
 from typing import Any, Literal, get_args
 
 from dnd5e_engine import configure_lib_loader
 from dnd5e_srd_data import BundledAssetLoader
+from dnd5e_srd_data.schema.item import Item
 from nat20_bridge.models import ABILITY_ALIASES
 from pydantic import BaseModel
 
@@ -45,14 +48,28 @@ _SCHOOLS = {
 }
 
 
+# The made-up items of the campaign this call is about. The engine reads items
+# through one loader for the whole process, and a server plays many campaigns at
+# once, each call in a context of its own.
+_OWN_ITEMS: ContextVar[Mapping[str, Item]] = ContextVar("own_items", default=MappingProxyType({}))
+
+
+def use_items(items: Iterable[Item]) -> None:
+    """Make these the campaign's own items for the rest of this call."""
+    _OWN_ITEMS.set({item.slug: item for item in items})
+
+
+def own_items() -> Mapping[str, Item]:
+    return _OWN_ITEMS.get()
+
+
 class _Library(BundledAssetLoader):
     """The bundled SRD, each entry read from disk once. Replaying a fight asks
-    for the same few entries hundreds of times."""
+    for the same few entries hundreds of times. A campaign's own items join it."""
 
     def __init__(self) -> None:
         super().__init__()
         for getter in (
-            "get_item",
             "get_monster",
             "get_spell",
             "get_spell_by_uuid",
@@ -65,6 +82,10 @@ class _Library(BundledAssetLoader):
             "get_condition",
         ):
             setattr(self, getter, lru_cache(maxsize=None)(getattr(self, getter)))
+        self._srd_item = lru_cache(maxsize=None)(super().get_item)
+
+    def get_item(self, slug: str) -> Any:
+        return own_items().get(slug) or self._srd_item(slug)
 
 
 @lru_cache(maxsize=1)
@@ -103,31 +124,43 @@ def _index() -> tuple[tuple[Category, str, str], ...]:
     )
 
 
-def _key(text: str) -> str:
+def key(text: str) -> str:
     """Letters, digits and single spaces: "Mage's Armor" and "mages-armor" meet."""
     return re.sub(r"[^a-z0-9]+", " ", re.sub(r"['\u2019]", "", text.lower())).strip()
 
 
 def find(category: Category, name: str) -> str:
     """The slug of the entry called ``name`` in ``category``, by slug or name."""
-    wanted = _key(name)
+    wanted = key(name)
     entries = [(slug, title) for kind, slug, title in _index() if kind == category]
-    for slug, title in entries:
-        if wanted in (_key(slug), _key(title)):
-            return slug
+    if category == "items":
+        entries = [*((item.slug, item.name) for item in own_items().values()), *entries]
+    # Two entries can share a name: the Spell Scrolls do. A slug is exact.
+    for part in (0, 1):
+        for entry in entries:
+            if wanted == key(entry[part]):
+                return entry[0]
     close = _suggestions(wanted, entries)
     hint = f" Did you mean {', '.join(close)}?" if close else " Use search_srd to find it."
+    if category == "items":
+        hint += " An item of your own comes from create_item first."
     singular = {"species": "species", "classes": "class", "subclasses": "subclass"}.get(
         category, category.rstrip("s")
     )
     raise GameError(f"The SRD has no {singular} called {name[:80]!r}.{hint}")
 
 
+def has(category: Category, name: str) -> bool:
+    """Whether the SRD itself has an entry called ``name``."""
+    wanted = key(name)
+    return any(kind == category and wanted in (key(s), key(t)) for kind, s, t in _index())
+
+
 def _suggestions(wanted: str, entries: Iterable[tuple[str, str]]) -> list[str]:
-    slugs = {_key(slug): slug for slug, _ in entries}
+    slugs = {key(slug): slug for slug, _ in entries}
     words = set(wanted.split())
-    sharing = [slug for key, slug in slugs.items() if words & set(key.split())]
-    close = [slugs[key] for key in difflib.get_close_matches(wanted, slugs, n=5, cutoff=0.6)]
+    sharing = [slug for title, slug in slugs.items() if words & set(title.split())]
+    close = [slugs[title] for title in difflib.get_close_matches(wanted, slugs, n=5, cutoff=0.6)]
     return list(dict.fromkeys([*close, *sharing]))[:8]
 
 
@@ -136,7 +169,7 @@ def _suggestions(wanted: str, entries: Iterable[tuple[str, str]]) -> list[str]:
 
 def search(query: str, category: Category | None = None) -> str:
     """The entries whose name or text matches ``query``, best first."""
-    words = _key(query).split()
+    words = key(query).split()
     if not words:
         raise GameError("Give a word or a name to search for.")
     scored = sorted(
@@ -148,7 +181,7 @@ def search(query: str, category: Category | None = None) -> str:
         key=lambda row: (-row[0], row[1]),
     )
     if not scored:
-        close = _suggestions(_key(query), ((s, t) for k, s, t in _index() if category in (None, k)))
+        close = _suggestions(key(query), ((s, t) for k, s, t in _index() if category in (None, k)))
         hint = f" Close names: {', '.join(close)}." if close else ""
         return f"Nothing in SRD 5.2 matches {query[:80]!r}.{hint}"
     lines = [
@@ -164,12 +197,12 @@ def search(query: str, category: Category | None = None) -> str:
 def _score(words: list[str], title: str, kind: Category, slug: str) -> int:
     """3 for the exact name, 2 for a name holding every word, 1 for a text
     holding every word, 0 for no match."""
-    name = _key(title)
+    name = key(title)
     if name == " ".join(words):
         return 3
     if all(word in name for word in words):
         return 2
-    text = _key(lookup(kind, slug).description)
+    text = key(lookup(kind, slug).description)
     return int(all(f" {word}" in f" {text}" for word in words))
 
 
@@ -195,9 +228,9 @@ def entry_text(name: str, category: Category | None = None) -> str:
 
 
 def _category_of(name: str) -> Category:
-    wanted = _key(name)
+    wanted = key(name)
     for kind, slug, title in _index():
-        if wanted in (_key(slug), _key(title)):
+        if wanted in (key(slug), key(title)):
             return kind
     close = _suggestions(wanted, ((slug, title) for _, slug, title in _index()))
     hint = f" Did you mean {', '.join(close)}?" if close else " Use search_srd to find it."
@@ -249,19 +282,32 @@ def _write_spell(spell: Any) -> list[str]:
     ]
 
 
-def _write_item(item: Any) -> list[str]:
+def item_text(slug: str) -> str:
+    """A whole item, the SRD's or the campaign's own."""
+    item = lookup("items", slug)
+    own = slug in own_items()
+    source = "Made for this campaign, not from the SRD." if own else SOURCE
+    return "\n".join([f"{item.name} ({slug})", *filter(None, _write_item(item)), source])
+
+
+def item_facts(item: Any) -> str:
+    """Rarity, weight, price and the numbers of a weapon or armor, on one line."""
     facts = [str(getattr(item.rarity, "value", item.rarity))]
     if item.requires_attunement:
         facts.append("requires attunement")
     if item.weight:
         facts.append(f"{item.weight:g} lb")
     if item.cost_gp:
-        facts.append(f"{item.cost_gp:g} GP")
+        facts.append(f"{item.cost_gp:,.10g} GP")
     stats = {"weapon": _weapon_line, "armor": _armor_line}.get(item.item_kind)
+    return "; ".join([", ".join(facts), *([stats(item)] if stats else [])])
+
+
+def _write_item(item: Any) -> list[str]:
     text = _text(item)
     if item.item_kind == "weapon" and "Attack Roll:" in text:
         text = ""  # the line above says it with the weapon's own numbers
-    return [_sentence(", ".join(facts)), stats(item) if stats else "", text]
+    return [_sentence(item_facts(item)), text]
 
 
 def _sentence(text: str) -> str:
@@ -273,6 +319,8 @@ def _weapon_line(weapon: Any) -> str:
     if weapon.versatile_damage is not None:
         damage += f" ({weapon.versatile_damage.dice} with two hands)"
     parts = [str(weapon.weapon_category).replace("_", " ").capitalize(), f"damage {damage}"]
+    if weapon.magical_bonus:
+        parts.append(f"+{weapon.magical_bonus} to attack and damage rolls")
     if weapon.range is not None and weapon.range.value:
         far = f"/{weapon.range.long}" if weapon.range.long else ""
         parts.append(f"range {weapon.range.value}{far} ft")
@@ -449,8 +497,14 @@ __all__ = [
     "challenge",
     "entry_text",
     "find",
+    "has",
+    "item_facts",
+    "item_text",
+    "key",
     "library",
     "lookup",
+    "own_items",
     "search",
     "text_of",
+    "use_items",
 ]

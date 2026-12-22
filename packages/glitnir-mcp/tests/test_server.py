@@ -32,6 +32,9 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "roll_dice",
         "make_check",
         "cast_or_use",
+        "change_inventory",
+        "create_item",
+        "find_items",
         "change_hp",
         "take_rest",
         "start_fight",
@@ -44,7 +47,14 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         assert tool.annotations is not None
         assert tool.annotations.open_world_hint is False
     looks = {name for name, tool in tools.items() if tool.annotations.read_only_hint}
-    assert looks == {"get_campaign", "search_srd", "get_srd_entry", "roll_dice", "make_check"}
+    assert looks == {
+        "get_campaign",
+        "search_srd",
+        "get_srd_entry",
+        "find_items",
+        "roll_dice",
+        "make_check",
+    }
 
 
 async def test_the_instructions_credit_the_srd(player: Player) -> None:

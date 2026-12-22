@@ -18,6 +18,7 @@ from dnd5e_engine.types.combat import Combatant
 from glitnir_mcp import srd
 from glitnir_mcp.battle import GRID_HEIGHT, GRID_WIDTH
 from glitnir_mcp.errors import GameError
+from glitnir_mcp.items import kind_of
 
 Action = Literal[
     "attack",
@@ -202,10 +203,13 @@ def _use_item(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[
         raise GameError(
             f"{scene.actor.name} doesn't carry {slug}. They carry: {_listed(scene.equipment)}."
         )
-    options = {a.id: a.name for a in srd.lookup("items", slug).activities}
+    entry = srd.lookup("items", slug)
+    # Swinging a weapon is an attack, not a use of it.
+    uses = [a for a in entry.activities if entry.item_kind != "weapon" or a.kind != "attack"]
+    options = {a.id: a.name for a in uses}
     activity = _option(request.option, options)
     fields = {"item_id": slug, "charges_to_spend": request.amount, "activity_id": activity}
-    if not targets and "potion" in slug.split("-"):
+    if not targets and kind_of(entry) == "potion":
         return fields | {"target_id": scene.actor.entity_id}  # they drink it
     _aim("items", slug, targets, activity)
     return fields

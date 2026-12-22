@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from dnd5e_engine import EncounterMemberSpec, PartyMemberSpec, PlayerIntent
+from dnd5e_engine.types.effects import ActiveEffect
 from nat20_bridge.models import BuildRequest
 from pydantic import BaseModel, Field, field_serializer
 
 from glitnir_mcp.errors import GameError
+from glitnir_mcp.items import CustomItem
 
 
 class Character(BaseModel):
@@ -26,6 +28,10 @@ class Character(BaseModel):
     counters: dict[str, dict[str, int]] = Field(default_factory=dict)
     # Hit Point Dice left, by die size.
     hit_dice: dict[int, int]
+    # Armor and Shields owned but not worn. The build lists what is worn or at hand.
+    stowed: list[str] = Field(default_factory=list)
+    # Money, in Copper Pieces.
+    copper: int = 0
 
 
 class Command(BaseModel):
@@ -43,6 +49,8 @@ class Fight(BaseModel):
     seed: int
     party: list[PartyMemberSpec]
     foes: list[EncounterMemberSpec]
+    # What the characters' magic items add to their rolls.
+    effects: list[ActiveEffect] = Field(default_factory=list)
     commands: list[Command] = Field(default_factory=list)
 
     @field_serializer("party")
@@ -60,6 +68,8 @@ class Campaign(BaseModel):
     name: str
     characters: list[Character] = Field(default_factory=list)
     fight: Fight | None = None
+    # Items made up for this campaign.
+    items: list[CustomItem] = Field(default_factory=list)
 
     def character(self, wanted: str) -> Character:
         """The character with this id or name."""
