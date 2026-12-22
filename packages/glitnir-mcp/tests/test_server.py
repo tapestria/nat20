@@ -31,6 +31,7 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "get_srd_entry",
         "roll_dice",
         "make_check",
+        "cast_or_use",
         "change_hp",
         "take_rest",
         "start_fight",

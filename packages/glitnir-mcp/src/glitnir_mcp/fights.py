@@ -130,7 +130,10 @@ async def act(campaign: Campaign, character: str | None, request: Request) -> st
 
 def _running(campaign: Campaign) -> Fight:
     if campaign.fight is None:
-        raise GameError("No fight is running. Start one with start_fight.")
+        raise GameError(
+            "No fight is running. Start one with start_fight. To cast a spell or use an item "
+            "outside a fight, call cast_or_use."
+        )
     return campaign.fight
 
 

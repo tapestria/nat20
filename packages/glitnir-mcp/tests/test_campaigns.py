@@ -31,7 +31,15 @@ async def test_a_campaign_continues_in_a_new_chat(player: Player, database: Path
 
 
 async def test_an_unknown_code_is_refused(player: Player) -> None:
-    assert "No campaign has this code" in await player.refused("get_campaign", campaign="nope")
+    assert "No campaign has this code" in await player.refused(
+        "get_campaign", campaign="abcd-efgh-jkmn-pqrs"
+    )
+
+
+async def test_a_code_copied_in_part_says_so(player: Player) -> None:
+    await player.begin()
+    text = await player.refused("get_campaign", campaign=player.code[2:])
+    assert "14 letters and digits, and a campaign code has 16" in text
 
 
 async def test_the_database_never_holds_the_code(player: Player, database: Path) -> None:
@@ -176,3 +184,64 @@ async def test_a_rest_gives_back_what_the_rules_say(player: Player) -> None:
     await player.play("take_rest", kind="long")
     assert await player.hp("Brom") == full
     assert "5/5 d10" in await player.play("get_campaign")
+
+
+async def test_a_spell_between_fights_spends_its_slot(player: Player) -> None:
+    await player.begin(MIRA)
+    text = await player.play("cast_or_use", character="Mira", spell="magic missile")
+    assert "one level 1 spell slot spent, 3 left" in text
+    assert "darts of magical force" in text
+    text = await player.play("cast_or_use", character="Mira", spell="magic missile", slot_level=3)
+    assert "one level 3 spell slot spent, 1 left" in text
+    assert "level 1: 3/4, level 2: 3/3, level 3: 1/2" in await player.play("get_campaign")
+
+    await player.play("cast_or_use", character="Mira", spell="fireball")
+    assert "no slot for fireball left" in await player.denied(
+        "cast_or_use", character="Mira", spell="fireball"
+    )
+    assert "no slot is spent" in await player.play(
+        "cast_or_use", character="Mira", spell="fire bolt"
+    )
+    assert "level 1: 3/4, level 2: 3/3, level 3: 0/2" in await player.play("get_campaign")
+    await player.play("take_rest", kind="long")
+    assert "level 3: 2/2" in await player.play("get_campaign")
+
+
+async def test_a_potion_between_fights_is_gone(player: Player) -> None:
+    await player.begin(BROM)
+    for left in (1, 0):
+        text = await player.play("cast_or_use", character="Brom", item="potion of healing")
+        assert f"{left} left" in text
+        assert "2d4 + 2" in text
+    assert "potion-of-healing" not in await player.play("get_campaign")
+    assert "doesn't carry potion-of-healing" in await player.denied(
+        "cast_or_use", character="Brom", item="potion of healing"
+    )
+
+
+async def test_a_magic_items_charges_run_out_and_come_back(player: Player) -> None:
+    await player.begin(BROM | {"equipment": ["wand of magic missiles", "longsword"]})
+    for left in reversed(range(7)):
+        text = await player.play("cast_or_use", character="Brom", item="wand of magic missiles")
+        assert f"{left} left" in text
+    assert "no uses left" in await player.denied(
+        "cast_or_use", character="Brom", item="wand of magic missiles"
+    )
+    await player.play("take_rest", kind="long")
+    await player.play("cast_or_use", character="Brom", item="wand of magic missiles")
+    assert "it isn't used up" in await player.play(
+        "cast_or_use", character="Brom", item="longsword"
+    )
+
+
+async def test_nobody_casts_out_of_turn_or_unconscious(player: Player) -> None:
+    await player.begin(MIRA)
+    await player.play("start_fight", monsters=["zombie"], distance_ft=30)
+    assert "use fight_action" in await player.denied(
+        "cast_or_use", character="Mira", spell="fireball"
+    )
+    await player.play("end_fight")
+    assert "either a spell or an item" in await player.denied("cast_or_use", character="Mira")
+    top = await player.hp("Mira")
+    await player.play("change_hp", character="Mira", kind="damage", amount=str(top))
+    assert "can't act" in await player.denied("cast_or_use", character="Mira", spell="fireball")

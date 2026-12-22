@@ -44,8 +44,11 @@ class Row:
 
 def code_key(code: str) -> str:
     """The stored form of a campaign code, however it was typed."""
-    plain = re.sub(r"[^a-z0-9]", "", code.lower())
-    return hashlib.sha256(plain.encode()).hexdigest()
+    return hashlib.sha256(_plain(code).encode()).hexdigest()
+
+
+def _plain(code: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", code.lower())
 
 
 class Store:
@@ -78,6 +81,13 @@ class Store:
 
     def load(self, code: str) -> Row:
         key = code_key(code)
+        length = len(_plain(code))
+        if length != _CODE_LENGTH:
+            raise GameError(
+                f"This code has {length} letters and digits, and a campaign code has "
+                f"{_CODE_LENGTH}, in four groups of four. Copy it again exactly as the player "
+                "wrote it, from its first character to its last."
+            )
         with self._connect() as db:
             row = db.execute(
                 "SELECT version, state FROM campaigns WHERE key = ?", (key,)

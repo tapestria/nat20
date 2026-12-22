@@ -44,6 +44,7 @@ a campaign. I want to play a dwarf cleric."
 | `roll_dice` | Rolls any dice |
 | `make_check` | Rolls a skill check, an ability check or a saving throw from the sheet |
 | `change_hp` | Damages or heals a character outside a fight |
+| `cast_or_use` | Spends a spell slot, a charge or a potion outside a fight, and gives the rules text to apply |
 | `take_rest` | Gives a Short or Long Rest |
 | `start_fight` | Starts a fight against SRD monsters |
 | `fight_action` | Takes one action for the character whose turn it is |
@@ -86,14 +87,14 @@ what was said.
 
 - Ready actions, optional reactions such as Shield, and moving a Hunter's Mark. Opportunity
   Attacks are taken for you.
-- Spending a spell slot outside a fight. `change_hp` can apply the healing, but the slot
-  stays.
+- What a spell does outside a fight. `cast_or_use` spends the slot and gives the text, and
+  the assistant applies it.
+- Damage in a fight that no creature deals, such as a falling tree.
 - Temporary Hit Points and lasting effects don't carry from one fight to the next.
 - Experience points, treasure and homebrew content.
 - About 65 spell effects, such as Vicious Mockery's Disadvantage, and the spells and items the
   engine doesn't resolve. They are accepted, and the reply gives their text for the assistant to
-  apply. The [capability matrix](capabilities.md) lists what
-  resolves.
+  apply. The [capability matrix](capabilities.md) lists what resolves.
 
 ## License
 

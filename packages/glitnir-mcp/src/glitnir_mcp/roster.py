@@ -370,6 +370,58 @@ def _take(character: Character, taken: int, top: int) -> str:
     return f"{character.name} drops to 0 HP and falls Unconscious." if taken else "Now 0 HP."
 
 
+# ── spells and items between fights ──────────────────────────────────────────
+
+
+def cast(character: Character, spell: str, slot_level: int | None) -> str:
+    """Spend the slot of a spell cast outside a fight, and give its text."""
+    slug = srd.find("spells", spell)
+    if slug not in character.spells:
+        known = ", ".join(character.spells) or "none"
+        raise GameError(f"{character.name} doesn't have {slug} prepared. Known: {known}.")
+    level = srd.lookup("spells", slug).level
+    if level == 0:
+        spent = "a cantrip, so no slot is spent"
+    else:
+        spent = _spend_slot(character, slug, level, slot_level)
+    return f"{character.name} casts {slug}: {spent}.\n{srd.text_of('spells', slug)}"
+
+
+def _spend_slot(character: Character, slug: str, level: int, wanted: int | None) -> str:
+    if wanted is not None and wanted < level:
+        raise GameError(f"{slug} needs a slot of level {level} or higher.")
+    for kind, slots in (("Pact Magic", character.pact_slots), ("spell", character.spell_slots)):
+        for size in sorted(slots):
+            if slots[size] and (size == wanted if wanted else size >= level):
+                slots[size] -= 1
+                return f"one level {size} {kind} slot spent, {slots[size]} left"
+    raise GameError(
+        f"{character.name} has no slot {f'of level {wanted}' if wanted else f'for {slug}'} left."
+    )
+
+
+def use_item(character: Character, item: str) -> str:
+    """Use up one potion, or one charge, outside a fight, and give the item's text."""
+    slug = srd.find("items", item)
+    copies = character.build.equipment.count(slug)
+    if not copies:
+        carried = ", ".join(character.build.equipment) or "nothing"
+        raise GameError(f"{character.name} doesn't carry {slug}. They carry: {carried}.")
+    uses = srd.lookup("items", slug).uses
+    if uses is None or not uses.max.strip().isdigit():
+        left = "it isn't used up"
+    else:
+        key = ITEM_USE_COUNTER_PREFIX + slug
+        spent = character.counters.get(key, {}).get("spent", 0) + 1
+        remaining = int(uses.max) * (copies if uses.auto_destroy else 1) - spent
+        if remaining < 0:
+            raise GameError(f"{slug} has no uses left. A rest may bring them back.")
+        character.counters[key] = {"spent": spent}
+        discard_used_up(character)
+        left = f"{remaining} left"
+    return f"{character.name} uses {slug}: {left}.\n{srd.text_of('items', slug)}"
+
+
 # ── rests ────────────────────────────────────────────────────────────────────
 
 
@@ -462,7 +514,7 @@ def _recovery_rules(
 
 
 def discard_used_up(character: Character) -> list[str]:
-    """Take the potions and other single-use items a fight used out of the
+    """Take the potions and other single-use items that were used out of the
     character's equipment. Returns their slugs, one for each copy."""
     gone: list[str] = []
     for key, count in list(character.counters.items()):
@@ -486,6 +538,7 @@ __all__ = [
     "MAX_CHARACTERS",
     "MAX_LIVING",
     "add",
+    "cast",
     "change_hp",
     "check",
     "discard_used_up",
@@ -495,4 +548,5 @@ __all__ = [
     "rest",
     "sheet_of",
     "summary",
+    "use_item",
 ]

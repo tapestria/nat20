@@ -1,4 +1,4 @@
-"""The MCP server: twelve tools over the campaign store and the rules."""
+"""The MCP server: thirteen tools over the campaign store and the rules."""
 
 from __future__ import annotations
 
@@ -40,7 +40,10 @@ You are the storyteller. This server is the rules referee for fifth edition
   death saves and turn order are played for you, and each reply says whose turn it is. Let the
   player choose for their own character.
 - Outside a fight: change_hp for traps, falls and healing, take_rest for rests, roll_dice for
-  anything else.
+  anything else. When a character casts a spell or uses an item such as a potion, call
+  cast_or_use first: only that takes the slot or the item off the sheet.
+- Tell every result as it came out: a miss is a miss, and nobody is hurt, healed or out of a
+  spell unless a result says so. If monsters acted before the player's turn, tell that first.
 
 This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the
 Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative
@@ -311,6 +314,37 @@ class _Tools:
         self._store.save(row)
         return text
 
+    async def cast_or_use(
+        self,
+        campaign: _CODE,
+        character: _NAME,
+        spell: Annotated[str | None, Field(description="The spell to cast.", max_length=80)] = None,
+        slot_level: Annotated[
+            int | None, Field(description="Cast with a higher slot than needed.", ge=1, le=9)
+        ] = None,
+        item: Annotated[
+            str | None, Field(description="Or the carried item to use.", max_length=80)
+        ] = None,
+    ) -> str:
+        """Cast a spell or use an item outside a fight: a heal, a potion, Mage Armor, a scroll.
+        Takes the spell slot, the charge or the used-up item off the sheet and returns the
+        rules text. Then apply that text: change_hp for the healing or damage it gives. A
+        spell cast as a Ritual spends nothing and needs no call."""
+        row = self._open(campaign)
+        if row.campaign.fight is not None:
+            raise GameError("A fight is running: use fight_action for spells and items there.")
+        if (spell is None) == (item is None):
+            raise GameError("Give either a spell or an item.")
+        who = row.campaign.character(character)
+        if who.hp == 0:
+            raise GameError(f"{who.name} has 0 HP and can't act.")
+        if spell is not None:
+            text = roster.cast(who, spell, slot_level)
+        else:
+            text = roster.use_item(who, item or "")
+        self._store.save(row)
+        return text
+
     async def take_rest(
         self,
         campaign: _CODE,
@@ -495,6 +529,7 @@ _TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
     ("roll_dice", "Roll dice", _LOOK),
     ("make_check", "Make a check or save", _LOOK),
     ("change_hp", "Damage or heal a character", _CHANGE),
+    ("cast_or_use", "Cast a spell or use an item", _CHANGE),
     ("take_rest", "Take a rest", _CHANGE),
     ("start_fight", "Start a fight", _CHANGE),
     ("fight_action", "Act in a fight", _CHANGE),
