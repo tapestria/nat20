@@ -334,6 +334,8 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - The Pit Fiend's opportunity attack no longer raises `ValueError`: its Bite
   forces the Constitution save its stat block states. It needs the matching
   `dnd5e-srd-data`.
+- The Air Elemental's turn no longer raises `ValueError` when it uses Whirlwind,
+  given the matching `dnd5e-srd-data`.
 
 ### Documentation
 

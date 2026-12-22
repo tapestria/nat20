@@ -261,7 +261,7 @@
             "on_save": "half",
             "parts": [
               {
-                "bonus": "@mod",
+                "bonus": "2",
                 "custom": {
                   "enabled": false,
                   "formula": ""

@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Pit Fiend's Bite names the Constitution saving throw of its description
   ("Constitution Saving Throw: DC 21"). Upstream leaves the save's ability empty,
   so an engine had nothing to roll. No other record changes.
+- The Air Elemental's Whirlwind adds the 2 of its description ("24 (4d10 + 2)
+  Thunder damage"). Upstream adds `@mod`, which reads the ability the save's DC is
+  built from, and that DC is a flat 13. No other record changes.
 
 ## [0.8.6]
 

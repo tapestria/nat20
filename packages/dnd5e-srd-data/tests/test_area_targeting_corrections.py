@@ -192,6 +192,21 @@ def test_every_monster_correction_reached_the_corpus() -> None:
         if fix.save_ability:
             [save] = [a for a in _action(monster, action).activities if a.kind == "save"]
             assert save.save.ability == [fix.save_ability], (monster, action)
+        if fix.save_damage_bonus:
+            [save] = [a for a in _action(monster, action).activities if a.kind == "save"]
+            bonuses = [part.bonus for part in save.damage.parts]
+            assert bonuses == [fix.save_damage_bonus], (monster, action)
+
+
+def test_no_monster_save_adds_a_modifier_no_ability_governs() -> None:
+    """``@mod`` in a save's damage is the modifier its DC is built from, so a flat
+    DC leaves it nothing to read. SRD 5.2 Air Elemental, Whirlwind: "24 (4d10 + 2)
+    Thunder damage"."""
+    for slug in LOADER.list_slugs("monsters"):
+        for action in LOADER.get_monster(slug).actions:
+            for activity in action.activities:
+                if activity.kind == "save" and activity.save.dc.calculation in ("", "flat"):
+                    assert all("@mod" not in p.bonus for p in activity.damage.parts), slug
 
 
 def test_only_phantasmal_killer_saves_with_no_ability() -> None:

@@ -21,7 +21,7 @@ from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.testing import rng_factory
-from tests.c21_support import act, events, foe, pc, start
+from tests.c21_support import act, events, foe, monster_turn, pc, start
 
 HERO = "char:hero"
 
@@ -125,3 +125,16 @@ def test_a_stirges_opportunity_attack_deals_only_its_attack() -> None:
     _walk_away(handle)
 
     assert [e.damage_type for e in events(live, DamageApplied)] == ["piercing"]
+
+
+def test_an_air_elementals_whirlwind_deals_its_printed_damage() -> None:
+    """SRD 5.2 Air Elemental, Whirlwind: "24 (4d10 + 2) Thunder damage ...
+    Success: Half damage only." """
+    handle, live = _fight("air-elemental")
+
+    act(handle, HERO, intent_type="pass")
+    monster_turn(handle)
+
+    (save,) = events(live, SaveRolled)
+    assert (save.ability, save.source_id, save.succeeded) == ("str", "whirlwind", True)
+    assert [(e.amount, e.damage_type) for e in events(live, DamageApplied)] == [(3, "thunder")]

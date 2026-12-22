@@ -1646,14 +1646,16 @@ def _build_monster_action(
 @dataclass(frozen=True)
 class _ActionCorrection:
     """The SRD 5.2 values a monster action's pinned Foundry data gets wrong:
-    its recharge, its area activity's template and affected creatures, and the
-    ability of a save activity that names none."""
+    its recharge, its area activity's template and affected creatures, the
+    ability of a save activity that names none, and the number a save's damage
+    adds where Foundry's ``@mod`` has no ability to read."""
 
     recharge: str | None = None
     template_type: str | None = None
     template_size: str | None = None
     affects_type: str | None = None
     save_ability: str | None = None
+    save_damage_bonus: str | None = None
 
 
 # SRD 5.2 corrections for monster actions whose pinned Foundry data
@@ -1705,6 +1707,9 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     # "Bite. ... Constitution Saving Throw: DC 21." Foundry leaves the save's
     # ability empty.
     ("pit-fiend", "bite"): _ActionCorrection(save_ability="con"),
+    # "Whirlwind (Recharge 4-6). ... 24 (4d10 + 2) Thunder damage". Foundry adds
+    # ``@mod``, and its flat DC names no ability for it.
+    ("air-elemental", "whirlwind"): _ActionCorrection(save_damage_bonus="2"),
 }
 
 
@@ -1713,7 +1718,8 @@ def _apply_monster_action_corrections(
 ) -> list[MonsterAction]:
     """Apply ``_MONSTER_ACTION_CORRECTIONS``: the recharge on the action, the
     template and affected creatures on its templated activities, the ability on
-    a save activity that names none. Copy-on-write."""
+    a save activity that names none, the flat bonus for its damage's ``@mod``.
+    Copy-on-write."""
     out: list[MonsterAction] = []
     for action in actions:
         fix = _MONSTER_ACTION_CORRECTIONS.get((monster_slug, action.slug))
@@ -1741,6 +1747,15 @@ def _apply_monster_action_corrections(
             if fix.save_ability and isinstance(act, SaveActivity) and not act.save.ability:
                 save = act.save.model_copy(update={"ability": [fix.save_ability]})
                 act = act.model_copy(update={"save": save})
+            if fix.save_damage_bonus and isinstance(act, SaveActivity):
+                parts = [
+                    part.model_copy(update={"bonus": fix.save_damage_bonus})
+                    if part.bonus == "@mod"
+                    else part
+                    for part in act.damage.parts
+                ]
+                damage = act.damage.model_copy(update={"parts": parts})
+                act = act.model_copy(update={"damage": damage})
             activities.append(act)
         update: dict[str, Any] = {"activities": activities}
         if fix.recharge:
