@@ -249,13 +249,13 @@ def _uses(item: CustomItem) -> dict[str, Any] | None:
 def _activities(item: CustomItem) -> list[dict[str, Any]]:
     """The one way to use it, shaped like the SRD's own potions and wands."""
     if item.heals:
-        found = _DICE.fullmatch(item.heals)
-        assert found is not None  # design() checked it
+        number, _, rest = item.heals.partition("d")
+        size, _, bonus = rest.partition("+")
         heal = _template("potion-of-healing") | {"id": "custom-heal", "name": "Heal"}
         heal["healing"] |= {
-            "number": int(found[1]),
-            "denomination": int(found[2]),
-            "bonus": found[3] or "",
+            "number": int(number),
+            "denomination": int(size),
+            "bonus": bonus,
         }
         if item.kind != "potion":
             heal["activation"]["type"] = "action"
