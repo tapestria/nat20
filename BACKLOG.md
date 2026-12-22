@@ -2012,14 +2012,6 @@ layer over the engine — see `docs/bridge.md`. Gaps found while shipping it:
   `legendary_actions_by_entity`, `legendary_resistances_by_entity`) too.
   (`packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_build_party_specs`,
   `packages/nat20-bridge/src/nat20_bridge/routes_combat.py::_view_route`)
-- **Sixteen event types narrate through the generic fallback (2026-10-07,
-  C29).** `spell_cast`, `effect_applied`, `effect_expired`, `temphp_applied`,
-  `recharge_rolled`, `concentration_dropped`, `death_save_started`,
-  `death_save_rolled`, `stabilized`, `actor_moved`, `combatant_moved`,
-  `dash_taken`, `move_failed`, `reaction_triggered`,
-  `legendary_action_used` and `legendary_resistance_used` render as
-  `[type] key=value …` dumps in the narration a client hands its model.
-  (`packages/nat20-bridge/src/nat20_bridge/narrate.py`)
 
 ---
 

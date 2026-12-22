@@ -140,21 +140,24 @@ def _fmt_area_targeted(e: Any, names: dict[str, str]) -> str:
     spared = ", ".join(_who(i, names) for i in e.excluded_ids)
     tail = f"; spares {spared}" if spared else ""
     area = f"a {e.size_ft}-ft {e.shape} at {e.origin}"
-    return f"{who}'s {e.source_id} fills {area}: catches {caught}{tail}."
+    return f"{who}'s {_title(e.source_id)} fills {area}: catches {caught}{tail}."
 
 
 @_register("cast_failed")
 def _fmt_cast_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    if e.action_slug is not None and not e.spell_id:
-        return f"{who} can't use {e.action_slug} ({e.reason})."
-    return f"{who} fails to cast {e.spell_id} ({e.reason})."
+    refused = e.action_slug or e.item_id or e.feature_id
+    if refused and not e.spell_id:
+        return f"{who} can't use {_title(refused)} ({_label(e.reason)})."
+    if not e.spell_id:
+        return f"{who} can't do that ({_label(e.reason)})."
+    return f"{who} fails to cast {_title(e.spell_id)} ({_label(e.reason)})."
 
 
 @_register("attack_failed")
 def _fmt_attack_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    return f"{who}'s attack fails ({e.reason})."
+    return f"{who}'s attack fails ({_label(e.reason)})."
 
 
 @_register("unconscious")
@@ -185,7 +188,7 @@ def _fmt_combatant_joined(e: Any, names: dict[str, str]) -> str:
 
 @_register("combatant_left")
 def _fmt_combatant_left(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.entity_id, names)} leaves the fight ({e.reason})."
+    return f"{_who(e.entity_id, names)} leaves the fight ({_label(e.reason)})."
 
 
 @_register("spell_cast")
@@ -308,7 +311,7 @@ def _fmt_legendary_resistance_used(e: Any, names: dict[str, str]) -> str:
 
 @_register("combat_ended")
 def _fmt_combat_ended(e: Any, names: dict[str, str]) -> str:
-    return f"-- Combat ends ({e.reason}) --"
+    return f"-- Combat ends ({_label(e.reason)}) --"
 
 
 def _fallback(event: Any, names: dict[str, str]) -> str:

@@ -59,8 +59,8 @@ def test_a_creatures_own_refused_act_is_named() -> None:
     )
     cast = refused.model_copy(update={"spell_id": "fear", "action_slug": "spellcasting"})
     assert narrate([refused, cast], NAMES).splitlines() == [
-        "Goblin 1 can't use slam (unsupported_activity).",
-        "Goblin 1 fails to cast fear (unsupported_activity).",
+        "Goblin 1 can't use Slam (unsupported activity).",
+        "Goblin 1 fails to cast Fear (unsupported activity).",
     ]
 
 
@@ -216,7 +216,7 @@ def test_an_area_names_whom_it_catches_and_spares() -> None:
     )
     text = narrate([area], NAMES)
     assert text == (
-        "Elara's sleep fills a 5-ft sphere at 5,5: catches Goblin 1, mon:gob-2; spares Elara."
+        "Elara's Sleep fills a 5-ft sphere at 5,5: catches Goblin 1, mon:gob-2; spares Elara."
     )
 
 
@@ -232,7 +232,7 @@ def test_an_area_that_catches_no_one_says_so() -> None:
         excluded_ids=[],
     )
     assert narrate([area], NAMES) == (
-        "Elara's burning-hands fills a 15-ft cone at 0,0: catches no one."
+        "Elara's Burning Hands fills a 15-ft cone at 0,0: catches no one."
     )
 
 
@@ -262,7 +262,7 @@ def test_a_summon_joining_narrates_its_name_and_its_summoner() -> None:
 def test_a_summon_leaving_narrates_why() -> None:
     left = CombatantLeft(entity_id=_SPIRIT, reason="zero_hp")
     names = NAMES | {_SPIRIT: "Draconic Spirit"}
-    assert narrate([left], names) == "Draconic Spirit leaves the fight (zero_hp)."
+    assert narrate([left], names) == "Draconic Spirit leaves the fight (zero hp)."
 
 
 def test_a_knock_out_names_the_attacker() -> None:
@@ -348,4 +348,22 @@ def test_the_end_of_an_effect_uses_its_display_name() -> None:
         "Hunter's Mark on Goblin 1 ends (moved).",
         "Elara loses concentration on Blessed.",
         "Rage on Goblin 1 ends (moved).",
+    ]
+
+
+def test_a_refused_item_and_feature_are_named_without_slugs() -> None:
+    item = CastFailed(
+        actor_id="char:elara",
+        spell_id="",
+        reason="no_charges_remaining",
+        item_id="wand-of-magic-missiles",
+    )
+    feature = CastFailed(
+        actor_id="char:elara", spell_id="", reason="no_uses_remaining", feature_id="second-wind"
+    )
+    bare = CastFailed(actor_id="char:elara", spell_id="", reason="feature_not_granted")
+    assert narrate([item, feature, bare], NAMES).splitlines() == [
+        "Elara can't use Wand Of Magic Missiles (no charges remaining).",
+        "Elara can't use Second Wind (no uses remaining).",
+        "Elara can't do that (feature not granted).",
     ]

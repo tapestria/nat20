@@ -18,7 +18,6 @@ the least recently used, and its id then answers 404.
 from __future__ import annotations
 
 import dataclasses
-import re
 from typing import Any
 
 from dnd5e_engine import (
@@ -40,28 +39,11 @@ from dnd5e_engine.specs import Side
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
+from nat20_bridge.encounter import monster_member, sanitize_name
 from nat20_bridge.models import PartyValidateRequest, resolve_seed, slugify
 from nat20_bridge.narrate import narrate
 from nat20_bridge.sheet import derive_sheet
 from nat20_bridge.state import BridgeState, CombatSession
-
-_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]+")
-_WHITESPACE_RE = re.compile(r"\s+")
-_MAX_NAME_LEN = 80
-
-
-def _sanitize_name(name: str, max_len: int = _MAX_NAME_LEN) -> str:
-    """Neutralize prompt-injection vectors in combatant names.
-
-    Homebrew monster/forge names flow verbatim into ``narrate()`` and end up
-    in narration text handed to the host's LLM; a name carrying newlines,
-    control characters, or an unbounded length is a prompt-injection /
-    resource-exhaustion vector. Strip control characters, collapse all
-    whitespace (including newlines) to single spaces, and cap length.
-    """
-    stripped = _CONTROL_CHARS_RE.sub(" ", name)
-    collapsed = _WHITESPACE_RE.sub(" ", stripped).strip()
-    return collapsed[:max_len]
 
 
 class _CombatStartRequest(BaseModel):
@@ -104,7 +86,7 @@ def _drain(session: CombatSession) -> list[CombatEvent]:
     events = drain_pending_events(session.handle)
     for event in events:
         if isinstance(event, CombatantJoined):
-            session.names[event.entity_id] = _sanitize_name(event.name)
+            session.names[event.entity_id] = sanitize_name(event.name)
     return events
 
 
@@ -162,7 +144,7 @@ def _build_party_specs(
         try:
             member = derive_sheet(
                 member_req.build.to_build_spec(),
-                name=_sanitize_name(member_req.name),
+                name=sanitize_name(member_req.name),
                 entity_id=entity_id,
                 loader=loader,
                 hp_current=member_req.hp_current,
@@ -199,28 +181,11 @@ def _build_encounter_specs(
         monster = loader.get_monster(slug)
         if monster is None:
             raise HTTPException(status_code=404, detail=f"unknown monster: {slug!r}")
-        n = first_number + i
-        entity_id = f"mon:{slug}-{n}"
-        enc = EncounterMemberSpec(
-            entity_id=entity_id,
-            entity_type="Monster",
-            name=_sanitize_name(f"{monster.name} {n}"),
-            side=side,
-            initiative=None,
-            hp_current=monster.hp,
-            hp_max=monster.hp,
-            ac=monster.ac or 10,
-            dexterity=monster.ability_scores.dex,
-            zone_id=cell_id(column, first_row + i),
-            monster_template_slug=slug,
-            creature_type=str(monster.creature_type),
-            damage_resistances=list(monster.damage_resistances),
-            damage_immunities=list(monster.damage_immunities),
-            damage_vulnerabilities=list(monster.damage_vulnerabilities),
-            condition_immunities=list(monster.condition_immunities),
+        enc = monster_member(
+            monster, number=first_number + i, zone_id=cell_id(column, first_row + i), side=side
         )
         encounter_specs.append(enc)
-        names[entity_id] = enc.name
+        names[enc.entity_id] = enc.name
     return encounter_specs, names
 
 

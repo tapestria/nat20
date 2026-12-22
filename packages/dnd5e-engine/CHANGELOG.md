@@ -121,8 +121,8 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `CastFailed.action_slug`: the stat-block action or the weapon of an act nobody
   submitted that the engine refused, on a monster's turn, as a legendary action
   or as an opportunity attack. `None`, the default, on every refusal of a
-  submitted intent. `nat20-bridge` narrates it as "Lich can't use disrupt-life
-  (unsupported_activity)."
+  submitted intent. `nat20-bridge` narrates it as "Lich can't use Disrupt Life
+  (unsupported activity)."
 - `activities.preflight.unresolvable_formula` takes an optional `weapon`, and also
   evaluates an attack's own to-hit and damage bonuses, a critical hit's extra
   damage and a saving target's bonus.
@@ -136,6 +136,9 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   DC. A foe without a template still reads it for all of those, and +0 when unset.
 - `nat20-bridge` narration reads the new fields: "Hunter's Mark on Goblin ends
   (moved)." and "Elara loses concentration on Bless." instead of the effect id.
+- `nat20-bridge` narration writes names and reasons in words where it printed
+  slugs and codes: "Elara's Burning Hands fills a 15-ft cone", "(no uses
+  remaining)". A refused item or feature is named.
 
 ### Fixed
 
@@ -184,6 +187,8 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `start_combat` refuses two combatants with one `entity_id` with a `ValueError`.
   They shared a cell, Hit Points and a turn. `nat20-bridge` numbers characters
   who share a name (`char:brom`, `char:brom-2`) where it gave both one id.
+- A monster `nat20-bridge` seats moves at its own speed, or its Fly Speed when
+  that is higher (the grid has no altitude). Every monster moved 30 ft a turn.
 - `nat20-bridge` reports a decided fight: `over` was always `false`, and is now
   `true` once every foe, or everyone on the party's side, is dead or knocked out.
   `/end` still closes the combat.
