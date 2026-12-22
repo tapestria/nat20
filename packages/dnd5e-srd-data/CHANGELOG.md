@@ -39,6 +39,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Thunder damage"). Upstream adds `@mod`, which reads the ability the save's DC is
   built from, and that DC is a flat 13. No other record changes.
 
+### Migration
+
+Dumping one of the seven features that carry `variants` yields that new key; every
+other feature dumps as before. Four monsters' and items' records change values: the
+Homunculus, the Pit Fiend, the Air Elemental and the Wand of Fear. A host that
+stores its own copy of the canonical files, or hashes them, refreshes those and the
+seven features. Upgrade `dnd5e-engine` with this package: an earlier engine ignores
+the Wand of Fear's larger Cone.
+
 ## [0.8.6]
 
 Lockstep patch release with `dnd5e-engine` 0.8.6 and `nat20-bridge` 0.8.6. The

@@ -2300,6 +2300,28 @@ pool entries.
   against the SRD 5.2 document before it gets a correction row.
   (`packages/dnd5e-srd-data/tools/translators/foundry.py::_MONSTER_ACTION_CORRECTIONS`)
 
+## Rules text not in the bundled data (2026-12-22)
+
+The engine enforces four SRD 5.2 rules whose text appears in no canonical JSON
+file: the dataset ships content records (spells, items, monsters, classes, ...)
+and conditions, not the rules chapters. The code and tests that quote these rules
+can't be checked against the bundled data, only against the pinned open5e
+snapshot, which is not distributed (`make refresh-upstream`). A maintainer who
+wants them checkable adds the sections below to the dataset.
+
+| Rule | What relies on it | Section file in the snapshot |
+|---|---|---|
+| Spells Cast from Items | the DC, spell attack and healing modifier of a spell an item casts, +0 for a user with no spellcasting ability | `07_equipment_rules.md` |
+| Ready: a readied spell is cast "as normal" | `ready` refuses an unresolvable or unknown spell when it is readied, not when it is released | `09_rules_glossary.md` |
+| Area of Effect: blocked lines from the point of origin | the cells `AreaTargeted` and `preview_area` leave out | `09_rules_glossary.md` |
+| Damage at 0 Hit Points counts as a Death Saving Throw failure | a volley costs a dying character one failure per dart | `02_playing_the_game.md` |
+
+(`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_item_spell_modifier`,
+`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_cast_or_item_request`,
+`packages/dnd5e-engine/src/dnd5e_engine/areas.py`,
+`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_zero_hp_to_character`,
+`packages/dnd5e-srd-data/tools/translators/foundry.py`)
+
 ---
 
 # Test & fidelity

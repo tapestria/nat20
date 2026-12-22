@@ -360,19 +360,23 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 
 ### Migration
 
-A host that pins the exact event list of a Magic Missile that drops a creature
-sees its `Death` (or `Unconscious`, or `CombatantLeft`) after the last dart.
+Nothing public was removed or renamed. What a host may have to change comes
+first; the paragraphs after "Seeded fights" list what plays out differently with
+no change to a host's code. Upgrade `dnd5e-srd-data` together with the engine:
+four of the fixes above are in its data.
 
-A character whose equipment carries `system.bonuses.*.attack` changes for some
-kinds of attack only (Wand of the War Mage, Robe of the Archmagi, Staff of Power)
-hits less often with the others than before. A host that means every attack sends
-all four keys, or one `attack.roll.bonus` change. Two changes to the same key in
-one effect now add up, as they do for damage. An effect restricted with
-`applicable_action_types: ["attack"]` still never raises a spell attack.
+**Refusals.** A host that caught `ValueError` around a cast can drop the handler
+and read the `CastFailed`. Sorcerous Burst used to resolve when its attack missed
+and to raise when it hit; it is now always refused.
 
-A host that caught `ValueError` around a cast can drop the handler and read the
-`CastFailed`. Sorcerous Burst used to resolve when its attack missed and to
-raise when it hit; it is now always refused.
+What an intent names is now checked before what it costs, so with no Action left
+the reason can differ. A `cast_spell` the engine can't evaluate, or whose spell
+the dataset does not hold, reports `unsupported_activity`, `no_spellcasting` or
+`unknown_content` where it reported `no_action_economy`. A `ready` or a `use_item`
+of that kind emits the `CastFailed` where it raised
+`IntentRejectedError("no_action_economy")`: read the event as well as catching
+the error. Nothing is spent either way, and an intent the engine can resolve is
+still refused for its cost as before.
 
 A host that matches exhaustively on `CastFailedReason` must add
 `"unknown_content"`. One whose loader holds an item but not the spell the item
@@ -380,16 +384,119 @@ casts could spend the item's charges for no effect; that use is now refused, so
 load the spell too (a `MemoryAssetLoader` holding only the item is the usual
 case).
 
-The turn of a Monk 1-4 no longer ends with its attack while it can still make its
-Bonus Unarmed Strike. A host that counted on that must now submit the strike
-(`attack` with `weapon_id="unarmed-strike"` and `use_bonus_action=True`), which
-ends the turn, or `pass`. After a Flurry of Blows the turn stays open, as before,
-until `pass`. Read whose turn it is from the view
-(`view.initiative[view.current_turn_index]`) rather than assume it.
+A `charges_to_spend` that would cast the item's spell above level 9 is refused
+`invalid_charge_spend`; it used to spend the charges and the Action for nothing.
+Only an item a host defines can reach that.
 
 `IntentRejectedError.RejectionReason` gains `"actor_dead"`: a host that matches
 on it exhaustively must add it. A dead creature keeps its slot in the initiative
-order, so its turn still comes round; pass it (`LiveCombatView.dead_ids`).
+order, so its turn still comes round; pass it (`LiveCombatView.dead_ids`). Every
+other intent it submits raises `actor_dead`, where a character killed outright
+could act and one dead by its death saves was refused `actor_incapacitated`.
+
+A `CastFailed` no longer always answers the intent just submitted. One whose
+`action_slug` is set reports an act the engine picked for a creature and could not
+evaluate, on a monster's turn, as a legendary action or in the middle of a `move`
+that provoked an opportunity attack. The turn or the walk goes on, so don't take
+it for a refusal of the player's intent (`docs/concepts/combat.md`). A host that
+caught `ValueError` around `advance_monster_turn` or a `move` can drop that
+handler too.
+
+**Events.** An accepted `dash`, `move` or `stand_up` emits one more event, an
+`IntentSubmitted` before the `DashTaken`, `ActorMoved` or `ConditionRemoved` it
+already emitted, and a `move`'s comes before the opportunity attacks it provokes.
+A Cunning Action Dash does too. Change a host that counts events, pins an exact
+list, or inferred that these intents emit none.
+
+A host that pins the exact event list of a Magic Missile that drops a creature
+sees its `Death` (or `Unconscious`, or `CombatantLeft`) after the last dart: every
+`DamageApplied` of the volley comes before any death.
+
+Hunter's Mark and Hex emit each `EffectApplied` once per cast instead of twice,
+and Eyebite and Sunbeam one round of `SaveRolled` (and, for Sunbeam,
+`DamageApplied`) instead of two.
+
+Dumped events and effects carry new keys, `None` where they don't apply. Change a
+host that compares a dump against an exact stored shape, or validates one against
+a closed schema:
+
+| Model | New keys |
+|---|---|
+| `IntentSubmitted` | `feature_id` |
+| `CastFailed` | `item_id`, `feature_id`, `action_slug` |
+| `SaveRolled` | `source_entity_id`, `source_id`, `cause` |
+| `DeathSaveRolled` | `natural`, `modifier` |
+| `EffectExpired`, `ConcentrationDropped` | `name`, `source` |
+| `ActiveEffect` (in `EffectApplied` and `final_active_effects` too) | `source` |
+
+Dumps an earlier version stored still load. The reverse fails for an effect:
+`ActiveEffect` forbids unknown keys, so an earlier engine can't load one this
+version dumped. `nat20-bridge` narration changes with the new fields: the end of
+an effect and of concentration read by display name, not by id.
+
+**Whose turn it is, and who is alive.** The turn of a Monk 1-4 no longer ends
+with its attack while it can still make its Bonus Unarmed Strike. A host that
+counted on that must now submit the strike (`attack` with
+`weapon_id="unarmed-strike"` and `use_bonus_action=True`), which ends the turn, or
+`pass`. After a Flurry of Blows the turn stays open, as before, until `pass`. Read
+whose turn it is from the view (`view.initiative[view.current_turn_index]`) rather
+than assume it.
+
+A slain monster's or NPC's `Combatant.is_alive` is now `False`, as `dead_ids`
+already said, and healing it does not set it back. A host that filtered on both
+can read either. Its body no longer bars the approach of a creature it had
+Frightened (`MoveFailed(reason="frightened")`) and no longer grants Sneak Attack
+as an ally beside the target. Hunter's Mark can move as soon as its target is at 0
+Hit Points, a dying character included, where `move_mark` was refused
+`target_invalid`.
+
+**To-hit bonuses and spellcasting.** A character whose equipment carries
+`system.bonuses.*.attack` changes for some kinds of attack only (Wand of the War
+Mage, Robe of the Archmagi, Staff of Power) hits less often with the others than
+before. A host that means every attack sends all four keys, or one
+`attack.roll.bonus` change. Two changes to the same key in one effect now add up,
+as they do for damage. An effect restricted with
+`applicable_action_types: ["attack"]` still never raises a spell attack.
+
+A multiclass character whose `class_slug` has no spellcasting casts with the
+ability of its first other class that has one, so its save DC and spell attack
+bonus are 8 + Proficiency Bonus + modifier and Proficiency Bonus + modifier,
+where they were the flat approximation (DC 10 for a Rogue 3 / Cleric 2). A host
+that worked around it with `PartyMemberSpec.spell_abilities` can keep doing so:
+that still wins for the spells it names.
+
+**`ActivityResolutionContext`.** It gains nine fields, all optional and all after
+the released ones, so building it positionally still works: `item_spell_modifier`,
+`item_uses_remaining`, `passive_melee_attack_bonus`,
+`passive_ranged_attack_bonus`, `passive_melee_spell_attack_bonus`,
+`passive_ranged_spell_attack_bonus`, `effect_source`, `activity_source_id` and
+`summon_roll_data`. A host that builds one itself and read Bless or Bane from
+`passive_attack_bonus` finds them in the four category fields.
+
+**Seeded fights.** A stored seed replays differently from the first of these on,
+because the engine rolls other dice or reaches another state:
+
+- Eyebite and Sunbeam roll fewer dice (one save for each creature, not two).
+- `advance_monster_turn` decides after Regeneration: a knocked-out Troll wakes and
+  acts, and one healed over its flee threshold stays.
+- A creature freed from Speed 0 during its own turn has its movement for the rest
+  of it, and what a Dash added survives a condition gained later in the turn. A
+  host that computes the movement left should read
+  `Combatant.movement_remaining`.
+- The Cloak of Arachnida's *Web* is a 40-foot Cube (was 20) and the Wand of Fear's
+  *Fear* a 60-foot Cone (was 30), so each catches creatures it missed. Take the
+  area from `AreaTargeted` or `preview_area`, not from the spell.
+- An `attack` with a Staff of Power or a Staff of the Magi no longer fires the
+  staff's Retributive Strike. A host that wants it submits a `use_item` with that
+  activity's id; it damages the wielder whatever `target_id` names.
+- An opportunity attack no longer deals the damage, or rolls the save, that the
+  stat block puts at a later turn's start or end (Stirge, Pit Fiend, Cockatrice).
+- What used to raise now resolves: a formula that multiplies dice (Poisoned Darts,
+  the Wand of Wonder's Stream of Gems), healing spells cast from an item, the
+  staffs' Retributive Strike, the Homunculus's Bite, and the stat blocks listed
+  under Fixed.
+- A character whose to-hit or spell DC changes as described above hits, or is
+  saved against, differently on the same dice.
 
 ## [0.8.6]
 
