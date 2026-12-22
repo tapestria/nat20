@@ -175,6 +175,12 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   attacked with Disadvantage, and was attacked with Advantage up close, for the
   rest of the fight. It now rights itself as its turn begins, when it can act and
   its Speed isn't 0. A summon left without a command does too.
+- **Hunter's Mark and Hex add their damage to every hit.** Both read "you deal an
+  extra 1d6 ... damage to the target whenever you hit it with an attack roll", but
+  the 1d6 was dealt once, at the cast, without a hit, and never again. The cast
+  now deals none; each weapon or spell attack roll of the caster's that hits the
+  creature adds it, doubled on a Critical Hit, until the spell ends, and a moved
+  mark takes it along.
 - A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
   Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
   stayed `True`, and rules that asked only `is_alive` treated its body as a
@@ -470,9 +476,11 @@ A host that pins the exact event list of a Magic Missile that drops a creature
 sees its `Death` (or `Unconscious`, or `CombatantLeft`) after the last dart: every
 `DamageApplied` of the volley comes before any death.
 
-Hunter's Mark and Hex emit each `EffectApplied` once per cast instead of twice,
-and Eyebite and Sunbeam one round of `SaveRolled` (and, for Sunbeam,
-`DamageApplied`) instead of two.
+Casting Hunter's Mark or Hex no longer emits a `DamageApplied`; the hit that adds
+the damage emits it, after the weapon's (`hit_continues`). A host that rolled the
+extra damage itself must stop. The two emit each `EffectApplied` once per cast
+instead of twice, and Eyebite and Sunbeam one round of `SaveRolled` (and, for
+Sunbeam, `DamageApplied`) instead of two.
 
 `advance_monster_turn` can now emit a `ConditionRemoved(condition="prone")` for
 the creature before its `DashTaken` and `ActorMoved`. A host that worked around
@@ -533,12 +541,12 @@ where they were the flat approximation (DC 10 for a Rogue 3 / Cleric 2). A host
 that worked around it with `PartyMemberSpec.spell_abilities` can keep doing so:
 that still wins for the spells it names.
 
-**`ActivityResolutionContext`.** It gains nine fields, all optional and all after
+**`ActivityResolutionContext`.** It gains ten fields, all optional and all after
 the released ones, so building it positionally still works: `item_spell_modifier`,
 `item_uses_remaining`, `passive_melee_attack_bonus`,
 `passive_ranged_attack_bonus`, `passive_melee_spell_attack_bonus`,
-`passive_ranged_spell_attack_bonus`, `effect_source`, `activity_source_id` and
-`summon_roll_data`. A host that builds one itself and read Bless or Bane from
+`passive_ranged_spell_attack_bonus`, `effect_source`, `activity_source_id`,
+`summon_roll_data` and `on_hit_extra_damage`. A host that builds one itself and read Bless or Bane from
 `passive_attack_bonus` finds them in the four category fields.
 
 **Seeded fights.** A stored seed replays differently from the first of these on,

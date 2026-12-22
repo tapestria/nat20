@@ -9,7 +9,7 @@ from dnd5e_engine.events import CombatEvent
 from dnd5e_engine.types.combat import Combatant
 
 if TYPE_CHECKING:
-    from dnd5e_srd_data.schema.common import PassiveEffect
+    from dnd5e_srd_data.schema.common import DamagePartBlock, PassiveEffect
     from dnd5e_srd_data.schema.spell import Spell
 
     from dnd5e_engine.activities.conjuration import (
@@ -649,6 +649,11 @@ class ActivityResolutionContext:
     # modifier (SRD 5.2 Animated Object's Slam). ``None`` leaves both tokens
     # unhandled.
     summon_roll_data: SummonRollData | None = None
+    # Extra damage the caster deals each time it hits a creature with an attack
+    # roll, by target ``entity_id``: SRD 5.2 Hunter's Mark, "you deal an extra
+    # 1d6 Force damage to the target whenever you hit it with an attack roll",
+    # and Hex. Projected by ``orchestrator.py::_on_hit_extra_damage``.
+    on_hit_extra_damage: dict[str, tuple[DamagePartBlock, ...]] = field(default_factory=dict)
 
     @property
     def save_source_id(self) -> str | None:

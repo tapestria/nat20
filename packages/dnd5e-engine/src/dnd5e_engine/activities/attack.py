@@ -1134,6 +1134,9 @@ def _apply_on_hit_damage(
             if sneak_dice:
                 by_type[first_type] += roll_expr(sneak_dice, ctx.rng, crit=is_crit)
 
+        for part in ctx.on_hit_extra_damage.get(target.entity_id, ()):
+            by_type[part.types[0]] += roll_damage_part(part, ctx.rng, crit=is_crit)
+
         # spell-delivered attack rolls are magical too (spells are magical effects)
         total_dealt = apply_damage(
             target,

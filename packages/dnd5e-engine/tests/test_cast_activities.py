@@ -52,8 +52,8 @@ def test_the_spells_whose_cast_leaves_an_activity_out() -> None:
             left_out[spell.slug] = dropped
     assert left_out == {
         "eyebite": ["While Concentrating"],
-        "hex": ["Curse New Creature"],
-        "hunters-mark": ["Move Mark"],
+        "hex": ["Bonus Hex Damage", "Curse New Creature"],
+        "hunters-mark": ["Bonus Mark Damage", "Move Mark"],
         "sunbeam": ["Create New Sunbeam"],
     }
 

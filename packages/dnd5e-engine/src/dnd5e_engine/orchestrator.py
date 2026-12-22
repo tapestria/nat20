@@ -243,6 +243,7 @@ from dnd5e_engine.specs import (
 from dnd5e_engine.spellcasting import (
     cast_activities,
     count_scales_with_cast_level,
+    on_hit_extra_damage,
     resolve_target_count,
     spell_component_metadata,
 )
@@ -3124,6 +3125,29 @@ def _choose_monster_act(
         return parts, None
 
 
+def _on_hit_extra_damage(
+    live: _LiveCombat, attacker_id: str
+) -> dict[str, tuple[DamagePartBlock, ...]]:
+    """Per creature ``attacker_id`` has Hunter's Mark or Hex on, the damage each
+    of its attack rolls that hit adds (``spellcasting.on_hit_extra_damage``).
+    Read from the live effects, so it follows a moved mark and ends with the
+    spell; Hex lands several effects and still adds its damage once."""
+    extra: dict[str, tuple[DamagePartBlock, ...]] = {}
+    for target_id, effects in live.active_effects.items():
+        slugs = {
+            effect.source.id: None
+            for effect in effects
+            if effect.source is not None
+            and effect.source.kind == "spell"
+            and effect.origin.split(":", 2)[2:] == [attacker_id]
+        }
+        spells = [get_lib_loader().get_spell(slug) for slug in slugs]
+        parts = tuple(p for spell in spells if spell for p in on_hit_extra_damage(spell))
+        if parts:
+            extra[target_id] = parts
+    return extra
+
+
 def _monster_context_kwargs(
     live: _LiveCombat,
     current: Combatant,
@@ -3150,6 +3174,7 @@ def _monster_context_kwargs(
         live, current, target_list
     )
     return {
+        "on_hit_extra_damage": _on_hit_extra_damage(live, current.entity_id),
         "passive_damage_modifiers": payload["passive_damage_modifiers"],
         "save_modifiers": payload["save_modifiers"],
         "check_modifiers": payload["check_modifiers"],
@@ -14174,6 +14199,7 @@ def _pc_attack_context_kwargs(
         live, current, geometry_targets
     )
     return {
+        "on_hit_extra_damage": _on_hit_extra_damage(live, current.entity_id),
         "passive_damage_modifiers": payload["passive_damage_modifiers"],
         "save_modifiers": payload["save_modifiers"],
         "check_modifiers": payload["check_modifiers"],

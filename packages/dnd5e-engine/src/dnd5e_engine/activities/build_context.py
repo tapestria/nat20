@@ -29,7 +29,7 @@ from dnd5e_engine.rules.dice import proficiency_bonus
 from dnd5e_engine.types.combat import Combatant
 
 if TYPE_CHECKING:
-    from dnd5e_srd_data.schema.common import PassiveEffect
+    from dnd5e_srd_data.schema.common import DamagePartBlock, PassiveEffect
     from dnd5e_srd_data.schema.spell import Spell
 
     from dnd5e_engine.activities.conjuration import (
@@ -286,6 +286,7 @@ def build_activity_context(
     item_uses_remaining: int | None = None,
     activity_source_id: str | None = None,
     summon_roll_data: SummonRollData | None = None,
+    on_hit_extra_damage: dict[str, tuple[DamagePartBlock, ...]] | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -632,6 +633,7 @@ def build_activity_context(
         effect_source=effect_source,
         activity_source_id=activity_source_id,
         summon_roll_data=summon_roll_data,
+        on_hit_extra_damage=on_hit_extra_damage or {},
         spell_book=spell_book,
         scale_values=scale_values or {},
         class_levels=class_levels or {},

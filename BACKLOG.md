@@ -1505,10 +1505,6 @@ zone + apply logic:
   "While Concentrating" and Sunbeam's "Create New Sunbeam" can't be taken. The
   mark `move_mark` lands also lacks the `marked` status the cast's carries.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_move_mark`)
-- **Hunter's Mark and Hex deal their extra damage at the cast (2026-12-21).**
-  Both say "whenever you hit" the target "with an attack roll", but their
-  bonus-damage activity resolves with the cast, once, and no later hit adds it.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_intent_activities`)
 - **A spell's turn-boundary activities resolve at cast time (2026-10-04,
   C26a).** Nearly every activity a spell carries resolves when it is cast,
   including the ones Foundry fires on a later turn: Weird's "End of Turn Save" makes
