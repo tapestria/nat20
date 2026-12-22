@@ -126,6 +126,9 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `activities.preflight.unresolvable_formula` takes an optional `weapon`, and also
   evaluates an attack's own to-hit and damage bonuses, a critical hit's extra
   damage and a saving target's bonus.
+- `Combatant.equipment`: the items a character carries, copied from
+  `PartyMemberSpec.equipment` at `start_combat`, one entry per copy. Empty by
+  default.
 
 ### Changed
 
@@ -423,6 +426,15 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   action with the next entry, and a creature refused its opportunity attack keeps
   its Reaction while the mover walks on. In the bundled data one act is still
   refused, the Night Hag's *Phantasmal Killer*, and she attacks instead.
+- The Light property's extra attack was refused
+  (`AttackFailed(reason="no_action_economy")`) when both weapons had the same
+  slug, so a character with two Shortswords could not make it. SRD 5.2 Light
+  asks for "a different Light weapon", and a second Shortsword is one. The
+  extra attack now resolves with the same slug when `equipment` lists that
+  weapon at least twice. With one copy, or with no `equipment` listed, it is
+  still refused, so a host that builds its own `PartyMemberSpec` lists the
+  weapon twice. Its cost (the Bonus Action, or none with Nick), its once per
+  turn cap and its damage without a positive ability modifier are unchanged.
 
 ### Documentation
 

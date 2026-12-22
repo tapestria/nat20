@@ -885,6 +885,19 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   refused with `AttackFailed(reason="weapon_already_fired")`, although that
   action starts a new Attack action.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_loading_weapon_already_fired_failure`)
+- **Two Hand Crossbows get no Light extra attack (2026-12-21).** The same
+  one-shot-per-turn Loading cap refuses the Bonus Action shot with a second
+  Hand Crossbow (`AttackFailed(reason="weapon_already_fired")`, nothing
+  spent), although the Loading text above allows one shot per action, Bonus
+  Action or Reaction. The Hand Crossbow is the only dataset weapon with both
+  properties.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_loading_weapon_already_fired_failure`)
+- **Magic Weapon enchants every copy of a weapon (2026-12-21).** SRD 5.2
+  Magic Weapon: "You touch a nonmagical weapon." An intent names a weapon by
+  slug and the enchantment binds to that slug, so for a character with two
+  Shortswords the bonus reaches both, the Light extra attack's included.
+  Telling them apart needs an intent that names one copy.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_conjuration_carrier`)
 - **Brutal Strike isn't tied to a Reckless Attack hit (2026-09-25; predates
   C20).** SRD 5.2 Brutal Strike (Barbarian 9): "If you use Reckless Attack,
   you can forgo any Advantage on one Strength-based attack roll of your choice

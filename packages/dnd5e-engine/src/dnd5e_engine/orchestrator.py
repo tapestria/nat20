@@ -3800,8 +3800,6 @@ class _LiveCombat:
     pact_slots_by_entity: dict[str, dict[int, int]] = field(default_factory=dict)
     spells_known_by_entity: dict[str, list[str]] = field(default_factory=dict)
     custom_counters_by_entity: dict[str, dict[str, dict[str, int]]] = field(default_factory=dict)
-    # Each PC's ``PartyMemberSpec.equipment``, one entry per copy carried.
-    equipment_by_entity: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # SRD §Concentration — persistent IEffect parent/child lifecycle graph.
     # ``concentration_chain[caster_id] = [(target_id, effect.id, effect.origin), …]``
     # — full Foundry-shaped identity tuple per emitted effect so two PCs
@@ -4307,8 +4305,8 @@ def open_bonus_attacks(handle: CombatHandle, actor_id: str) -> tuple[BonusAttack
     The Light extra attack is listed once for each way to pay. Weapons with the
     Nick mastery are paid by the Attack action and stay open once the Bonus
     Action is spent; other Light weapons need the Bonus Action. The weapon the
-    creature already swung is never listed, not even for a creature holding two
-    of them: the engine tells weapons apart by slug alone.
+    creature already swung is listed only when ``Combatant.equipment`` holds a
+    second copy of it.
 
     Empty when there is none, when it is not ``actor_id``'s turn, and for a
     creature that is dead, Incapacitated or in another form. Not listed: a
@@ -8723,6 +8721,7 @@ def _build_pc_combatants(
                 chosen_features=tuple(pc.chosen_features),
                 chosen_traits=tuple(pc.chosen_traits),
                 attuned_items=tuple(pc.attuned_items),
+                equipment=tuple(pc.equipment),
                 spell_abilities=dict(pc.spell_abilities),
                 slotless_casts=tuple(pc.slotless_casts),
                 worn_armor=worn_armor,
@@ -9192,7 +9191,6 @@ async def start_combat(
         pact_slots_by_entity=pact_slots_by_entity,
         spells_known_by_entity=spells_known_by_entity,
         custom_counters_by_entity=custom_counters_by_entity,
-        equipment_by_entity={pc.entity_id: tuple(pc.equipment) for pc in party},
         opportunity_attack_weapons={
             pc.entity_id: slug
             for pc in party
@@ -9806,12 +9804,13 @@ def _item_charge_cap(item: Any) -> int | None:
 def _carried_charge_cap(live: _LiveCombat, actor_id: str, item: Any) -> int | None:
     """``_item_charge_cap`` for what ``actor_id`` carries. An item destroyed when
     it is used up (``uses.auto_destroy``: a potion, "used up when it takes
-    effect") has its uses once per copy in ``PartyMemberSpec.equipment``: two
+    effect") has its uses once per copy in ``Combatant.equipment``: two
     Potions of Healing are two drinks. Any other item has one pool."""
     cap = _item_charge_cap(item)
     if cap is None or not item.uses.auto_destroy:
         return cap
-    return cap * max(1, live.equipment_by_entity.get(actor_id, ()).count(item.slug))
+    actor = _find_combatant(live, actor_id)
+    return cap * max(1, actor.equipment.count(item.slug) if actor is not None else 0)
 
 
 def _item_charges_spent(live: _LiveCombat, entity_id: str, item_id: str) -> int:
@@ -12424,6 +12423,18 @@ def _is_nick_weapon(weapon: Weapon | None) -> bool:
     return weapon is not None and weapon.mastery == "nick"
 
 
+def _is_different_light_weapon(current: Combatant, weapon: Weapon) -> bool:
+    """SRD 5.2 Light property: "That extra attack must be made with a
+    different Light weapon" — True when ``weapon`` can be another weapon than
+    the one ``current`` made its Light main-hand swing with. An intent names a
+    kind of weapon (its slug), not a copy of it: another slug is always another
+    weapon, and the same slug is one only when ``current.equipment`` holds a
+    second copy. A creature with no equipment listed has no second copy."""
+    if weapon.slug != current.light_weapon_swing_slug:
+        return True
+    return current.equipment.count(weapon.slug) >= 2
+
+
 def _is_offhand_attack_swing(
     current: Combatant, intent: PlayerIntent, weapon: Weapon | None
 ) -> bool:
@@ -12432,10 +12443,11 @@ def _is_offhand_attack_swing(
     attack this same turn: the actor has already engaged its Attack action,
     swung a Light weapon (``light_weapon_swing_slug``), the off-hand swing
     hasn't already fired, the Bonus Action is still available, the weapon
-    now being swung is Light, and it is a DIFFERENT weapon slug than the
-    main-hand swing (SRD: "you can make an attack with a different light
-    melee weapon"). ``weapon`` is the intent's resolved ``Weapon`` (``None``
-    for a missing/non-weapon slug -> never Light -> never off-hand).
+    now being swung is Light, and it is a different weapon than the
+    main-hand swing's (``_is_different_light_weapon``: another kind of
+    weapon, or a second copy of the same kind). ``weapon``
+    is the intent's resolved ``Weapon`` (``None`` for a missing/non-weapon
+    slug -> never Light -> never off-hand).
 
     MAIN-ACTION SWINGS TAKE PRIORITY: an
     Extra-Attack actor with budget left (``attacks_remaining > 0``) swinging
@@ -12465,7 +12477,7 @@ def _is_offhand_attack_swing(
         intent.intent_type == "attack"
         and current.attack_action_engaged
         and window_open
-        and intent.weapon_id != current.light_weapon_swing_slug
+        and _is_different_light_weapon(current, weapon)
         and (current.attacks_remaining <= 0 or intent.use_bonus_action)
     )
 

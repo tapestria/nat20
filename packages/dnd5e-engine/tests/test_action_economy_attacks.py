@@ -499,8 +499,8 @@ class TestLightWeaponOffhandGateFailures:
             await submit_player_intent(
                 start.handle, actor_id="char:duelist", intent=_shortsword_intent()
             )
-            # SAME weapon slug as the main-hand swing — never opens the
-            # off-hand window (SRD requires "a different Light weapon").
+            # SAME weapon slug as the main-hand swing, and no second copy in
+            # ``equipment`` — not "a different Light weapon" (SRD).
             await submit_player_intent(
                 start.handle, actor_id="char:duelist", intent=_shortsword_intent()
             )
