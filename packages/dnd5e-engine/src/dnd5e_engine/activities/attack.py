@@ -31,7 +31,7 @@ of Smiting (+1 weapon, base ``1d6`` bludgeoning, ``damage.critical.bonus == "7"`
   1 or 20 / §Making an Attack). The crit threshold is ``attack.critical.threshold
   or 20``.
 * Crit dice doubling + the modifier-once rule run through
-  ``dice.roll_damage_part(crit=...)`` (SRD §Critical Hits). The activity-level
+  ``dice.rolled_damage_part(crit=...)`` (SRD §Critical Hits). The activity-level
   ``damage.critical.bonus`` is a flat formula added ONCE on a crit, assigned to
   the first resolved damage type, as in ``activities/damage.py``.
 
@@ -69,7 +69,7 @@ from dnd5e_srd_data.schema.monster import MonsterTraitMechanic
 
 from dnd5e_engine.activities.apply import apply_damage
 from dnd5e_engine.activities.d20 import AdvantageSources, roll_d20_test
-from dnd5e_engine.activities.dice import roll_damage_part, roll_expr
+from dnd5e_engine.activities.dice import RolledDice, roll_expr, rolled_damage_part, rolled_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
 from dnd5e_engine.activities.formula import resolve_damage_block, resolve_roll_data
 from dnd5e_engine.activities.mastery import apply_mastery_on_hit, apply_mastery_on_miss
@@ -1050,7 +1050,7 @@ def _apply_on_hit_damage(
     total_dealt = 0
     try:
         die_floor = _great_weapon_fighting_floor(ctx, weapon)
-        by_type: dict[str, int] = defaultdict(int)
+        by_type: dict[str, RolledDice] = defaultdict(RolledDice)
         first_type: str | None = None
 
         if activity.damage.include_base and weapon is not None:
@@ -1065,7 +1065,7 @@ def _apply_on_hit_damage(
             if first_type is None:
                 first_type = damage_type
             resolved = resolve_damage_block(part, ctx, ability=governing_ability)
-            by_type[damage_type] += roll_damage_part(
+            by_type[damage_type] += rolled_damage_part(
                 resolved,
                 ctx.rng,
                 crit=is_crit,
@@ -1090,7 +1090,7 @@ def _apply_on_hit_damage(
         if first_type is not None and _is_melee_weapon(weapon):
             melee_bonus_expr = ctx.passive_melee_damage_bonus.get(ctx.caster.entity_id)
             if melee_bonus_expr:
-                by_type[first_type] += roll_expr(melee_bonus_expr, ctx.rng)
+                by_type[first_type] += rolled_expr(melee_bonus_expr, ctx.rng)
 
         # / Foundry ``system.bonuses.rwak.damage`` — a ranged weapon
         # attack damage bonus, the ranged analog of the melee-only bonus just
@@ -1098,7 +1098,7 @@ def _apply_on_hit_damage(
         if first_type is not None and _is_ranged_weapon(weapon):
             ranged_bonus_expr = ctx.passive_ranged_damage_bonus.get(ctx.caster.entity_id)
             if ranged_bonus_expr:
-                by_type[first_type] += roll_expr(ranged_bonus_expr, ctx.rng)
+                by_type[first_type] += rolled_expr(ranged_bonus_expr, ctx.rng)
 
         # Foundry ``system.bonuses.msak.damage`` / ``system.bonuses.rsak.damage``
         # — melee / ranged SPELL-attack damage bonuses (e.g. Shocking Grasp /
@@ -1107,13 +1107,13 @@ def _apply_on_hit_damage(
         if first_type is not None and _is_melee_spell_attack(activity, weapon):
             melee_spell_bonus_expr = ctx.passive_melee_spell_damage_bonus.get(ctx.caster.entity_id)
             if melee_spell_bonus_expr:
-                by_type[first_type] += roll_expr(melee_spell_bonus_expr, ctx.rng)
+                by_type[first_type] += rolled_expr(melee_spell_bonus_expr, ctx.rng)
         if first_type is not None and _is_ranged_spell_attack(activity, weapon):
             ranged_spell_bonus_expr = ctx.passive_ranged_spell_damage_bonus.get(
                 ctx.caster.entity_id
             )
             if ranged_spell_bonus_expr:
-                by_type[first_type] += roll_expr(ranged_spell_bonus_expr, ctx.rng)
+                by_type[first_type] += rolled_expr(ranged_spell_bonus_expr, ctx.rng)
 
         # SRD §Making an Attack / §Magic Items — a magic weapon's bonus
         # applies to BOTH the attack roll and the damage roll made with it.
@@ -1126,7 +1126,7 @@ def _apply_on_hit_damage(
         if first_type is not None and weapon is not None:
             weapon_bonus_expr = ctx.passive_weapon_damage_bonus.get(ctx.caster.entity_id)
             if weapon_bonus_expr:
-                by_type[first_type] += roll_expr(weapon_bonus_expr, ctx.rng)
+                by_type[first_type] += rolled_expr(weapon_bonus_expr, ctx.rng)
 
         # An untagged ``damage.bonus`` effect restricts itself to no action
         # type, so like its to-hit sibling (``passive_attack_bonus``) it rides
@@ -1136,19 +1136,19 @@ def _apply_on_hit_damage(
         if first_type is not None:
             any_attack_bonus_expr = ctx.passive_damage_bonus.get(ctx.caster.entity_id)
             if any_attack_bonus_expr:
-                by_type[first_type] += roll_expr(any_attack_bonus_expr, ctx.rng)
+                by_type[first_type] += rolled_expr(any_attack_bonus_expr, ctx.rng)
 
         # SRD §Sneak Attack (Rogue) — once per turn, on a qualifying hit (Finesse
         # or Ranged weapon, made with Advantage OR the ally-adjacent alternative,
         # rider unspent this turn), add the feature's extra dice. Folded into the
         # FIRST damage type ("the extra damage's type is the same as the
-        # weapon's"). Rolled through ``ctx.rng`` (via ``roll_expr``, matching the
+        # weapon's"). Rolled through ``ctx.rng`` (via ``rolled_expr``, matching the
         # passive-bonus fold pattern) so the dice land in the same seed stream.
         # On a crit the rider dice DOUBLE — SRD 5.2 §Critical Hit ("Roll all of
         # the attack's damage dice twice and add them together",
         # 09_rules_glossary.md; the rider is part of the attack's damage dice) —
         # via the SAME ``_double_dice`` count-doubling idiom the base-weapon
-        # crit path (``roll_damage_part(crit=...)``) uses.
+        # crit path (``rolled_damage_part(crit=...)``) uses.
         # The once-per-turn cap gates the FOLD itself (``sneak_attack_spent``);
         # recording "spent" is an orchestrator-side concern (a per-turn
         # ``Combatant`` flag cleared at ``TurnStarted``).
@@ -1166,17 +1166,18 @@ def _apply_on_hit_damage(
         ):
             sneak_dice = sneak_attack_dice(ctx)
             if sneak_dice:
-                by_type[first_type] += roll_expr(sneak_dice, ctx.rng, crit=is_crit)
+                by_type[first_type] += rolled_expr(sneak_dice, ctx.rng, crit=is_crit)
 
         # spell-delivered attack rolls are magical too (spells are magical effects)
         total_dealt = apply_damage(
             target,
-            dict(by_type),
+            {damage_type: rolled.total for damage_type, rolled in by_type.items()},
             ctx,
             magical=(weapon is not None and weapon.magical) or ctx.base_spell_level is not None,
             source_id=_damage_source_id(activity, weapon, source_id_override),
             is_crit=is_crit,
             knock_out=_pulls_blow(activity, ctx, weapon, target),
+            rolls=by_type,
         )
     finally:
         if is_crit:
@@ -1309,15 +1310,15 @@ def _roll_weapon_dice(
     *,
     is_crit: bool,
     die_floor: int | None,
-) -> list[int]:
+) -> list[RolledDice]:
     """One roll of each base damage part's dice, in part order."""
-    return [roll_damage_part(part, ctx.rng, crit=is_crit, die_floor=die_floor) for part in parts]
+    return [rolled_damage_part(part, ctx.rng, crit=is_crit, die_floor=die_floor) for part in parts]
 
 
 def _roll_base_weapon_damage(
     weapon: Weapon,
     ctx: ActivityResolutionContext,
-    by_type: dict[str, int],
+    by_type: dict[str, RolledDice],
     governing_ability: str | None,
     *,
     is_crit: bool,
@@ -1377,11 +1378,18 @@ def _roll_base_weapon_damage(
     if _savage_attacker_applies(ctx, weapon) and any("d" in part.dice for part in parts):
         ctx.savage_attacker_spent[ctx.caster.entity_id] = True
         again = _roll_weapon_dice(parts, ctx, is_crit=is_crit, die_floor=die_floor)
-        if sum(again) > sum(rolls):
-            rolls = again
+        # Both rolls are reported, in draw order; the one not kept adds nothing.
+        if sum(roll.total for roll in again) > sum(roll.total for roll in rolls):
+            rolls = [
+                first.unused("dropped") + second for first, second in zip(rolls, again, strict=True)
+            ]
+        else:
+            rolls = [
+                first + second.unused("dropped") for first, second in zip(rolls, again, strict=True)
+            ]
     for index, (part, rolled) in enumerate(zip(parts, rolls, strict=True)):
         if index == 0:
-            rolled += flat_addition
+            rolled += RolledDice(flat_bonus=flat_addition)
             first_type = part.damage_type
         by_type[part.damage_type] += rolled
     return first_type
@@ -1428,12 +1436,12 @@ def _part_type(
 
 def _resolve_critical_bonus(
     bonus: str, ctx: ActivityResolutionContext, governing_ability: str | None
-) -> int:
-    """Resolve @-tokens in ``damage.critical.bonus`` and fold it to an int.
+) -> RolledDice:
+    """Resolve @-tokens in ``damage.critical.bonus`` and evaluate it.
 
     The crit bonus is a flat formula (the Mace of Smiting ships ``"7"``); it folds
     via the seeded rng for parity with the dice path even though the SRD corpus
     carries no dice in it.
     """
     resolved = resolve_roll_data(bonus, ctx, ability=governing_ability)
-    return roll_expr(resolved, ctx.rng)
+    return rolled_expr(resolved, ctx.rng)

@@ -46,7 +46,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING, Final, get_args
 
 from dnd5e_engine.activities.apply import apply_damage
-from dnd5e_engine.activities.dice import roll_damage_part, roll_expr
+from dnd5e_engine.activities.dice import RolledDice, roll_expr, rolled_damage_part
 from dnd5e_engine.activities.effects import apply_activity_effects
 from dnd5e_engine.activities.formula import (
     MissingSpellcastingAbilityError,
@@ -220,8 +220,8 @@ def _resolve_save_ability(activity: SaveActivity) -> Ability:
 
 def _roll_shared_damage(
     activity: SaveActivity, ctx: ActivityResolutionContext
-) -> list[tuple[str, int]]:
-    """Roll ``damage.parts`` ONCE into ``(damage_type, raw_amount)`` pairs.
+) -> list[tuple[str, RolledDice]]:
+    """Roll ``damage.parts`` ONCE into ``(damage_type, roll)`` pairs.
 
     Each part is rolled in declaration order off ``ctx.rng`` (cantrip/upcast
     scaling wired like ``activities/damage.py``); typeless/skipped parts are
@@ -230,13 +230,13 @@ def _roll_shared_damage(
     a dict) preserve declaration order AND keep distinct-type parts separable so
     each target can scale per part before summing into its own per-type bucket.
     """
-    parts: list[tuple[str, int]] = []
+    parts: list[tuple[str, RolledDice]] = []
     for part in activity.damage.parts:
         damage_type = _part_type(part, activity.id, ctx)
         if damage_type is None:
             continue
         resolved = resolve_damage_block(part, ctx, ability=_governing_ability(activity, ctx))
-        raw_part = roll_damage_part(
+        rolled = rolled_damage_part(
             resolved,
             ctx.rng,
             crit=False,
@@ -244,7 +244,7 @@ def _roll_shared_damage(
             slot_level=ctx.slot_level,
             base_level=ctx.base_spell_level,
         )
-        parts.append((damage_type, raw_part))
+        parts.append((damage_type, rolled))
     return parts
 
 
@@ -252,7 +252,7 @@ def _apply_save_damage(
     activity: SaveActivity,
     ctx: ActivityResolutionContext,
     target: Combatant,
-    shared_parts: list[tuple[str, int]],
+    shared_parts: list[tuple[str, RolledDice]],
     *,
     succeeded: bool,
 ) -> None:
@@ -263,16 +263,19 @@ def _apply_save_damage(
     ``on_save`` BEFORE being added to its per-type bucket: "half" → ``raw // 2``,
     "none" → 0, "full" → ``raw``. On a FAILURE every part is full. The scaled
     per-type buckets are then handed to ``apply.apply_damage`` (one ``DamageApplied``
-    per type, after this target's own vuln/resist/immune).
+    per type, after this target's own vuln/resist/immune), each with the unscaled
+    roll it came from.
     """
     by_type: dict[str, int] = defaultdict(int)
-    for damage_type, raw_part in shared_parts:
+    rolls: dict[str, RolledDice] = defaultdict(RolledDice)
+    for damage_type, rolled in shared_parts:
         by_type[damage_type] += _scale_on_save(
-            raw_part, activity.damage.on_save, succeeded=succeeded
+            rolled.total, activity.damage.on_save, succeeded=succeeded
         )
+        rolls[damage_type] += rolled
 
     # cast attribution is a C17+ seam — source_id left None here.
-    apply_damage(target, dict(by_type), ctx, magical=ctx.base_spell_level is not None)
+    apply_damage(target, dict(by_type), ctx, magical=ctx.base_spell_level is not None, rolls=rolls)
 
 
 def _scale_on_save(raw_part: int, on_save: str, *, succeeded: bool) -> int:

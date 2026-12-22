@@ -21,6 +21,10 @@ A product (``*``) means one of two things, by whether both sides roll dice:
 
 Either way the left side draws first, so a seed fixes the draws.
 
+``rolled_expr`` and ``rolled_damage_part`` return a ``RolledDice``: every face
+drawn and the flat rest, whose ``total`` is the number ``roll_expr`` and
+``roll_damage_part`` return.
+
 Damage-part → expression mirrors Foundry's ``shared/damage-field.mjs``
 (``_automaticFormula`` / ``scaledFormula``): ``{number}d{denomination}`` with an
 optional ``+{bonus}``, ``custom.formula`` overriding when ``custom.enabled``, and
@@ -33,14 +37,58 @@ import copy
 import logging
 import random
 import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import d20
+
+from dnd5e_engine.events import DamageRoll, DiceGroup, DiceRole
 
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import DamagePart, DamagePartBlock
 
 _LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class RolledDice:
+    """An evaluated dice expression: the groups drawn, in draw order, and the
+    flat rest. ``a + b`` is both rolls, ``a``'s drawn first."""
+
+    dice: tuple[DiceGroup, ...] = ()
+    flat_bonus: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.flat_bonus + sum(
+            group.multiplier * sum(max(face, group.minimum) for face in group.faces)
+            for group in self.dice
+            if group.role == "damage"
+        )
+
+    def __add__(self, other: RolledDice) -> RolledDice:
+        return RolledDice(self.dice + other.dice, self.flat_bonus + other.flat_bonus)
+
+    def times(self, factor: int) -> RolledDice:
+        """This roll multiplied by a number; its count and dropped dice, which
+        add nothing, are left as they are."""
+        return RolledDice(
+            tuple(
+                group.model_copy(update={"multiplier": group.multiplier * factor})
+                if group.role == "damage"
+                else group
+                for group in self.dice
+            ),
+            self.flat_bonus * factor,
+        )
+
+    def unused(self, role: DiceRole) -> RolledDice:
+        """The same draws as dice that add nothing, for ``role``."""
+        return RolledDice(tuple(group.model_copy(update={"role": role}) for group in self.dice))
+
+    def as_damage_roll(self) -> DamageRoll:
+        """The breakdown ``DamageApplied.roll`` reports."""
+        return DamageRoll(dice=self.dice, flat_bonus=self.flat_bonus, total=self.total)
 
 
 def damage_part_to_expr(part: DamagePart | DamagePartBlock) -> str:
@@ -104,6 +152,11 @@ def _parse(expr: str) -> d20.Expression:
 
 
 def roll_expr(expr: str, rng: random.Random, *, crit: bool = False) -> int:
+    """The total of ``rolled_expr``."""
+    return rolled_expr(expr, rng, crit=crit).total
+
+
+def rolled_expr(expr: str, rng: random.Random, *, crit: bool = False) -> RolledDice:
     """Parse ``expr`` and evaluate it against ``rng`` for deterministic dice.
 
     Each ``Dice`` node draws
@@ -112,7 +165,7 @@ def roll_expr(expr: str, rng: random.Random, *, crit: bool = False) -> int:
     fixed seed.
 
     ``crit=True`` applies SRD §Critical Hits doubling through the SAME
-    ``_double_dice`` idiom ``roll_damage_part`` uses (each ``Dice.num`` doubles —
+    ``_double_dice`` idiom ``rolled_damage_part`` uses (each ``Dice.num`` doubles —
     ``3d6`` rolls as six sequential d6 draws; literal modifiers untouched), so a
     crit-doubled sidecar expression (the Sneak Attack rider) lands in the seeded
     stream exactly like a crit-doubled damage part.
@@ -123,33 +176,43 @@ def roll_expr(expr: str, rng: random.Random, *, crit: bool = False) -> int:
     return _eval_node(ast.roll, rng)
 
 
-def _eval_node(node: d20.ast.Node, rng: random.Random, die_floor: int | None = None) -> int:
+def _eval_node(node: d20.ast.Node, rng: random.Random, die_floor: int | None = None) -> RolledDice:
     if isinstance(node, d20.ast.Literal):
-        return int(node.value)
+        return RolledDice(flat_bonus=int(node.value))
     if isinstance(node, d20.ast.Dice):
-        faces = [rng.randint(1, int(node.size)) for _ in range(int(node.num))]
-        # A floor (SRD 5.2 Great Weapon Fighting) changes faces, never the number
-        # of draws, so the seeded stream is the same with or without it.
-        return sum(faces if die_floor is None else (max(face, die_floor) for face in faces))
+        size = int(node.size)
+        faces = tuple(rng.randint(1, size) for _ in range(int(node.num)))
+        if not faces:
+            return RolledDice()
+        # A floor (SRD 5.2 Great Weapon Fighting) changes what a face counts as,
+        # never the number of draws, so the seeded stream is the same with or
+        # without it.
+        minimum = 1 if die_floor is None else die_floor
+        return RolledDice((DiceGroup(die_size=size, faces=faces, minimum=minimum),))
     if isinstance(node, d20.ast.UnOp):
         inner = _eval_node(node.value, rng, die_floor)
         if node.op == "+":
             return inner
         if node.op == "-":
-            return -inner
+            return inner.times(-1)
         raise ValueError(f"Unsupported unary op in dice expression: {node.op!r}")
     if isinstance(node, d20.ast.BinOp):
         if _is_counted_roll(node):
             count = _eval_node(node.left, rng)
-            return sum(_eval_node(node.right, rng, die_floor) for _ in range(count))
+            rolled = count.unused("count")
+            for _ in range(count.total):
+                rolled += _eval_node(node.right, rng, die_floor)
+            return rolled
         left = _eval_node(node.left, rng, die_floor)
         right = _eval_node(node.right, rng, die_floor)
         if node.op == "+":
             return left + right
         if node.op == "-":
-            return left - right
+            return left + right.times(-1)
         if node.op == "*":
-            return left * right
+            # At most one side rolls dice (``_is_counted_roll``): the other is a
+            # number.
+            return left.times(right.total) if _has_dice(node.left) else right.times(left.total)
         raise ValueError(f"Unsupported binary op in dice expression: {node.op!r}")
     if isinstance(node, d20.ast.Parenthetical):
         return _eval_node(node.value, rng, die_floor)
@@ -181,6 +244,28 @@ def roll_damage_part(
     slot_level: int | None = None,
     base_level: int | None = None,
 ) -> int:
+    """The total of ``rolled_damage_part``."""
+    return rolled_damage_part(
+        part,
+        rng,
+        crit=crit,
+        die_floor=die_floor,
+        character_level=character_level,
+        slot_level=slot_level,
+        base_level=base_level,
+    ).total
+
+
+def rolled_damage_part(
+    part: DamagePart | DamagePartBlock,
+    rng: random.Random,
+    *,
+    crit: bool = False,
+    die_floor: int | None = None,
+    character_level: int | None = None,
+    slot_level: int | None = None,
+    base_level: int | None = None,
+) -> RolledDice:
     """Roll a damage part against ``rng``, applying scaling then crit doubling.
 
     Order: cantrip / upcast scaling is
@@ -222,8 +307,8 @@ def roll_damage_part(
     ast = _parse(expr)
     if crit:
         ast = _double_dice(ast)
-    total = _eval_node(ast.roll, rng, die_floor)
-    return total + _scaling_formula_bonus(part, steps, rng)
+    rolled = _eval_node(ast.roll, rng, die_floor)
+    return rolled + _scaling_formula_bonus(part, steps, rng)
 
 
 def _scaling_steps(
@@ -311,7 +396,7 @@ def _scaling_die_increase(part: DamagePart | DamagePartBlock, steps: int) -> int
 
 def _scaling_formula_bonus(
     part: DamagePart | DamagePartBlock, steps: int, rng: random.Random
-) -> int:
+) -> RolledDice:
     """Foundry ``scaledFormula`` formula branch: add ``scaling.formula`` per step.
 
     The formula's @-tokens are resolved upstream (``formula.resolve_damage_block``)
@@ -320,10 +405,10 @@ def _scaling_formula_bonus(
     """
     scaling = getattr(part, "scaling", None)
     if scaling is None or not steps or not scaling.formula:
-        return 0
+        return RolledDice()
     # Roll the formula once per step (independent draws when it carries dice;
     # identical to multiply for the flat literals in the SRD corpus).
-    return sum(roll_expr(scaling.formula, rng) for _ in range(steps))
+    return sum((rolled_expr(scaling.formula, rng) for _ in range(steps)), RolledDice())
 
 
 def _cantrip_dice_count(character_level: int) -> int:

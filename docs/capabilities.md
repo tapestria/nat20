@@ -183,6 +183,29 @@ applied) — so a host can render "14 + 5 = 19". Two residual limits:
   The creature that dealt a kill or a knock-out is named by
   `DeathRecord.killer_id` and `KnockedOut.attacker_id`.
 
+`DamageApplied.roll` is the roll behind the event's `amount`, so a host can
+render "7 damage: 2d6 (3, 4)". It covers everything rolled for that event's
+`damage_type`: a Critical Hit's extra dice, Sneak Attack and every other bonus
+are in the roll of the type they were added to.
+
+| `roll` field | What it holds |
+|---|---|
+| `dice` | The dice groups, in draw order. Empty for damage with no dice (Graze) |
+| `flat_bonus` | Everything added that is not a die |
+| `total` | The roll before vulnerability, resistance or immunity and before a successful save's halving. `amount` is what they leave of it |
+
+| `dice[]` field | What it holds |
+|---|---|
+| `die_size`, `faces` | The die (6 for a d6) and the faces drawn, in draw order. A Critical Hit's extra dice are in the same group |
+| `role` | `damage`: the faces are damage. `count`: they say how many times the groups after them were rolled, as in `(1d3) * 2d6`, which has one `count` group and then one 2d6 group per dart. `dropped`: rolled and not kept (Savage Attacker) |
+| `minimum` | A face below it counts as it: 3 with Great Weapon Fighting, else 1. `faces` still shows what was drawn |
+| `multiplier` | What the group's sum is multiplied by: 10 for `1d4 * 10`, -1 for subtracted dice, else 1 |
+
+`total` is `flat_bonus` plus, for each `damage` group, `multiplier` times the sum
+of its faces. A roll shared by several creatures (Fireball) or by a volley's
+darts (Magic Missile) is repeated on each one's event: it was rolled once. `roll`
+is optional: an event stored by an earlier version reads as `None`.
+
 `SaveRolled` also says what forced the save, so a host can attribute it without
 reading the events around it. `cause` is the kind of thing, `source_id` which one
 and `source_entity_id` the creature behind it:

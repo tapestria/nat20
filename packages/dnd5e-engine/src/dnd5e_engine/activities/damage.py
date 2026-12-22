@@ -9,7 +9,7 @@ Crit rule (``DamageActivityDamageBlock.critical`` is a
 ``SaveDamageCriticalBlock`` — ``{allow, bonus}``): this activity crits ONLY
 when ``critical.allow`` is True AND ``ctx.variables["in_crit"]`` is truthy (the
 caller sets ``in_crit`` when the activity is nested under a crit attack). On crit
-the dice double (``roll_damage_part(crit=True)``) and the parsed ``critical.bonus``
+the dice double (``rolled_damage_part(crit=True)``) and the parsed ``critical.bonus``
 is added ONCE — assigned to the first part's resolved damage type, mirroring
 Foundry, where the activity-level crit bonus is extra damage of the activity's
 own damage and a damage-kind activity's parts are single-type in the SRD corpus.
@@ -39,7 +39,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from dnd5e_engine.activities.apply import apply_damage
-from dnd5e_engine.activities.dice import roll_damage_part, roll_expr
+from dnd5e_engine.activities.dice import RolledDice, rolled_damage_part, rolled_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
 from dnd5e_engine.activities.formula import resolve_damage_block, resolve_roll_data
 from dnd5e_engine.spellcasting import count_scales_with_cast_level
@@ -88,7 +88,7 @@ def resolve_damage(activity: DamageActivity, ctx: ActivityResolutionContext) -> 
     )
     dice_slot_level = None if count_scales_via_targets else ctx.slot_level
 
-    by_type: dict[str, int] = defaultdict(int)
+    by_type: dict[str, RolledDice] = defaultdict(RolledDice)
     first_type: str | None = None
     for part in activity.damage.parts:
         damage_type = _part_type(part, activity.id, ctx)
@@ -97,7 +97,7 @@ def resolve_damage(activity: DamageActivity, ctx: ActivityResolutionContext) -> 
         if first_type is None:
             first_type = damage_type
         resolved = resolve_damage_block(part, ctx, ability=ctx.spellcasting_ability)
-        by_type[damage_type] += roll_damage_part(
+        by_type[damage_type] += rolled_damage_part(
             resolved,
             ctx.rng,
             crit=is_crit,
@@ -109,11 +109,11 @@ def resolve_damage(activity: DamageActivity, ctx: ActivityResolutionContext) -> 
     if is_crit and critical.bonus and first_type is not None:
         by_type[first_type] += _resolve_critical_bonus(critical.bonus, ctx)
 
-    shared = dict(by_type)
+    shared = {damage_type: rolled.total for damage_type, rolled in by_type.items()}
     cast_level = ctx.slot_level or ctx.base_spell_level or 0
     for target in ctx.targets:
         # cast attribution is a C17+ seam — source_id left None here.
-        apply_damage(target, shared, ctx, magical=ctx.base_spell_level is not None)
+        apply_damage(target, shared, ctx, magical=ctx.base_spell_level is not None, rolls=by_type)
         apply_activity_effects(activity, ctx, target, save_succeeded=None, cast_level=cast_level)
 
 
@@ -163,13 +163,13 @@ def _part_type(
     return part.types[0]
 
 
-def _resolve_critical_bonus(bonus: str, ctx: ActivityResolutionContext) -> int:
-    """Resolve @-tokens in ``critical.bonus`` and evaluate it to a flat integer.
+def _resolve_critical_bonus(bonus: str, ctx: ActivityResolutionContext) -> RolledDice:
+    """Resolve @-tokens in ``critical.bonus`` and evaluate it.
 
     The crit bonus is a flat formula (canonical SRD damage-kind activities ship
     it empty; the resolver handles a token-bearing value defensively). It carries
     no dice in the SRD corpus, so it folds via the same seeded rng for parity
-    with ``roll_damage_part`` rather than a separate eval path.
+    with ``rolled_damage_part`` rather than a separate eval path.
     """
     resolved = resolve_roll_data(bonus, ctx, ability=ctx.spellcasting_ability)
-    return roll_expr(resolved, ctx.rng)
+    return rolled_expr(resolved, ctx.rng)

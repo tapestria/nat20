@@ -24,6 +24,7 @@ multi-type application).
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final, cast, get_args
 
 from dnd5e_srd_data.schema.monster import MonsterTraitMechanic
@@ -34,6 +35,7 @@ from dnd5e_engine.events import DamageApplied, DamageType, SaveRolled
 
 if TYPE_CHECKING:
     from dnd5e_engine.activities.context import ActivityResolutionContext
+    from dnd5e_engine.activities.dice import RolledDice
     from dnd5e_engine.types.combat import Combatant
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,6 +89,7 @@ def apply_damage(
     source_id: str | None = None,
     is_crit: bool = False,
     knock_out: bool = False,
+    rolls: Mapping[str, RolledDice] | None = None,
 ) -> int:
     """Apply a per-damage-type rolled amount to ``target`` and emit one
     ``DamageApplied`` per valid type.
@@ -114,6 +117,10 @@ def apply_damage(
     the orchestrator's fold leaves a creature it would have dropped at 1 Hit
     Point, Unconscious.
 
+    ``rolls`` — the roll behind each type's amount, reported as
+    ``DamageApplied.roll``. ``rolled_by_type`` is what is applied: a successful
+    save's halving is in it and not in ``rolls``.
+
     Returns the TOTAL final (post-modifier) amount actually dealt across every
     valid type — Vex: "hit a creature ... and deal damage to the
     creature" needs the AFTER-immunity total (a damage-immune target dealt 0
@@ -138,6 +145,7 @@ def apply_damage(
         final_amount = _apply_modifiers(amount, srd_type, resistances, immunities, vulnerabilities)
         total_dealt += final_amount
         is_overkill = final_amount > target.hp_current
+        rolled = rolls.get(damage_type_str) if rolls is not None else None
         # C18 §Monster action economy — SRD 5.2 stat-block trait "Undead
         # Fortitude": "If damage reduces the [monster] to 0 Hit Points, it
         # makes a Constitution saving throw (DC 5 plus the damage taken)
@@ -199,6 +207,7 @@ def apply_damage(
                 source_id=source_id,
                 is_crit=is_crit,
                 knock_out=knock_out,
+                roll=rolled.as_damage_roll() if rolled is not None else None,
             )
         )
     return total_dealt
