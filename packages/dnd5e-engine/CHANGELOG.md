@@ -304,6 +304,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   the area affects is still the spell's to say. The Wand of Fear needs the
   matching `dnd5e-srd-data`. Both items now catch creatures they missed, so a
   seeded fight that uses one plays out differently from there.
+- A Cloaker's opportunity attack no longer raises `ValueError`. Its Attach
+  states the DC to detach it by ability (`check.dc.calculation: "str"`), which a
+  check activity now reads as a save activity does: 8 + Proficiency Bonus + that
+  ability's modifier. The Flesh Golem's Berserk and the Gelatinous Cube's Engulf
+  carry the same form.
 
 ### Documentation
 

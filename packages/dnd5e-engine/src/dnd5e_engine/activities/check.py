@@ -153,6 +153,9 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
 
     * ``"spellcasting"`` → ``8 + prof + ability_mod(spellcasting_ability)`` (needs
       a caster spellcasting ability; absent → ``ValueError``).
+    * an ability code (``"str"`` … ``"cha"``) → ``8 + prof + ability_mod(code)``,
+      Foundry's ``abilities.<code>.dc``, as a save's DC reads it: the DC to detach
+      a Cloaker (SRD 5.2: 14, from its STR +3 and PB +3).
     * ``"flat"`` → the parsed ``check.dc.formula`` (@-tokens resolved off the
       seeded rng; a flat DC carries no dice in the SRD corpus).
     * EMPTY calculation → the flat ``formula`` when one is present (Foundry's
@@ -172,6 +175,9 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
             )
         return 8 + ctx.caster_proficiency_bonus + ctx.ability_mod(ctx.spellcasting_ability)
 
+    if calculation in _ABILITIES:
+        return 8 + ctx.caster_proficiency_bonus + ctx.ability_mod(calculation)
+
     if calculation in ("flat", ""):
         if not formula:
             # Empty calculation AND empty formula → a no-DC informational check.
@@ -181,7 +187,7 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
 
     raise ValueError(
         f"check.dc.calculation {calculation!r} is not resolvable "
-        f"(expected 'spellcasting', 'flat', or empty)"
+        f"(expected 'spellcasting', an ability code, 'flat', or empty)"
     )
 
 
