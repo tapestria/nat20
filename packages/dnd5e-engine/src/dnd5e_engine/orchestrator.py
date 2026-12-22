@@ -5359,6 +5359,27 @@ def _handle_drop_concentration(live: _LiveCombat, current: Combatant, intent: Pl
     _drop_concentration(live, current.entity_id)
 
 
+def _walled_off_from_enemies(live: _LiveCombat, entity_id: str) -> bool:
+    """A wall or other solid thing stands between ``entity_id`` and every
+    living enemy: Total Cover from each (SRD 5.2 §Point of Origin: "To block a
+    line, an obstruction must provide Total Cover"). False with no enemy left
+    to be behind cover from."""
+    cell = live.actor_zone.get(entity_id)
+    if cell is None:
+        return False
+    allies = _allied_ids(live, entity_id)
+    enemy_cells = [
+        zone
+        for c in live.initiative
+        if c.is_alive
+        and c.entity_id not in allies
+        and (zone := live.actor_zone.get(c.entity_id)) is not None
+    ]
+    return bool(enemy_cells) and not any(
+        live.topology.has_line_of_sight(zone, cell) for zone in enemy_cells
+    )
+
+
 def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) -> None:
     """SRD 5.2 §Actions in Combat — Hide.
 
@@ -5376,7 +5397,8 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
 
     Gate: the hider's own cell must be behind Three-Quarters/Total cover,
     Heavily Obscured, or in Darkness (SRD 5.2 §Vision and Light glossary:
-    "An area of darkness is Heavily Obscured."). The
+    "An area of darkness is Heavily Obscured."), or a wall must stand between
+    the hider and every enemy (``_walled_off_from_enemies``). The
     "out of any enemy's line of sight" conjunct then scans every living,
     non-Incapacitated hostile via ``_combatant_can_see`` — but ONLY when
     the hider's cell cover is not already Three-Quarters/Total, since
@@ -5423,7 +5445,12 @@ def _handle_hide(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
     cover = live.topology.cover_on_cell(cell) if cell is not None else "none"
     obscurement = live.topology.obscurement_on_cell(cell) if cell is not None else "none"
     light = live.topology.light_on_cell(cell) if cell is not None else "bright"
-    if cover not in ("three_quarters", "total") and obscurement != "heavy" and light != "dark":
+    if (
+        cover not in ("three_quarters", "total")
+        and obscurement != "heavy"
+        and light != "dark"
+        and not _walled_off_from_enemies(live, actor_id)
+    ):
         raise IntentRejectedError(
             "target_invalid",
             f"actor_id={actor_id!r} is not behind Three-Quarters/Total cover, "

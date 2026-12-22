@@ -84,3 +84,23 @@ async def test_the_open_field_has_no_drawing(player: Player) -> None:
     text = await player.play("start_fight", monsters=["commoner"], distance_ft=60)
     assert drawing(text) == []
     assert "60 ft away" in text or "moves" in text
+
+
+async def test_a_hero_hides_behind_a_wall(player: Player, dice: Dice) -> None:
+    dice(1)
+    await player.begin(MIRA)
+    text = await player.play(
+        "start_fight", monsters=["commoner"], map="dungeon-rooms", surprised="foes"
+    )
+    assert "out of sight" in text
+    assert "(stealth) check" in await player.play("fight_action", action="hide")
+    await player.play("fight_action", action="end_turn")
+
+
+async def test_a_hero_in_plain_view_cannot_hide(player: Player, dice: Dice) -> None:
+    dice(1)
+    await player.begin(MIRA)
+    await player.play("start_fight", monsters=["commoner"], map="dungeon-rooms", surprised="foes")
+    text = await player.play("fight_action", action="move", cell="10,3")
+    assert "out of sight" not in text
+    assert "nothing was spent" in await player.denied("fight_action", action="hide")
