@@ -162,6 +162,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - A spell can't be cast with a slot below its own level (SRD 5.2: "you expend a
   slot of that spell's level or higher"): a Fireball asked for at `slot_level=1`
   spent a level 1 slot and resolved. It is refused `no_slot`.
+- **A hit that deals several damage types is one hit.** An Imp's Sting (Piercing
+  and Poison) on a dying character cost it two Death Saving Throw failures, four
+  on a Critical Hit, and the hit that dropped a character already charged one.
+  SRD 5.2 charges one per hit, two on a critical. What a hit causes is now
+  decided once, on all its damage: the failure, the remainder that kills
+  outright, one Concentration save (it was one per type, each against its own
+  DC) and one Undead Fortitude save. Damage an immunity reduced to 0 no longer
+  calls for a Concentration save.
 - A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
   Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
   stayed `True`, and rules that asked only `is_alive` treated its body as a
@@ -461,8 +469,13 @@ Hunter's Mark and Hex emit each `EffectApplied` once per cast instead of twice,
 and Eyebite and Sunbeam one round of `SaveRolled` (and, for Sunbeam,
 `DamageApplied`) instead of two.
 
-Dumped events and effects carry new keys, `None` where they don't apply. Change a
-host that compares a dump against an exact stored shape, or validates one against
+A hit of several damage types emits all its `DamageApplied` events first, then
+the `ConcentrationCheck`, `Unconscious`, `KnockedOut` or `Death` it causes, which
+used to come between them. `DamageApplied.hit_continues` is `True` on all but the
+last of a hit.
+
+Dumped events and effects carry new keys, `None` where they don't apply
+(`hit_continues` is `False`). Change a host that compares a dump against an exact stored shape, or validates one against
 a closed schema:
 
 | Model | New keys |
@@ -471,6 +484,7 @@ a closed schema:
 | `CastFailed` | `item_id`, `feature_id`, `action_slug` |
 | `SaveRolled` | `source_entity_id`, `source_id`, `cause` |
 | `DeathSaveRolled` | `natural`, `modifier` |
+| `DamageApplied` | `hit_continues` |
 | `EffectExpired`, `ConcentrationDropped` | `name`, `source` |
 | `ActiveEffect` (in `EffectApplied` and `final_active_effects` too) | `source` |
 

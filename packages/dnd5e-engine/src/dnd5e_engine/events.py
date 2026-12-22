@@ -419,6 +419,11 @@ class DamageApplied(BaseModel):
     # Only a melee attack's damage carries it; the fold leaves a creature it
     # would have dropped at 1 Hit Point, Unconscious, instead of dead.
     knock_out: bool = False
+    # One hit emits one event per damage type, back to back. ``True`` on all but
+    # the last: more damage of this same hit follows. What the hit causes (a
+    # Concentration save, a drop to 0 Hit Points, a death-save failure) comes
+    # after the last one, once for the whole hit.
+    hit_continues: bool = False
 
 
 class HealingApplied(BaseModel):

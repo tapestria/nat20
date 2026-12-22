@@ -94,7 +94,8 @@ def apply_damage(
     For each ``(damage_type, amount)``: validate the type against the SRD set
     (skip + log ``damage_type_invalid`` on miss), merge the static ``Combatant``
     resist/immune lists with the sidecar resist/immune/vuln lists, apply
-    vuln→resist→immune, compute ``is_overkill``, and emit ``DamageApplied``.
+    vuln→resist→immune, compute ``is_overkill``, and emit ``DamageApplied``. The
+    events of one call are one hit: all but the last carry ``hit_continues``.
 
     ``magical`` — the damage comes from a magic weapon (``Weapon.magical``) or
     a spell. SRD "resistance to Bludgeoning, Piercing, and Slashing from
@@ -125,7 +126,7 @@ def apply_damage(
     immunities = set(target.damage_immunities) | set(sidecar.get("immunities", ()))
     vulnerabilities = set(sidecar.get("vulnerabilities", ()))
 
-    total_dealt = 0
+    dealt: list[tuple[DamageType, int]] = []
     for damage_type_str, amount in rolled_by_type.items():
         if damage_type_str not in _SRD_DAMAGE_TYPES:
             _LOGGER.warning(
@@ -135,73 +136,87 @@ def apply_damage(
             )
             continue
         srd_type = cast(DamageType, damage_type_str)
-        final_amount = _apply_modifiers(amount, srd_type, resistances, immunities, vulnerabilities)
-        total_dealt += final_amount
-        is_overkill = final_amount > target.hp_current
-        # C18 §Monster action economy — SRD 5.2 stat-block trait "Undead
-        # Fortitude": "If damage reduces the [monster] to 0 Hit Points, it
-        # makes a Constitution saving throw (DC 5 plus the damage taken)
-        # unless the damage is Radiant or from a Critical Hit. On a
-        # successful save, the [monster] drops to 1 Hit Point instead."
-        # One draw, gated so a non-triggering hit never touches ``ctx.rng``
-        # (determinism — C18 global constraint). The ``DamageApplied``
-        # emitted below still reports the FULL folded ``final_amount`` (the
-        # narration is "took 12 damage but held on"); only ``is_overkill``
-        # and ``target.hp_current`` reflect the trait's save.
-        if (
-            final_amount >= target.hp_current
-            and MonsterTraitMechanic.UNDEAD_FORTITUDE in target.trait_mechanics
-            and srd_type != "radiant"
-            and not is_crit
-            # A pulled blow reduces the creature to 1 Hit Point "instead" of
-            # 0, so the trait's trigger never happens and no die is drawn; a
-            # creature the blow cannot knock out still drops to 0.
-            and not (knock_out and target.entity_id not in ctx.knock_out_exempt_ids)
-        ):
-            dc = 5 + final_amount
-            roll = roll_d20_test(ctx.rng, save_modifier(target, "con").total, AdvantageSources())
-            succeeded = roll.total >= dc
-            ctx.event_emitter(
-                SaveRolled(
-                    target_id=target.entity_id,
-                    ability="con",
-                    dc=dc,
-                    roll_total=roll.total,
-                    succeeded=succeeded,
-                    advantage=roll.mode,
-                    natural=roll.kept,
-                    modifier=roll.modifier,
-                    sources=list(roll.sources),
-                    source_entity_id=target.entity_id,
-                    source_id="trait:undead-fortitude",
-                    cause="trait",
-                )
+        dealt.append(
+            (
+                srd_type,
+                _apply_modifiers(amount, srd_type, resistances, immunities, vulnerabilities),
             )
-            if succeeded:
-                target.hp_current = 1
-                is_overkill = False
-                # Live-combat write-back: the ORCHESTRATOR's
-                # own HP fold (``_emit_apply_damage``) computes the
-                # authoritative post-damage HP from ``live.tracked_hp`` and
-                # this event's UNMODIFIED ``amount``, independent of this
-                # snapshot ``target`` object; without this signal it would
-                # still floor at 0 and fire Death. Setting the flag BEFORE
-                # emitting ``DamageApplied`` below matters: the event
-                # emitter call synchronously re-enters the orchestrator's
-                # fold for THIS exact event.
-                ctx.undead_fortitude_holds[target.entity_id] = True
+        )
+    total_dealt = sum(amount for _, amount in dealt)
+    held_on = _undead_fortitude_holds(target, dealt, ctx, is_crit=is_crit, knock_out=knock_out)
+    for part, (srd_type, amount) in enumerate(dealt, start=1):
         ctx.event_emitter(
             DamageApplied(
                 target_id=target.entity_id,
-                amount=final_amount,
+                amount=amount,
                 damage_type=srd_type,
-                is_overkill=is_overkill,
+                is_overkill=amount > target.hp_current and not held_on,
                 source_id=source_id,
                 is_crit=is_crit,
                 knock_out=knock_out,
+                hit_continues=part < len(dealt),
             )
         )
+    if held_on:
+        target.hp_current = 1
     return total_dealt
+
+
+def _undead_fortitude_holds(
+    target: Combatant,
+    dealt: list[tuple[DamageType, int]],
+    ctx: ActivityResolutionContext,
+    *,
+    is_crit: bool,
+    knock_out: bool,
+) -> bool:
+    """SRD 5.2 stat-block trait "Undead Fortitude": "If damage reduces the
+    [monster] to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus
+    the damage taken) unless the damage is Radiant or from a Critical Hit. On a
+    successful save, the [monster] drops to 1 Hit Point instead." Rolls that save
+    for one hit, on all its damage, and returns whether it held; a hit with any
+    Radiant damage gets none. Gated so a hit that does not trigger the trait
+    draws no die.
+
+    The hit's ``DamageApplied`` events still report the full amounts ("took 12
+    damage but held on"), so the orchestrator's own HP fold is told through
+    ``ctx.undead_fortitude_holds``, set before they are emitted: the emitter
+    re-enters that fold at once."""
+    total = sum(amount for _, amount in dealt)
+    if (
+        MonsterTraitMechanic.UNDEAD_FORTITUDE not in target.trait_mechanics
+        or not dealt
+        or total < target.hp_current
+        or is_crit
+        or any(damage_type == "radiant" and amount > 0 for damage_type, amount in dealt)
+        # A pulled blow reduces the creature to 1 Hit Point "instead" of 0, so
+        # the trait's trigger never happens; a creature the blow cannot knock
+        # out still drops to 0.
+        or (knock_out and target.entity_id not in ctx.knock_out_exempt_ids)
+    ):
+        return False
+    dc = 5 + total
+    roll = roll_d20_test(ctx.rng, save_modifier(target, "con").total, AdvantageSources())
+    succeeded = roll.total >= dc
+    ctx.event_emitter(
+        SaveRolled(
+            target_id=target.entity_id,
+            ability="con",
+            dc=dc,
+            roll_total=roll.total,
+            succeeded=succeeded,
+            advantage=roll.mode,
+            natural=roll.kept,
+            modifier=roll.modifier,
+            sources=list(roll.sources),
+            source_entity_id=target.entity_id,
+            source_id="trait:undead-fortitude",
+            cause="trait",
+        )
+    )
+    if succeeded:
+        ctx.undead_fortitude_holds[target.entity_id] = True
+    return succeeded
 
 
 def _apply_modifiers(

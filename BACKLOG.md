@@ -1831,19 +1831,10 @@ a cluster; they are consolidated here so they are not re-discovered.
 
 Surfaced while landing C12-S06 (Characters fall Unconscious at 0 HP).
 
-C15 added `DamageApplied.is_crit`, which closed the Critical Hit half (a
-Critical Hit on a creature at 0 Hit Points costs two failures). The
-per-instance half below remains: `source_id` names a weapon or activity, not
-one hit.
+C15 added `DamageApplied.is_crit` (a Critical Hit on a creature at 0 Hit Points
+costs two failures) and `DamageApplied.hit_continues` makes a hit of several
+damage types one failure.
 
-- **A multi-type hit inflicts one death-save failure PER DAMAGE TYPE.** SRD 5.2
-  "Damage at 0 Hit Points" charges one failure per instance of damage, but
-  `activities/apply.py` emits one `DamageApplied` per damage type and the 0-HP
-  fold counts a failure per event, so a fire+slashing hit on a downed Character
-  costs two failures. Needs a per-hit instance id on `DamageApplied` so the
-  fold can collapse the events of one attack.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_apply_zero_hp_to_character`,
-  `packages/dnd5e-engine/src/dnd5e_engine/activities/apply.py::apply_damage`)
 - **A death-save failure from damage at 0 HP surfaces no event.** The failure is
   written straight onto `Combatant.death_saves`; hosts narrating from the event
   stream see the `DamageApplied` but never learn a failure landed (only

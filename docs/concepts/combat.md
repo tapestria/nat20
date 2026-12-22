@@ -235,8 +235,9 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
 - **Accepted is not successful.** A cast that is countered emits `CastFailed`
   *after* its `IntentSubmitted`, with its casting time spent.
 
-Damage is followed at once by what it causes, a `Death` included, before the
-next creature's damage. A Magic Missile is the exception, because its darts "all
+A hit emits one `DamageApplied` per damage type, all but the last with
+`hit_continues`, and is followed at once by what it causes, a `Death` included,
+before the next creature's damage. A Magic Missile is the exception, because its darts "all
 strike simultaneously": every dart's `DamageApplied` comes first, then the
 deaths and drops to 0 Hit Points, in the order the creatures were first hit.
 

@@ -3652,6 +3652,21 @@ class _Volley:
 
 
 @dataclass
+class _OpenHit:
+    """The damage one hit has dealt so far, while its ``DamageApplied`` events
+    (one per damage type) are folded."""
+
+    #: The target's Hit Points before the hit.
+    hp_before: int
+    #: Damage taken, and the part of it Temporary Hit Points did not absorb.
+    damage: int = 0
+    damage_after_temp: int = 0
+    #: SRD 5.2 Knocking Out a Creature: the hit would have dropped the creature
+    #: and was pulled.
+    pulled: bool = False
+
+
+@dataclass
 class _LiveCombat:
     """Per-combat state held by the orchestrator.
 
@@ -3707,10 +3722,12 @@ class _LiveCombat:
     # contract). THE SAME dict object is threaded into every
     # ``build_activity_context`` call (never a disposable per-resolution
     # copy) so ``activities/apply.py`` mutating it from inside a resolution
-    # is visible here; ``_emit_apply_damage`` pops the entry for the exact
-    # ``DamageApplied`` the save fired for. Private — never surfaced on a
-    # public event or view.
+    # is visible here; ``_emit_apply_damage`` pops the entry at the end of the
+    # hit the save fired for. Private — never surfaced on a public event or view.
     undead_fortitude_holds: dict[str, bool] = field(default_factory=dict)
+    # The hit being folded, between its first ``DamageApplied`` and its last
+    # (``DamageApplied.hit_continues``).
+    open_hit: _OpenHit | None = None
     # active condition set per target_id; final outcome lifts permanent ones.
     active_conditions: dict[str, set[str]] = field(default_factory=dict)
     # active effect: target_id → list of full ActiveEffect documents.
@@ -6078,14 +6095,17 @@ def _emit_apply_damage(
     live: _LiveCombat, event: DamageApplied, *, dealer_id: str | None = None
 ) -> None:
     """Fold a ``DamageApplied`` into running state: temp-HP absorption, HP
-    tracking + initiative sync, ``last_damaged_by`` attribution, the
-    concentration CON save cascade, and non-PC death synthesis. A death or
-    knock-out this damage causes credits ``dealer_id`` (``_emit``)."""
+    tracking + initiative sync, ``last_damaged_by`` attribution, and, once the
+    hit's last ``DamageApplied`` is in (``hit_continues``), what the whole hit
+    causes: the concentration CON save cascade and the drop to 0 Hit Points. A
+    death or knock-out this damage causes credits ``dealer_id`` (``_emit``)."""
     if live.volley is not None:
         live.volley.held.setdefault(event.target_id, [])
     tracked = live.tracked_hp.get(event.target_id)
     if tracked is None:
         return
+    hit = live.open_hit or _OpenHit(hp_before=tracked)
+    live.open_hit = hit if event.hit_continues else None
     # Temp HP absorbs first (SRD §Temporary Hit Points).
     temp = live.tracked_temp_hp.get(event.target_id, 0)
     remaining = event.amount
@@ -6103,33 +6123,25 @@ def _emit_apply_damage(
     # and reported the FULL, unmodified ``event.amount`` (so the
     # narration keeps saying "took 12 damage"); THIS is the one place that
     # full amount would otherwise drop ``tracked_hp`` to ≤0 and (below)
-    # synthesize a ``Death``. Popped UNCONDITIONALLY (single-use, whether or
-    # not it actually changes the outcome here) so a stale flag from an
-    # unrelated damage instance against the same entity never leaks into a
-    # later, uncorrelated ``DamageApplied`` for it.
-    undead_fortitude_saved = live.undead_fortitude_holds.pop(event.target_id, False)
-    if new_hp <= 0 and undead_fortitude_saved:
-        new_hp = 1
+    # synthesize a ``Death``. Popped at the end of every hit, whether or not it
+    # changes the outcome, so a stale flag never leaks into a later one.
+    if not event.hit_continues and live.undead_fortitude_holds.pop(event.target_id, False):
+        new_hp = max(1, new_hp)
     # SRD 5.2 Knocking Out a Creature: "When you would reduce a creature to 0
     # Hit Points with a melee attack, you can instead reduce the creature to 1
     # Hit Point." Only a creature that has Hit Points to lose can be reduced
     # to 0, and a summon "disappears when it drops to 0 Hit Points" whatever
     # the attacker chose. ``activities/apply.py`` skips Undead Fortitude's
     # save on the same test (``ActivityResolutionContext.knock_out_exempt_ids``).
-    pulled = (
+    if (
         event.knock_out
         and new_hp <= 0
         and tracked > 0
         and event.target_id not in live.dead_ids
         and event.target_id not in live.summons
-    )
-    if pulled:
+    ):
         new_hp = 1
-    # "The creature then has the Unconscious condition": a creature immune to
-    # it is left at 1 Hit Point and is not knocked out (SRD 5.2 Immunity: "it
-    # doesn't affect you in any way").
-    target_now = _find_combatant(live, event.target_id) if pulled else None
-    knocked_out = target_now is not None and not is_condition_immune(target_now, "unconscious")
+        hit.pulled = True
     live.tracked_hp[event.target_id] = new_hp
     # Sync hp_current / temp_hp on the initiative slot so downstream
     # readers (monster gambit targeting, OA HP checks, hydration
@@ -6151,9 +6163,19 @@ def _emit_apply_damage(
         if c.entity_id == event.target_id:
             live.initiative[idx] = c.model_copy(update=update_payload)
             break
+    hit.damage += event.amount
+    hit.damage_after_temp += remaining
+    if event.hit_continues:
+        return
+    # "The creature then has the Unconscious condition": a creature immune to
+    # it is left at 1 Hit Point and is not knocked out (SRD 5.2 Immunity: "it
+    # doesn't affect you in any way").
+    target_now = _find_combatant(live, event.target_id) if hit.pulled else None
+    knocked_out = target_now is not None and not is_condition_immune(target_now, "unconscious")
     # SRD §Concentration on Damage — *"You must make a Constitution
     # saving throw … DC = 10 or half the damage taken, whichever is
-    # higher. On a failed save, the spell ends."* If the damaged
+    # higher. On a failed save, the spell ends."* One save for the hit, on all
+    # its damage; damage an immunity reduced to 0 was not taken. If the damaged
     # combatant is concentrating on an effect (tracked in
     # ``concentration_chain``), roll the CON save and cascade on
     # failure. The save applies the concentrating creature's real CON
@@ -6165,8 +6187,8 @@ def _emit_apply_damage(
     # Done BEFORE death synthesis so a dropped-conc + slain caster
     # still surface the cascade before the Death event.
     caster_chain = live.concentration_chain.get(event.target_id)
-    if caster_chain:
-        dc = min(30, max(10, event.amount // 2))
+    if caster_chain and hit.damage > 0:
+        dc = min(30, max(10, hit.damage // 2))
         concentrator = _find_combatant(live, event.target_id)
         # The ``else 0`` cannot fire in practice: ``concentration_chain`` is
         # only ever keyed by an entity that is in ``live.initiative``, and the
@@ -6227,8 +6249,8 @@ def _emit_apply_damage(
                 _apply_zero_hp_to_character(
                     live,
                     event,
-                    hp_before=tracked,
-                    damage_after_temp=remaining,
+                    hp_before=hit.hp_before,
+                    damage_after_temp=hit.damage_after_temp,
                     dealer_id=dealer_id,
                 )
             else:
@@ -6328,7 +6350,7 @@ def _apply_zero_hp_to_character(
     damage_after_temp: int,
     dealer_id: str | None = None,
 ) -> None:
-    """SRD 5.2 "Dropping to 0 Hit Points" for a Character.
+    """SRD 5.2 "Dropping to 0 Hit Points" for a Character, once per hit.
 
     * Massive Damage: "When damage reduces a character to 0 Hit Points and
       damage remains, the character dies if the remainder equals or exceeds
