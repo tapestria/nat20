@@ -436,3 +436,56 @@ def test_every_area_spell_previews_what_it_then_does(spell_id: str) -> None:
     asyncio.run(submit_player_intent(handle, WIZ, intent))
     assert events(live, AreaTargeted) == []
     assert spell_id in PLACES_NONE
+
+
+def _item_activities() -> list[tuple[str, str]]:
+    loader = get_lib_loader()
+    return [
+        (path.stem, activity.id)
+        for path in sorted((SPELLS.parent / "items").glob("*.json"))
+        if (item := loader.get_item(path.stem)) is not None
+        for activity in item.activities
+    ]
+
+
+def test_every_item_activity_previews_what_its_use_then_does() -> None:
+    """Each activity of each item of the dataset: a preview is the area the use
+    reports, and a use that reports one was previewed."""
+    placed = set()
+    for item_id, activity_id in _item_activities():
+        handle, live = _start(
+            [_caster(5, 5, attuned_items=(item_id,)), _ally(6, 6)],
+            [_goblin("a", 6, 5), _goblin("b", 7, 5), _goblin("c", 6, 4)],
+            wall_segments=[{"x1": 7, "y1": 4, "x2": 7, "y2": 5}],
+        )
+        intent = PlayerIntent(
+            intent_type="use_item",
+            item_id=item_id,
+            activity_id=activity_id,
+            target_id="mon:a",
+            direction=(1, 0),
+        )
+        preview = _preview(handle, WIZ, intent)
+        asyncio.run(submit_player_intent(handle, WIZ, intent))
+        areas = events(live, AreaTargeted)
+        if preview is None:
+            assert areas == [], (item_id, activity_id)
+            continue
+        [area] = areas
+        assert (
+            preview.shape,
+            preview.size_ft,
+            preview.origin,
+            preview.direction,
+            preview.affected_ids,
+            preview.spared_ids,
+        ) == (
+            area.shape,
+            area.size_ft,
+            area.origin,
+            area.direction,
+            tuple(area.affected_ids),
+            tuple(area.excluded_ids),
+        ), (item_id, activity_id)
+        placed.add(item_id)
+    assert {"cloak-of-arachnida", "staff-of-power", "wand-of-fear", "wand-of-fireballs"} <= placed

@@ -121,6 +121,24 @@ def test_the_light_answer_is_what_the_engine_then_does(weapon_id: str, bonus_act
         assert _open(handle) == ()
 
 
+def test_every_weapon_is_listed_exactly_when_the_engine_accepts_it() -> None:
+    """A Monk after a Shortsword swing, each weapon of the dataset in turn."""
+    weapons = [slug for slug in _LOADER.list_slugs("items") if _LOADER.get_weapon(slug)]
+    listed = set()
+    for weapon_id in weapons:
+        handle, live = _monk()
+        _swing(handle, "shortsword")
+        found = {slug for attack in _open(handle) for slug in attack.weapon_ids}
+        rolled = len(events(live, AttackRolled))
+        swings = combatant(live).attacks_remaining
+        _swing(handle, weapon_id, use_bonus_action=True)
+        accepted = len(events(live, AttackRolled)) > rolled
+        assert combatant(live).attacks_remaining == swings, weapon_id
+        assert accepted == (weapon_id in found), weapon_id
+        listed |= found & {weapon_id}
+    assert listed == {"unarmed-strike", *_LIGHT} - {"shortsword"}
+
+
 def test_the_light_attack_can_come_between_an_extra_attackers_swings() -> None:
     handle, live = start([pc(class_slug="fighter", character_level=5)], seed=2)
     _swing(handle, "shortsword")
