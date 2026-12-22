@@ -50,7 +50,10 @@ an enemy's reach draws one, on either side, unless the mover took the Disengage
 action; a summon makes none. A character strikes with
 `PartyMemberSpec.opportunity_attack_weapon_id`, else the first melee weapon in
 its `equipment`, else an Unarmed Strike; a monster with the first non-ranged
-attack on its stat block.
+attack on its stat block. An attack the engine can't evaluate is refused with a
+`CastFailed` naming it in `action_slug`: the creature keeps its Reaction and the
+walk goes on (see
+[When a creature's own act is refused](combat.md#when-a-creatures-own-act-is-refused)).
 
 !!! note "This set is not data-driven"
 

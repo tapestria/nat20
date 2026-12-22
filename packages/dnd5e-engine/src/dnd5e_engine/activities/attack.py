@@ -1097,63 +1097,12 @@ def _apply_on_hit_damage(
                 activity.damage.critical.bonus, ctx, governing_ability
             )
 
-        # SRD §Rage / Foundry ``system.bonuses.mwak.damage`` — a melee weapon
-        # attack damage bonus (Rage's +2 at L5) the caster carries as an active
-        # effect, folded into the ``passive_melee_damage_bonus`` sidecar by the
-        # orchestrator. Add it once to the first damage type, MELEE WEAPON only
-        # (a weapon present that is not a ranged category) — never ranged or
-        # spell. Rolled through ``ctx.rng`` so a dice-valued bonus lands in the
-        # same seed stream (numeric bonuses are seed-inert).
-        if first_type is not None and _is_melee_weapon(weapon):
-            melee_bonus_expr = ctx.passive_melee_damage_bonus.get(ctx.caster.entity_id)
-            if melee_bonus_expr:
-                by_type[first_type] += roll_expr(melee_bonus_expr, ctx.rng)
-
-        # / Foundry ``system.bonuses.rwak.damage`` — a ranged weapon
-        # attack damage bonus, the ranged analog of the melee-only bonus just
-        # above. Add it once to the first damage type, RANGED WEAPON only.
-        if first_type is not None and _is_ranged_weapon(weapon):
-            ranged_bonus_expr = ctx.passive_ranged_damage_bonus.get(ctx.caster.entity_id)
-            if ranged_bonus_expr:
-                by_type[first_type] += roll_expr(ranged_bonus_expr, ctx.rng)
-
-        # Foundry ``system.bonuses.msak.damage`` / ``system.bonuses.rsak.damage``
-        # — melee / ranged SPELL-attack damage bonuses (e.g. Shocking Grasp /
-        # Fire Bolt). No weapon is present for a spell attack; gate on the
-        # activity's own melee/ranged classification instead.
-        if first_type is not None and _is_melee_spell_attack(activity, weapon):
-            melee_spell_bonus_expr = ctx.passive_melee_spell_damage_bonus.get(ctx.caster.entity_id)
-            if melee_spell_bonus_expr:
-                by_type[first_type] += roll_expr(melee_spell_bonus_expr, ctx.rng)
-        if first_type is not None and _is_ranged_spell_attack(activity, weapon):
-            ranged_spell_bonus_expr = ctx.passive_ranged_spell_damage_bonus.get(
-                ctx.caster.entity_id
-            )
-            if ranged_spell_bonus_expr:
-                by_type[first_type] += roll_expr(ranged_spell_bonus_expr, ctx.rng)
-
-        # SRD §Making an Attack / §Magic Items — a magic weapon's bonus
-        # applies to BOTH the attack roll and the damage roll made with it.
-        # Folded into the ``passive_weapon_damage_bonus`` sidecar by the
-        # orchestrator (action-type-tagged so it never leaks into spell
-        # attacks). Applies to ANY weapon swing (melee or ranged), unlike the
-        # Rage-only melee bonus above. Add it once to the first damage type,
-        # rolled through ``ctx.rng`` so a dice-valued bonus lands in the same
-        # seed stream.
-        if first_type is not None and weapon is not None:
-            weapon_bonus_expr = ctx.passive_weapon_damage_bonus.get(ctx.caster.entity_id)
-            if weapon_bonus_expr:
-                by_type[first_type] += roll_expr(weapon_bonus_expr, ctx.rng)
-
-        # An untagged ``damage.bonus`` effect restricts itself to no action
-        # type, so like its to-hit sibling (``passive_attack_bonus``) it rides
-        # every attack roll that hits, weapon or spell. Added once to the first
-        # damage type, rolled exactly as the weapon bonus above (no crit
-        # doubling) so the two buckets of one item stay consistent.
+        # Added once, to the first damage type, and never doubled on a crit.
+        # Rolled through ``ctx.rng`` so a dice-valued bonus lands in the same
+        # seed stream (numeric bonuses are seed-inert).
         if first_type is not None:
-            any_attack_bonus_expr = ctx.passive_damage_bonus.get(ctx.caster.entity_id)
-            if any_attack_bonus_expr:
-                by_type[first_type] += roll_expr(any_attack_bonus_expr, ctx.rng)
+            for bonus_expr in _passive_damage_exprs(activity, ctx, weapon):
+                by_type[first_type] += roll_expr(bonus_expr, ctx.rng)
 
         # SRD §Sneak Attack (Rogue) — once per turn, on a qualifying hit (Finesse
         # or Ranged weapon, made with Advantage OR the ally-adjacent alternative,
@@ -1202,6 +1151,39 @@ def _apply_on_hit_damage(
             else:
                 ctx.variables[_IN_CRIT] = previous
     return total_dealt
+
+
+def _passive_damage_exprs(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
+) -> list[str]:
+    """The damage bonuses the attacker's active effects add to a hit with this
+    attack, as signed dice expressions in the order they are rolled:
+
+    * SRD §Rage / Foundry ``system.bonuses.mwak.damage``: a melee weapon attack's
+      (Rage's +2), and ``rwak.damage``, its ranged analog;
+    * ``system.bonuses.msak.damage`` / ``rsak.damage``: a melee / ranged SPELL
+      attack's (Shocking Grasp / Fire Bolt), which has no weapon and is told by
+      the activity's own classification;
+    * SRD §Making an Attack / §Magic Items: a magic weapon's bonus applies to both
+      the attack roll and the damage roll made with it, whatever the weapon,
+      never to a spell attack;
+    * an untagged ``damage.bonus``, which like its to-hit sibling
+      (``passive_attack_bonus``) rides every attack, weapon or spell.
+    """
+    sidecars = [
+        (_is_melee_weapon(weapon), ctx.passive_melee_damage_bonus),
+        (_is_ranged_weapon(weapon), ctx.passive_ranged_damage_bonus),
+        (_is_melee_spell_attack(activity, weapon), ctx.passive_melee_spell_damage_bonus),
+        (_is_ranged_spell_attack(activity, weapon), ctx.passive_ranged_spell_damage_bonus),
+        (weapon is not None, ctx.passive_weapon_damage_bonus),
+        (True, ctx.passive_damage_bonus),
+    ]
+    attacker_id = ctx.caster.entity_id
+    return [
+        bonuses[attacker_id]
+        for applies, bonuses in sidecars
+        if applies and bonuses.get(attacker_id)
+    ]
 
 
 def _stat_block_damage_parts(

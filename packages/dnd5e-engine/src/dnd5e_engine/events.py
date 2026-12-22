@@ -758,12 +758,19 @@ class AreaTargeted(BaseModel):
 
 
 class CastFailed(BaseModel):
-    """A spell, an item use or a feature use the engine refused, or an accepted
-    cast that failed.
+    """A spell, an item use, a feature use or a creature's own act the engine
+    refused, or an accepted cast that failed.
 
     What was refused is ``spell_id`` for a spell, ``item_id`` for a ``use_item``
     and ``feature_id`` for a ``use_feature``, as the intent named it. The last
     two leave ``spell_id`` empty.
+
+    ``action_slug`` is set when nobody submitted what was refused: an action a
+    monster would have taken on its turn or as a Legendary Action, or a
+    creature's opportunity attack. It is the slug of the stat-block action or of
+    the weapon (``synth:legacy-swing`` for the attack built from ``damage_dice``);
+    ``spell_id`` then names the spell when the action casts one. Nothing was
+    spent, and what the creature was doing goes on without the act.
     """
 
     type: Literal["cast_failed"] = "cast_failed"
@@ -772,6 +779,7 @@ class CastFailed(BaseModel):
     reason: CastFailedReason
     item_id: str | None = None
     feature_id: str | None = None
+    action_slug: str | None = None
 
 
 class SpellCast(BaseModel):

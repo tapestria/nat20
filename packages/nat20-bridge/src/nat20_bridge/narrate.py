@@ -146,6 +146,8 @@ def _fmt_area_targeted(e: Any, names: dict[str, str]) -> str:
 @_register("cast_failed")
 def _fmt_cast_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
+    if e.action_slug is not None and not e.spell_id:
+        return f"{who} can't use {e.action_slug} ({e.reason})."
     return f"{who} fails to cast {e.spell_id} ({e.reason})."
 
 

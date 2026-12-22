@@ -369,6 +369,8 @@ def _friendly_round_started(e: Any, names: dict[str, str]) -> str:
 
 def _friendly_cast_failed(e: Any, names: dict[str, str]) -> str:
     actor = names.get(e.actor_id, e.actor_id)
+    if e.action_slug is not None and not e.spell_id:
+        return f"{actor} can't use {e.action_slug}: {e.reason}"
     return f"{actor} fails to cast {e.spell_id}: {e.reason}"
 
 

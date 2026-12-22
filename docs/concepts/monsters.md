@@ -38,7 +38,8 @@ creature its own), and its condition immunities while the spec's
 Warrior sees a character standing in Darkness, and a Bat sees an Invisible one
 within its Blindsight. Its Armor Class, Hit Points, speed and `attack_bonus`
 stay the spec's. A template monster's attacks roll to hit at that `attack_bonus` and
-add no ability modifier to their damage, and with no spellcasting ability its
+add no ability modifier to their damage (the few whose data names `@mod`, such as
+the Draconic Spirit's Rend, add `attack_bonus`), and with no spellcasting ability its
 save DC is `8 + attack_bonus` — so with the default `attack_bonus=0` a Tough's
 Mace rolls d20 + 0 for 1d6, where its stat block says +4 and 1d6 + 2. Pin `ac`
 and `attack_bonus` from the stat block: every SRD monster in the dataset now
@@ -101,6 +102,12 @@ checked before `LegendaryActionUsed`.
 
 This is a reasonable default opponent, not a tactical AI. If you want smarter
 monsters, drive them yourself and use the engine as the resolver.
+
+An action whose formulas the engine can't evaluate is refused rather than
+resolved wrong: the monster emits a `CastFailed` naming it in `action_slug`,
+spends nothing on it and takes its next choice. See
+[When a creature's own act is refused](combat.md#when-a-creatures-own-act-is-refused).
+In the bundled data that is one spell, the Night Hag's *Phantasmal Killer*.
 
 ## Multiattack
 

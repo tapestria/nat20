@@ -2686,8 +2686,17 @@ def _resolve_monster_parts(
 # ── Monster action selection, casts and legendary actions ───────────────────
 
 
+def _cast_key(action: MonsterAction, activity: CastActivity) -> str:
+    """How one spell of a stat-block action is told apart: the key of its
+    per-day use, and of its refusal this turn."""
+    return f"{action.slug}:{activity.id}"
+
+
 def _monster_cast_candidate(
-    live: _LiveCombat, current: Combatant, action: MonsterAction
+    live: _LiveCombat,
+    current: Combatant,
+    action: MonsterAction,
+    refused: Collection[str] = (),
 ) -> tuple[CastActivity, Spell] | None:
     """Which spell a cast-only monster action (SRD 5.2 §Spellcasting /
     Innate Spellcasting) resolves to, or ``None`` when nothing on it
@@ -2698,7 +2707,8 @@ def _monster_cast_candidate(
     a use left, then every at-will activity (no tracked entry) — each pass
     in the stat block's own listed order, and returns the FIRST one that:
 
-      * is not an exhausted limited-use activity (tracked, zero left);
+      * is not an exhausted limited-use activity (tracked, zero left), nor one
+        the engine has already refused (its ``_cast_key`` is in ``refused``);
       * resolves to a real ``Spell`` via ``activity.spell.uuid`` (an
         unresolvable uuid logs ``cast_spell_unresolved`` and is skipped,
         mirroring ``activities/cast.py``'s loud-miss idiom);
@@ -2728,10 +2738,10 @@ def _monster_cast_candidate(
     limited: list[CastActivity] = []
     at_will: list[CastActivity] = []
     for activity in action.activities:
-        if not isinstance(activity, CastActivity):
+        if not isinstance(activity, CastActivity) or _cast_key(action, activity) in refused:
             continue
         remaining = (
-            entry.uses_remaining.get(f"{action.slug}:{activity.id}") if entry is not None else None
+            entry.uses_remaining.get(_cast_key(action, activity)) if entry is not None else None
         )
         if remaining is None:
             at_will.append(activity)
@@ -2756,7 +2766,10 @@ def _monster_cast_candidate(
 
 
 def _monster_limited_cast_remaining(
-    live: _LiveCombat, current: Combatant, action: MonsterAction
+    live: _LiveCombat,
+    current: Combatant,
+    action: MonsterAction,
+    refused: Collection[str] = (),
 ) -> bool:
     """Whether the cast ``_monster_cast_candidate`` would resolve for
     ``action`` right now is a LIMITED-USE (tracked N/Day) one — the live
@@ -2765,14 +2778,19 @@ def _monster_limited_cast_remaining(
     whose only resolvable offensive casts are at will answers ``False`` and
     ranks behind Multiattack.
     """
-    candidate = _monster_cast_candidate(live, current, action)
+    candidate = _monster_cast_candidate(live, current, action, refused)
     if candidate is None:
         return False
     entry = live.monster_action_uses_by_entity.get(current.entity_id, {}).get(action.slug)
-    return entry is not None and f"{action.slug}:{candidate[0].id}" in entry.uses_remaining
+    return entry is not None and _cast_key(action, candidate[0]) in entry.uses_remaining
 
 
-def _monster_action_available(live: _LiveCombat, current: Combatant, action: MonsterAction) -> bool:
+def _monster_action_available(
+    live: _LiveCombat,
+    current: Combatant,
+    action: MonsterAction,
+    refused: Collection[str] = (),
+) -> bool:
     """Whether ``action`` can be chosen for ``current``'s turn right now.
 
     ``False`` when: its tracked ``MonsterActionUses.recharge_spent`` is
@@ -2784,14 +2802,17 @@ def _monster_action_available(live: _LiveCombat, current: Combatant, action: Mon
     fall back to; or it places an area that affects no enemy from where the
     monster stands (``_monster_area_unaimable``). ``True`` otherwise,
     including for an action with no tracked ``MonsterActionUses`` entry at
-    all (nothing to gate).
+    all (nothing to gate). An action whose slug is in ``refused`` is not
+    available either: the engine can't evaluate it (``_monster_act_refused``).
     """
+    if action.slug in refused:
+        return False
     entry = live.monster_action_uses_by_entity.get(current.entity_id, {}).get(action.slug)
     if entry is not None and entry.recharge_spent:
         return False
     activities = action.activities
     if activities and all(isinstance(a, CastActivity) for a in activities):
-        return _monster_cast_candidate(live, current, action) is not None
+        return _monster_cast_candidate(live, current, action, refused) is not None
     if entry is not None and entry.uses_remaining:
         has_unlimited_activity = any(
             not activity.uses.max.strip().isdigit() for activity in activities
@@ -2869,6 +2890,131 @@ def _validated_monster_target(
     )
 
 
+def _scratch_context_args() -> dict[str, Any]:
+    """The stream and emitter of a context built only to ask whether an act can
+    be evaluated: neither the combat's dice nor its events."""
+    return {
+        "rng": random.Random(0),  # nosec B311 - never the combat's stream
+        "event_emitter": lambda _event: None,
+    }
+
+
+def _formula_error(
+    build: Callable[[], ActivityResolutionContext],
+    activities: Sequence[Any],
+    weapon: Weapon | None = None,
+) -> ValueError | None:
+    """The error an act would raise: from projecting its context (``build``, a
+    malformed bonus an effect carries) or from its own formulas."""
+    try:
+        ctx = build()
+    except ValueError as exc:
+        return exc
+    return unresolvable_formula(activities, ctx, weapon=weapon)
+
+
+def _refuse_act(
+    live: _LiveCombat,
+    actor: Combatant,
+    action_slug: str,
+    error: ValueError,
+    spell: Spell | None = None,
+) -> None:
+    """Report that ``actor``'s own act can't be evaluated, before anything is
+    spent on it. The reasons are those of a submitted intent
+    (``_unresolvable_formula_failure``)."""
+    _LOGGER.warning(
+        "activity_formula_unresolvable actor=%s action=%s spell=%s error=%s",
+        actor.entity_id,
+        action_slug,
+        spell.slug if spell is not None else None,
+        error,
+    )
+    no_ability = spell is not None and isinstance(error, MissingSpellcastingAbilityError)
+    _emit(
+        live,
+        CastFailed(
+            actor_id=actor.entity_id,
+            spell_id=spell.slug if spell is not None else "",
+            reason="no_spellcasting" if no_ability else "unsupported_activity",
+            action_slug=action_slug,
+        ),
+    )
+
+
+def _monster_act_refused(
+    live: _LiveCombat,
+    actor: Combatant,
+    target: Combatant,
+    action_slug: str,
+    activities: Sequence[Any],
+    *,
+    is_opportunity_attack: bool = False,
+) -> bool:
+    """Whether the engine can't evaluate ``actor``'s stat-block act, reported if
+    so (``_refuse_act``). An act that places an area is asked against every
+    creature in the combat: whom it catches isn't settled yet."""
+    area = _monster_area(activities)
+    targets = [target] if area is None else [c for c in live.initiative if c.is_alive]
+    error = _formula_error(
+        lambda: _monster_attack_context(
+            live,
+            actor,
+            targets,
+            _build_hydration_payload(live, caster=actor),
+            is_opportunity_attack=is_opportunity_attack,
+            **_scratch_context_args(),
+        ),
+        activities,
+    )
+    if error is not None:
+        _refuse_act(live, actor, action_slug, error)
+    return error is not None
+
+
+def _monster_cast_refused(
+    live: _LiveCombat,
+    actor: Combatant,
+    target: Combatant,
+    action: MonsterAction,
+    activity: CastActivity,
+    spell: Spell,
+) -> bool:
+    """``_monster_act_refused`` for a stat-block spellcast."""
+    area = _monster_area(spell.activities)
+    targets = [target] if area is None else [c for c in live.initiative if c.is_alive]
+    error = _formula_error(
+        lambda: _monster_cast_context(
+            live,
+            actor,
+            targets,
+            activity,
+            spell,
+            _build_hydration_payload(live, caster=actor),
+            **_scratch_context_args(),
+        ),
+        cast_activities(spell),
+    )
+    if error is not None:
+        _refuse_act(live, actor, action.slug, error, spell)
+    return error is not None
+
+
+def _refused_parts(
+    live: _LiveCombat, current: Combatant, target: Combatant, parts: Sequence[_MonsterPart]
+) -> set[str]:
+    """The slugs of the stat-block actions among ``parts`` the engine can't
+    evaluate, each reported once."""
+    by_slug: dict[str, list[Any]] = {}
+    for action, activity in parts:
+        by_slug.setdefault(action.slug if action is not None else activity.id, []).append(activity)
+    return {
+        slug
+        for slug, activities in by_slug.items()
+        if _monster_act_refused(live, current, target, slug, activities)
+    }
+
+
 def _resolve_monster_activities(
     live: _LiveCombat,
     current: Combatant,
@@ -2877,7 +3023,7 @@ def _resolve_monster_activities(
     chosen_target: Combatant | None,
 ) -> tuple[list[_MonsterPart], tuple[MonsterAction, CastActivity, Spell] | None]:
     """Resolve monster activities: legacy-fallback when no template, or typed
-    activity selection from a ``Monster`` template.
+    activity selection from a ``Monster`` template (``_choose_monster_act``).
 
     Returns ``(parts, cast_selection)``. ``parts`` pairs each ``Activity`` to
     resolve with the stat-block action it comes from (``None`` for the
@@ -2890,61 +3036,90 @@ def _resolve_monster_activities(
     directly). ``cast_selection`` is the ``(action, activity, spell)``
     tuple ``_monster_cast_candidate`` resolved when the ranked pick is a
     cast-only action, else ``None`` — mutually exclusive with non-empty
-    ``parts``.
+    ``parts``. Both are empty too when the engine can evaluate nothing the
+    creature could do; each act it refused is reported.
     """
-    monster_parts: list[_MonsterPart] = []
-    cast_selection: tuple[MonsterAction, CastActivity, Spell] | None = None
-    if not skip_to_record_pass and monster_slug is None:
+    if skip_to_record_pass or chosen_target is None:
+        return [], None
+    if monster_slug is None:
         # Legacy-fixture fallback — see _synthesize_attack_from_legacy_fields.
         synthesized = _synthesize_attack_from_legacy_fields(current)
-        if synthesized is not None:
-            monster_parts = [(None, synthesized)]
-    if not skip_to_record_pass and monster_slug is not None:
-        monster = get_lib_loader().get_monster(monster_slug)
-        if monster is None:
-            # Slug absent from the lib — no action this turn. Loud, never
-            # silent; the turn still advances through the pass shape below.
-            _LOGGER.warning("monster_unresolved slug=%s", monster_slug)
-        else:
-            ranked = rank_monster_actions(
-                monster.actions,
-                is_available=lambda a: _monster_action_available(live, current, a),
-                has_limited_use_remaining=lambda a: _monster_limited_cast_remaining(
-                    live, current, a
-                ),
+        parts: list[_MonsterPart] = [] if synthesized is None else [(None, synthesized)]
+        return ([] if _refused_parts(live, current, chosen_target, parts) else parts), None
+    monster = get_lib_loader().get_monster(monster_slug)
+    if monster is None:
+        # Slug absent from the lib — no action this turn. Loud, never
+        # silent; the turn still advances through the pass shape.
+        _LOGGER.warning("monster_unresolved slug=%s", monster_slug)
+        return [], None
+    return _choose_monster_act(live, current, monster, chosen_target)
+
+
+def _choose_monster_act(
+    live: _LiveCombat, current: Combatant, monster: Monster, target: Combatant
+) -> tuple[list[_MonsterPart], tuple[MonsterAction, CastActivity, Spell] | None]:
+    """The first act in ``rank_monster_actions``' order the engine can evaluate,
+    as ``_resolve_monster_activities`` returns it.
+
+    An act it can't is refused the way a submitted intent is, before anything is
+    spent (its Recharge, its N/Day use, the Action), and the creature takes the
+    next one: a spell gives way to the action's next spell, one of a
+    Multiattack's actions sits the Multiattack out. Every refusal rules a slug or
+    a spell out, so the search ends."""
+    refused: set[str] = set()
+
+    def available(action: MonsterAction) -> bool:
+        return _monster_action_available(live, current, action, refused)
+
+    def limited_cast_left(action: MonsterAction) -> bool:
+        return _monster_limited_cast_remaining(live, current, action, refused)
+
+    while True:
+        ranked = rank_monster_actions(
+            [a for a in monster.actions if a.slug not in refused],
+            is_available=available,
+            has_limited_use_remaining=limited_cast_left,
+        )
+        if not ranked:
+            return [], None
+        action = ranked[0]
+        if action.activities and all(isinstance(a, CastActivity) for a in action.activities):
+            candidate = _monster_cast_candidate(live, current, action, refused)
+            if candidate is None:  # pragma: no cover - an unavailable action isn't ranked
+                return [], None
+            activity, spell = candidate
+            if _monster_cast_refused(live, current, target, action, activity, spell):
+                refused.add(_cast_key(action, activity))
+                continue
+            _mark_monster_action_used(live, current, action)
+            return [], (action, activity, spell)
+        # hand the labelless-multiattack fallback the live
+        # distance + profile so it can prefer a sibling whose own range
+        # already covers the target (scout → longbow at 100 ft) instead
+        # of the first-listed melee weapon. Distance is the same path
+        # cost the movement gate below reads, so the two agree. A
+        # sibling the Multiattack uses "if available" sits the turn
+        # out while it isn't (a spent Recharge).
+        parts: list[_MonsterPart] = list(
+            expand_action_to_parts(
+                monster,
+                action,
+                target_distance_ft=_monster_target_distance_ft(live, current.entity_id, target),
+                behavior_profile=current.behavior_profile,
+                melee_reach_ft=current.melee_reach_ft,
+                is_available=available,
             )
-            monster_action = ranked[0] if ranked else None
-            if monster_action is not None:
-                _mark_monster_action_used(live, current, monster_action)
-                action_activities = monster_action.activities
-                if action_activities and all(
-                    isinstance(a, CastActivity) for a in action_activities
-                ):
-                    candidate = _monster_cast_candidate(live, current, monster_action)
-                    if candidate is not None:
-                        cast_activity, spell = candidate
-                        cast_selection = (monster_action, cast_activity, spell)
-                else:
-                    # hand the labelless-multiattack fallback the live
-                    # distance + profile so it can prefer a sibling whose own range
-                    # already covers the target (scout → longbow at 100 ft) instead
-                    # of the first-listed melee weapon. Distance is the same path
-                    # cost the movement gate below reads, so the two agree. A
-                    # sibling the Multiattack uses "if available" sits the turn
-                    # out while it isn't (a spent Recharge).
-                    monster_parts = list(
-                        expand_action_to_parts(
-                            monster,
-                            monster_action,
-                            target_distance_ft=_monster_target_distance_ft(
-                                live, current.entity_id, chosen_target
-                            ),
-                            behavior_profile=current.behavior_profile,
-                            melee_reach_ft=current.melee_reach_ft,
-                            is_available=lambda a: _monster_action_available(live, current, a),
-                        )
-                    )
-    return monster_parts, cast_selection
+        )
+        ruled_out = {a.slug for a, _ in parts if a is not None} & refused
+        if ruled_out or (refused and not parts):
+            # What this action is made of has been refused already.
+            refused.add(action.slug)
+            continue
+        if newly_refused := _refused_parts(live, current, target, parts):
+            refused |= newly_refused
+            continue
+        _mark_monster_action_used(live, current, action)
+        return parts, None
 
 
 def _monster_context_kwargs(
@@ -3043,6 +3218,84 @@ def _monster_context_kwargs(
     }
 
 
+def _monster_attack_context(
+    live: _LiveCombat,
+    actor: Combatant,
+    target_list: list[Combatant],
+    payload: dict[str, Any],
+    *,
+    rng: random.Random,
+    event_emitter: Callable[[CombatEvent], None],
+    is_opportunity_attack: bool = False,
+    cover_origin: str | None = None,
+) -> ActivityResolutionContext:
+    """The context a stat-block action's activities resolve in.
+
+    Monster magnitudes (save DC = 8 + attack_bonus, mod = attack_bonus)
+    are reproduced by ``build_activity_context``'s ``entity_type ==
+    "Monster"`` branch — no per-call slot/spell parameters apply to a
+    mundane monster attack. SRD 5.2 §Weapon Proficiency — "A monster is
+    proficient with any weapon in its stat block": left on the default
+    (True) — a monster's ``Combatant.weapon_proficiencies`` is never
+    explicitly set (the unset sentinel), so it would resolve to True via
+    ``_is_proficient_with_weapon`` anyway; the SRD rule makes the gate
+    a no-op for every monster."""
+    return build_activity_context(
+        actor,
+        target_list,
+        rng=rng,
+        event_emitter=event_emitter,
+        slot_level=None,
+        base_spell_level=None,
+        spellcasting_ability=None,
+        concentration=False,
+        source_passive_effects=[],
+        # Monster/reaction paths don't delegate casts yet — PC-path
+        # delegation lives in _build_cast_spell_book; extending it here
+        # is a recorded follow-up.
+        spell_book={},
+        is_opportunity_attack=is_opportunity_attack,
+        **_monster_context_kwargs(live, actor, target_list, payload, origin_cell=cover_origin),
+    )
+
+
+def _monster_cast_level(activity: CastActivity, spell: Spell) -> int:
+    """The level a stat block casts ``spell`` at: its own printed one
+    (``activity.spell.level``, the mage's Fireball at level 4), else the
+    spell's."""
+    return activity.spell.level if activity.spell.level is not None else spell.level
+
+
+def _monster_cast_context(
+    live: _LiveCombat,
+    current: Combatant,
+    target_list: list[Combatant],
+    activity: CastActivity,
+    spell: Spell,
+    payload: dict[str, Any],
+    *,
+    rng: random.Random,
+    event_emitter: Callable[[CombatEvent], None],
+    cover_origin: str | None = None,
+) -> ActivityResolutionContext:
+    """The context a stat-block spellcast's activities resolve in
+    (``_resolve_monster_cast``)."""
+    return build_activity_context(
+        current,
+        target_list,
+        rng=rng,
+        event_emitter=event_emitter,
+        slot_level=_monster_cast_level(activity, spell),
+        base_spell_level=spell.level,
+        spellcasting_ability=activity.spell.ability or current.spellcasting_ability,
+        concentration=spell.concentration,
+        source_passive_effects=list(spell.passive_effects),
+        effect_source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
+        spell_book=_build_cast_spell_book(spell.activities),
+        **_monster_context_kwargs(live, current, target_list, payload, origin_cell=cover_origin),
+    )
+
+
 def _resolve_monster_cast(
     live: _LiveCombat,
     current: Combatant,
@@ -3079,30 +3332,24 @@ def _resolve_monster_cast(
     """
     target_list = [chosen_target]
     cover_origin: str | None = None
-    slot_level = activity.spell.level if activity.spell.level is not None else spell.level
-    spellcasting_ability = activity.spell.ability or current.spellcasting_ability
-
     payload = _build_hydration_payload(live, caster=current)
     pre_event_count = len(live.event_log)
-    _emit_spell_cast(live, current.entity_id, spell, slot_level)
+    _emit_spell_cast(live, current.entity_id, spell, _monster_cast_level(activity, spell))
     area = _monster_area(spell.activities)
     aim = None if area is None else _monster_aim(live, current, *area, _range_ft(spell.range))
     if area is not None and aim is not None:
         target_list = _place_monster_area(live, current, spell.slug, area[1], aim)
         cover_origin = aim.origin
-    actx = build_activity_context(
+    actx = _monster_cast_context(
+        live,
         current,
         target_list,
+        activity,
+        spell,
+        payload,
         rng=live.rng,
         event_emitter=_resolution_emitter(live, current),
-        slot_level=slot_level,
-        base_spell_level=spell.level,
-        spellcasting_ability=spellcasting_ability,
-        concentration=spell.concentration,
-        source_passive_effects=list(spell.passive_effects),
-        effect_source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
-        spell_book=_build_cast_spell_book(spell.activities),
-        **_monster_context_kwargs(live, current, target_list, payload, origin_cell=cover_origin),
+        cover_origin=cover_origin,
     )
     for child_activity in cast_activities(spell):
         resolve_activity(child_activity, actx)
@@ -3127,7 +3374,7 @@ def _resolve_monster_cast(
     # ``_monster_cast_candidate`` already filtered to a use-bearing or
     # unlimited activity, but this stays defensive against a future caller.
     entry = live.monster_action_uses_by_entity.get(current.entity_id, {}).get(action.slug)
-    key = f"{action.slug}:{activity.id}"
+    key = _cast_key(action, activity)
     if entry is not None and key in entry.uses_remaining:
         entry.uses_remaining[key] = max(0, entry.uses_remaining[key] - 1)
 
@@ -3258,31 +3505,15 @@ def _resolve_monster_attack_activities(
     # PC site.
     payload = _build_hydration_payload(live, caster=actor)
     pre_event_count = len(live.event_log)
-    # Monster magnitudes (save DC = 8 + attack_bonus, mod = attack_bonus)
-    # are reproduced by ``build_activity_context``'s ``entity_type ==
-    # "Monster"`` branch — no per-call slot/spell parameters apply to a
-    # mundane monster attack. SRD 5.2 §Weapon Proficiency — "A monster is
-    # proficient with any weapon in its stat block": left on the default
-    # (True) — a monster's ``Combatant.weapon_proficiencies`` is never
-    # explicitly set (the unset sentinel), so it would resolve to True via
-    # ``_is_proficient_with_weapon`` anyway; the SRD rule makes the gate
-    # a no-op for every monster.
-    actx = build_activity_context(
+    actx = _monster_attack_context(
+        live,
         actor,
         target_list,
+        payload,
         rng=live.rng,
         event_emitter=_resolution_emitter(live, actor),
-        slot_level=None,
-        base_spell_level=None,
-        spellcasting_ability=None,
-        concentration=False,
-        source_passive_effects=[],
-        # Monster/reaction paths don't delegate casts yet — PC-path
-        # delegation lives in _build_cast_spell_book; extending it here
-        # is a recorded follow-up.
-        spell_book={},
         is_opportunity_attack=is_opportunity_attack,
-        **_monster_context_kwargs(live, actor, target_list, payload, origin_cell=cover_origin),
+        cover_origin=cover_origin,
     )
     for activity, source_id in itertools.zip_longest(activities, source_ids):
         # Monster attacks carry their damage on the AttackActivity itself,
@@ -3329,8 +3560,9 @@ def _take_legendary_action(
     ``AttackActivity``/``SaveActivity``/``DamageActivity`` and resolves
     through ``_resolve_monster_attack_activities`` — an area through
     ``_resolve_monster_area``, and skipped like any unavailable entry when it
-    affects no enemy. A ``utility``-only entry (e.g.
-    Pounce) is never offensive and is skipped. Only entries whose
+    affects no enemy. An entry the engine can't evaluate is refused before a use
+    is spent (``_monster_act_refused``) and the next is tried. A ``utility``-only
+    entry (e.g. Pounce) is never offensive and is skipped. Only entries whose
     ``legendary_cost`` is unset or ``1`` are considered — the bundled
     corpus carries no multi-point legendary action today (see BACKLOG for
     the point-pool follow-up).
@@ -3366,6 +3598,8 @@ def _take_legendary_action(
             if candidate is None:
                 continue
             cast_activity, spell = candidate
+            if _monster_cast_refused(live, monster, target, action, cast_activity, spell):
+                continue
             _spend_legendary_use(live, monster, action.slug)
             _resolve_monster_cast(live, monster, target, action, cast_activity, spell)
             return
@@ -3377,6 +3611,8 @@ def _take_legendary_action(
         area = _monster_area(activities)
         aim = None if area is None else _action_area_aim(live, monster, area)
         if area is not None and aim is None:
+            continue
+        if _monster_act_refused(live, monster, target, action.slug, activities):
             continue
         _spend_legendary_use(live, monster, action.slug)
         if area is None or aim is None:
@@ -5549,9 +5785,10 @@ def _named_expiry(live: _LiveCombat, event: EffectExpired) -> EffectExpired:
 
 def _named_refusal(live: _LiveCombat, event: CastFailed) -> CastFailed:
     """``event`` with the item or feature the submitted ``use_item`` or
-    ``use_feature`` named, so no gate has to repeat it."""
+    ``use_feature`` named, so no gate has to repeat it. An act nobody submitted
+    (``action_slug``) is not that intent's."""
     intent = live.submitted_intent
-    if intent is None:
+    if intent is None or event.action_slug is not None:
         return event
     if intent.intent_type == "use_item":
         return event.model_copy(update={"item_id": intent.item_id})
@@ -14701,7 +14938,9 @@ def _fire_opportunity_attacks_on_step(
     """Make every opportunity attack the step ``from_cell`` -> ``to_cell``
     provokes (``_opportunity_attackers``) while the mover still stands in
     ``from_cell``: SRD 5.2 "The attack occurs right before the creature leaves
-    your reach." Each reactor spends its Reaction, hit or miss. Every walk
+    your reach." Each reactor spends its Reaction, hit or miss, unless the engine
+    can't evaluate its attack: that one is refused, reported, and costs nothing
+    (``_opportunity_attack_refused``). Every walk
     calls this before each step (``_handle_move``, the closing walk, the flee
     walk); forced movement never does (``push_combatant``).
 
@@ -14717,6 +14956,8 @@ def _fire_opportunity_attacks_on_step(
         reactor = _find_combatant(live, reactor_id)
         mover = _find_combatant(live, mover_id)
         if reactor is None or mover is None:
+            continue
+        if _opportunity_attack_refused(live, reactor, mover):
             continue
         _emit(
             live,
@@ -14855,6 +15096,75 @@ def _opportunity_attack_of(live: _LiveCombat, creature: Combatant) -> _Opportuni
     )
 
 
+def _weapon_opportunity_attack_context(
+    live: _LiveCombat,
+    reactor: Combatant,
+    mover: Combatant,
+    attack: _OpportunityAttack,
+    weapon: Weapon | None,
+    payload: dict[str, Any],
+    *,
+    rng: random.Random,
+    event_emitter: Callable[[CombatEvent], None],
+) -> ActivityResolutionContext:
+    """The context a character's opportunity attack with ``weapon``
+    (``attack.weapon``, enchanted) resolves in."""
+    targets = [mover]
+    kwargs = _pc_attack_context_kwargs(
+        live, reactor, targets, base_weapon=attack.weapon, weapon=weapon, payload=payload
+    )
+    # A melee attack on a creature still inside its reach (``_opportunity_attackers``
+    # checked it) is never beyond a normal range, even an Unarmed Strike reaching
+    # ``reach_ft``.
+    kwargs["target_beyond_normal_range"] = {}
+    return build_activity_context(
+        reactor,
+        targets,
+        rng=rng,
+        event_emitter=event_emitter,
+        slot_level=None,
+        base_spell_level=None,
+        spellcasting_ability=None,
+        concentration=False,
+        source_passive_effects=[],
+        spell_book={},
+        is_opportunity_attack=True,
+        activity_source_id=attack.source_id,
+        **kwargs,
+    )
+
+
+def _opportunity_attack_refused(live: _LiveCombat, reactor: Combatant, mover: Combatant) -> bool:
+    """Whether the engine can't evaluate ``reactor``'s opportunity attack on
+    ``mover``, reported if so (``_refuse_act``). Asked before the Reaction is
+    spent."""
+    attack = _opportunity_attack_of(live, reactor)
+    if attack is None:  # pragma: no cover - _opportunity_attackers skips it
+        return True
+    slug = attack.source_id or attack.activities[0].id
+    if attack.weapon is None:
+        return _monster_act_refused(
+            live, reactor, mover, slug, attack.activities, is_opportunity_attack=True
+        )
+    weapon = _enchanted_weapon(live, reactor, attack.weapon)
+    error = _formula_error(
+        lambda: _weapon_opportunity_attack_context(
+            live,
+            reactor,
+            mover,
+            attack,
+            weapon,
+            _build_hydration_payload(live, caster=reactor),
+            **_scratch_context_args(),
+        ),
+        attack.activities,
+        weapon,
+    )
+    if error is not None:
+        _refuse_act(live, reactor, slug, error)
+    return error is not None
+
+
 def _resolve_opportunity_attack(live: _LiveCombat, reactor: Combatant, mover: Combatant) -> None:
     """Resolve ``reactor``'s opportunity attack (``_opportunity_attack_of``)
     on ``mover`` through the activity context its own turn's attack uses —
@@ -14884,27 +15194,15 @@ def _resolve_opportunity_attack(live: _LiveCombat, reactor: Combatant, mover: Co
     )
     payload = _build_hydration_payload(live, caster=reactor)
     pre_event_count = len(live.event_log)
-    kwargs = _pc_attack_context_kwargs(
-        live, reactor, targets, base_weapon=attack.weapon, weapon=weapon, payload=payload
-    )
-    # A melee attack on a creature still inside its reach (``_opportunity_attackers``
-    # checked it) is never beyond a normal range, even an Unarmed Strike reaching
-    # ``reach_ft``.
-    kwargs["target_beyond_normal_range"] = {}
-    actx = build_activity_context(
+    actx = _weapon_opportunity_attack_context(
+        live,
         reactor,
-        targets,
+        mover,
+        attack,
+        weapon,
+        payload,
         rng=live.rng,
         event_emitter=_resolution_emitter(live, reactor),
-        slot_level=None,
-        base_spell_level=None,
-        spellcasting_ability=None,
-        concentration=False,
-        source_passive_effects=[],
-        spell_book={},
-        is_opportunity_attack=True,
-        activity_source_id=attack.source_id,
-        **kwargs,
     )
     for activity in attack.activities:
         resolve_activity(activity, actx, weapon=weapon)
@@ -14952,6 +15250,10 @@ async def advance_monster_turn(
     ``resolve_activity`` against a context
     built by ``build_activity_context`` — the same typed path as the PC
     turn.
+
+    An act whose formulas the engine can't evaluate is refused before anything
+    is spent on it, as a submitted cast is: ``CastFailed`` with
+    ``action_slug`` names it, and the monster takes its next choice.
 
     On dead monsters, an unresolvable slug, or no usable action (flee
     threshold, no attack, no PC targets), the orchestrator records

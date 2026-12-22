@@ -118,6 +118,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   `build_activity_context`, and `activities.conjuration.UNSUMMONED_ROLL_DATA`: the
   spell level and caster's modifier a summon stat block's own formulas read, and
   the values a block fought with no summoner takes.
+- `CastFailed.action_slug`: the stat-block action or the weapon of an act nobody
+  submitted that the engine refused, on a monster's turn, as a legendary action
+  or as an opportunity attack. `None`, the default, on every refusal of a
+  submitted intent. `nat20-bridge` narrates it as "Lich can't use disrupt-life
+  (unsupported_activity)."
+- `activities.preflight.unresolvable_formula` takes an optional `weapon`, and also
+  evaluates an attack's own to-hit and damage bonuses, a critical hit's extra
+  damage and a saving target's bonus.
 
 ### Changed
 
@@ -336,6 +344,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   `dnd5e-srd-data`.
 - The Air Elemental's turn no longer raises `ValueError` when it uses Whirlwind,
   given the matching `dnd5e-srd-data`.
+- A formula error no longer escapes from `advance_monster_turn`, nor from the
+  `move` that provokes an opportunity attack, where it left the combat between
+  two events. An act of a creature's own that the engine can't evaluate is
+  refused as a submitted cast is: one `CastFailed`, naming it in `action_slug`,
+  before anything is spent. The monster goes on with its next choice, a legendary
+  action with the next entry, and a creature refused its opportunity attack keeps
+  its Reaction while the mover walks on. In the bundled data one act is still
+  refused, the Night Hag's *Phantasmal Killer*, and she attacks instead.
 
 ### Documentation
 

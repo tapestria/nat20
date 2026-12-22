@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 from dnd5e_engine import EffectSource, PlayerIntent, cell_id
-from dnd5e_engine.events import ConcentrationDropped, EffectExpired
+from dnd5e_engine.events import CastFailed, ConcentrationDropped, EffectExpired
 
 from nat20_demo.render import (
     actions_context,
@@ -406,3 +406,11 @@ def test_tape_names_the_effect_that_ends() -> None:
         "Brynn loses concentration on effect:blessed",
         "effect:blessed ends on Brynn",
     ]
+
+
+def test_a_creatures_own_refused_act_is_named() -> None:
+    refused = CastFailed(
+        actor_id="mon:ogre", spell_id="", reason="unsupported_activity", action_slug="slam"
+    )
+    (line,) = tape_lines([refused], {"mon:ogre": "Ogre"})
+    assert "Ogre can't use slam: unsupported_activity" in str(line)

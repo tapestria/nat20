@@ -248,6 +248,35 @@ one `IntentSubmitted` for the creature, naming what its turn came to
 `DashTaken` and `ActorMoved` of its walk and before its attack or cast. A
 legendary action emits `LegendaryActionUsed` instead.
 
+### When a creature's own act is refused
+
+The engine also refuses what nobody submitted: an act it picked for a creature
+whose formulas it can't evaluate (a roll-data token it doesn't read, a save that
+names no ability, a malformed bonus on an active effect). It never raises for
+one. It emits a `CastFailed` whose `action_slug` names the act:
+
+| Field | Value |
+|---|---|
+| `actor_id` | the creature whose act it was |
+| `action_slug` | the stat-block action's slug, or the weapon's for a character's opportunity attack (`"synth:legacy-swing"` for the attack built from `damage_dice`) |
+| `spell_id` | the spell, when the action casts one; else `""` |
+| `reason` | `"unsupported_activity"`, or `"no_spellcasting"` for a spell that needs a spellcasting ability the creature lacks |
+
+`action_slug` is `None` on every refusal of a submitted intent, so it tells the
+two apart. Nothing is spent on the act and no die is drawn, and the rest goes on:
+
+- **A monster's turn**: the monster takes its next choice, without the refused
+  spell, action or part of its Multiattack, and passes when none is left. Its
+  Recharge, its N/Day use and its Action are kept, so it may ask again, and be
+  refused again, next turn. The refusals come before its walk and its
+  `IntentSubmitted`.
+- **A legendary action**: the next entry is tried before a use is spent. With
+  none left, `advance_monster_turn(legendary=True)` raises
+  `IntentRejectedError("no_legendary_action")` as it does whenever nothing
+  qualifies; the refusals are in the event stream.
+- **An opportunity attack**: the creature keeps its Reaction and emits no
+  `IntentSubmitted`, and the walk that provoked it goes on.
+
 ## Closing out
 
 Between combats, `resolve_short_rest` / `resolve_long_rest` restore hit points,

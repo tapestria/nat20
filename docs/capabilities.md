@@ -167,7 +167,11 @@ refused one emits none: see
 `IntentSubmitted` names the `spell_id`, `item_id` or `feature_id` of the intent.
 `CastFailed`, the refusal of a spell, an item use or a feature use alike, names
 what was refused in the same three fields: `spell_id` for a spell (an empty string
-otherwise), `item_id` for a `use_item`, `feature_id` for a `use_feature`.
+otherwise), `item_id` for a `use_item`, `feature_id` for a `use_feature`. A
+fourth field, `action_slug`, is set only when nobody submitted the act: a
+monster's action on its turn, a legendary action or an opportunity attack the
+engine can't evaluate. See
+[When a creature's own act is refused](concepts/combat.md#when-a-creatures-own-act-is-refused).
 
 `AttackRolled`, `SaveRolled`, `CheckRolled` and `ConcentrationCheck` all
 carry the roll breakdown: `natural` (the die kept after advantage/disadvantage),

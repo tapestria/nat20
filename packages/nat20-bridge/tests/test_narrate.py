@@ -7,6 +7,7 @@ from typing import Literal, get_args
 from dnd5e_engine.events import (
     AreaTargeted,
     AttackRolled,
+    CastFailed,
     CombatantJoined,
     CombatantLeft,
     CombatEvent,
@@ -50,6 +51,17 @@ def test_attack_hit_line() -> None:
     assert "Elara" in lines[0] and "Goblin 1" in lines[0] and "18" in lines[0]
     assert "hit" in lines[0].lower()
     assert "6" in lines[1] and "fire" in lines[1]
+
+
+def test_a_creatures_own_refused_act_is_named() -> None:
+    refused = CastFailed(
+        actor_id="mon:gob-1", spell_id="", reason="unsupported_activity", action_slug="slam"
+    )
+    cast = refused.model_copy(update={"spell_id": "fear", "action_slug": "spellcasting"})
+    assert narrate([refused, cast], NAMES).splitlines() == [
+        "Goblin 1 can't use slam (unsupported_activity).",
+        "Goblin 1 fails to cast fear (unsupported_activity).",
+    ]
 
 
 def test_attack_miss_line() -> None:
