@@ -67,6 +67,8 @@ def _fmt_turn_ended(e: Any, names: dict[str, str]) -> str:
 @_register("intent_submitted")
 def _fmt_intent_submitted(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
+    if e.intent_type == "reaction":
+        return f"{who} takes a Reaction."
     return f"{who} attempts {_label(e.intent_type)}."
 
 
@@ -195,8 +197,6 @@ def _fmt_combatant_left(e: Any, names: dict[str, str]) -> str:
 def _fmt_spell_cast(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
     spell = _title(e.spell_id)
-    if e.ritual:
-        return f"{who} casts {spell} as a ritual."
     if e.slot_level is None:
         return f"{who} casts {spell}."
     return f"{who} casts {spell} with a level {e.slot_level} slot."

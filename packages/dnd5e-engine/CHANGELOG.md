@@ -187,6 +187,19 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `start_combat` refuses two combatants with one `entity_id` with a `ValueError`.
   They shared a cell, Hit Points and a turn. `nat20-bridge` numbers characters
   who share a name (`char:brom`, `char:brom-2`) where it gave both one id.
+- A character who carries two Potions of Healing can drink both in one fight. A
+  single-use item (`uses.auto_destroy`) was refused `no_charges_remaining` after
+  the first, however many copies `PartyMemberSpec.equipment` listed.
+- `nat20-bridge` no longer narrates a normal cast of a spell with the Ritual tag
+  as "casts Alarm as a ritual".
+- A one-round spell effect outlasts the turn it was cast on. Ray of Frost's
+  slower Speed, Sunbeam's Blinded and others ended with the caster's own turn,
+  before they could matter.
+- Charm Person, Longstrider, See Invisibility and other effects whose data has
+  `rounds: 1` beside a duration of a minute or more last that long, not a round.
+- A very large area no longer slows a turn down. Placing a Sphinx of Valor's
+  500-foot Roar looked at every square within 500 feet, on the map or not, and
+  took most of a second each time it was weighed.
 - A monster `nat20-bridge` seats moves at its own speed, or its Fly Speed when
   that is higher (the grid has no altitude). Every monster moved 30 ft a turn.
 - `nat20-bridge` reports a decided fight: `over` was always `false`, and is now

@@ -288,7 +288,7 @@ def test_a_spell_cast_and_its_concentration_effect_read_as_prose() -> None:
             actor_id="char:elara",
             spell_id="summon-dragon",
             slot_level=5,
-            ritual=False,
+            ritual=True,  # the spell has the tag; no fight holds a ritual cast
             components=["V", "S", "M"],
             material="an object with the image of a dragon engraved on it worth 500+ GP",
             material_consumed=False,

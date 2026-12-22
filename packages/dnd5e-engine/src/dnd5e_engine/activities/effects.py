@@ -19,6 +19,7 @@ here breaks that round-trip.
 from __future__ import annotations
 
 import logging
+import math
 import typing
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, get_args
@@ -152,15 +153,16 @@ def _duration_from_passive(duration: dict[str, typing.Any] | None) -> ActiveEffe
     """Map the lib's free-form duration dict to the structured runtime duration.
 
     Only ``rounds`` / ``turns`` / ``seconds`` are carried; absent keys (and a
-    ``None``/empty dict) leave the corresponding field ``None``.
+    ``None``/empty dict) leave the corresponding field ``None``. Some effects
+    carry a ``rounds: 1`` beside the spell's real duration in ``seconds``
+    (Charm Person's hour): the longer one is the duration.
     """
     if not duration:
         return ActiveEffectDuration()
-    return ActiveEffectDuration(
-        rounds=duration.get("rounds"),
-        turns=duration.get("turns"),
-        seconds=duration.get("seconds"),
-    )
+    rounds, seconds = duration.get("rounds"), duration.get("seconds")
+    if rounds is not None and seconds is not None:
+        rounds = max(rounds, math.ceil(seconds / 6))
+    return ActiveEffectDuration(rounds=rounds, turns=duration.get("turns"), seconds=seconds)
 
 
 def passive_effect_to_active_effect(

@@ -3800,6 +3800,8 @@ class _LiveCombat:
     pact_slots_by_entity: dict[str, dict[int, int]] = field(default_factory=dict)
     spells_known_by_entity: dict[str, list[str]] = field(default_factory=dict)
     custom_counters_by_entity: dict[str, dict[str, dict[str, int]]] = field(default_factory=dict)
+    # Each PC's ``PartyMemberSpec.equipment``, one entry per copy carried.
+    equipment_by_entity: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # SRD §Concentration — persistent IEffect parent/child lifecycle graph.
     # ``concentration_chain[caster_id] = [(target_id, effect.id, effect.origin), …]``
     # — full Foundry-shaped identity tuple per emitted effect so two PCs
@@ -8250,7 +8252,15 @@ def _tick_durations_at_turn_end(live: _LiveCombat, actor_id: str) -> None:
                 new_eff = eff.model_copy(update={"duration": new_duration})
                 target_effects[idx] = new_eff
                 continue
-            to_expire.append((target_id, eff.id, eff.origin))
+            identity = (target_id, eff.id, eff.origin)
+            # A one-round spell effect is there for the round after the cast:
+            # Ray of Frost's slower Speed lasts "until the start of your next
+            # turn", so it must reach the target's turn.
+            if eff.origin.startswith("cast:") and _effect_applied_during_current_turn(
+                live, actor_id, identity
+            ):
+                continue
+            to_expire.append(identity)
 
     for target_id, effect_id, origin in to_expire:
         _emit(
@@ -9182,6 +9192,7 @@ async def start_combat(
         pact_slots_by_entity=pact_slots_by_entity,
         spells_known_by_entity=spells_known_by_entity,
         custom_counters_by_entity=custom_counters_by_entity,
+        equipment_by_entity={pc.entity_id: tuple(pc.equipment) for pc in party},
         opportunity_attack_weapons={
             pc.entity_id: slug
             for pc in party
@@ -9792,6 +9803,17 @@ def _item_charge_cap(item: Any) -> int | None:
         return None
 
 
+def _carried_charge_cap(live: _LiveCombat, actor_id: str, item: Any) -> int | None:
+    """``_item_charge_cap`` for what ``actor_id`` carries. An item destroyed when
+    it is used up (``uses.auto_destroy``: a potion, "used up when it takes
+    effect") has its uses once per copy in ``PartyMemberSpec.equipment``: two
+    Potions of Healing are two drinks. Any other item has one pool."""
+    cap = _item_charge_cap(item)
+    if cap is None or not item.uses.auto_destroy:
+        return cap
+    return cap * max(1, live.equipment_by_entity.get(actor_id, ()).count(item.slug))
+
+
 def _item_charges_spent(live: _LiveCombat, entity_id: str, item_id: str) -> int:
     """Charges of ``item_id`` already spent by ``entity_id`` this rest cycle."""
     return (
@@ -9810,7 +9832,7 @@ def _item_uses_remaining(live: _LiveCombat, actor_id: str, intent: PlayerIntent)
     if intent.intent_type != "use_item" or not intent.item_id:
         return None
     item = get_lib_loader().get_item(intent.item_id)
-    cap = _item_charge_cap(item) if item is not None else None
+    cap = _carried_charge_cap(live, actor_id, item) if item is not None else None
     if cap is None:
         return None
     return max(0, cap - _item_charges_spent(live, actor_id, intent.item_id))
@@ -9887,7 +9909,7 @@ def _item_charge_gate(live: _LiveCombat, actor_id: str, intent: PlayerIntent) ->
     item = get_lib_loader().get_item(intent.item_id)
     if item is None:
         return False  # refused by ``_unknown_content_failure``
-    cap = _item_charge_cap(item)
+    cap = _carried_charge_cap(live, actor_id, item)
     requested = intent.charges_to_spend
     if cap is None:
         if requested is not None:

@@ -207,3 +207,16 @@ def test_the_token_resolves_only_with_an_item_in_the_context() -> None:
     assert resolve_roll_data("(@item.uses.value)d10", ctx(5)) == "5d10"
     with pytest.raises(ValueError, match="Unhandled roll-data token"):
         resolve_roll_data("@item.uses.value", ctx(None))
+
+
+def test_each_copy_of_a_potion_is_its_own_drink() -> None:
+    # Two carried: two drinks, and the third is refused.
+    potion = "potion-of-healing"
+    hero = pc(equipment=(potion, potion), hp_current=10, hp_max=5000)
+    handle, live = start([hero], seed=1, encounter=[foe(hp_current=5000, hp_max=5000)])
+    for _ in range(3):
+        act(handle, _HERO, intent_type="use_item", item_id=potion, use_bonus_action=True)
+        act(handle, _HERO, intent_type="pass")
+        monster_turn(handle)
+    assert live.custom_counters_by_entity[_HERO][f"item_use:{potion}"] == {"spent": 2}
+    assert [e.reason for e in events(live, CastFailed)] == ["no_charges_remaining"]

@@ -68,7 +68,8 @@ class ActiveEffectDuration(BaseModel):
         ``seconds`` itself is never mutated. **If an effect carries both
         ``rounds`` and ``seconds``, ``rounds`` wins** — the seconds branch only
         fires when ``rounds is None``. Foundry packs routinely ship both
-        (Bless: ``rounds=10, seconds=60``).
+        (Bless: ``rounds=10, seconds=60``); the effect builder keeps the longer
+        of the two in ``rounds``.
 
     ``start_round`` / ``start_turn`` are carried for host bookkeeping and are
     not read by the engine. Concentration-flagged effects are exempt from

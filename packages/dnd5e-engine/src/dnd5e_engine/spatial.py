@@ -12,6 +12,7 @@ import heapq
 import math
 from collections import deque
 from collections.abc import Collection, Iterable
+from functools import lru_cache
 from typing import Literal, Protocol, runtime_checkable
 
 from dnd5e_engine.activities.passive_stats import CombatantSenses
@@ -43,6 +44,7 @@ def cell_id(col: int, row: int) -> str:
     return f"{col},{row}"
 
 
+@lru_cache(maxsize=4096)
 def parse_cell(cid: str) -> tuple[int, int]:
     """Decode a ``"col,row"`` handle. Raises ValueError on malformed input."""
     col_s, _, row_s = cid.partition(",")
@@ -582,11 +584,14 @@ class GridTopology:
             return []
         radius_cells = size_ft // self._cell_size_ft
         oc, orow = parse_cell(origin)
+        # Offsets that stay on the map: a 500-ft emanation covers 40,000 squares.
+        near_columns = range(max(-radius_cells, -oc), min(radius_cells, self._width - 1 - oc) + 1)
+        near_rows = range(max(-radius_cells, -orow), min(radius_cells, self._height - 1 - orow) + 1)
 
         if shape in ("sphere", "cylinder"):
             cells: list[str] = []
-            for dc in range(-radius_cells, radius_cells + 1):
-                for dr in range(-radius_cells, radius_cells + 1):
+            for dc in near_columns:
+                for dr in near_rows:
                     if max(abs(dc), abs(dr)) <= radius_cells:
                         cid = cell_id(oc + dc, orow + dr)
                         if self._in_bounds(cid):
@@ -616,8 +621,8 @@ class GridTopology:
 
         if shape == "cone":
             cone_cells: list[str] = []
-            for dc in range(-radius_cells, radius_cells + 1):
-                for dr in range(-radius_cells, radius_cells + 1):
+            for dc in near_columns:
+                for dr in near_rows:
                     if max(abs(dc), abs(dr)) > radius_cells:
                         continue
                     forward = dc * sdc + dr * sdr

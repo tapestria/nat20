@@ -38,6 +38,13 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Retreat* — which at least concentrate now. Several are combat staples a host
   will reach for immediately.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/resolver.py`)
+- **About 65 spell effects are only a name (2026-12-22).** Their
+  `passive_effects` entry has no `changes` and no condition, so
+  `EffectApplied` lands and nothing reads it: Vicious Mockery's Disadvantage,
+  Guiding Bolt's and Faerie Fire's Advantage, Chill Touch's stopped healing,
+  Shocking Grasp's lost Opportunity Attacks. The effect ends on time but never
+  acts. A host can spot one by its empty `changes` and `statuses`.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py::passive_effect_to_active_effect`)
 - **Enchantments other than Magic Weapon, and shape-shifts other than Wild
   Shape and Polymorph, stay narrative (2026-09-25, C21a).** `enchant_weapon`
   reads two item-change keys (`system.magicalBonus`, `system.properties`);
