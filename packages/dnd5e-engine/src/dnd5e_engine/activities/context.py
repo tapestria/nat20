@@ -126,11 +126,12 @@ class ActivityResolutionContext:
     # bless/bane d4 lands in the same seed stream as the save d20. Absent target →
     # +0 (no bonus). Empty default keeps the golden corpus identical.
     passive_save_bonus: dict[str, str] = field(default_factory=dict)
-    # Per-ATTACKER additive to-hit bonus, keyed entity_id -> a signed
-    # dice-expression STRING (``"+1d4"`` Bless, ``"-1d4"`` Bane; stacked sources
-    # pre-joined). The attacker-side analogue of ``passive_save_bonus``: SRD §Bane
-    # /§Bless apply the d4 to the affected creature's own attack rolls, so this is
-    # keyed on the attacker (``ctx.caster``), not the target. Sourced from the
+    # Per-ATTACKER additive to-hit bonus for ANY attack roll, keyed entity_id -> a
+    # signed dice-expression STRING (an untagged ``attack.roll.bonus`` change;
+    # stacked sources pre-joined). The attacker-side analogue of
+    # ``passive_save_bonus``, keyed on the attacker (``ctx.caster``), not the
+    # target. Bless and Bane, whose d4 applies to the affected creature's own
+    # attack rolls, fill the four category siblings below. Sourced from the
     # orchestrator's ``passive_damage_modifiers[id]["passive_to_hit_bonus"]``
     # projection; rolled through ``ctx.rng`` so the d4 lands in the same seed
     # stream as the attack d20. Absent → +0. Empty default keeps the golden
@@ -149,8 +150,8 @@ class ActivityResolutionContext:
     # signed dice-expression STRING. The to-hit analogue of
     # ``passive_weapon_damage_bonus``: a +N weapon / weapon-tagged
     # (``applicable_action_types == ["attack"]``) ``attack.roll.bonus``
-    # change applies to a weapon swing only, unlike ``passive_attack_bonus``
-    # (Bless/Bane), which buffs weapon AND spell attacks alike. Sourced from
+    # change applies to a weapon swing only, unlike ``passive_attack_bonus``,
+    # which buffs weapon AND spell attacks alike. Sourced from
     # the orchestrator's action-type-tagged
     # ``passive_damage_modifiers[id]["passive_weapon_to_hit_bonus"]``
     # projection (``_fold_active_effect_changes``'s ``weapon_only`` branch);
@@ -158,6 +159,17 @@ class ActivityResolutionContext:
     # with ``passive_weapon_damage_bonus``. Absent attacker → +0. Empty
     # default keeps the golden corpus identical.
     passive_weapon_attack_bonus: dict[str, str] = field(default_factory=dict)
+    # Per-ATTACKER additive to-hit bonuses for ONE attack category each, keyed
+    # entity_id -> a signed dice-expression STRING: Foundry's
+    # ``system.bonuses.{mwak,rwak,msak,rsak}.attack`` (melee weapon, ranged
+    # weapon, melee spell, ranged spell). The to-hit siblings of the four
+    # category damage bonuses below. ``attack.py`` adds only the one of the
+    # attack it rolls (``_attack_category``), so an effect that fills all four
+    # (Bless, Bane) still counts once. Absent attacker -> +0.
+    passive_melee_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_ranged_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_melee_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_ranged_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
     # Per-ATTACKER additive MELEE-WEAPON damage bonus, keyed entity_id -> a signed
     # numeric/dice STRING (Rage's ``+2`` at L5; stacked sources pre-joined). The
     # melee-damage analogue of ``passive_attack_bonus``: Foundry's

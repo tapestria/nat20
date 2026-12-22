@@ -322,7 +322,7 @@ class AttackRolled(BaseModel):
     natural: int | None = None
     # ``modifier`` is the FLAT attack bonus (ability mod + proficiency +
     # parsed ``attack.bonus`` + the weapon's magical bonus). It deliberately
-    # EXCLUDES the per-attacker ``passive_attack_bonus`` dice sidecar (SRD
+    # EXCLUDES the per-attacker ``passive_*attack_bonus`` dice sidecars (SRD
     # §Bless / §Bane, a signed d4 rolled fresh per swing): folding that into
     # the primitive's modifier would change the seeded draw ORDER. So
     # ``roll_total == natural + modifier`` holds only when no Bless/Bane-style

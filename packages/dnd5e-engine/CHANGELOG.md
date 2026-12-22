@@ -92,6 +92,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 - `ActivityResolutionContext.activity_source_id`, the same optional argument of
   `build_activity_context`, and the `save_source_id` property: the weapon or
   stat-block action a resolution's save activity belongs to.
+- `ActivityResolutionContext.passive_melee_attack_bonus`,
+  `passive_ranged_attack_bonus`, `passive_melee_spell_attack_bonus` and
+  `passive_ranged_spell_attack_bonus`: the to-hit siblings of the four
+  per-category damage fields, empty by default. `passive_attack_bonus` keeps its
+  meaning, a bonus to any attack; Bless and Bane now arrive in the four fields.
 - `CastFailed.item_id` and `CastFailed.feature_id`: the item or feature a
   refused `use_item` or `use_feature` named, whichever gate refused it. The
   event said only that something was refused: its `spell_id` is empty for both,
@@ -255,6 +260,13 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   `ValueError: Unparseable dice expression: ''` out of `advance_monster_turn`,
   and out of a `move` that provoked its opportunity attack. The fix is in the
   dataset (`dnd5e-srd-data`).
+- A to-hit bonus limited to one kind of attack raises only that kind. An active
+  effect carries it under `system.bonuses.{mwak,rwak,msak,rsak}.attack` (melee
+  weapon, ranged weapon, melee spell, ranged spell), and the engine read all four
+  as one bonus to every attack: a Wand of the War Mage ("you gain a bonus to
+  spell attack rolls") raised the holder's sword too. Each key now applies to its
+  own kind of attack, as the `.damage` keys already do. An effect with all four
+  (Bless, Bane) still adds its bonus once to any attack, with the same dice.
 
 ### Documentation
 
@@ -262,6 +274,13 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   what an accepted intent, a refused one and a creature's own turn emit.
 
 ### Migration
+
+A character whose equipment carries `system.bonuses.*.attack` changes for some
+kinds of attack only (Wand of the War Mage, Robe of the Archmagi, Staff of Power)
+hits less often with the others than before. A host that means every attack sends
+all four keys, or one `attack.roll.bonus` change. Two changes to the same key in
+one effect now add up, as they do for damage. An effect restricted with
+`applicable_action_types: ["attack"]` still never raises a spell attack.
 
 A host that caught `ValueError` around a cast can drop the handler and read the
 `CastFailed`. Sorcerous Burst used to resolve when its attack missed and to

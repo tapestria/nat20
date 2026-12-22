@@ -116,6 +116,56 @@ def _fighting_style_attack_bonus(ctx: ActivityResolutionContext, weapon: Weapon 
     return 0
 
 
+def _passive_to_hit_expr(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
+) -> str | None:
+    """The signed dice expression the attacker's active effects add to this
+    attack roll, or ``None``. Rolled once per attack through ``ctx.rng`` in one
+    ``roll_expr`` call, so each swing draws a fresh Bless / Bane d4 (mirrors
+    save_primitive's ``passive_save_bonus``).
+
+    It joins the bonus to any attack, the bonus to this attack's own category
+    (``_attack_category``), and, with a weapon in hand, a magic weapon's bonus:
+    SRD §Making an Attack / §Magic Items apply that one to both the attack roll
+    and the damage roll, never to a spell attack."""
+    attacker_id = ctx.caster.entity_id
+    ranged, spell = _attack_category(activity, ctx, weapon)
+    if spell:
+        by_category = (
+            ctx.passive_ranged_spell_attack_bonus
+            if ranged
+            else ctx.passive_melee_spell_attack_bonus
+        )
+    else:
+        by_category = ctx.passive_ranged_attack_bonus if ranged else ctx.passive_melee_attack_bonus
+    sidecars = [ctx.passive_attack_bonus, by_category]
+    if weapon is not None:
+        sidecars.append(ctx.passive_weapon_attack_bonus)
+    return " + ".join(s[attacker_id] for s in sidecars if s.get(attacker_id)) or None
+
+
+def _attack_category(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
+) -> tuple[bool, bool]:
+    """Which of the four attack categories this attack roll is, as
+    ``(is ranged, is a spell attack)``. Every attack has exactly one.
+
+    With a weapon it is that weapon's, the scope its category damage bonus uses:
+    a melee weapon stays melee when thrown. Without one (a spell, a stat-block
+    action, a synthesized swing) the activity's own ``attack.type`` says, and
+    where that is blank, an attack made resolving a spell is a spell attack, any
+    other is a weapon attack, and it is melee unless marked ranged."""
+    if weapon is not None:
+        return _is_ranged_weapon(weapon), False
+    attack_type = activity.attack.type
+    spell = (
+        attack_type.classification == "spell"
+        if attack_type.classification
+        else ctx.base_spell_level is not None
+    )
+    return attack_type.value == "ranged", spell
+
+
 def resolve_attack(
     activity: AttackActivity,
     ctx: ActivityResolutionContext,
@@ -141,25 +191,7 @@ def resolve_attack(
         + ctx.weapon_enchantment_to_hit
     )
     cast_level = ctx.slot_level or ctx.base_spell_level or 0
-    # SRD §Bless / §Bane apply a signed d4 to the affected creature's OWN attack
-    # rolls (keyed on the attacker). Rolled once per attack so each swing draws a
-    # fresh d4 in the seeded stream — mirrors save_primitive's passive_save_bonus.
-    attack_bonus_expr = ctx.passive_attack_bonus.get(ctx.caster.entity_id)
-    # SRD §Making an Attack / §Magic Items — a magic weapon's bonus applies to
-    # BOTH the attack roll and the damage roll made with it (the to-hit
-    # analogue of ``passive_weapon_damage_bonus``, gated on a weapon being
-    # present so it never leaks into a spell attack). Folded into the SAME
-    # signed-dice-expr sum as the Bless/Bane bonus above so both draws land in
-    # one roll_expr call, keeping the seeded stream shape unchanged when
-    # neither sidecar is populated (the default/empty case).
-    if weapon is not None:
-        weapon_attack_bonus_expr = ctx.passive_weapon_attack_bonus.get(ctx.caster.entity_id)
-        if weapon_attack_bonus_expr:
-            attack_bonus_expr = (
-                f"{attack_bonus_expr} + {weapon_attack_bonus_expr}"
-                if attack_bonus_expr
-                else weapon_attack_bonus_expr
-            )
+    attack_bonus_expr = _passive_to_hit_expr(activity, ctx, weapon)
 
     # SRD §Advantage and Disadvantage — the attacker's own
     # ``flags.advantage.attack`` / ``flags.disadvantage.attack`` override

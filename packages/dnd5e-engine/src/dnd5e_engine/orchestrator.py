@@ -6323,17 +6323,20 @@ def _record_death(live: _LiveCombat, event: Death, *, killer_id: str | None) -> 
 #     payload still flows through ``ctx.variables``.
 
 
-# Foundry-native attack-bonus change keys (one per attack category). Bless /
-# Bane carry all four with an identical signed-dice value; a creature attacks
-# in exactly one category at a time, so the projection folds them once into the
-# action-agnostic ``passive_to_hit_bonus`` (see the fold below).
-_FOUNDRY_ATTACK_BONUS_KEYS = frozenset(
-    {
-        "system.bonuses.mwak.attack",
-        "system.bonuses.msak.attack",
-        "system.bonuses.rsak.attack",
-        "system.bonuses.rwak.attack",
-    }
+# Foundry-native attack-CATEGORY to-hit bonus change keys. An attack roll is melee
+# or ranged and made with a weapon or a spell, so each key folds into its OWN
+# category-scoped sidecar and ``attack.py`` reads the one of the attack it rolls:
+# a Wand of the War Mage ("a bonus to spell attack rolls", ``msak`` + ``rsak``)
+# never reaches a weapon attack, and Bless, which carries all four keys, adds its
+# die once.
+_FOUNDRY_ATTACK_BONUS_KEY_TO_SIDECAR = {
+    "system.bonuses.mwak.attack": "passive_melee_to_hit_bonus",
+    "system.bonuses.rwak.attack": "passive_ranged_to_hit_bonus",
+    "system.bonuses.msak.attack": "passive_melee_spell_to_hit_bonus",
+    "system.bonuses.rsak.attack": "passive_ranged_spell_to_hit_bonus",
+}
+_FOUNDRY_SPELL_ATTACK_BONUS_KEYS = frozenset(
+    {"system.bonuses.msak.attack", "system.bonuses.rsak.attack"}
 )
 
 # Foundry-native attack-CATEGORY damage-bonus change keys (Rage's Rage Damage
@@ -6474,15 +6477,6 @@ def _fold_active_effect_changes(
         applicable_set: set[str] | None = None
         if isinstance(applicable, list) and applicable:
             applicable_set = {str(a).lower() for a in applicable}
-        # Foundry models a "+1d4 to attack rolls" buff (Bless) /
-        # "-1d4" debuff (Bane) as four sibling change keys —
-        # ``system.bonuses.{mwak,msak,rsak,rwak}.attack`` — one per
-        # attack category. A creature makes exactly one attack at a
-        # time (it is melee XOR ranged, weapon XOR spell), so the
-        # four siblings are mutually exclusive; folding all four into
-        # the action-agnostic ``passive_to_hit_bonus`` would quadruple
-        # the modifier. Fold the attack bonus once per effect.
-        attack_bonus_folded = False
         for change in active_effect.changes:
             # Rage's ``system.traits.dr.value`` resistance change.
             # Foundry ``mode=2`` on this key means "add to the resistance SET"
@@ -6526,22 +6520,25 @@ def _fold_active_effect_changes(
             # tagged ["attack"] (right-hand weapon enchantments)
             # write to a weapon-only sidecar surface
             # (passive_weapon_to_hit_bonus / passive_weapon_damage_bonus);
-            # untagged effects (Bless, Bane) write to the
+            # untagged effects write to the
             # broadly-applicable passive_to_hit_bonus /
             # passive_damage_bonus that buff weapon AND spell
             # attacks alike. Defensive buckets (ac/save) ignore
             # the tag — they apply against any attacker.
             weapon_only = applicable_set is not None and "attack" in applicable_set
-            # Foundry-native attack-bonus keys (Bless/Bane carry the
-            # four ``system.bonuses.{mwak,msak,rsak,rwak}.attack``
-            # siblings). Normalize them to the internal
-            # ``attack.roll.bonus`` surface, folding once per effect
-            # (see ``attack_bonus_folded`` above).
-            if key in _FOUNDRY_ATTACK_BONUS_KEYS:
-                if attack_bonus_folded:
+            if key in _FOUNDRY_ATTACK_BONUS_KEY_TO_SIDECAR:
+                # Foundry-native attack-bonus keys: each normalizes into its OWN
+                # category-scoped to-hit sidecar. An effect restricted to weapon
+                # attacks adds nothing to a spell attack, whatever keys it has.
+                if weapon_only and key in _FOUNDRY_SPELL_ATTACK_BONUS_KEYS:
                     continue
-                key = "attack.roll.bonus"
-                attack_bonus_folded = True
+                to_hit_field = _FOUNDRY_ATTACK_BONUS_KEY_TO_SIDECAR[key]
+                existing = per_target_dmg.get(to_hit_field)
+                per_target_dmg[to_hit_field] = (
+                    f"{existing} {signed_str}" if existing else signed_str.lstrip("+")
+                )
+                dmg_dirty = True
+                continue
             elif key in _FOUNDRY_DAMAGE_BONUS_KEY_TO_SIDECAR:
                 # Rage's ``system.bonuses.mwak.damage`` (melee weapon attack
                 # damage) and its ``rwak``/``msak``/``rsak`` siblings

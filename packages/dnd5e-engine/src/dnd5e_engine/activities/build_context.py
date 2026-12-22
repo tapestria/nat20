@@ -375,7 +375,8 @@ def build_activity_context(
     # the full sidecar.
     passive_save_modifiers: dict[str, dict[str, int]] = {}
     passive_save_bonus: dict[str, str] = {}
-    # Per-attacker to-hit dice bonus (Bless +1d4 / Bane −1d4). The orchestrator
+    # Per-attacker to-hit bonus for any attack (an untagged
+    # ``attack.roll.bonus`` change). The orchestrator
     # projection lands it on ``passive_damage_modifiers[id]["passive_to_hit_bonus"]``
     # (a signed dice string); lift it into its own typed sidecar so attack.py can
     # roll it without reaching into the resistance-shaped damage dict.
@@ -391,6 +392,14 @@ def build_activity_context(
     # attacks); lift it into its own typed sidecar so attack.py can add it to
     # any weapon swing, symmetric with ``passive_weapon_damage_bonus``.
     passive_weapon_attack_bonus: dict[str, str] = {}
+    # Per-attacker to-hit bonuses for ONE attack category (Foundry
+    # ``system.bonuses.{mwak,rwak,msak,rsak}.attack``), the to-hit siblings of
+    # the four category damage bonuses below; Bless and Bane fill all four.
+    # ``attack.py`` reads the one of the attack it rolls.
+    passive_melee_attack_bonus: dict[str, str] = {}
+    passive_ranged_attack_bonus: dict[str, str] = {}
+    passive_melee_spell_attack_bonus: dict[str, str] = {}
+    passive_ranged_spell_attack_bonus: dict[str, str] = {}
     # Per-attacker MELEE-WEAPON damage bonus (Rage +2). The orchestrator fold
     # lands it on ``passive_damage_modifiers[id]["passive_melee_damage_bonus"]``
     # (a signed numeric/dice string); lift it into its own typed sidecar so
@@ -426,6 +435,15 @@ def build_activity_context(
         weapon_to_hit: object = dmg_entry.get("passive_weapon_to_hit_bonus")
         if isinstance(weapon_to_hit, str) and weapon_to_hit:
             passive_weapon_attack_bonus[entity_id] = weapon_to_hit
+        for to_hit_key, to_hit_dest in (
+            ("passive_melee_to_hit_bonus", passive_melee_attack_bonus),
+            ("passive_ranged_to_hit_bonus", passive_ranged_attack_bonus),
+            ("passive_melee_spell_to_hit_bonus", passive_melee_spell_attack_bonus),
+            ("passive_ranged_spell_to_hit_bonus", passive_ranged_spell_attack_bonus),
+        ):
+            category_to_hit: object = dmg_entry.get(to_hit_key)
+            if isinstance(category_to_hit, str) and category_to_hit:
+                to_hit_dest[entity_id] = category_to_hit
         melee_dmg: object = dmg_entry.get("passive_melee_damage_bonus")
         if isinstance(melee_dmg, str) and melee_dmg:
             passive_melee_damage_bonus[entity_id] = melee_dmg
@@ -533,6 +551,10 @@ def build_activity_context(
         passive_attack_bonus=passive_attack_bonus,
         passive_damage_bonus=passive_damage_bonus,
         passive_weapon_attack_bonus=passive_weapon_attack_bonus,
+        passive_melee_attack_bonus=passive_melee_attack_bonus,
+        passive_ranged_attack_bonus=passive_ranged_attack_bonus,
+        passive_melee_spell_attack_bonus=passive_melee_spell_attack_bonus,
+        passive_ranged_spell_attack_bonus=passive_ranged_spell_attack_bonus,
         passive_melee_damage_bonus=passive_melee_damage_bonus,
         passive_weapon_damage_bonus=passive_weapon_damage_bonus,
         passive_ranged_damage_bonus=passive_ranged_damage_bonus,
