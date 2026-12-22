@@ -206,6 +206,11 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   names too many or unknown targets or asks for a Ritual in combat emits `CastFailed`
   *after* its `IntentSubmitted`, with its casting time spent.
 
+Damage is followed at once by what it causes, a `Death` included, before the
+next creature's damage. A Magic Missile is the exception, because its darts "all
+strike simultaneously": every dart's `DamageApplied` comes first, then the
+deaths and drops to 0 Hit Points, in the order the creatures were first hit.
+
 `IntentSubmitted.intent_type` is the submitted type, with one exception: a
 `"use_feature"` of Cunning Action runs, and reports, the action it takes
 (`"dash"`, `"disengage"` or `"hide"`), with no `feature_id`.

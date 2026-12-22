@@ -267,6 +267,16 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   spell attack rolls") raised the holder's sword too. Each key now applies to its
   own kind of attack, as the `.damage` keys already do. An effect with all four
   (Bless, Bane) still adds its bonus once to any attack, with the same dice.
+- A creature that Magic Missile kills is no longer reported hit after its death.
+  SRD 5.2: "The darts all strike simultaneously", but the stream read damage,
+  `Death`, damage. A volley now emits the `DamageApplied` of every dart first,
+  then what reaching 0 Hit Points caused (`Death`, `Unconscious` and its
+  `ConditionApplied`, `CombatantLeft`, and the concentration a dropped creature
+  loses), one creature after the other in the order they were first hit. A
+  `ConcentrationCheck` that damage forces stays right after that damage. The same
+  holds for a volley cast from an item. Only the order of the events changes: the
+  same events, damage, checks, death save failures and dice as before. Attack
+  spells and areas report as before.
 
 ### Documentation
 
@@ -274,6 +284,9 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   what an accepted intent, a refused one and a creature's own turn emit.
 
 ### Migration
+
+A host that pins the exact event list of a Magic Missile that drops a creature
+sees its `Death` (or `Unconscious`, or `CombatantLeft`) after the last dart.
 
 A character whose equipment carries `system.bonuses.*.attack` changes for some
 kinds of attack only (Wand of the War Mage, Robe of the Archmagi, Staff of Power)

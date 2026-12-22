@@ -54,7 +54,8 @@ import logging
 import random
 import re
 from collections import deque
-from collections.abc import AsyncIterator, Callable, Collection, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal, cast
 
@@ -3383,6 +3384,18 @@ def _take_legendary_action(
 
 
 @dataclass
+class _Volley:
+    """A volley whose darts all strike at once, while it resolves
+    (``_simultaneous_volley``)."""
+
+    #: The events of each creature's drop to 0 Hit Points, not yet reported.
+    #: One entry per creature hit, in the order they were first hit.
+    held: dict[str, list[CombatEvent]] = field(default_factory=dict)
+    #: The creature whose drop is being folded now: what ``_publish`` holds.
+    dropping_id: str | None = None
+
+
+@dataclass
 class _LiveCombat:
     """Per-combat state held by the orchestrator.
 
@@ -3531,6 +3544,8 @@ class _LiveCombat:
     # an ``events`` list on the result envelope without changing the
     # canonical queue-based delivery for ``narration_events``.
     event_listeners: list[Any] = field(default_factory=list)
+    # The volley being resolved, ``None`` outside one (``_simultaneous_volley``).
+    volley: _Volley | None = None
     # The intent ``submit_player_intent`` is resolving, ``None`` between
     # submissions: ``_emit`` reads what a refusal refused from it.
     submitted_intent: PlayerIntent | None = None
@@ -5435,6 +5450,59 @@ def _named_refusal(live: _LiveCombat, event: CastFailed) -> CastFailed:
     return event
 
 
+def _publish(live: _LiveCombat, event: CombatEvent) -> None:
+    """Report ``event`` to the host, in order: the log, the queue, the
+    listeners. The one place that does. What a creature's drop to 0 Hit Points
+    causes inside a volley is held instead, and reported when the volley ends
+    (``_simultaneous_volley``)."""
+    if live.volley is not None and live.volley.dropping_id is not None:
+        live.volley.held[live.volley.dropping_id].append(event)
+        return
+    live.event_log.append(event)
+    live.event_queue.put_nowait(event)
+    for listener in live.event_listeners:
+        listener(event)
+
+
+@contextmanager
+def _simultaneous_volley(live: _LiveCombat, *, simultaneous: bool) -> Iterator[None]:
+    """Resolve a volley that strikes at once; does nothing unless
+    ``simultaneous`` (``_strikes_simultaneously``).
+
+    Every dart's damage is reported first. What reaching 0 Hit Points caused
+    (death, falling Unconscious, a knock-out, a summon leaving, and whatever
+    those end) follows, one creature after the other in the order they were
+    first hit, so no creature is reported hit after its death. Only the report
+    waits: each dart is folded as it lands, so the draws, the concentration
+    checks, the death save failures and who is alive are those of darts
+    resolved one by one."""
+    if not simultaneous:
+        yield
+        return
+    volley = live.volley = _Volley()
+    try:
+        yield
+    finally:
+        live.volley = None
+        for held in volley.held.values():
+            for event in held:
+                _publish(live, event)
+
+
+@contextmanager
+def _dropping_to_zero_hp(live: _LiveCombat, target_id: str) -> Iterator[None]:
+    """The events published inside are caused by ``target_id`` reaching 0 Hit
+    Points; a volley reports them after its last dart."""
+    if live.volley is None:
+        yield
+        return
+    live.volley.dropping_id = target_id
+    try:
+        yield
+    finally:
+        live.volley.dropping_id = None
+
+
 def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None) -> None:
     """Append to the event log, update outcome-tracking running state, then enqueue.
 
@@ -5464,10 +5532,7 @@ def _emit(live: _LiveCombat, event: CombatEvent, *, dealer_id: str | None = None
         event = _named_expiry(live, event)
     elif isinstance(event, CastFailed):
         event = _named_refusal(live, event)
-    live.event_log.append(event)
-    live.event_queue.put_nowait(event)
-    for listener in live.event_listeners:
-        listener(event)
+    _publish(live, event)
 
     if isinstance(event, TurnStarted):
         _emit_apply_turn_started(live, event)
@@ -5660,6 +5725,8 @@ def _emit_apply_damage(
     tracking + initiative sync, ``last_damaged_by`` attribution, the
     concentration CON save cascade, and non-PC death synthesis. A death or
     knock-out this damage causes credits ``dealer_id`` (``_emit``)."""
+    if live.volley is not None:
+        live.volley.held.setdefault(event.target_id, [])
     tracked = live.tracked_hp.get(event.target_id)
     if tracked is None:
         return
@@ -5790,32 +5857,32 @@ def _emit_apply_damage(
             _emit_legendary_resistance_used(live, event.target_id, lr_remaining)
         if not succeeded:
             _drop_concentration(live, event.target_id)
-    if knocked_out:
-        _knock_out(live, event.target_id, attacker_id=dealer_id)
-    elif new_hp <= 0 and event.target_id not in live.dead_ids:
-        _end_knock_out(live, event.target_id)
-        if event.target_id in live.summons:
-            # SRD 5.2 Summon Dragon: "The creature disappears when it drops to
-            # 0 Hit Points" — no death, death save or XP. Its caster keeps
-            # concentrating (the SRD is silent; a host can drop it).
-            _leave_roster(live, event.target_id, "zero_hp")
-        elif _target_kind_for(live, event.target_id) == "character":
-            _apply_zero_hp_to_character(
-                live,
-                event,
-                hp_before=tracked,
-                damage_after_temp=remaining,
-                dealer_id=dealer_id,
-            )
-        else:
-            # SRD 5.2 "Monster Death" — a monster dies the instant it drops to
-            # 0 HP. Recursion guard: _emit re-enters here for the Death, but
-            # ``_record_death`` ignores a creature already dead, and Death's
-            # only running-state effect is to record the death.
-            death_event = Death(target_id=event.target_id, reason="damage")
-            _record_death(live, death_event, killer_id=dealer_id)
-            live.event_log.append(death_event)
-            live.event_queue.put_nowait(death_event)
+    with _dropping_to_zero_hp(live, event.target_id):
+        if knocked_out:
+            _knock_out(live, event.target_id, attacker_id=dealer_id)
+        elif new_hp <= 0 and event.target_id not in live.dead_ids:
+            _end_knock_out(live, event.target_id)
+            if event.target_id in live.summons:
+                # SRD 5.2 Summon Dragon: "The creature disappears when it drops to
+                # 0 Hit Points" — no death, death save or XP. Its caster keeps
+                # concentrating (the SRD is silent; a host can drop it).
+                _leave_roster(live, event.target_id, "zero_hp")
+            elif _target_kind_for(live, event.target_id) == "character":
+                _apply_zero_hp_to_character(
+                    live,
+                    event,
+                    hp_before=tracked,
+                    damage_after_temp=remaining,
+                    dealer_id=dealer_id,
+                )
+            else:
+                # SRD 5.2 "Monster Death" — a monster dies the instant it drops to
+                # 0 HP. Recursion guard: _emit re-enters here for the Death, but
+                # ``_record_death`` ignores a creature already dead, and Death's
+                # only running-state effect is to record the death.
+                death_event = Death(target_id=event.target_id, reason="damage")
+                _record_death(live, death_event, killer_id=dealer_id)
+                _publish(live, death_event)
 
 
 def _knock_out(live: _LiveCombat, target_id: str, *, attacker_id: str | None) -> None:
@@ -5934,8 +6001,7 @@ def _apply_zero_hp_to_character(
     if remainder >= hp_max:
         death_event = Death(target_id=event.target_id, reason="instant_kill")
         _record_death(live, death_event, killer_id=dealer_id)
-        live.event_log.append(death_event)
-        live.event_queue.put_nowait(death_event)
+        _publish(live, death_event)
         return
     if hp_before > 0:
         if "unconscious" not in _condition_names(target):
@@ -5960,8 +6026,7 @@ def _apply_zero_hp_to_character(
     if outcome == "dead":
         death_event = Death(target_id=event.target_id, reason="death_saves")
         _record_death(live, death_event, killer_id=dealer_id)
-        live.event_log.append(death_event)
-        live.event_queue.put_nowait(death_event)
+        _publish(live, death_event)
 
 
 def _emit_apply_healing(live: _LiveCombat, event: HealingApplied) -> None:
@@ -13096,6 +13161,21 @@ def _count_activity_and_level(
     return activity, cast_level
 
 
+def _strikes_simultaneously(
+    intent: PlayerIntent, activities: list[Any], cast_spell: Spell | None
+) -> bool:
+    """Whether a cast is a volley whose darts all land at once. SRD 5.2 Magic
+    Missile: "The darts all strike simultaneously, and you can direct them to
+    hit one creature or several."
+
+    The dataset holds that sentence as text only. What it does hold is the
+    shape: a count that grows with the cast level on a ``damage`` activity,
+    which rolls no attack and lands on every target with one shared roll. Of the
+    bundled spells only Magic Missile has it, cast from a slot or an item."""
+    counted = _count_activity_and_level(intent, activities, cast_spell)
+    return counted is not None and counted[0].kind == "damage"
+
+
 def _count_scaled_targets(
     live: _LiveCombat,
     intent: PlayerIntent,
@@ -14279,8 +14359,11 @@ async def _resolve_player_intent(
                 cover_origin=_area_cover_origin(live, current.entity_id, intent, activities),
             ),
         )
-        for activity in activities:
-            resolve_activity(activity, actx, weapon=fetched_weapon)
+        with _simultaneous_volley(
+            live, simultaneous=_strikes_simultaneously(intent, activities, cast_spell)
+        ):
+            for activity in activities:
+                resolve_activity(activity, actx, weapon=fetched_weapon)
 
         # SRD 5.2 Bardic Inspiration — a die rolled this resolution is spent.
         _expend_granted_die(live, current, actx)
