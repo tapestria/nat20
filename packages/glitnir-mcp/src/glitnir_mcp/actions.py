@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, Literal, cast, get_args
 
 from dnd5e_engine import (
+    GridScene,
     LiveCombatView,
     PlayerIntent,
     cell_id,
@@ -13,10 +15,10 @@ from dnd5e_engine import (
     resolved_feature_activities,
 )
 from dnd5e_engine.events import DamageType, IntentType
+from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.types.combat import Combatant
 
 from glitnir_mcp import srd
-from glitnir_mcp.battle import GRID_HEIGHT, GRID_WIDTH
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.items import kind_of
 
@@ -72,6 +74,7 @@ class Scene:
     """Who is where, for reading a request."""
 
     view: LiveCombatView
+    grid: GridScene
     names: dict[str, str]
     actor: Combatant
     equipment: tuple[str, ...]
@@ -297,19 +300,22 @@ def _shove(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str
 
 def _move(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str, Any]:
     if request.cell:
-        return {"target_zone_id": _named_cell(request.cell), "target_id": None}
+        return {"target_zone_id": _named_cell(request.cell, scene.grid), "target_id": None}
     if not targets:
         raise GameError("Say where to move: a `cell` such as 7,5, or a creature as `targets`.")
     return {"target_zone_id": _cell_toward(targets[0], scene), "target_id": None}
 
 
-def _named_cell(cell: str) -> str:
+def _named_cell(cell: str, grid: GridScene) -> str:
     column, _, row = cell.replace(" ", "").strip("()").partition(",")
     if not column.isdecimal() or not row.isdecimal():
         raise GameError(f"Can't read the cell {cell[:20]!r}. Write it as column,row, like 7,5.")
-    if int(column) >= GRID_WIDTH or int(row) >= GRID_HEIGHT:
-        raise GameError(f"The map runs from 0,0 to {GRID_WIDTH - 1},{GRID_HEIGHT - 1}.")
-    return cell_id(int(column), int(row))
+    if int(column) >= grid.width or int(row) >= grid.height:
+        raise GameError(f"The map runs from 0,0 to {grid.width - 1},{grid.height - 1}.")
+    named = cell_id(int(column), int(row))
+    if named in grid.blocked_cells:
+        raise GameError(f"{named} is a wall.")
+    return named
 
 
 def distance_ft(a: str, b: str) -> int:
@@ -319,27 +325,37 @@ def distance_ft(a: str, b: str) -> int:
 
 
 def _cell_toward(target: str, scene: Scene) -> str:
-    """The free cell within this turn's movement that is closest to the target,
-    and among those the shortest walk."""
-    zones = scene.view.actor_zone
-    here, there = zones[scene.actor.entity_id], zones[target]
+    """How far this turn's movement goes on the cheapest way to a free cell next
+    to the target."""
+    view, me = scene.view, scene.actor.entity_id
+    here, there = view.actor_zone[me], view.actor_zone[target]
     if distance_ft(here, there) <= 5:
         raise GameError(f"{scene.actor.name} is already next to {scene.names[target]}.")
-    taken = set(zones.values())
-    free = [
+    side = view.party_ids if me in view.party_ids else view.encounter_ids
+    standing = {c.entity_id: view.actor_zone[c.entity_id] for c in view.initiative if c.is_alive}
+    taken = set(standing.values())
+    # The engine walks round enemies and through friends, and so must this.
+    enemies = {cell for i, cell in standing.items() if i not in side}
+    ground = GridTopology(scene.grid)
+    beside = [cell for cell in ground.reachable_cells(there, 10) if ground.is_adjacent(there, cell)]
+    ways = [ground.shortest_path(here, cell, avoid=enemies) for cell in beside if cell not in taken]
+    found = list(filter(None, ways)) or [ground.shortest_path(here, there, avoid=enemies - {there})]
+    route = min(found, key=lambda way: _cost(way, ground))
+    if not route:
+        raise GameError(f"No way leads to {scene.names[target]} now.")
+    budget = scene.actor.movement_remaining
+    reached = [
         cell
-        for x in range(GRID_WIDTH)
-        for y in range(GRID_HEIGHT)
-        if (cell := cell_id(x, y)) not in taken
-        and distance_ft(here, cell) <= scene.actor.movement_remaining
+        for steps, cell in enumerate(route[1:], start=2)
+        if cell not in taken and _cost(route[:steps], ground) <= budget
     ]
-    best = min(free, key=lambda c: (distance_ft(c, there), distance_ft(c, here), c), default=None)
-    if best is None or distance_ft(best, there) >= distance_ft(here, there):
-        raise GameError(
-            f"{scene.actor.name} can't get closer: {scene.actor.movement_remaining} ft "
-            "of movement left."
-        )
-    return best
+    if not reached:
+        raise GameError(f"{scene.actor.name} can't get closer: {budget} ft of movement left.")
+    return reached[-1]
+
+
+def _cost(way: list[str], ground: GridTopology) -> int:
+    return sum(ground.edge_distance(a, b) or 0 for a, b in pairwise(way))
 
 
 _FIELDS = {

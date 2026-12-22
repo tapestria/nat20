@@ -5,10 +5,12 @@ from __future__ import annotations
 import secrets
 from collections.abc import Sequence
 from itertools import takewhile
+from string import ascii_lowercase, ascii_uppercase
 from typing import Literal
 
-from dnd5e_engine import CombatEvent, IntentRejectedError, cell_id, open_bonus_attacks
+from dnd5e_engine import CombatEvent, IntentRejectedError, PlayerIntent, open_bonus_attacks
 from dnd5e_engine.events import ActorMoved, EffectApplied
+from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.types.combat import Combatant
 from dnd5e_engine.types.effects import ActiveEffect
 from nat20_bridge.encounter import monster_member
@@ -24,15 +26,15 @@ from glitnir_mcp.actions import (
     distance_ft,
     stat_block_of,
 )
-from glitnir_mcp.battle import GRID_HEIGHT, Battle, Decision, ReplayError, replayed, rules_version
+from glitnir_mcp.battle import Battle, Decision, ReplayError, replayed, rules_version
 from glitnir_mcp.campaign import Campaign, Character, Command, Fight
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.gear import roll_bonuses
+from glitnir_mcp.maps import MapName, battle_map, draw, places
 from glitnir_mcp.roster import discard_used_up, member_spec, summary
 
 MAX_FOES = 12
 MAX_COMMANDS = 300
-_PARTY_COLUMN = 5
 
 # The events an accepted action always reports. An action that reports nothing
 # else had no effect the engine applies.
@@ -56,6 +58,7 @@ async def start(
     monsters: Sequence[str],
     characters: Sequence[str] | None,
     distance: int,
+    map_name: MapName,
     surprised: Literal["party", "foes"] | None,
 ) -> str:
     if campaign.fight is not None:
@@ -63,27 +66,29 @@ async def start(
     if not 1 <= len(monsters) <= MAX_FOES:
         raise GameError(f"Name 1 to {MAX_FOES} monsters, one entry for each.")
     party = _fighters(campaign, characters)
+    field = battle_map(map_name, distance_ft=distance)
     campaign.fight = Fight(
         rules=rules_version(),
         seed=secrets.randbits(32),
         party=[
             member_spec(
                 character,
-                zone_id=cell_id(_PARTY_COLUMN, row),
+                zone_id=cell,
                 is_surprised=surprised == "party",
             )
-            for row, character in zip(_rows(len(party)), party, strict=True)
+            for cell, character in zip(places(field.party, len(party)), party, strict=True)
         ],
+        scene=field.scene,
         effects=[effect for c in party for effect in roll_bonuses(c.id, c.build)],
         foes=[
             monster_member(
                 srd.lookup("monsters", srd.find("monsters", name)),
                 number=number,
-                zone_id=cell_id(_PARTY_COLUMN + distance // 5, row),
+                zone_id=cell,
                 is_surprised=surprised == "foes",
             )
-            for number, (row, name) in enumerate(
-                zip(_rows(len(monsters)), monsters, strict=True), start=1
+            for number, (cell, name) in enumerate(
+                zip(places(field.foes, len(monsters)), monsters, strict=True), start=1
             )
         ],
     )
@@ -104,12 +109,6 @@ def _fighters(campaign: Campaign, wanted: Sequence[str] | None) -> list[Characte
     if down or not chosen:
         raise GameError(f"Can't fight: {', '.join(down) or 'nobody was named'}.")
     return list(chosen.values())
-
-
-def _rows(count: int) -> range:
-    """``count`` rows down the middle of the map."""
-    first = (GRID_HEIGHT - count) // 2
-    return range(first, first + count)
 
 
 # ── acting ───────────────────────────────────────────────────────────────────
@@ -153,7 +152,8 @@ async def _take(
     except ValueError as exc:
         raise GameError(_refused(scene, str(exc))) from exc
     if battle.refused():
-        raise GameError(_refused(scene, narrate(battle.events, battle.names)))
+        why = f"{narrate(battle.events, battle.names)}{_behind_a_wall(command.intent, scene)}"
+        raise GameError(_refused(scene, why))
     fight.commands.append(command)
     return _report(
         campaign,
@@ -168,6 +168,7 @@ def _scene(campaign: Campaign, battle: Battle) -> Scene:
     owner = next((c for c in campaign.characters if c.id == actor.entity_id), None)
     return Scene(
         view=battle.view,
+        grid=_running(campaign).scene,
         names=battle.names,
         actor=actor,
         equipment=owner.build.equipment if owner else (),
@@ -186,6 +187,15 @@ def _refused(scene: Scene, why: str) -> str:
         f"Not possible, and nothing was spent. {why}\n"
         f"It is still {scene.names[scene.actor.entity_id]}'s turn: {_left(scene.actor)}."
     )
+
+
+def _behind_a_wall(intent: PlayerIntent, scene: Scene) -> str:
+    """The engine calls a target it can't draw a line to out of range."""
+    zones, ground = scene.view.actor_zone, GridTopology(scene.grid)
+    here = zones[scene.actor.entity_id]
+    targets = intent.target_ids or filter(None, [intent.target_id])
+    hidden = [scene.names[t] for t in targets if not ground.has_line_of_sight(here, zones[t])]
+    return f" Behind a wall from here: {', '.join(hidden)}." if hidden else ""
 
 
 def _used(request: Request, scene: Scene) -> str:
@@ -349,14 +359,28 @@ def _standing(campaign: Campaign, battle: Battle) -> str:
         lines.append(
             f"A bonus attack is open with {', '.join(weapons)}: attack with bonus_action true."
         )
-    lines.append("On the map (column,row; one cell is 5 ft):")
-    lines += [
-        _placed(battle, creature, here)
-        for creature in view.initiative
-        if creature.entity_id not in view.dead_ids
-    ]
+    grid = _running(campaign).scene
+    present = [c for c in view.initiative if c.entity_id not in view.dead_ids]
+    letters = _letters(battle, present)
+    drawing = draw(grid, {view.actor_zone[i]: letter for i, letter in letters.items()})
+    lines += ["On the map (column,row; one cell is 5 ft):", *drawing]
+    ground = GridTopology(grid)
+    for creature in present:
+        mark = f" ({letters[creature.entity_id]})" if drawing else ""
+        lines.append(_placed(battle, creature, here, mark, ground))
     fallen = [battle.names[i] for i in sorted(view.dead_ids)]
     return "\n".join([*lines, *([f"Dead: {', '.join(fallen)}."] if fallen else [])])
+
+
+def _letters(battle: Battle, present: list[Combatant]) -> dict[str, str]:
+    """A letter for each creature on the map: capitals for the players' side,
+    in an order that stays the same as others fall."""
+    ours, theirs = iter(ascii_uppercase), iter(ascii_lowercase)
+    marks = {
+        entity_id: next(ours if battle.controlled(battle.view, entity_id) else theirs, "?")
+        for entity_id in battle.names
+    }
+    return {creature.entity_id: marks[creature.entity_id] for creature in present}
 
 
 def _bonus_weapons(campaign: Campaign, battle: Battle) -> list[str]:
@@ -385,18 +409,25 @@ def _left(actor: Combatant) -> str:
     return text
 
 
-def _placed(battle: Battle, creature: Combatant, here: str) -> str:
+def _placed(battle: Battle, creature: Combatant, here: str, mark: str, ground: GridTopology) -> str:
     view, entity_id = battle.view, creature.entity_id
     zone = view.actor_zone[entity_id]
     away = distance_ft(here, zone)
     parts = [
         _health(battle, creature),
         f"at {zone}" + (f", {away} ft away" if away else ""),
+        *_hidden(here, zone, ground),
         *sorted(view.active_conditions.get(entity_id, set())),
     ]
     if entity_id in view.knocked_out_ids:
         parts.append("knocked out")
-    return f"- {battle.names[entity_id]}: {', '.join(parts)}"
+    return f"- {battle.names[entity_id]}{mark}: {', '.join(parts)}"
+
+
+def _hidden(here: str, zone: str, ground: GridTopology) -> list[str]:
+    if not ground.has_line_of_sight(here, zone):
+        return ["out of sight"]
+    return ["behind half cover"] if ground.cover_between(here, zone) == "half" else []
 
 
 def _health(battle: Battle, creature: Combatant) -> str:

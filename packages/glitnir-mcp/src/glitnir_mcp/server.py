@@ -22,6 +22,7 @@ from glitnir_mcp.campaign import Campaign
 from glitnir_mcp.dice import new_rng, roll
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.limits import Limits
+from glitnir_mcp.maps import MapName
 from glitnir_mcp.store import Row, Store, code_key
 
 _LOGGER = logging.getLogger("glitnir_mcp")
@@ -36,9 +37,9 @@ You are the storyteller. This server is the rules referee for fifth edition
   takes that code. Give the code to the player: it is the only way back to the campaign.
 - add_character for each hero. Look names up with search_srd when you are unsure of one.
 - make_check for skill checks, ability checks and saving throws. You choose the DC.
-- For a fight: start_fight, then one fight_action for each thing a character does. Monsters,
-  death saves and turn order are played for you, and each reply says whose turn it is. Let the
-  player choose for their own character.
+- For a fight: start_fight with the map that fits the place, then one fight_action for each
+  thing a character does. Monsters, death saves and turn order are played for you, and each
+  reply says whose turn it is. Let the player choose for their own character.
 - Outside a fight: change_hp for traps, falls and healing, take_rest for rests, roll_dice for
   anything else. When a character casts a spell or uses an item such as a potion, call
   cast_or_use first: only that takes the slot or the item off the sheet.
@@ -592,8 +593,16 @@ class _Tools:
             list[_NAME] | None,
             Field(description="Who fights. Everyone standing, if left out.", max_length=6),
         ] = None,
+        map: Annotated[
+            MapName,
+            Field(
+                description="The battlefield: the one closest to your scene. All but open-field "
+                "have walls, cover or rough ground, and their own places to start."
+            ),
+        ] = "open-field",
         distance_ft: Annotated[
-            int, Field(description="How far apart the sides start.", ge=5, le=60)
+            int,
+            Field(description="Open field only: how far apart the sides start.", ge=5, le=60),
         ] = 30,
         surprised: Annotated[
             Literal["party", "foes"] | None, Field(description="The side caught off guard.")
@@ -607,6 +616,7 @@ class _Tools:
             monsters=monsters,
             characters=characters,
             distance=distance_ft,
+            map_name=map,
             surprised=surprised,
         )
         self._store.save(row)

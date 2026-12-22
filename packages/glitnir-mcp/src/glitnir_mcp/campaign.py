@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from dnd5e_engine import EncounterMemberSpec, PartyMemberSpec, PlayerIntent
+from dnd5e_engine import EncounterMemberSpec, GridScene, PartyMemberSpec, PlayerIntent
 from dnd5e_engine.types.effects import ActiveEffect
 from nat20_bridge.models import BuildRequest
 from pydantic import BaseModel, Field, field_serializer
@@ -49,6 +49,9 @@ class Fight(BaseModel):
     seed: int
     party: list[PartyMemberSpec]
     foes: list[EncounterMemberSpec]
+    # The battlefield, kept whole: a later change to the map library, or a map
+    # from elsewhere, replays the same.
+    scene: GridScene
     # What the characters' magic items add to their rolls.
     effects: list[ActiveEffect] = Field(default_factory=list)
     commands: list[Command] = Field(default_factory=list)

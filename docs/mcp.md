@@ -49,12 +49,32 @@ a campaign. I want to play a dwarf cleric."
 | `find_items` | Browses the SRD's items and the campaign's own, by name, kind, rarity and price |
 | `create_item` | Makes a new item for the campaign |
 | `take_rest` | Gives a Short or Long Rest |
-| `start_fight` | Starts a fight against SRD monsters |
+| `start_fight` | Starts a fight against SRD monsters, on a map from the library |
 | `fight_action` | Takes one action for the character whose turn it is |
 | `end_fight` | Closes a fight that the foes flee or give up |
 
 The server plays the monsters, their Legendary Actions and death saves. It asks for an
 action only when a player has something to choose.
+
+## Maps
+
+`start_fight` takes the map closest to the scene:
+
+| Map | What it offers |
+|---|---|
+| `open-field` | Nothing in the way. `distance_ft` says how far apart the sides start |
+| `forest-road` | Trees and brush, with foes on both sides of a road |
+| `river-crossing` | A river to wade through, or a narrow bridge to hold |
+| `cave` | Two chambers, a gap between them and a long way round |
+| `dungeon-rooms` | Two rooms, doorways and a corridor |
+| `temple-hall` | Pillars, rubble and an altar |
+| `tavern` | Tables, a counter and a kitchen |
+| `town-street` | Houses, alleys, a cart and a stall |
+| `camp` | Tents and a palisade with a gate |
+
+Walls block movement and sight. Low things such as tables give half cover, and rough ground costs
+double movement. Monsters find their way round. Every reply in a fight draws the map, with a
+capital letter for each hero and a small one for each foe.
 
 ## Items
 
@@ -119,7 +139,8 @@ what was said.
 - Experience points, and homebrew monsters, spells and classes.
 - People who aren't in the party. An SRD stat block can stand in for one in a fight, but the server
   keeps nothing about them afterwards.
-- The map of a fight is an open field of 24 by 16 cells, without walls, cover or terrain.
+- Fights use the maps listed above. An assistant can't draw its own, and height, light and doors
+  that open or close aren't part of them.
 - About 65 spell effects, such as Vicious Mockery's Disadvantage, and the spells and items the
   engine doesn't resolve. They are accepted, and the reply gives their text for the assistant to
   apply. The [capability matrix](capabilities.md) lists what resolves.

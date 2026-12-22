@@ -25,7 +25,7 @@ def turn(text: str) -> str | None:
 def foes(text: str) -> list[tuple[int, str]]:
     """The standing foes of the last map, nearest first."""
     shown = text.rsplit("On the map", 1)[-1]
-    lines = re.findall(r"- (.+ \d+): (?!down)(.*)", shown)
+    lines = re.findall(r"- (.+ \d+)(?: \(\w\))?: (?!down)(.*)", shown)
     return sorted(
         (int(away[1]) if (away := re.search(r"(\d+) ft away", rest)) else 0, name)
         for name, rest in lines

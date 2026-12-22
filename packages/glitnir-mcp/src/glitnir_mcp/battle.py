@@ -20,7 +20,6 @@ from typing import Literal
 from dnd5e_engine import (
     CombatEvent,
     CombatHandle,
-    GridScene,
     IntentRejectedError,
     LiveCombatView,
     PlayerIntent,
@@ -40,8 +39,6 @@ from nat20_bridge.encounter import sanitize_name
 from glitnir_mcp.campaign import Command, Fight
 from glitnir_mcp.srd import library
 
-GRID_WIDTH = 24
-GRID_HEIGHT = 16
 # Turns nobody chose that may follow one action, before the fight counts as
 # stuck: monsters and fallen characters that can no longer reach an end.
 MAX_AUTOMATIC_TURNS = 200
@@ -184,7 +181,7 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
         session_id=f"mcp:{uuid.uuid4().hex}",
         party=[member.model_copy(deep=True) for member in fight.party],
         encounter=[member.model_copy(deep=True) for member in fight.foes],
-        grid_scene=GridScene(width=GRID_WIDTH, height=GRID_HEIGHT),
+        grid_scene=fight.scene,
         rng_seed=fight.seed,
         active_effects=[effect.model_copy(deep=True) for effect in fight.effects],
     )
@@ -212,8 +209,6 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
 
 
 __all__ = [
-    "GRID_HEIGHT",
-    "GRID_WIDTH",
     "Battle",
     "Decision",
     "ReplayError",
