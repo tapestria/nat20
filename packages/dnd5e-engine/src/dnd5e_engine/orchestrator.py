@@ -5493,14 +5493,34 @@ def _handle_stand_up(live: _LiveCombat, current: Combatant, intent: PlayerIntent
             f"actor_id={actor_id!r} has {current.movement_remaining} ft remaining, "
             f"needs {cost} ft (half Speed) to stand up",
         )
-    for idx, c in enumerate(live.initiative):
-        if c.entity_id == actor_id:
-            live.initiative[idx] = c.model_copy(
-                update={"movement_remaining": c.movement_remaining - cost}
-            )
-            break
+    _update_combatant(live, actor_id, movement_remaining=current.movement_remaining - cost)
     _emit(live, IntentSubmitted(actor_id=actor_id, intent_type="stand_up"))
     _emit(live, ConditionRemoved(target_id=actor_id, condition="prone"))
+
+
+def _stand_monster_up(live: _LiveCombat, current: Combatant) -> Combatant:
+    """A Prone creature the engine plays rights itself as its turn begins, when
+    it can act and has the movement (``_handle_stand_up`` states the rule). On
+    its feet it attacks without the Disadvantage of Prone and walks as far on
+    the movement left as it would have crawled on all of it. Emits
+    ``ConditionRemoved`` alone: the turn's one ``IntentSubmitted`` names what it
+    came to. Returns ``current`` as it is now."""
+    names = _condition_names(current)
+    speed = _effective_speed(current, live)
+    if (
+        "prone" not in names
+        or not current.is_alive
+        or current.hp_current <= 0
+        or conditions_block_actions(names)
+        or speed == 0
+        or current.movement_remaining < speed // 2
+    ):
+        return current
+    _update_combatant(
+        live, current.entity_id, movement_remaining=current.movement_remaining - speed // 2
+    )
+    _emit(live, ConditionRemoved(target_id=current.entity_id, condition="prone"))
+    return _current_actor(live)
 
 
 def _break_hide_on_attack_or_verbal_cast(
@@ -15293,7 +15313,7 @@ async def advance_monster_turn(
     # ``current`` is a snapshot from before the turn start. Regeneration heals
     # there, and SRD 5.2 Knocking Out a Creature wakes a creature that "regains
     # any Hit Points", so everything below decides on the creature as it is now.
-    current = _current_actor(live)
+    current = _stand_monster_up(live, _current_actor(live))
 
     # SRD 5.2 Summon Dragon: "It obeys your verbal commands (no action
     # required by you). If you don't issue any, it takes the Dodge action

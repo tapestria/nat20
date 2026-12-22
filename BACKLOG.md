@@ -63,13 +63,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
 
 ## Monster action economy (2026-08-22)
 
-- **The monster AI never stands up from Prone (2026-12-21).** SRD 5.2 Prone
-  makes standing cost "an amount of movement equal to half your Speed", which
-  the `stand_up` intent spends, but `advance_monster_turn` has no such step: a
-  Prone monster (a Troll its Regeneration just woke) attacks from the ground
-  with Disadvantage for the rest of the fight. A host that wants it on its feet
-  commands `stand_up` through `submit_player_intent`.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::advance_monster_turn`)
 - **Monster-side ranged-in-melee/Vex/Sap threading is wired but inert
   (2026-09-02, C15).** `orchestrator.py`'s monster attack site
   passes `attacker_ranged_in_melee`, `attacker_vex_advantage`, and

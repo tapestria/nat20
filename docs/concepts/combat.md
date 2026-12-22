@@ -252,7 +252,8 @@ after the one of the move that provoked it.
 `advance_monster_turn` differs, because the engine makes the choice. It emits
 one `IntentSubmitted` for the creature, naming what its turn came to
 (`"attack"`, `"cast_spell"`, `"dash"`, `"dodge"` or `"pass"`), after any
-`DashTaken` and `ActorMoved` of its walk and before its attack or cast. A
+`DashTaken` and `ActorMoved` of its walk and before its attack or cast. A Prone
+creature first rights itself when it can (`ConditionRemoved`). A
 legendary action emits `LegendaryActionUsed` instead.
 
 ### When a creature's own act is refused

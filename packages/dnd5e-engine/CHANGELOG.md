@@ -170,6 +170,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   outright, one Concentration save (it was one per type, each against its own
   DC) and one Undead Fortitude save. Damage an immunity reduced to 0 no longer
   calls for a Concentration save.
+- **A Prone monster stands up.** `advance_monster_turn` never spent the "movement
+  equal to half your Speed" that ends Prone, so a monster knocked down once
+  attacked with Disadvantage, and was attacked with Advantage up close, for the
+  rest of the fight. It now rights itself as its turn begins, when it can act and
+  its Speed isn't 0. A summon left without a command does too.
 - A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
   Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
   stayed `True`, and rules that asked only `is_alive` treated its body as a
@@ -468,6 +473,10 @@ sees its `Death` (or `Unconscious`, or `CombatantLeft`) after the last dart: eve
 Hunter's Mark and Hex emit each `EffectApplied` once per cast instead of twice,
 and Eyebite and Sunbeam one round of `SaveRolled` (and, for Sunbeam,
 `DamageApplied`) instead of two.
+
+`advance_monster_turn` can now emit a `ConditionRemoved(condition="prone")` for
+the creature before its `DashTaken` and `ActorMoved`. A host that worked around
+the missing step with a commanded `stand_up` can drop it.
 
 A hit of several damage types emits all its `DamageApplied` events first, then
 the `ConcentrationCheck`, `Unconscious`, `KnockedOut` or `Death` it causes, which
