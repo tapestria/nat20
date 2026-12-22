@@ -202,6 +202,14 @@ out of `submit_player_intent` with the slot or charges, the Action and the
   escaped with an action still left, or the end of an effect that made it
   Grappled, Restrained, Paralyzed, Petrified or Unconscious. The creature gets
   its effective Speed, less the movement it had already spent that turn.
+- A Dash's movement survives a condition gained later in the turn. Any condition,
+  effect or Slow mastery that landed on a creature after its Dash cut what it had
+  left to its Speed, as if it had not Dashed: a Dashing creature Poisoned with 50
+  feet left kept 30, and one hit by a Club's Slow could go 20 feet in all instead
+  of 40. What is left is now capped at the creature's Speed plus the same again
+  for each Dash of the turn, and what Speed 0 withholds is given back under the
+  same cap. A seeded fight where that happens plays out differently from there;
+  no other seeded fight changes.
 - A dice expression may hold a product. `activities.dice.roll_expr` and
   `roll_damage_part` raised `ValueError: Unsupported binary op in dice
   expression: '*'` on one, so a `use_item` of the Poisoned Darts' level 5-10

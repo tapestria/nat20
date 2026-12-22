@@ -3493,6 +3493,9 @@ class _LiveCombat:
     # Speed 0. Given back if its Speed returns before the turn ends
     # (``_restore_withheld_movement``); reset at every ``TurnStarted``.
     movement_withheld: int = 0
+    # The Dashes the current actor has taken this turn, each of which adds its
+    # Speed to its movement (``_movement_cap``); reset at every ``TurnStarted``.
+    dashes_this_turn: int = 0
     # SRD §Spellcasting + class features — caster resource pools, indexed by
     # entity_id. Populated at ``start_combat`` from ``PartyMemberSpec``;
     # consumed by ``_build_hydration_payload`` to project the per-caster
@@ -4247,9 +4250,16 @@ def _dodge_benefit_active(live: _LiveCombat, c: Combatant) -> bool:
     )
 
 
+def _movement_cap(live: _LiveCombat, c: Combatant) -> int:
+    """The most movement ``c`` can have left: its effective Speed, once more
+    for each Dash it has taken this turn."""
+    dashes = live.dashes_this_turn if c.entity_id == live.current_actor_id else 0
+    return _effective_speed(c, live) * (1 + dashes)
+
+
 def _clamp_movement_budget(live: _LiveCombat, entity_id: str) -> None:
     """Re-project one combatant's ``movement_remaining`` after its conditions
-    changed mid-turn: never above the effective Speed (a creature grappled
+    changed mid-turn: never above ``_movement_cap`` (a creature grappled
     mid-move loses the rest of its budget; the budget is never RAISED here —
     only the turn-start reset, Dash and ``_restore_withheld_movement`` add
     movement). What Speed 0 takes from the current actor is withheld, not
@@ -4257,7 +4267,7 @@ def _clamp_movement_budget(live: _LiveCombat, entity_id: str) -> None:
     for idx, c in enumerate(live.initiative):
         if c.entity_id != entity_id:
             continue
-        cap = _effective_speed(c, live)
+        cap = _movement_cap(live, c)
         if c.movement_remaining > cap:
             if cap == 0 and entity_id == live.current_actor_id:
                 live.movement_withheld = c.movement_remaining
@@ -4277,10 +4287,10 @@ def _restore_withheld_movement(live: _LiveCombat, entity_id: str) -> None:
     c = _find_combatant(live, entity_id)
     if c is None:
         return
-    speed = _effective_speed(c, live)
-    if speed == 0:
+    cap = _movement_cap(live, c)
+    if cap == 0:
         return
-    _update_combatant(live, entity_id, movement_remaining=min(speed, live.movement_withheld))
+    _update_combatant(live, entity_id, movement_remaining=min(cap, live.movement_withheld))
     live.movement_withheld = 0
 
 
@@ -5024,6 +5034,7 @@ def _handle_dash(live: _LiveCombat, current: Combatant, intent: PlayerIntent) ->
                 update={**payment, "movement_remaining": new_movement}
             )
             break
+    live.dashes_this_turn += 1
     _emit(live, IntentSubmitted(actor_id=actor_id, intent_type="dash"))
     _emit(
         live,
@@ -5677,6 +5688,7 @@ def _emit_apply_turn_started(live: _LiveCombat, event: TurnStarted) -> None:
     budgets on the initiative slot."""
     live.current_actor_id = event.actor_id
     live.movement_withheld = 0
+    live.dashes_this_turn = 0
     # SRD §Action Economy — refresh the actor's per-turn budgets on the
     # start of their own turn. The reaction line ("You regain your
     # reaction at the start of your turn") and the Action/Bonus Action
@@ -15074,6 +15086,7 @@ async def advance_monster_turn(
             dashed_budget = plan.dashed_budget
             if dashed_budget is not None:
                 dashed_this_turn = True
+                live.dashes_this_turn += 1
                 for idx, c in enumerate(live.initiative):
                     if c.entity_id == current.entity_id:
                         live.initiative[idx] = c.model_copy(

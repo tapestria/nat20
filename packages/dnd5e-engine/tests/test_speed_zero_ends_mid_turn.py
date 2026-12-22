@@ -200,6 +200,53 @@ def test_movement_already_spent_is_not_given_back() -> None:
         assert _movement(live) == 20
 
 
+@pytest.mark.parametrize("condition", ["grappled", "poisoned"])
+def test_a_condition_gained_after_a_dash_keeps_the_dashs_movement(condition: str) -> None:
+    """A Dash adds the creature's Speed to its movement. Speed 0 withholds
+    what is left of both, and a condition that leaves Speed alone takes none."""
+    handle, live = _start()
+    act(handle, _HERO, intent_type="dash")
+    act(handle, _HERO, intent_type="move", target_zone_id=cell_id(2, 0))
+    assert _movement(live) == 50
+    _emit(live, ConditionApplied(target_id=_HERO, condition=condition))
+    assert _movement(live) == (0 if condition == "grappled" else 50)
+    _emit(live, ConditionRemoved(target_id=_HERO, condition=condition))
+    assert _movement(live) == 50
+
+
+def test_a_slowed_dasher_loses_the_slows_10_feet_not_the_dash() -> None:
+    """A Club's Slow mastery lands on the foe as it Dashes out of reach: Speed
+    20, and the Dash's movement still counts."""
+    handle, live = start(
+        [pc(attack_bonus=30, opportunity_attack_weapon_id="club")],
+        seed=1,
+        encounter=[foe(initiative=30)],
+    )
+    act(handle, "mon:foe", intent_type="dash")
+    act(handle, "mon:foe", intent_type="move", target_zone_id=cell_id(9, 0))
+    assert live.slow_marks == {"mon:foe": {_HERO}}
+    assert sum(e.distance_ft for e in events(live, ActorMoved)) == 40
+
+
+def test_a_dash_at_speed_0_adds_no_movement_once_freed() -> None:
+    handle, live = _start()
+    _emit(live, ConditionApplied(target_id=_HERO, condition="grappled"))
+    act(handle, _HERO, intent_type="dash")
+    _emit(live, ConditionRemoved(target_id=_HERO, condition="grappled"))
+    assert _movement(live) == 30
+
+
+def test_a_dashs_movement_does_not_outlast_its_turn() -> None:
+    handle, live = _start()
+    act(handle, _HERO, intent_type="dash")
+    act(handle, _HERO, intent_type="pass")
+    monster_turn(handle)
+    assert live.current_actor_id == _HERO
+    assert _movement(live) == 30
+    _emit(live, ConditionApplied(target_id=_HERO, condition="exhaustion"))
+    assert _movement(live) == 25
+
+
 def test_a_condition_without_speed_0_ending_adds_no_movement() -> None:
     handle, live = _start()
     act(handle, _HERO, intent_type="move", target_zone_id=cell_id(2, 0))
