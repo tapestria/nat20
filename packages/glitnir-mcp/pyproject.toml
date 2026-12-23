@@ -1,6 +1,6 @@
 [project]
 name = "glitnir-mcp"
-version = "0.8.6"
+version = "0.9.0"
 description = "Glitnir: a 5e SRD 5.2 rules referee for AI chat apps, over MCP. Dice, checks, rests and full combat, with characters it remembers."
 readme = "README.md"
 keywords = ["glitnir", "nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
@@ -16,11 +16,9 @@ classifiers = [
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
 dependencies = [
-    # Not published yet. Raise these floors to the release that carries
-    # nat20_bridge.encounter before the first upload.
-    "dnd5e-engine>=0.8.6",
-    "dnd5e-srd-data>=0.8.6",
-    "nat20-bridge>=0.8.6",
+    "dnd5e-engine>=0.9.0",
+    "dnd5e-srd-data>=0.9.0",
+    "nat20-bridge>=0.9.0",
     "mcp>=2.4,<3",
     "pydantic>=2.12",
 ]
