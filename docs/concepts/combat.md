@@ -1,6 +1,6 @@
 # Combat model
 
-Combat in Nat20 is a stateful, turn-based loop driven through an opaque
+Combat in Glitnir is a stateful, turn-based loop driven through an opaque
 **`CombatHandle`**. You open a combat, submit intents turn by turn, and close
 it — the engine owns all runtime state in memory behind the handle.
 

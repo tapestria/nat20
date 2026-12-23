@@ -1,21 +1,22 @@
-# Nat20 — a pure-Python D&D 5e SRD rules engine
+# Glitnir — a pure-Python D&D 5e SRD rules engine
 
-**Nat20** is an open-source **Python D&D 5e engine**: a host-agnostic,
+**Glitnir** is an open-source **Python D&D 5e engine**: a host-agnostic,
 zero-I/O **5e SRD 5.2 rules engine** plus a typed content **dataset**. It
 resolves combat, skill checks, saving throws, effects, and grid movement
 deterministically — give it a seed and the same inputs always produce the
 same outcome. No database, no network, no I/O: a TTRPG combat engine you can
-drop into a game server, a bot, a VTT backend, or a test harness.
+drop into a game server, a bot, a VTT backend, or a test harness. Formerly
+called Nat20.
 
 !!! warning "Legal / trademark notice"
 
-    Nat20 implements the **D&D 5e System Reference Document (SRD 5.2)**,
+    Glitnir implements the **D&D 5e System Reference Document (SRD 5.2)**,
     licensed **CC-BY-4.0**. It is **not affiliated with, endorsed by, or
     sponsored by Wizards of the Coast.** "Dungeons & Dragons" and "D&D" are
-    trademarks of Wizards of the Coast LLC. Nat20 uses only SRD content and
+    trademarks of Wizards of the Coast LLC. Glitnir uses only SRD content and
     the generic "5e" descriptor.
 
-## Why Nat20
+## Why Glitnir
 
 - **Deterministic, seedable engine.** Every in-combat roll flows through the
   RNG seeded by `start_combat(rng_seed=...)`, so a combat is reproducible from
@@ -44,7 +45,7 @@ for 2-D battlefield movement.
 [Get started in ~20 lines →](quickstart.md){ .md-button .md-button--primary }
 [What it actually resolves →](capabilities.md){ .md-button }
 
-Nat20 is a working engine with real gaps, and the
+Glitnir is a working engine with real gaps, and the
 [capability matrix](capabilities.md) is the honest inventory of both — read it
 before betting a project on a particular rule.
 
@@ -62,5 +63,5 @@ demo is a plain ASGI app any host can run.
 
 ---
 
-<sub>Nat20 is used in production by [Tapestria](https://tapestria.quest), an
+<sub>Glitnir is used in production by [Tapestria](https://tapestria.quest), an
 AI-driven MUD TTRPG, as its deterministic rules oracle.</sub>

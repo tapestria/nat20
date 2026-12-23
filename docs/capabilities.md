@@ -1,6 +1,6 @@
-# Capability matrix — what Nat20 resolves
+# Capability matrix — what Glitnir resolves
 
-Nat20 is a working engine with real gaps. This page is the honest inventory:
+Glitnir is a working engine with real gaps. This page is the honest inventory:
 what it resolves mechanically, what it accepts but treats as a narrative no-op,
 and what it does not model at all. **If a rule is not listed as resolved here,
 assume it is not enforced.**

@@ -1,6 +1,6 @@
 # nat20-bridge
 
-[Nat20](https://github.com/tapestria/nat20) over HTTP: a localhost REST API that puts
+[Glitnir](https://github.com/tapestria/nat20) (formerly Nat20) over HTTP: a localhost REST API that puts
 the [`dnd5e-engine`](https://pypi.org/project/dnd5e-engine/) D&D 5e SRD 5.2 rules
 engine (backed by [`dnd5e-srd-data`](https://pypi.org/project/dnd5e-srd-data/)) behind
 a small FastAPI surface. Any client that speaks HTTP can roll dice, resolve checks and
@@ -35,6 +35,6 @@ make check
 
 ---
 
-Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+Part of [Glitnir](https://github.com/tapestria/nat20), the rules engine behind
 [Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
 dark-fantasy world that every player shares.

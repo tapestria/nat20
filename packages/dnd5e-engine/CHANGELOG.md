@@ -17,7 +17,8 @@ used to raise a bare `ValueError` with the slot, the charges and the Action alre
 gone. And a host can ask what a creature could do before it does it
 (`preview_area`, `open_bonus_attacks`, `resolved_feature_activities`).
 
-Nothing public was removed or renamed. The migration guide, `docs/migration/v0.8-to-v0.9.md`,
+The project is now called Glitnir; it was Nat20. The packages keep their names and
+imports. Nothing public was removed or renamed. The migration guide, `docs/migration/v0.8-to-v0.9.md`,
 has every step and what plays out differently.
 
 ### Added

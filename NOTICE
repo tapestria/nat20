@@ -1,4 +1,4 @@
-Nat20 — Pure-Python D&D 5e SRD 5.2 rules engine + dataset.
+Glitnir — Pure-Python D&D 5e SRD 5.2 rules engine + dataset.
 
 This repository is a uv workspace of two packages with distinct licenses:
 
@@ -31,7 +31,7 @@ raw_sources/README.md; the raw upstream snapshots themselves are regenerated loc
 
 Built by the Tapestria team.
 
-Nat20 is an independent, unofficial project. It is not affiliated with or
+Glitnir is an independent, unofficial project. It is not affiliated with or
 endorsed by Wizards of the Coast. "Dungeons & Dragons" and "D&D" are
 trademarks of Wizards of the Coast LLC; their use here is nominative, to
 identify the SRD ruleset this project implements.

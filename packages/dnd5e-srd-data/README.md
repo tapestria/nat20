@@ -1,6 +1,6 @@
 # dnd5e-srd-data
 
-The dataset of [Nat20](https://github.com/tapestria/nat20): the D&D 5e SRD 5.2
+The dataset of [Glitnir](https://github.com/tapestria/nat20) (formerly Nat20): the D&D 5e SRD 5.2
 (CC-BY-4.0) as typed Python models, shipped inside the package. No network, no database.
 The [dnd5e-engine](https://pypi.org/project/dnd5e-engine/) rules engine resolves combat
 against it, and it works on its own as a typed SRD lookup.
@@ -56,6 +56,6 @@ The pinned upstream sources are recorded in `raw_sources/PINS.json` and
 
 ---
 
-Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+Part of [Glitnir](https://github.com/tapestria/nat20), the rules engine behind
 [Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
 dark-fantasy world that every player shares.

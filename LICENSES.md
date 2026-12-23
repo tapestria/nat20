@@ -1,6 +1,6 @@
 # Licensing
 
-Nat20 is **split-licensed**. Which license applies depends on what you are using.
+Glitnir is **split-licensed**. Which license applies depends on what you are using.
 
 | What | License | File |
 |---|---|---|
@@ -22,5 +22,5 @@ attribution:
 > (CC-BY-4.0), cross-checked against open5e (CC-BY-4.0) and 5e-bits/5e-database
 > (MIT).
 
-Nat20 is an independent, unofficial project and is **not affiliated with or
+Glitnir is an independent, unofficial project and is **not affiliated with or
 endorsed by Wizards of the Coast**.

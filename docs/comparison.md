@@ -1,10 +1,10 @@
-# Comparison: what Nat20 is and isn't
+# Comparison: what Glitnir is and isn't
 
-Nat20 occupies a specific niche — a **deterministic, embeddable D&D 5e SRD
+Glitnir occupies a specific niche — a **deterministic, embeddable D&D 5e SRD
 rules engine**. Knowing what it deliberately does *not* do is the fastest way
 to decide whether it fits.
 
-## What Nat20 is
+## What Glitnir is
 
 - A **pure-Python, zero-I/O rules engine** for D&D 5e SRD 5.2 (CC-BY-4.0).
 - **Deterministic and seedable** — same seed and inputs, same result. A
@@ -14,13 +14,13 @@ to decide whether it fits.
 - **Host-agnostic** — it returns typed events and outcomes; how you render,
   narrate, store, or transport them is up to you.
 
-## What Nat20 isn't
+## What Glitnir isn't
 
 - **Not a VTT.** There's no map renderer, tokens, or UI. The grid is a
   movement/range model (`GridScene`), not a battle-map app.
 - **Not a character-sheet app or builder UI.** `build_party_member` resolves
   a `CharacterBuildSpec` into combat stats; there's no interactive sheet.
-- **Not a narration engine.** Nat20 decides *what happens* mechanically and
+- **Not a narration engine.** Glitnir decides *what happens* mechanically and
   deterministically; it does not write prose. Pair it with your own LLM or
   templating layer for narrative.
 - **Not a persistence layer.** Effects are combat-scoped; the engine holds no
@@ -32,16 +32,16 @@ to decide whether it fits.
 |------|-----------|
 | Tactical map + tokens + player UI | A VTT (Foundry, Roll20) |
 | Discord dice + character commands | A bot framework (e.g. Avrae-style) |
-| Deterministic 5e combat/check resolution as a library | **Nat20** |
-| Hand-rolled `if`-ladders per spell/weapon | **Nat20** (typed activities) |
+| Deterministic 5e combat/check resolution as a library | **Glitnir** |
+| Hand-rolled `if`-ladders per spell/weapon | **Glitnir** (typed activities) |
 
 If you want a rules engine you can call from Python and trust to be
 reproducible — without inheriting a VTT, a UI, or a narration model —
-that's the gap Nat20 fills.
+that's the gap Glitnir fills.
 
 ## Known gaps
 
-Nat20 does not implement all of SRD 5.2. Lair actions, and every summon,
+Glitnir does not implement all of SRD 5.2. Lair actions, and every summon,
 shape-shift or weapon enchantment beyond the few it resolves (Summon Dragon
 and Spiritual Weapon as summons, Magic Weapon as a weapon enchantment, Wild
 Shape and Polymorph as shape-shifts), are among the rules it does not resolve

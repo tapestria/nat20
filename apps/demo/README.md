@@ -135,5 +135,5 @@ outside this repository.
 
 ---
 
-Nat20 implements the D&D 5e SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by
+Glitnir implements the D&D 5e SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by
 Wizards of the Coast. Built by the team behind [Tapestria](https://github.com/tapestria).

@@ -1,6 +1,6 @@
-# Nat20 — Backlog & Gap Inventory
+# Glitnir — Backlog & Gap Inventory
 
-Known gaps in the Nat20 libraries: the `dnd5e-engine` rules/combat engine and
+Known gaps in the Glitnir libraries: the `dnd5e-engine` rules/combat engine and
 the `dnd5e-srd-data` canonical SRD dataset. This is the single source of truth
 for "what the engine does not yet do." It tracks **library** gaps only — host
 application concerns (narrators, persistence, world state, UI) are out of scope.
