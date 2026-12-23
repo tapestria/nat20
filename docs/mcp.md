@@ -133,6 +133,17 @@ plays it back. It survives a restart. It doesn't survive an update of the engine
 dataset, because the same dice could then give another result. The next action closes the
 fight, and the characters keep what they had after the last one.
 
+When a player asks for a copy of their campaign or wants it gone, whoever runs the server can do
+either with the campaign's code:
+
+```bash
+uv run --package glitnir-mcp glitnir-mcp --export 2345-6789-abcd-efgh
+uv run --package glitnir-mcp glitnir-mcp --delete 2345-6789-abcd-efgh
+```
+
+`--export` prints everything kept about the campaign, as JSON. `--delete` removes it from the
+database for good, also while the server is running. Backups you made of the file still have it.
+
 ## Serving over HTTP
 
 ```bash

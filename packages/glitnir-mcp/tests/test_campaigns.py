@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
 from mcp import Client
 
+from glitnir_mcp import cli
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
 from tests.conftest import BROM, MIRA, Player
@@ -245,3 +248,41 @@ async def test_nobody_casts_out_of_turn_or_unconscious(player: Player) -> None:
     top = await player.hp("Mira")
     await player.play("change_hp", character="Mira", kind="damage", amount=str(top))
     assert "can't act" in await player.denied("cast_or_use", character="Mira", spell="fireball")
+
+
+async def test_whoever_runs_the_server_can_export_and_delete_a_campaign(
+    player: Player,
+    database: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def run(flag: str, code: str) -> str:
+        monkeypatch.setattr(
+            sys, "argv", ["glitnir-mcp", "--data-dir", str(database.parent), flag, code]
+        )
+        cli.main()
+        return capsys.readouterr().out
+
+    await player.begin(BROM)
+    kept = player.code
+    await player.begin(MIRA)
+    gone = player.code
+    await player.play("start_fight", monsters=["ogre"])
+
+    copy = run("--export", gone)
+    assert gone not in copy
+    campaign = json.loads(copy)["campaign"]
+    assert "Mira" in json.dumps(campaign["characters"])
+    assert campaign["fight"]
+
+    assert run("--delete", gone.upper().replace("-", " ")).startswith("Deleted '")
+    # The connected player's next call finds nothing, and nothing brings it back.
+    assert "No campaign has this code" in await player.denied("get_campaign")
+    for flag in ("--export", "--delete"):
+        with pytest.raises(SystemExit, match="No campaign has this code"):
+            run(flag, gone)
+    on_disk = b"".join(file.read_bytes() for file in database.parent.glob("campaigns.db*"))
+    assert b"Mira" not in on_disk
+    assert b"Brom" in on_disk
+    player.code = kept
+    assert "Brom" in await player.play("get_campaign")

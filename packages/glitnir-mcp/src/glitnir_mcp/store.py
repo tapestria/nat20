@@ -8,6 +8,7 @@ read: of two calls that read the same version, the slower one is refused.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import secrets
 import sqlite3
@@ -62,6 +63,9 @@ class Store:
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self._path, timeout=10)
+        # Every write zeroes what it replaces. Otherwise a deleted campaign's text, or
+        # an older version of it, stays readable in the file.
+        db.execute("PRAGMA secure_delete = ON")
         try:
             with db:
                 yield db
@@ -80,6 +84,30 @@ class Store:
         return code
 
     def load(self, code: str) -> Row:
+        key, version, state, _, _ = self._find(code)
+        return Row(key=key, version=version, campaign=Campaign.model_validate_json(state))
+
+    def export(self, code: str) -> str:
+        """Everything kept about a campaign, as JSON."""
+        key, _, state, created_at, updated_at = self._find(code)
+        kept = {
+            "code_sha256": key,
+            "created_at": created_at,
+            "updated_at": updated_at,
+            "campaign": json.loads(state),
+        }
+        return json.dumps(kept, indent=2, ensure_ascii=False)
+
+    def delete(self, code: str) -> str:
+        """Remove a campaign from the file for good and return its name."""
+        key, _, state, _, _ = self._find(code)
+        with self._connect() as db:
+            db.execute("DELETE FROM campaigns WHERE key = ?", (key,))
+        with self._connect() as db:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return str(json.loads(state)["name"])
+
+    def _find(self, code: str) -> tuple[str, int, str, str, str]:
         key = code_key(code)
         length = len(_plain(code))
         if length != _CODE_LENGTH:
@@ -90,14 +118,16 @@ class Store:
             )
         with self._connect() as db:
             row = db.execute(
-                "SELECT version, state FROM campaigns WHERE key = ?", (key,)
+                "SELECT key, version, state, created_at, updated_at FROM campaigns WHERE key = ?",
+                (key,),
             ).fetchone()
         if row is None:
             raise GameError(
                 "No campaign has this code. Check it with the player, "
                 "or begin a new campaign with start_campaign."
             )
-        return Row(key=key, version=row[0], campaign=Campaign.model_validate_json(row[1]))
+        found: tuple[str, int, str, str, str] = row
+        return found
 
     def rulings(self) -> list[tuple[str, str]]:
         """Every campaign's rulings, as (SRD entry or "", text)."""
