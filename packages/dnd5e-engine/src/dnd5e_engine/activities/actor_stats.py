@@ -46,6 +46,11 @@ def ability_modifier_of(c: Combatant, ability: Ability) -> int:
     return ability_modifier(int(getattr(c, _SCORE_ATTR[ability])))
 
 
+def ability_scores_of(c: Combatant) -> dict[str, int]:
+    """``c``'s six scores by ability code."""
+    return {ability: int(getattr(c, attr)) for ability, attr in _SCORE_ATTR.items()}
+
+
 def proficiency_bonus_of(c: Combatant) -> int:
     if c.proficiency_bonus_override is not None:
         return c.proficiency_bonus_override

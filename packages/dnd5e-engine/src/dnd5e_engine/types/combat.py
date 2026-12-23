@@ -65,6 +65,11 @@ class Combatant(BaseModel):
     hp_current: int
     # SRD §Temporary Hit Points; canonical hydration surface for the temphp evaluator
     temp_hp: int = 0
+    # False once the creature is dead: a monster dropped to 0 Hit Points, a
+    # character killed outright or by a third failed death save. A dying
+    # character (0 Hit Points, rolling death saves) is still alive.
+    # ``LiveCombatView.dead_ids`` is the set of combatants for which this is
+    # False.
     is_alive: bool = True
     conditions: list[ActiveCondition] = Field(default_factory=list)
     # Extended combat stats (populated at combat start)
@@ -77,9 +82,9 @@ class Combatant(BaseModel):
     # already treats ``None`` as "no override" — so an unset PC now correctly
     # falls through to the real governing-ability-mod + proficiency-bonus
     # computation (SRD §Weapon Proficiency gate) instead of being silently
-    # pinned to a 0 to-hit bonus. A host-supplied value (including a
-    # real monster's, always threaded as a concrete int) is unaffected —
-    # byte-identical to every pre-C15 fixture. Every direct arithmetic reader
+    # pinned to a 0 to-hit bonus. A foe's unset one takes each attack's to-hit
+    # from its stat block (``orchestrator._own_attack_magnitudes_of``). A
+    # host-supplied value is used verbatim. Every direct arithmetic reader
     # (``build_context._caster_mod`` / ``_save_dc``, the two opportunity-
     # attack fire sites in ``orchestrator.py``) guards with ``or 0``.
     attack_bonus: int | None = None
@@ -221,6 +226,11 @@ class Combatant(BaseModel):
     # (``PartyMemberSpec.attuned_items``). An item that requires attunement
     # gives only its nonmagical benefits to anyone else. Empty for monsters.
     attuned_items: tuple[str, ...] = ()
+    # The items this creature carries (``PartyMemberSpec.equipment``), one entry
+    # per copy: two Shortswords are two entries of one slug. The Light
+    # property's extra attack reads how many copies there are. Empty for
+    # monsters and for a PC whose host lists no equipment.
+    equipment: tuple[str, ...] = ()
     # SRD 5.2 armor worn and Shield wielded, from ``PartyMemberSpec.equipment``
     # (armor and Shields listed there are worn). Martial Arts needs neither.
     worn_armor: WornArmor | None = None
@@ -284,7 +294,8 @@ class Combatant(BaseModel):
     # SRD §Two-Weapon Fighting — the main-hand weapon's slug when
     # the just-resolved main-hand attack used a Light melee weapon,
     # opening the "attack again with a different Light weapon" off-hand
-    # window. ``None`` closes the window (no Light main-hand swing yet
+    # window. The off-hand weapon may share the slug when ``equipment`` holds
+    # a second copy. ``None`` closes the window (no Light main-hand swing yet
     # this turn). Reset to ``None`` at the actor's own TurnStarted.
     light_weapon_swing_slug: str | None = None
     # SRD §Two-Weapon Fighting — True once the Bonus Action

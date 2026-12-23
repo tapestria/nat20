@@ -8,12 +8,14 @@ from dnd5e_srd_data import BundledAssetLoader
 CANONICAL = Path(__file__).resolve().parent.parent / "src" / "dnd5e_srd_data" / "canonical"
 
 
-@pytest.mark.parametrize("category", ["items", "monsters", "spells"])
+@pytest.mark.parametrize("category", ["items", "monsters", "spells", "features"])
 def test_every_canonical_entry_round_trips(category: str):
     loader = BundledAssetLoader()
     for slug in loader.list_slugs(category):  # type: ignore[arg-type]
         if category == "items":
             entry = loader.get_item(slug)
+        elif category == "features":
+            entry = loader.get_feature(slug)
         elif category == "monsters":
             entry = loader.get_monster(slug)
         else:

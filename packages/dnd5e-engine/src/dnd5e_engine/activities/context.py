@@ -9,7 +9,7 @@ from dnd5e_engine.events import CombatEvent
 from dnd5e_engine.types.combat import Combatant
 
 if TYPE_CHECKING:
-    from dnd5e_srd_data.schema.common import PassiveEffect
+    from dnd5e_srd_data.schema.common import DamagePartBlock, PassiveEffect
     from dnd5e_srd_data.schema.spell import Spell
 
     from dnd5e_engine.activities.conjuration import (
@@ -17,9 +17,10 @@ if TYPE_CHECKING:
         ConstructRequest,
         StatBlockMagnitudes,
         SummonRequest,
+        SummonRollData,
         TransformRequest,
     )
-    from dnd5e_engine.types.effects import ActiveEffect
+    from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 
 @dataclass(frozen=True)
@@ -115,11 +116,12 @@ class ActivityResolutionContext:
     # bless/bane d4 lands in the same seed stream as the save d20. Absent target →
     # +0 (no bonus). Empty default keeps the golden corpus identical.
     passive_save_bonus: dict[str, str] = field(default_factory=dict)
-    # Per-ATTACKER additive to-hit bonus, keyed entity_id -> a signed
-    # dice-expression STRING (``"+1d4"`` Bless, ``"-1d4"`` Bane; stacked sources
-    # pre-joined). The attacker-side analogue of ``passive_save_bonus``: SRD §Bane
-    # /§Bless apply the d4 to the affected creature's own attack rolls, so this is
-    # keyed on the attacker (``ctx.caster``), not the target. Sourced from the
+    # Per-ATTACKER additive to-hit bonus for ANY attack roll, keyed entity_id -> a
+    # signed dice-expression STRING (an untagged ``attack.roll.bonus`` change;
+    # stacked sources pre-joined). The attacker-side analogue of
+    # ``passive_save_bonus``, keyed on the attacker (``ctx.caster``), not the
+    # target. Bless and Bane, whose d4 applies to the affected creature's own
+    # attack rolls, fill the four category siblings at the end. Sourced from the
     # orchestrator's ``passive_damage_modifiers[id]["passive_to_hit_bonus"]``
     # projection; rolled through ``ctx.rng`` so the d4 lands in the same seed
     # stream as the attack d20. Absent → +0. Empty default keeps the golden
@@ -138,8 +140,8 @@ class ActivityResolutionContext:
     # signed dice-expression STRING. The to-hit analogue of
     # ``passive_weapon_damage_bonus``: a +N weapon / weapon-tagged
     # (``applicable_action_types == ["attack"]``) ``attack.roll.bonus``
-    # change applies to a weapon swing only, unlike ``passive_attack_bonus``
-    # (Bless/Bane), which buffs weapon AND spell attacks alike. Sourced from
+    # change applies to a weapon swing only, unlike ``passive_attack_bonus``,
+    # which buffs weapon AND spell attacks alike. Sourced from
     # the orchestrator's action-type-tagged
     # ``passive_damage_modifiers[id]["passive_weapon_to_hit_bonus"]``
     # projection (``_fold_active_effect_changes``'s ``weapon_only`` branch);
@@ -613,6 +615,62 @@ class ActivityResolutionContext:
     # Points whatever the attacker chose (a summon). A blow against one still
     # reduces it to 0, so Undead Fortitude's save is rolled as usual.
     knock_out_exempt_ids: frozenset[str] = frozenset()
+    # The spellcasting ability modifier of a creature using an item, which a
+    # spell the item casts adds where it names no ability of its own (Cure
+    # Wounds' ``@mod``): SRD 5.2 Spells Cast from Items, +0 for a user with
+    # none. None on every path but an item use. Read by that spell's own
+    # activities only (``ungoverned_spell_modifier``), never by the item's.
+    item_spell_modifier: int | None = None
+    # The uses the item being used has left, for ``@item.uses.value``: its cap
+    # minus what the user has spent, before this use's own charge is deducted
+    # (``formula.py`` says why). None on every path but an item use, and for an
+    # item with no numeric cap: the token stays unhandled there.
+    item_uses_remaining: int | None = None
+    # Per-ATTACKER additive to-hit bonuses for ONE attack category each, keyed
+    # entity_id -> a signed dice-expression STRING: Foundry's
+    # ``system.bonuses.{mwak,rwak,msak,rsak}.attack`` (melee weapon, ranged
+    # weapon, melee spell, ranged spell). The to-hit siblings of the four
+    # category damage bonuses above. ``attack.py`` adds only the one of the
+    # attack it rolls (``_attack_category``), so an effect that fills all four
+    # (Bless, Bane) still counts once. Absent attacker -> +0.
+    passive_melee_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_ranged_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_melee_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
+    passive_ranged_spell_attack_bonus: dict[str, str] = field(default_factory=dict)
+    # The spell, item or feature ``source_passive_effects`` belong to, stamped
+    # on each ``ActiveEffect`` built from them. ``resolve_cast`` replaces it
+    # with the delegated spell, together with the definitions.
+    effect_source: EffectSource | None = None
+    # The slug of the weapon or stat-block action whose activity is being
+    # resolved, for the resolutions that have no ``effect_source``.
+    activity_source_id: str | None = None
+    # What ``@flags.dnd5e.summon.level`` / ``.mod`` read in a summon stat
+    # block's own formulas: the summoning spell's level and its caster's
+    # modifier (SRD 5.2 Animated Object's Slam). ``None`` leaves both tokens
+    # unhandled.
+    summon_roll_data: SummonRollData | None = None
+    # Extra damage the caster deals each time it hits a creature with an attack
+    # roll, by target ``entity_id``: SRD 5.2 Hunter's Mark, "you deal an extra
+    # 1d6 Force damage to the target whenever you hit it with an attack roll",
+    # and Hex. Projected by ``orchestrator.py::_on_hit_extra_damage``.
+    on_hit_extra_damage: dict[str, tuple[DamagePartBlock, ...]] = field(default_factory=dict)
+    # SRD 5.2 Potent Cantrip: "When you cast a cantrip at a creature and you miss
+    # with the attack roll or the target succeeds on a saving throw against the
+    # cantrip, the target takes half the cantrip's damage (if any) but suffers no
+    # additional effect from the cantrip." The orchestrator sets it for a cantrip
+    # cast by a creature with the feature, and only then.
+    potent_cantrip: bool = False
+
+    @property
+    def save_source_id(self) -> str | None:
+        """What a save activity resolved here comes from
+        (``SaveRolled.source_id``)."""
+        return self.effect_source.id if self.effect_source else self.activity_source_id
+
+    @property
+    def ungoverned_spell_modifier(self) -> int | None:
+        """``item_spell_modifier`` inside the spell an item casts, else ``None``."""
+        return self.item_spell_modifier if self.parent_chain else None
 
     def ability_mod(self, ability: str) -> int:
         return (self.caster_abilities.get(ability, 10) - 10) // 2

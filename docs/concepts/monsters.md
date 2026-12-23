@@ -36,17 +36,21 @@ Tremorsense, Truesight — unless the spec's `senses` is set
 creature its own), and its condition immunities while the spec's
 `condition_immunities` is empty (a Skeleton can't be Poisoned). So a Goblin
 Warrior sees a character standing in Darkness, and a Bat sees an Invisible one
-within its Blindsight. Its Armor Class, Hit Points, speed and `attack_bonus`
-stay the spec's. A template monster's attacks roll to hit at that `attack_bonus` and
-add no ability modifier to their damage, and with no spellcasting ability its
-save DC is `8 + attack_bonus` — so with the default `attack_bonus=0` a Tough's
-Mace rolls d20 + 0 for 1d6, where its stat block says +4 and 1d6 + 2. Pin `ac`
-and `attack_bonus` from the stat block: every SRD monster in the dataset now
-carries its Armor Class (`Monster.ac`, C21).
+within its Blindsight. Its Armor Class, Hit Points and speed
+stay the spec's: copy them from the stat block (`Monster.ac`, `Monster.hp`).
 
-Only a transformed creature — a druid in a Wild Shape form, or a creature
-under *Polymorph* — rolls at a stat block's real numbers: the form's ability
-scores and Proficiency Bonus, so a Wolf form bites at +4 for 1d6 + 2 (C21). A
+A template monster's actions roll at the numbers its stat block prints, derived
+from its ability scores and Proficiency Bonus: a Tough's Mace is +4 for 1d6 + 2,
+its Heavy Crossbow +3 for 1d10 + 1, and an Adult Red Dragon's Fire Breath is
+DC 21. Leave `attack_bonus` unset to get this. A number there is the to-hit of
+every attack the creature makes, used exactly as given (`0` included); the damage
+modifier and the save DCs still come from the stat block. The Draconic Spirit is
+the exception: its numbers are its summoner's, so one seated as a foe with no
+summoner rolls at the spec's `attack_bonus`.
+
+A transformed creature — a druid in a Wild Shape form, or a creature under
+*Polymorph* — rolls at its form's numbers, so a Wolf form bites at +4 for
+1d6 + 2 (C21). A
 host can command one attack from a creature's current stat block with
 `PlayerIntent(intent_type="attack", stat_block_action_id=..., target_id=...)`.
 
@@ -101,6 +105,12 @@ checked before `LegendaryActionUsed`.
 
 This is a reasonable default opponent, not a tactical AI. If you want smarter
 monsters, drive them yourself and use the engine as the resolver.
+
+An action whose formulas the engine can't evaluate is refused rather than
+resolved wrong: the monster emits a `CastFailed` naming it in `action_slug`,
+spends nothing on it and takes its next choice. See
+[When a creature's own act is refused](combat.md#when-a-creatures-own-act-is-refused).
+In the bundled data that is one spell, the Night Hag's *Phantasmal Killer*.
 
 ## Multiattack
 

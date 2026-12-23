@@ -7,13 +7,16 @@ from typing import Literal, get_args
 from dnd5e_engine.events import (
     AreaTargeted,
     AttackRolled,
+    CastFailed,
     CombatantJoined,
     CombatantLeft,
     CombatEvent,
     ConcentrationCheck,
+    ConcentrationDropped,
     DamageApplied,
     Death,
     EffectApplied,
+    EffectExpired,
     IntentSubmitted,
     KnockedOut,
     RoundStarted,
@@ -21,7 +24,7 @@ from dnd5e_engine.events import (
     TurnPhase,
     TurnStarted,
 )
-from dnd5e_engine.types import ActiveEffect
+from dnd5e_engine.types import ActiveEffect, EffectSource
 from pydantic import BaseModel
 
 from nat20_bridge.narrate import _FORMATTERS, _SKIPPED_EVENT_TYPES, narrate
@@ -48,6 +51,17 @@ def test_attack_hit_line() -> None:
     assert "Elara" in lines[0] and "Goblin 1" in lines[0] and "18" in lines[0]
     assert "hit" in lines[0].lower()
     assert "6" in lines[1] and "fire" in lines[1]
+
+
+def test_a_creatures_own_refused_act_is_named() -> None:
+    refused = CastFailed(
+        actor_id="mon:gob-1", spell_id="", reason="unsupported_activity", action_slug="slam"
+    )
+    cast = refused.model_copy(update={"spell_id": "fear", "action_slug": "spellcasting"})
+    assert narrate([refused, cast], NAMES).splitlines() == [
+        "Goblin 1 can't use Slam (unsupported activity).",
+        "Goblin 1 fails to cast Fear (unsupported activity).",
+    ]
 
 
 def test_attack_miss_line() -> None:
@@ -202,7 +216,7 @@ def test_an_area_names_whom_it_catches_and_spares() -> None:
     )
     text = narrate([area], NAMES)
     assert text == (
-        "Elara's sleep fills a 5-ft sphere at 5,5: catches Goblin 1, mon:gob-2; spares Elara."
+        "Elara's Sleep fills a 5-ft sphere at 5,5: catches Goblin 1, mon:gob-2; spares Elara."
     )
 
 
@@ -218,7 +232,7 @@ def test_an_area_that_catches_no_one_says_so() -> None:
         excluded_ids=[],
     )
     assert narrate([area], NAMES) == (
-        "Elara's burning-hands fills a 15-ft cone at 0,0: catches no one."
+        "Elara's Burning Hands fills a 15-ft cone at 0,0: catches no one."
     )
 
 
@@ -248,7 +262,7 @@ def test_a_summon_joining_narrates_its_name_and_its_summoner() -> None:
 def test_a_summon_leaving_narrates_why() -> None:
     left = CombatantLeft(entity_id=_SPIRIT, reason="zero_hp")
     names = NAMES | {_SPIRIT: "Draconic Spirit"}
-    assert narrate([left], names) == "Draconic Spirit leaves the fight (zero_hp)."
+    assert narrate([left], names) == "Draconic Spirit leaves the fight (zero hp)."
 
 
 def test_a_knock_out_names_the_attacker() -> None:
@@ -274,7 +288,7 @@ def test_a_spell_cast_and_its_concentration_effect_read_as_prose() -> None:
             actor_id="char:elara",
             spell_id="summon-dragon",
             slot_level=5,
-            ritual=False,
+            ritual=True,  # the spell has the tag; no fight holds a ritual cast
             components=["V", "S", "M"],
             material="an object with the image of a dragon engraved on it worth 500+ GP",
             material_consumed=False,
@@ -309,3 +323,47 @@ def test_a_cantrip_names_no_slot() -> None:
         material_cost_gp=0,
     )
     assert narrate([cast], NAMES) == "Elara casts Fire Bolt."
+
+
+def test_the_end_of_an_effect_uses_its_display_name() -> None:
+    bless = EffectSource(kind="spell", id="bless", name="Bless")
+    dropped = {"target_id": "char:elara", "effect_name": "effect:blessed"}
+    expired = {
+        "effect_id": "effect:hunter's_mark",
+        "target_id": "mon:gob-1",
+        "origin": "cast:hunter's_mark:char:elara",
+        "reason": "moved",
+    }
+    text = narrate(
+        [
+            ConcentrationDropped(**dropped, name="Blessed", source=bless),
+            EffectExpired(**expired, name="Hunter's Mark"),
+            ConcentrationDropped(**dropped),
+            EffectExpired(**(expired | {"effect_id": "effect:rage"})),
+        ],
+        NAMES,
+    )
+    assert text.splitlines() == [
+        "Elara loses concentration on Bless.",
+        "Hunter's Mark on Goblin 1 ends (moved).",
+        "Elara loses concentration on Blessed.",
+        "Rage on Goblin 1 ends (moved).",
+    ]
+
+
+def test_a_refused_item_and_feature_are_named_without_slugs() -> None:
+    item = CastFailed(
+        actor_id="char:elara",
+        spell_id="",
+        reason="no_charges_remaining",
+        item_id="wand-of-magic-missiles",
+    )
+    feature = CastFailed(
+        actor_id="char:elara", spell_id="", reason="no_uses_remaining", feature_id="second-wind"
+    )
+    bare = CastFailed(actor_id="char:elara", spell_id="", reason="feature_not_granted")
+    assert narrate([item, feature, bare], NAMES).splitlines() == [
+        "Elara can't use Wand Of Magic Missiles (no charges remaining).",
+        "Elara can't use Second Wind (no uses remaining).",
+        "Elara can't do that (feature not granted).",
+    ]

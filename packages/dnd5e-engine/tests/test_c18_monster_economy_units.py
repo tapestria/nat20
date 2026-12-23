@@ -1109,9 +1109,10 @@ def test_dead_foes_do_not_block_flee():
         )
         await _pass(handle)
         await advance_monster_turn(handle)  # foe1: below threshold, flees
-        live.dead_ids.add("mon:foe2")
-        if kill_first_too:
-            live.dead_ids.add("mon:foe1")
+        slain = {"mon:foe2", "mon:foe1"} if kill_first_too else {"mon:foe2"}
+        for c in live.initiative:
+            if c.entity_id in slain:
+                c.is_alive = False
         return await end_combat(handle)
 
     one_dead_one_fled = _run(go(kill_first_too=False))
@@ -1281,7 +1282,6 @@ def test_dead_mephit_does_not_roll_recharge_when_its_turn_comes_round():
             if c.entity_id == "mon:foe":
                 c.hp_current = 0
                 c.is_alive = False
-        live.dead_ids.add("mon:foe")
         rng_state = live.rng.getstate()
         pre = len(live.event_log)
         await advance_monster_turn(handle)

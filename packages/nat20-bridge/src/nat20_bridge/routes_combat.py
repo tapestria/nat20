@@ -18,7 +18,6 @@ the least recently used, and its id then answers 404.
 from __future__ import annotations
 
 import dataclasses
-import re
 from typing import Any
 
 from dnd5e_engine import (
@@ -40,28 +39,11 @@ from dnd5e_engine.specs import Side
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
+from nat20_bridge.encounter import monster_member, sanitize_name
 from nat20_bridge.models import PartyValidateRequest, resolve_seed, slugify
 from nat20_bridge.narrate import narrate
 from nat20_bridge.sheet import derive_sheet
 from nat20_bridge.state import BridgeState, CombatSession
-
-_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]+")
-_WHITESPACE_RE = re.compile(r"\s+")
-_MAX_NAME_LEN = 80
-
-
-def _sanitize_name(name: str, max_len: int = _MAX_NAME_LEN) -> str:
-    """Neutralize prompt-injection vectors in combatant names.
-
-    Homebrew monster/forge names flow verbatim into ``narrate()`` and end up
-    in narration text handed to the host's LLM; a name carrying newlines,
-    control characters, or an unbounded length is a prompt-injection /
-    resource-exhaustion vector. Strip control characters, collapse all
-    whitespace (including newlines) to single spaces, and cap length.
-    """
-    stripped = _CONTROL_CHARS_RE.sub(" ", name)
-    collapsed = _WHITESPACE_RE.sub(" ", stripped).strip()
-    return collapsed[:max_len]
 
 
 class _CombatStartRequest(BaseModel):
@@ -104,7 +86,7 @@ def _drain(session: CombatSession) -> list[CombatEvent]:
     events = drain_pending_events(session.handle)
     for event in events:
         if isinstance(event, CombatantJoined):
-            session.names[event.entity_id] = _sanitize_name(event.name)
+            session.names[event.entity_id] = sanitize_name(event.name)
     return events
 
 
@@ -116,15 +98,39 @@ def _refused(session: CombatSession, status_code: int, detail: str) -> HTTPExcep
     return HTTPException(status_code=status_code, detail=detail)
 
 
-def _envelope(
-    cid: str, events: list[CombatEvent], names: dict[str, str], over: bool
-) -> dict[str, Any]:
+def _is_over(session: CombatSession) -> bool:
+    """Whether the fight is decided: every foe, or everyone on the party's side,
+    is dead or knocked out. A dying character can still get up, so it isn't."""
+    view = get_live(session.handle)
+    out = view.dead_ids | view.knocked_out_ids
+    return view.encounter_ids <= out or view.party_ids <= out
+
+
+def _envelope(cid: str, session: CombatSession, events: list[CombatEvent]) -> dict[str, Any]:
     return {
         "combat_id": cid,
         "events": [e.model_dump() for e in events],
-        "narration": narrate(events, names),
-        "over": over,
+        "narration": narrate(events, session.names),
+        "over": _is_over(session),
     }
+
+
+def _entity_ids(party: list[PartyValidateRequest]) -> list[str]:
+    """Each member's ``entity_id``, or ``char:<name>`` for one that gives none,
+    numbered when that id is taken (``char:brom``, ``char:brom-2``)."""
+    taken = {member.entity_id for member in party if member.entity_id}
+    ids: list[str] = []
+    for member in party:
+        entity_id = member.entity_id
+        if not entity_id:
+            base = entity_id = f"char:{slugify(member.name)}"
+            number = 2
+            while entity_id in taken:
+                entity_id = f"{base}-{number}"
+                number += 1
+            taken.add(entity_id)
+        ids.append(entity_id)
+    return ids
 
 
 def _build_party_specs(
@@ -134,12 +140,11 @@ def _build_party_specs(
     loader = state.loader
     party_specs = []
     names: dict[str, str] = {}
-    for i, member_req in enumerate(party):
-        entity_id = member_req.entity_id or f"char:{slugify(member_req.name)}"
+    for i, (member_req, entity_id) in enumerate(zip(party, _entity_ids(party), strict=True)):
         try:
             member = derive_sheet(
                 member_req.build.to_build_spec(),
-                name=_sanitize_name(member_req.name),
+                name=sanitize_name(member_req.name),
                 entity_id=entity_id,
                 loader=loader,
                 hp_current=member_req.hp_current,
@@ -176,28 +181,11 @@ def _build_encounter_specs(
         monster = loader.get_monster(slug)
         if monster is None:
             raise HTTPException(status_code=404, detail=f"unknown monster: {slug!r}")
-        n = first_number + i
-        entity_id = f"mon:{slug}-{n}"
-        enc = EncounterMemberSpec(
-            entity_id=entity_id,
-            entity_type="Monster",
-            name=_sanitize_name(f"{monster.name} {n}"),
-            side=side,
-            initiative=None,
-            hp_current=monster.hp,
-            hp_max=monster.hp,
-            ac=monster.ac or 10,
-            dexterity=monster.ability_scores.dex,
-            zone_id=cell_id(column, first_row + i),
-            monster_template_slug=slug,
-            creature_type=str(monster.creature_type),
-            damage_resistances=list(monster.damage_resistances),
-            damage_immunities=list(monster.damage_immunities),
-            damage_vulnerabilities=list(monster.damage_vulnerabilities),
-            condition_immunities=list(monster.condition_immunities),
+        enc = monster_member(
+            monster, number=first_number + i, zone_id=cell_id(column, first_row + i), side=side
         )
         encounter_specs.append(enc)
-        names[entity_id] = enc.name
+        names[enc.entity_id] = enc.name
     return encounter_specs, names
 
 
@@ -238,14 +226,15 @@ async def _start_route(state: BridgeState, req: _CombatStartRequest) -> dict[str
             rng_seed=seed,
         )
     except ValueError as exc:
-        # An empty side, or more combatants than the grid has start cells.
+        # An empty side, an entity_id two members share, or more combatants than
+        # the grid has start cells.
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     session = CombatSession(handle=result.handle, names=names, grid=grid_scene, seed=seed)
     state.sessions[cid] = session
     events = _drain(session)
     await _evict_least_recently_used(state)
-    return _envelope(cid, events, names, over=False)
+    return _envelope(cid, session, events)
 
 
 async def _intent_route(state: BridgeState, cid: str, req: _IntentRequest) -> dict[str, Any]:
@@ -264,7 +253,7 @@ async def _intent_route(state: BridgeState, cid: str, req: _IntentRequest) -> di
         # 422, not a 500; what the engine spent before it raised stays spent.
         raise _refused(session, 422, str(exc)) from exc
     events = _drain(session)
-    return _envelope(cid, events, session.names, over=get_live(session.handle).ended)
+    return _envelope(cid, session, events)
 
 
 async def _advance_monster_route(
@@ -278,7 +267,7 @@ async def _advance_monster_route(
     except IntentRejectedError as exc:
         raise _refused(session, 409, exc.reason) from exc
     events = _drain(session)
-    return _envelope(cid, events, session.names, over=get_live(session.handle).ended)
+    return _envelope(cid, session, events)
 
 
 def _order_row(combatant: Any, names: dict[str, str], live_view: Any) -> dict[str, Any]:

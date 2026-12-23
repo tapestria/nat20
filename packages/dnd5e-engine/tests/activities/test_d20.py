@@ -52,6 +52,26 @@ def test_forced_natural_consumes_zero_draws():
     assert a.random() == b.random()
 
 
+def test_dice_are_every_draw_in_draw_order():
+    for sources, count in (
+        (AdvantageSources(), 1),
+        (AdvantageSources(("flag",), ("cover",)), 1),
+        (AdvantageSources(("flag",), ()), 2),
+        (AdvantageSources((), ("cover",)), 2),
+    ):
+        for seed in range(20):
+            a, b = random.Random(seed), random.Random(seed)
+            r = roll_d20_test(a, 0, sources)
+            assert r.dice == tuple(b.randint(1, 20) for _ in range(count))
+            assert r.kept in r.dice
+            assert r.first == r.dice[0]
+            assert a.random() == b.random()
+
+
+def test_forced_natural_reports_no_drawn_dice():
+    assert roll_d20_test(random.Random(1), 0, AdvantageSources(), forced_natural=17).dice == ()
+
+
 def test_result_carries_typed_sources():
     r = roll_d20_test(random.Random(3), 0, AdvantageSources(("flag", "help"), ()))
     assert set(r.sources) == {"flag", "help"}

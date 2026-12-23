@@ -67,6 +67,8 @@ def _fmt_turn_ended(e: Any, names: dict[str, str]) -> str:
 @_register("intent_submitted")
 def _fmt_intent_submitted(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
+    if e.intent_type == "reaction":
+        return f"{who} takes a Reaction."
     return f"{who} attempts {_label(e.intent_type)}."
 
 
@@ -115,6 +117,11 @@ def _fmt_damage_applied(e: Any, names: dict[str, str]) -> str:
     return f"{who} takes {e.amount} {e.damage_type} damage{overkill}."
 
 
+@_register("adjudicated")
+def _fmt_adjudicated(e: Any, names: dict[str, str]) -> str:
+    return f"RULING on {_who(e.target_id, names)}, not from the rules engine: {e.reason}"
+
+
 @_register("healing_applied")
 def _fmt_healing_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
@@ -140,19 +147,24 @@ def _fmt_area_targeted(e: Any, names: dict[str, str]) -> str:
     spared = ", ".join(_who(i, names) for i in e.excluded_ids)
     tail = f"; spares {spared}" if spared else ""
     area = f"a {e.size_ft}-ft {e.shape} at {e.origin}"
-    return f"{who}'s {e.source_id} fills {area}: catches {caught}{tail}."
+    return f"{who}'s {_title(e.source_id)} fills {area}: catches {caught}{tail}."
 
 
 @_register("cast_failed")
 def _fmt_cast_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    return f"{who} fails to cast {e.spell_id} ({e.reason})."
+    refused = e.action_slug or e.item_id or e.feature_id
+    if refused and not e.spell_id:
+        return f"{who} can't use {_title(refused)} ({_label(e.reason)})."
+    if not e.spell_id:
+        return f"{who} can't do that ({_label(e.reason)})."
+    return f"{who} fails to cast {_title(e.spell_id)} ({_label(e.reason)})."
 
 
 @_register("attack_failed")
 def _fmt_attack_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    return f"{who}'s attack fails ({e.reason})."
+    return f"{who}'s attack fails ({_label(e.reason)})."
 
 
 @_register("unconscious")
@@ -183,18 +195,29 @@ def _fmt_combatant_joined(e: Any, names: dict[str, str]) -> str:
 
 @_register("combatant_left")
 def _fmt_combatant_left(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.entity_id, names)} leaves the fight ({e.reason})."
+    return f"{_who(e.entity_id, names)} leaves the fight ({_label(e.reason)})."
 
 
 @_register("spell_cast")
 def _fmt_spell_cast(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
     spell = _title(e.spell_id)
-    if e.ritual:
-        return f"{who} casts {spell} as a ritual."
     if e.slot_level is None:
         return f"{who} casts {spell}."
     return f"{who} casts {spell} with a level {e.slot_level} slot."
+
+
+def _effect_label(e: Any, effect_id: str) -> str:
+    """The effect's display name, or its id made readable when the event has
+    none (an effect the engine never held, or an engine without the field)."""
+    return getattr(e, "name", None) or _title(effect_id)
+
+
+def _concentration_label(e: Any) -> str:
+    """What a creature concentrates on is the spell ("Bless"), not the effect
+    it leaves ("Blessed"), whenever the event names it."""
+    source = getattr(e, "source", None)
+    return source.name if source is not None else _effect_label(e, e.effect_name)
 
 
 @_register("effect_applied")
@@ -206,12 +229,13 @@ def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
 
 @_register("effect_expired")
 def _fmt_effect_expired(e: Any, names: dict[str, str]) -> str:
-    return f"{_title(e.effect_id)} on {_who(e.target_id, names)} ends ({_label(e.reason)})."
+    label = _effect_label(e, e.effect_id)
+    return f"{label} on {_who(e.target_id, names)} ends ({_label(e.reason)})."
 
 
 @_register("concentration_dropped")
 def _fmt_concentration_dropped(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.target_id, names)} loses concentration on {e.effect_name}."
+    return f"{_who(e.target_id, names)} loses concentration on {_concentration_label(e)}."
 
 
 @_register("actor_moved")
@@ -292,7 +316,7 @@ def _fmt_legendary_resistance_used(e: Any, names: dict[str, str]) -> str:
 
 @_register("combat_ended")
 def _fmt_combat_ended(e: Any, names: dict[str, str]) -> str:
-    return f"-- Combat ends ({e.reason}) --"
+    return f"-- Combat ends ({_label(e.reason)}) --"
 
 
 def _fallback(event: Any, names: dict[str, str]) -> str:

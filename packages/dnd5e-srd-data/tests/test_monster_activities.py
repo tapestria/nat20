@@ -82,3 +82,25 @@ def test_wight_mixed_base_and_rider_damage() -> None:
     assert type_to_dice[("necrotic",)] == (1, 8)
     # Deterministic ordering: base part precedes riders.
     assert attack.damage.parts[0].types == ["slashing"]
+
+
+def test_an_enabled_custom_base_formula_is_kept() -> None:
+    """The Homunculus's Bite ships its base damage as an enabled ``custom``
+    formula ("1", no die). Dropping it left a typed part with nothing to roll."""
+    monster = _translate("construct/homunculus.yml")
+    [bite] = [a for a in monster.actions if a.name == "Bite"]
+    [attack] = [a for a in bite.activities if isinstance(a, AttackActivity)]
+    [part] = attack.damage.parts
+    assert (part.custom.enabled, part.custom.formula) == (True, "1")
+    assert part.types == ["piercing"]
+
+
+def test_a_disabled_custom_base_formula_is_not_carried() -> None:
+    """The Violet Fungus's Rotting Touch has a leftover "1d8" formula that is
+    switched off: its die is the structured 1d8."""
+    monster = _translate("plant/violet-fungus.yml")
+    [touch] = [a for a in monster.actions if a.name == "Rotting Touch"]
+    [attack] = [a for a in touch.activities if isinstance(a, AttackActivity)]
+    part = attack.damage.parts[0]
+    assert (part.number, part.denomination) == (1, 8)
+    assert (part.custom.enabled, part.custom.formula) == (False, "")

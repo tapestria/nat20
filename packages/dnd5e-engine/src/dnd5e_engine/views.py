@@ -12,9 +12,10 @@ mutates them).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from dnd5e_engine.activities.conjuration import TransformSource
+from dnd5e_engine.events import AreaShape
 from dnd5e_engine.outcome import CombatOutcome, DeathRecord
 from dnd5e_engine.types.combat import Combatant
 
@@ -64,6 +65,61 @@ class SummonView:
 
 
 @dataclass(frozen=True)
+class AreaPreview:
+    """What an intent's area of effect would cover and whom it would affect,
+    before anyone submits it (``preview_area``).
+
+    ``shape``, ``size_ft``, ``origin`` (a cell id) and ``direction`` (the aim of
+    a Cone, Cube or Line, else ``None``) are the ``AreaTargeted`` event's.
+    ``cells`` are the cells the area covers, by column then row: a cell its
+    point of origin has no line of effect to is left out, and so is the origin
+    where the shape excludes it. ``affected_ids`` are the creatures it affects
+    and ``spared_ids`` those standing in it that it spares (the event's
+    ``excluded_ids``), both in initiative order."""
+
+    shape: AreaShape
+    size_ft: int
+    origin: str
+    direction: tuple[int, int] | None
+    cells: tuple[str, ...]
+    affected_ids: tuple[str, ...]
+    spared_ids: tuple[str, ...]
+
+
+# Which attack outside the Attack action's own swings a ``BonusAttack`` is.
+BonusAttackKind = Literal["light_offhand", "flurry", "martial_arts_bonus"]
+# What pays for one: the Bonus Action, the Attack action already taken (Nick),
+# or nothing more (a Flurry of Blows strike, bought when the Flurry was used).
+BonusAttackPayment = Literal["bonus_action", "attack_action", "already_paid"]
+
+
+@dataclass(frozen=True)
+class BonusAttack:
+    """One bonus attack a creature can make now (``open_bonus_attacks``).
+
+    ``kind`` is ``"light_offhand"`` (the Light property's extra attack),
+    ``"martial_arts_bonus"`` (a Monk's Bonus Unarmed Strike) or ``"flurry"``
+    (an Unarmed Strike a Flurry of Blows still owes).
+
+    ``paid_by`` is what the attack spends: ``"bonus_action"``;
+    ``"attack_action"``, for a Light extra attack with a Nick weapon, which is
+    part of the Attack action and leaves the Bonus Action alone; or
+    ``"already_paid"``, for a Flurry strike.
+
+    ``weapon_ids`` are the ``PlayerIntent.weapon_id`` values that make it, in
+    the loader's order: ``("unarmed-strike",)`` for the two Monk kinds, and for
+    the Light attack every weapon the engine would accept. The engine does not
+    know which weapons a creature holds, so a host keeps the ones it does.
+
+    ``count`` is how many are left: the strikes a Flurry owes, else 1."""
+
+    kind: BonusAttackKind
+    paid_by: BonusAttackPayment
+    weapon_ids: tuple[str, ...]
+    count: int = 1
+
+
+@dataclass(frozen=True)
 class TurnCombatView:
     """Per-current-actor turn-state projection."""
 
@@ -90,6 +146,7 @@ class LiveCombatView:
     # ``side="party"`` (``Combatant.entity_type`` tells them apart).
     party_ids: set[str]
     encounter_ids: set[str]
+    # The dead: exactly the ``initiative`` entries whose ``is_alive`` is False.
     dead_ids: set[str]
     tracked_hp: dict[str, int]
     tracked_temp_hp: dict[str, int]
@@ -140,9 +197,21 @@ class LiveCombatView:
     # failing save was rolled on the dying creature's own turn; a creature
     # that killed itself names nobody.
     deaths: list[DeathRecord] = field(default_factory=list)
+    # The creature that imposed each condition, entity_id -> condition ->
+    # source entity_id: the source the engine's own rules read (Frightened's
+    # "can't willingly move closer", Charmed's charmer, a grapple's grappler).
+    # A condition with no known creature behind it is absent, and an entity
+    # with no known source has no entry. The id outlives its creature: a source
+    # that died is in ``dead_ids``, and one that left is not in ``initiative``.
+    # When several creatures imposed one condition, this names the one the
+    # engine's rules read.
+    condition_sources_by_entity: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def from_live(cls, live: _LiveCombat) -> LiveCombatView:
+        # Imported here: the orchestrator imports this module at load time.
+        from dnd5e_engine.orchestrator import _condition_sources
+
         turn = TurnCombatView(attacks_remaining=0)
         if not live.ended and 0 <= live.current_turn_index < len(live.initiative):
             actor = live.initiative[live.current_turn_index]
@@ -226,10 +295,19 @@ class LiveCombatView:
             },
             knocked_out_ids=set(live.knocked_out_ids),
             deaths=[record.model_copy() for record in live.deaths_recorded],
+            condition_sources_by_entity={
+                c.entity_id: sources
+                for c in live.initiative
+                if (sources := _condition_sources(live, c))
+            },
         )
 
 
 __all__ = [
+    "AreaPreview",
+    "BonusAttack",
+    "BonusAttackKind",
+    "BonusAttackPayment",
     "ConstructView",
     "LiveCombatView",
     "MonsterActionUsesView",

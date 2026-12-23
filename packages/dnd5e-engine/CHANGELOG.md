@@ -5,7 +5,479 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.9.0]
+
+Lockstep release with `dnd5e-srd-data` 0.9.0 and `nat20-bridge` 0.9.0. The floors
+between the three rise to `>=0.9.0`: upgrade them together.
+
+Three things stand out. Every monster now fights at the to-hit, damage and save DC
+its stat block prints; most used to hit at +0. A cast or an item use the engine
+can't evaluate is refused with a typed `CastFailed` before anything is spent; it
+used to raise a bare `ValueError` with the slot, the charges and the Action already
+gone. And a host can ask what a creature could do before it does it
+(`preview_area`, `open_bonus_attacks`, `resolved_feature_activities`).
+
+Nothing public was removed or renamed. The migration guide, `docs/migration/v0.8-to-v0.9.md`,
+has every step and what plays out differently.
+
+### Added
+
+- **`adjudicate(handle, adjudication)`**, the `Adjudication` it takes and the
+  `Adjudicated` event: a host changes a creature's Hit Points or conditions by its
+  own word, for what the engine doesn't resolve. The event carries the reason and
+  comes before what follows from it. A host that matches every event type sees a
+  new one.
+- **`resolved_feature_activities()`**: the feature activities `use_feature`
+  resolves, as `(feature_id, activity_id)` pairs. Every other one is refused
+  with `unsupported_activity` (or `not_in_combat`), so a host can build an
+  action menu from this instead of keeping its own copy of the list. It
+  includes Cunning Action's Dash, Disengage and Hide.
+- **`open_bonus_attacks(handle, actor_id)`** and its result `BonusAttack`: the
+  bonus attacks a creature could make now, each with what pays for it. It covers
+  the Light property's extra attack (the Bonus Action, or the Attack action with
+  a Nick weapon), a Monk's Bonus Unarmed Strike (the Bonus Action) and the
+  strikes a Flurry of Blows still owes (already paid). `weapon_ids` lists the
+  weapons the engine would accept, so a host can offer the attack or hold the
+  turn open for it without copying the engine's rules. The answer comes from the
+  checks `submit_player_intent` runs; only the target is not checked. It emits
+  no events, draws no dice and changes nothing.
+- **`DamageApplied.roll`**, a `DamageRoll`: the dice, flat bonus and total behind
+  the event's `amount`, so a combat log can say "2d6 (3, 4)". `dice` lists each
+  group rolled for that damage type as a `DiceGroup` (die size and the faces
+  drawn, in draw order), a Critical Hit's and every bonus's dice included.
+  `total` is the roll before vulnerability, resistance, immunity and a successful
+  save's halving. A product keeps its shape: `(1d3) * 2d6` is the count and then
+  one 2d6 group per dart, `1d4 * 10` one die with `multiplier=10`. A roll shared
+  by several targets or darts is repeated on each event. Set on every path that
+  deals damage and `None` by default, so existing constructors and stored events
+  stay valid. No random draw changes. A host that compares a dumped event against
+  an exact stored shape sees the new key.
+- `activities.dice.rolled_expr` and `rolled_damage_part`, which return the
+  breakdown (`RolledDice`) whose total `roll_expr` and `roll_damage_part` return,
+  and the optional `rolls` argument of `activities.apply.apply_damage`.
+- **`preview_area(handle, actor_id, intent)`** and its result `AreaPreview`:
+  where an intent nobody has submitted yet would place its area of effect (its
+  shape, size, origin, direction and cells) and the creatures it would affect
+  and spare, or `None` when it places none. It runs the selection the
+  submission runs, so walls, Total Cover, summoned allies, harmful and
+  beneficial areas and `excluded_target_ids` come out the same. It emits no
+  events, draws no dice and changes nothing, and does not check turn, action or
+  slots.
+- **`LiveCombatView.condition_sources_by_entity`**: the creature that imposed
+  each condition, `entity_id -> condition -> source entity_id`, resolved by the
+  code the engine's own rules use. After a wizard's Fear catches a goblin it
+  holds `{"mon:goblin": {"frightened": "char:wizard"}}`, so a host can preview
+  the moves `MoveFailed(reason="frightened")` refuses (SRD 5.2 Frightened: "You
+  can't willingly move closer to the source of fear"). A condition with no
+  known creature behind it is absent. A source that has died or left the combat
+  is still named. The field is defaulted, and
+  `ActiveCondition.source_entity_id` is unchanged: it keeps its `implied:*`
+  marker (`implied:effect` for an effect), because its pattern admits only
+  `prefix:<12 hex digits>` ids, not every entity id (`char:hero`).
+- `EffectExpired.name` and `EffectExpired.source`: the ended effect's display
+  name and the spell, item or feature it came from, so a host can narrate the
+  end ("Rage ends") from the event alone. Set on every path that ends an
+  effect: each kind of duration, concentration broken, dropped, replaced or run
+  out, a successful repeat save, the owner dropping or dying, a moved Hunter's
+  Mark, a spent Bardic Inspiration die, a form left or lost, an enchantment
+  recast.
+- `ConcentrationDropped.name` and `ConcentrationDropped.source`: the same two
+  fields. `effect_name` still carries the effect's id.
+- `ActiveEffect.source` and the `EffectSource` model (`kind`, `id`, `name`),
+  exported from `dnd5e_engine`. The engine sets it on every effect a spell,
+  item or feature applies during combat, so `EffectApplied` and
+  `EndCombatResult.final_active_effects` carry it too. It matters because an
+  effect's own name is often not its spell's: *Bless* leaves "Blessed". An
+  effect seeded through `start_combat` keeps the `source` the host gave it,
+  `None` when it gave none.
+- `ActivityResolutionContext.effect_source` and the matching optional argument
+  of `build_activity_context`.
+
+  The effect and concentration fields above are optional and default to `None`.
+  They change neither when effects end, in what order and why, nor any die
+  roll. A host that compares a dumped event or effect against an exact stored
+  shape sees the new keys.
+- `activities.preflight.unresolvable_formula`: the error a list of activities
+  would raise when resolved, found without rolling the combat's dice or
+  emitting anything.
+- `activities.formula.MissingSpellcastingAbilityError`, a `ValueError`: the
+  formula reads a spellcasting ability the caster doesn't have.
+- `ActivityResolutionContext.item_spell_modifier`, and the same optional
+  argument of `build_activity_context`: the spellcasting ability modifier of a
+  creature using an item.
+- `DeathSaveRolled.natural` and `DeathSaveRolled.modifier`, with the same
+  meaning as on `SaveRolled`: the kept d20 face and the sum of everything added
+  to it. A host can now show the die of a death save whose total is reduced by
+  Exhaustion. Both are optional and default to `None`, so existing
+  constructors and serialized events stay valid. No random draw changes.
+- `CastFailedReason` gains `"unknown_content"`: the intent names a spell or an
+  item the loaded dataset does not hold.
+- `ActivityResolutionContext.item_uses_remaining`, and the same optional
+  argument of `build_activity_context`: the uses an item has left, which the
+  roll-data token `@item.uses.value` resolves to.
+- `SaveRolled.cause`, `SaveRolled.source_id` and `SaveRolled.source_entity_id`:
+  what forced a save, so a host can attribute it from the event alone. `cause`
+  is the new `SaveCause` literal: `activity` (a spell, item, feature, weapon
+  rider or stat-block action), `mastery` (Topple), `contest` (Grapple, Shove),
+  `repeat` (an end-of-turn repeat save) or `trait` (Undead Fortitude).
+  `source_id` is the slug of what forced it, or `mastery:<slug>`,
+  `contest:<option>` or `trait:<slug>`. `source_entity_id` is the creature
+  behind it; for a trait's save, the saving creature itself. Set at every site
+  that rolls a save, and `None` by default, so existing constructors and stored
+  events stay valid. No random draw changes.
+- `ActivityResolutionContext.activity_source_id`, the same optional argument of
+  `build_activity_context`, and the `save_source_id` property: the weapon or
+  stat-block action a resolution's save activity belongs to.
+- `ActivityResolutionContext.passive_melee_attack_bonus`,
+  `passive_ranged_attack_bonus`, `passive_melee_spell_attack_bonus` and
+  `passive_ranged_spell_attack_bonus`: the to-hit siblings of the four
+  per-category damage fields, empty by default. `passive_attack_bonus` keeps its
+  meaning, a bonus to any attack; Bless and Bane now arrive in the four fields.
+- `CastFailed.item_id` and `CastFailed.feature_id`: the item or feature a
+  refused `use_item` or `use_feature` named, whichever gate refused it. The
+  event said only that something was refused: its `spell_id` is empty for both,
+  as before. A spell's refusal is unchanged.
+- `IntentSubmitted.feature_id`, beside `item_id`. A `use_feature` of Cunning
+  Action still reports the `dash`, `disengage` or `hide` it takes, with no
+  `feature_id`. All three fields default to `None`, so existing constructors and
+  stored events stay valid.
+- `ActivityResolutionContext.summon_roll_data`, the same optional argument of
+  `build_activity_context`, and `activities.conjuration.UNSUMMONED_ROLL_DATA`: the
+  spell level and caster's modifier a summon stat block's own formulas read, and
+  the values a block fought with no summoner takes.
+- `CastFailed.action_slug`: the stat-block action or the weapon of an act nobody
+  submitted that the engine refused, on a monster's turn, as a legendary action
+  or as an opportunity attack. `None`, the default, on every refusal of a
+  submitted intent. `nat20-bridge` narrates it as "Lich can't use Disrupt Life
+  (unsupported activity)."
+- `activities.preflight.unresolvable_formula` takes an optional `weapon`, and also
+  evaluates an attack's own to-hit and damage bonuses, a critical hit's extra
+  damage and a saving target's bonus.
+- `Combatant.equipment`: the items a character carries, copied from
+  `PartyMemberSpec.equipment` at `start_combat`, one entry per copy. Empty by
+  default.
+- `dice` on `AttackRolled`, `SaveRolled`, `CheckRolled`, `ConcentrationCheck` and
+  `DeathSaveRolled`: every d20 drawn for the test, in draw order, so a host can
+  show "17 and 4, kept 17" for a roll with Advantage or Disadvantage. One die on
+  a normal roll, none on an automatic failure. Dice added to the total (Bless)
+  are not in it. It defaults to an empty list, so existing constructors and
+  stored events stay valid. No random draw is added or reordered.
+- `D20Result.dice` and `SaveRoll.dice`, the same dice as a tuple.
+
+### Changed
+
+- `EncounterMemberSpec.attack_bonus` is `int | None`, `None` by default (it was
+  `int = 0`): unset, a template monster's to-hit comes from its stat block. A
+  number, `0` included, is the to-hit of every attack it makes and changes nothing
+  else; it used to be its damage modifier where the data names `@mod`, and its save
+  DC. A foe without a template still reads it for all of those, and +0 when unset.
+- `nat20-bridge` narration reads the new fields: "Hunter's Mark on Goblin ends
+  (moved)." and "Elara loses concentration on Bless." instead of the effect id.
+- `nat20-bridge` narration writes names and reasons in words where it printed
+  slugs and codes: "Elara's Burning Hands fills a 15-ft cone", "(no uses
+  remaining)". A refused item or feature is named.
+
+### Fixed
+
+- **Potent Cantrip** (Evoker 3) works: a cantrip that misses, or that its target
+  saves against, deals half its damage and nothing else. It dealt none.
+- **Hide** behind a wall that stands between the hider and every living enemy is
+  allowed, as SRD 5.2 Total Cover. Only cover on the hider's own cell counted.
+- **A monster rolls at the numbers its stat block prints.** A foe seated with a
+  `monster_template_slug` attacked at `EncounterMemberSpec.attack_bonus`, +0 unless
+  the host set it, added no ability modifier to its damage and built its save DCs
+  as `8 + attack_bonus`. An Ogre rolled d20 + 0 for 2d8 where SRD 5.2 prints +6 and
+  2d8 + 4, and an Adult Red Dragon's Fire Breath was DC 8 where it prints 21. Its
+  to-hit, damage modifiers, save DCs and escape DCs now come from its ability
+  scores and Proficiency Bonus, on its own turn, for legendary actions and
+  opportunity attacks, and when a host commands the action. An `NPC` seated from a
+  stat block casts its spells at that block's numbers too.
+- **An intent that can't resolve costs nothing.** These spent the Action and
+  ended the turn, some without a word to the host; each is now one failure event
+  with the Action, the slot and the turn untouched:
+  - an `attack` that names no weapon, one the loaded dataset does not hold, or a
+    magic weapon the data states no damage for (Flame Tongue):
+    `AttackFailed(reason="no_attack")`, a new reason;
+  - a `use_item` whose `activity_id` the item does not have, and a `cast_spell` or
+    `use_item` that names nothing: `CastFailed(reason="unknown_content")`;
+  - a cast with no slot, a cantrip asked for at a slot level, a Ritual, and more
+    or other targets than the spell can affect: `no_slot`, `ritual_in_combat` and
+    `target_invalid`, as before, without the `IntentSubmitted`.
+- A spell can't be cast with a slot below its own level (SRD 5.2: "you expend a
+  slot of that spell's level or higher"): a Fireball asked for at `slot_level=1`
+  spent a level 1 slot and resolved. It is refused `no_slot`.
+- **A hit that deals several damage types is one hit.** An Imp's Sting (Piercing
+  and Poison) on a dying character cost it two Death Saving Throw failures, four
+  on a Critical Hit, and the hit that dropped a character already charged one.
+  SRD 5.2 charges one per hit, two on a critical. What a hit causes is now
+  decided once, on all its damage: the failure, the remainder that kills
+  outright, one Concentration save (it was one per type, each against its own
+  DC) and one Undead Fortitude save. Damage an immunity reduced to 0 no longer
+  calls for a Concentration save.
+- **A Prone monster stands up.** `advance_monster_turn` never spent the "movement
+  equal to half your Speed" that ends Prone, so a monster knocked down once
+  attacked with Disadvantage, and was attacked with Advantage up close, for the
+  rest of the fight. It now rights itself as its turn begins, when it can act and
+  its Speed isn't 0. A summon left without a command does too.
+- **Hunter's Mark and Hex add their damage to every hit.** Both read "you deal an
+  extra 1d6 ... damage to the target whenever you hit it with an attack roll", but
+  the 1d6 was dealt once, at the cast, without a hit, and never again. The cast
+  now deals none; each weapon or spell attack roll of the caster's that hits the
+  creature adds it, doubled on a Critical Hit, until the spell ends, and a moved
+  mark takes it along.
+- `start_combat` refuses two combatants with one `entity_id` with a `ValueError`.
+  They shared a cell, Hit Points and a turn. `nat20-bridge` numbers characters
+  who share a name (`char:brom`, `char:brom-2`) where it gave both one id.
+- A character who carries two Potions of Healing can drink both in one fight. A
+  single-use item (`uses.auto_destroy`) was refused `no_charges_remaining` after
+  the first, however many copies `PartyMemberSpec.equipment` listed.
+- `nat20-bridge` no longer narrates a normal cast of a spell with the Ritual tag
+  as "casts Alarm as a ritual".
+- A one-round spell effect outlasts the turn it was cast on. Ray of Frost's
+  slower Speed, Sunbeam's Blinded and others ended with the caster's own turn,
+  before they could matter.
+- Charm Person, Longstrider, See Invisibility and other effects whose data has
+  `rounds: 1` beside a duration of a minute or more last that long, not a round.
+- A very large area no longer slows a turn down. Placing a Sphinx of Valor's
+  500-foot Roar looked at every square within 500 feet, on the map or not, and
+  took most of a second each time it was weighed.
+- A monster `nat20-bridge` seats moves at its own speed, or its Fly Speed when
+  that is higher (the grid has no altitude). Every monster moved 30 ft a turn.
+- `nat20-bridge` reports a decided fight: `over` was always `false`, and is now
+  `true` once every foe, or everyone on the party's side, is dead or knocked out.
+  `/end` still closes the combat.
+- A slain monster no longer reads as alive. A monster or NPC reduced to 0 Hit
+  Points was listed in `LiveCombatView.dead_ids` while its `Combatant.is_alive`
+  stayed `True`, and rules that asked only `is_alive` treated its body as a
+  living creature. `is_alive` is now the one stored fact, cleared on every path
+  that kills, and `dead_ids` is read from it: `dead_ids` is always exactly the
+  `initiative` entries whose `is_alive` is `False`. Both fields keep their name
+  and meaning. A dying character (0 Hit Points, rolling death saves) is still
+  alive. What a slain monster or NPC no longer does:
+  - bar the approach of a creature it had Frightened
+    (`MoveFailed(reason="frightened")`);
+  - keep Hunter's Mark from moving
+    (`CastFailed(reason="target_invalid")` on `move_mark`);
+  - give a Rogue on its side Sneak Attack by lying within 5 feet of the target.
+- `move_mark` asks whether the marked creature is at 0 Hit Points, as SRD 5.2
+  Hunter's Mark does: "If the target drops to 0 Hit Points before this spell
+  ends, you can take a Bonus Action to move the mark to a new creature you can
+  see within range." A dying character frees the mark too.
+- Frightened's Disadvantage applies "while the source of fear is within line of
+  sight", for a dead source as for a living one. A character killed outright
+  imposed it on the creature it had Frightened even out of sight.
+- One cast of Hunter's Mark marked its target twice (two `EffectApplied`), and
+  ending or moving the mark removed one copy, so the old target stayed marked.
+  A cast resolved every activity the spell carries, its "Move Mark" (the Bonus
+  Action of a later turn) included. A cast now leaves out an activity that
+  repeats it later: one that expends no spell slot and lands only effects the
+  cast itself lands. In the dataset that is four spells, each now resolved
+  once per cast, however it is cast (`cast_spell`, readied, a monster's, or
+  from an item):
+  - Hunter's Mark and Hex: each effect lands once.
+  - Eyebite: the target makes one save, not two.
+  - Sunbeam: each creature in the Line makes one save and takes its damage
+    once, not twice.
+
+  A seeded combat that casts Eyebite or Sunbeam rolls fewer dice than before.
+  The later-turn use of Hex, Eyebite and Sunbeam has no intent (`BACKLOG.md`).
+
+- A spell that adds the caster's spellcasting ability modifier, cast by a
+  character with no spellcasting ability (a Rogue's or a Barbarian's Cure
+  Wounds), is refused `CastFailed(reason="no_spellcasting")` and the turn is
+  left exactly as it was. Nine SRD spells do: Arcane Vigor, Conjure Celestial,
+  Cure Wounds, Flame Blade, Healing Word, Heroism, Mass Cure Wounds, Mass
+  Healing Word and Sorcerous Burst. A `ready` of one is refused the same way:
+  it used to raise when the reaction fired. Any other spell of such a
+  character still resolves at the flat DC and to-hit, as before.
+- A spell with its own ability in `PartyMemberSpec.spell_abilities` resolves
+  as before, whatever the class. SRD 5.2 Magic Initiate, and the Elven Lineage
+  and Fiendish Legacy traits, say "Intelligence, Wisdom, or Charisma is your
+  spellcasting ability" for their spells; a host names the choice there.
+- A healing spell cast from an item resolves for every user: a Staff of
+  Healing's Cure Wounds and Mass Cure Wounds, the Dragon Orb's and the Necklace
+  of Prayer Beads' Cure Wounds. It adds the user's spellcasting ability
+  modifier, or +0 for a user with none (SRD 5.2 Spells Cast from Items). It
+  raised for everyone, spellcasters included.
+- A spell or an item use with a formula the engine evaluates for nobody is
+  refused `CastFailed(reason="unsupported_activity")` with nothing spent:
+  Delayed Blast Fireball, Phantasmal Killer, Sorcerous Burst and Tsunami, and
+  activities of four items (`BACKLOG.md`).
+- A multiclass caster whose `class_slug` has no spellcasting ability casts with
+  that of its first other class that has one. A Rogue 3 / Cleric 2 with
+  `class_slug="rogue"` cast its Cleric spells at the flat DC 10, and raised on
+  Cure Wounds.
+- Every accepted intent emits exactly one `IntentSubmitted` for its actor,
+  before any other event of the call. Three intent types emitted none: `dash`
+  (the Action's, Cunning Action's `use_bonus_action`, and `use_feature
+  cunning-action` with its Dash activity), `move` and `stand_up`. A host that
+  read `IntentSubmitted` as "accepted" took them for refused. `DashTaken`,
+  `ActorMoved` and `ConditionRemoved` are unchanged and follow it; a `move`'s
+  comes before the opportunity attacks it provokes. No die roll changes. A host
+  that counts events, or pins an exact event list, sees one more event for each
+  of these intents.
+- A character whose death saving throw rolls a natural 20 has its movement for
+  that turn, so it can stand up and move. It woke with its Action and Bonus
+  Action but 0 feet of movement, and `stand_up` was refused
+  `insufficient_movement`. SRD 5.2 sets Speed 0 only "while you have the
+  Unconscious condition".
+- The same holds whenever Speed 0 ends during a creature's own turn: healing
+  above 0 Hit Points, a knocked-out creature woken by Regeneration, a grapple
+  escaped with an action still left, or the end of an effect that made it
+  Grappled, Restrained, Paralyzed, Petrified or Unconscious. The creature gets
+  its effective Speed, less the movement it had already spent that turn.
+- A Dash's movement survives a condition gained later in the turn. Any condition,
+  effect or Slow mastery that landed on a creature after its Dash cut what it had
+  left to its Speed, as if it had not Dashed: a Dashing creature Poisoned with 50
+  feet left kept 30, and one hit by a Club's Slow could go 20 feet in all instead
+  of 40. What is left is now capped at the creature's Speed plus the same again
+  for each Dash of the turn, and what Speed 0 withholds is given back under the
+  same cap. A seeded fight where that happens plays out differently from there;
+  no other seeded fight changes.
+- A dice expression may hold a product. `activities.dice.roll_expr` and
+  `roll_damage_part` raised `ValueError: Unsupported binary op in dice
+  expression: '*'` on one, so a `use_item` of the Poisoned Darts' level 5-10
+  trigger (`(1d3) * 2d6`, also resolved by a use that names no activity) or of
+  the Wand of Wonder's Stream of Gems (`1d4 * 10`) raised after the Action,
+  and the wand's charge, were spent. Dice on both sides roll the left side
+  once and the right side that many times, as SRD 5.2 Poisoned Darts says
+  ("struck by 1d3 darts, taking 3 (1d6) Poison damage per dart"); a Critical
+  Hit and a die floor act on the right side alone. Any other product
+  multiplies the two totals. The left side draws first; an expression without
+  a product draws exactly as before. Every other operator still raises.
+- A `cast_spell` or a `ready` whose `spell_id`, or a `use_item` whose
+  `item_id`, is not in the loaded dataset is refused
+  `CastFailed(reason="unknown_content")` before any Action, slot or charge is
+  spent, and the turn is kept. It was accepted: it emitted `IntentSubmitted`,
+  spent the Action, resolved nothing and ended the turn, with only a log
+  warning to say so. An item use that resolves a `cast` activity whose spell
+  the dataset does not hold is refused the same way; one bundled item has one,
+  the Rod of Alertness (its *Detect Evil and Good*).
+- The Retributive Strikes of the Staff of Power and the Staff of the Magi, and
+  the *Tsunami* a Ring of Elemental Command casts, resolve. Their formulas read
+  the charges left in the item (`@item.uses.value`), which raised `ValueError`
+  after the Action and the charges were spent. The value is read before the
+  use's own charge is deducted. A strike deals 16 times the staff's charges to
+  its wielder, whatever `target_id` names ("you take Force damage"), and 4 or 6
+  times to each other creature in the 30-foot Emanation, by the activity chosen.
+  The token stays unsupported for a spell cast with a slot, which has no item
+  (Delayed Blast Fireball, Tsunami).
+- A `use_item` whose `charges_to_spend` would cast the item's spell above level
+  9 is refused `CastFailed(reason="invalid_charge_spend")` with nothing spent.
+  It spent the charges and the Action and resolved nothing. No bundled item
+  reaches that; an item a host defines can (a level 5 cast, no stated maximum,
+  a pool of 6 charges or more).
+- An `attack` with a Staff of Power or a Staff of the Magi resolves. It fired
+  the staff's Retributive Strike save on every swing, which raised `ValueError`
+  after the attack was spent and rolled. Breaking the staff is a Magic action,
+  taken through `use_item`.
+- A Monk with one attack per Attack action (level 1-4) can attack first and make
+  its Bonus Unarmed Strike second. The attack ended its turn with the Bonus
+  Action unspent. SRD 5.2 Martial Arts sets no order: "Bonus Unarmed Strike. You
+  can make an Unarmed Strike as a Bonus Action." The turn now stays open after
+  that attack while the Bonus Action is unspent and Martial Arts is active: the
+  attack was an Unarmed Strike or used a Monk weapon, and the Monk wears no armor
+  and has no Shield. The strike then ends the turn. Flurry of Blows can follow
+  the attack too. Every other creature's turn ends as before.
+- A dead creature takes no intent but `pass`. A character killed outright by
+  massive damage holds no condition, so the gate that refuses an Unconscious one
+  let it attack, cast and move on its own turn. The gate now reads
+  `Combatant.is_alive`: every other intent raises
+  `IntentRejectedError("actor_dead")` with nothing spent or emitted. The same
+  holds for a slain party-side ally a host commands, and for a character dead by
+  its death saves, whose `attack` was refused `actor_incapacitated` and whose
+  `move` was accepted. A dying character is alive and still refused
+  `actor_incapacitated`. The bundled SRD text has no rule sentence for instant
+  death; it only tells it apart from dying (Relentless Endurance: "When you are
+  reduced to 0 Hit Points but not killed outright").
+- `advance_monster_turn` decides a monster's turn after its Regeneration, not on
+  a copy taken before it. SRD 5.2 Regeneration heals "at the start of each of its
+  turns if it has at least 1 Hit Point", and any heal wakes a knocked-out
+  creature, so a knocked-out Troll now wakes and acts on that turn, where it
+  passed it. A monster Regeneration lifts back over its flee threshold no longer
+  flees. A seeded fight with such a monster plays out differently from there; no
+  other seeded fight changes.
+- A Homunculus's Bite that hits deals its 1 Piercing damage. It raised
+  `ValueError: Unparseable dice expression: ''` out of `advance_monster_turn`,
+  and out of a `move` that provoked its opportunity attack. The fix is in the
+  dataset (`dnd5e-srd-data`).
+- A to-hit bonus limited to one kind of attack raises only that kind. An active
+  effect carries it under `system.bonuses.{mwak,rwak,msak,rsak}.attack` (melee
+  weapon, ranged weapon, melee spell, ranged spell), and the engine read all four
+  as one bonus to every attack: a Wand of the War Mage ("you gain a bonus to
+  spell attack rolls") raised the holder's sword too. Each key now applies to its
+  own kind of attack, as the `.damage` keys already do. An effect with all four
+  (Bless, Bane) still adds its bonus once to any attack, with the same dice.
+- A creature that Magic Missile kills is no longer reported hit after its death.
+  SRD 5.2: "The darts all strike simultaneously", but the stream read damage,
+  `Death`, damage. A volley now emits the `DamageApplied` of every dart first,
+  then what reaching 0 Hit Points caused (`Death`, `Unconscious` and its
+  `ConditionApplied`, `CombatantLeft`, and the concentration a dropped creature
+  loses), one creature after the other in the order they were first hit. A
+  `ConcentrationCheck` that damage forces stays right after that damage. The same
+  holds for a volley cast from an item. Only the order of the events changes: the
+  same events, damage, checks, death save failures and dice as before. Attack
+  spells and areas report as before.
+- An item that states its own area for the spell it casts places that area. The
+  Cloak of Arachnida's *Web* is a 40-foot Cube (SRD 5.2: "The web created by the
+  spell fills twice its normal area") and the Wand of Fear's *Fear* a 60-foot
+  Cone ("Fear (60-foot Cone)"); both placed the plain spell's 20-foot Cube and
+  30-foot Cone. A `cast` activity whose `target.override` is set and carries a
+  template now places that template, and brings its `range` where `range.override`
+  is set, in the submission, its `AreaTargeted` and `preview_area` alike. Whom
+  the area affects is still the spell's to say. The Wand of Fear needs the
+  matching `dnd5e-srd-data`. Both items now catch creatures they missed, so a
+  seeded fight that uses one plays out differently from there.
+- A Cloaker's opportunity attack no longer raises `ValueError`. Its Attach
+  states the DC to detach it by ability (`check.dc.calculation: "str"`), which a
+  check activity now reads as a save activity does: 8 + Proficiency Bonus + that
+  ability's modifier. The Flesh Golem's Berserk and the Gelatinous Cube's Engulf
+  carry the same form.
+- A stat block's attack that adds `@mod` and names no ability resolves when its
+  creature is fought as a foe. The Draconic Spirit's Rend and the Giant Insect's
+  Poison Jab and Web Bolt raised `ValueError` on the creature's own turn and from
+  its opportunity attack. Such an attack now reads Strength, or Dexterity when it
+  is ranged, as it already did for a transformed or summoned creature. The
+  modifier is still the foe's `attack_bonus`, as for its other numbers.
+- An Animated Object fought as a foe slams. Its damage reads the summoning
+  spell's level and its caster's modifier (`(@flags.dnd5e.summon.level - 3)d6 +
+  @mod + @flags.dnd5e.summon.mod`), and all five sizes raised `ValueError` on their
+  own turn and from their opportunity attack. With no caster, a Slam resolves as
+  the stat block prints it at the spell's own level 5 (1d4, 2d6 or 2d12) and
+  adds no spellcasting modifier.
+- An opportunity attack no longer deals at once the damage a stat block's attack
+  deals at a later turn's start, nor forces a save it repeats at a turn's end
+  (activities whose `activation.type` is `turnStart` or `turnEnd`): the Stirge's
+  attached 2d4 Necrotic, the Pit Fiend's 6d6 Poison and the Cockatrice's second
+  save. A seeded fight in which one of them makes an opportunity attack plays out
+  differently from there.
+- The Pit Fiend's opportunity attack no longer raises `ValueError`: its Bite
+  forces the Constitution save its stat block states. It needs the matching
+  `dnd5e-srd-data`.
+- The Air Elemental's turn no longer raises `ValueError` when it uses Whirlwind,
+  given the matching `dnd5e-srd-data`.
+- A formula error no longer escapes from `advance_monster_turn`, nor from the
+  `move` that provokes an opportunity attack, where it left the combat between
+  two events. An act of a creature's own that the engine can't evaluate is
+  refused as a submitted cast is: one `CastFailed`, naming it in `action_slug`,
+  before anything is spent. The monster goes on with its next choice, a legendary
+  action with the next entry, and a creature refused its opportunity attack keeps
+  its Reaction while the mover walks on. In the bundled data one act is still
+  refused, the Night Hag's *Phantasmal Killer*, and she attacks instead.
+- The Light property's extra attack was refused
+  (`AttackFailed(reason="no_action_economy")`) when both weapons had the same
+  slug, so a character with two Shortswords could not make it. SRD 5.2 Light
+  asks for "a different Light weapon", and a second Shortsword is one. The
+  extra attack now resolves with the same slug when `equipment` lists that
+  weapon at least twice. With one copy, or with no `equipment` listed, it is
+  still refused, so a host that builds its own `PartyMemberSpec` lists the
+  weapon twice. Its cost (the Bonus Action, or none with Nick), its once per
+  turn cap and its damage without a positive ability modifier are unchanged.
+
+### Documentation
+
+- `docs/concepts/combat.md` states the event contract of a submitted intent:
+  what an accepted intent, a refused one and a creature's own turn emit.
 
 ## [0.8.6]
 

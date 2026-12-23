@@ -91,7 +91,9 @@ restarting the process.
 
 **A character** (`POST /v1/party/validate`, and each `party` member of
 `POST /v1/combat`) is `name`, an optional `entity_id`, `build`, and optional
-`spells_known` and `hp_current`. `build` takes every keyword of the engine's
+`spells_known` and `hp_current`. A member without an `entity_id` gets
+`char:<name>`, numbered when another has it (`char:brom-2`); one given to two
+members is a 422. `build` takes every keyword of the engine's
 `make_build_spec`: `species_slug`; `class_slug` and `level`, or `classes`
 (`{"fighter": 3, "wizard": 2}`) for a multiclass character, whose level is
 their sum; `subclass_slug`; `ability_scores` (`str`, `dex`, `con`, `int`,
@@ -182,10 +184,11 @@ as a use — and a combat that has ended or expired answers 404 (`unknown or
 expired combat`). `POST /v1/combat/{cid}/end` releases a combat at once: end
 each fight you are done with.
 
-The `over` flag of an intent or advance-monster response is always `false`:
-only `/end` ends a combat, and an ended combat's id answers 404. A fight whose
-last foe or last character has dropped still reads `false`: read the view's
-`order` (`dead`) and `knocked_out_ids` to tell a decided fight. The view's
+The `over` flag of a start, intent or advance-monster response is `true` once the
+fight is decided: every foe, or everyone on the party's side, is dead or knocked
+out. A dying character may still get up, so a party at 0 Hit Points is not out
+until its death saves are. The combat stays open until `/end`, which returns the
+outcome; an ended combat's id answers 404. The view's
 `deaths` lists each death so far in order, as `/end`'s outcome will.
 
 ## Homebrew content format
@@ -241,6 +244,4 @@ at `http://127.0.0.1:8020`.
   character strikes with the first melee weapon in its build's `equipment`,
   else an Unarmed Strike; the bridge doesn't expose
   `opportunity_attack_weapon_id` yet.
-- A foe's attacks roll at +0, the encounter spec's default `attack_bonus`,
-  not at its stat block's bonus.
 - No route spends a legendary action or a Legendary Resistance.

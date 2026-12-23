@@ -64,6 +64,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dnd5e_engine.activities.apply import apply_damage
+from dnd5e_engine.activities.dice import RolledDice
 from dnd5e_engine.activities.effects import is_condition_immune
 from dnd5e_engine.activities.save_primitive import roll_save
 from dnd5e_engine.events import ConditionApplied, LegendaryResistanceUsed, SaveRolled
@@ -206,6 +207,7 @@ def _resolve_graze(
         source_id="mastery:graze",
         is_crit=False,
         knock_out=knock_out,
+        rolls={damage_type: RolledDice(flat_bonus=mod)},
     )
 
 
@@ -256,6 +258,10 @@ def _resolve_topple(
             natural=roll.natural,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            dice=list(roll.dice),
+            source_entity_id=ctx.caster.entity_id,
+            source_id="mastery:topple",
+            cause="mastery",
         )
     )
     if roll.legendary_resistance_remaining is not None:

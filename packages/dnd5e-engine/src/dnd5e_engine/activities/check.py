@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, Final, get_args
 from dnd5e_engine.activities.d20 import AdvantageSources, D20Result, roll_d20_test
 from dnd5e_engine.activities.dice import roll_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
-from dnd5e_engine.activities.formula import resolve_roll_data
+from dnd5e_engine.activities.formula import MissingSpellcastingAbilityError, resolve_roll_data
 from dnd5e_engine.events import Ability, AdvantageSource, CheckRolled
 from dnd5e_engine.rules.skills import SKILL_CODE_TO_SLUG
 
@@ -133,6 +133,7 @@ def resolve_check(activity: CheckActivity, ctx: ActivityResolutionContext) -> No
             natural=roll.kept,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            dice=list(roll.dice),
         )
     )
 
@@ -153,6 +154,9 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
 
     * ``"spellcasting"`` → ``8 + prof + ability_mod(spellcasting_ability)`` (needs
       a caster spellcasting ability; absent → ``ValueError``).
+    * an ability code (``"str"`` … ``"cha"``) → ``8 + prof + ability_mod(code)``,
+      Foundry's ``abilities.<code>.dc``, as a save's DC reads it: the DC to detach
+      a Cloaker (SRD 5.2: 14, from its STR +3 and PB +3).
     * ``"flat"`` → the parsed ``check.dc.formula`` (@-tokens resolved off the
       seeded rng; a flat DC carries no dice in the SRD corpus).
     * EMPTY calculation → the flat ``formula`` when one is present (Foundry's
@@ -166,11 +170,14 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
 
     if calculation == "spellcasting":
         if ctx.spellcasting_ability is None:
-            raise ValueError(
+            raise MissingSpellcastingAbilityError(
                 "check.dc.calculation == 'spellcasting' requires a caster "
                 "spellcasting ability but the context supplies none"
             )
         return 8 + ctx.caster_proficiency_bonus + ctx.ability_mod(ctx.spellcasting_ability)
+
+    if calculation in _ABILITIES:
+        return 8 + ctx.caster_proficiency_bonus + ctx.ability_mod(calculation)
 
     if calculation in ("flat", ""):
         if not formula:
@@ -181,7 +188,7 @@ def _resolve_dc(activity: CheckActivity, ctx: ActivityResolutionContext) -> int 
 
     raise ValueError(
         f"check.dc.calculation {calculation!r} is not resolvable "
-        f"(expected 'spellcasting', 'flat', or empty)"
+        f"(expected 'spellcasting', an ability code, 'flat', or empty)"
     )
 
 

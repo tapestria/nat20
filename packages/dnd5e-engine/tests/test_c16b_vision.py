@@ -475,6 +475,23 @@ def test_hide_ignores_incapacitated_and_dead_enemies_for_line_of_sight():
     assert [e for e in events_of(live, CheckRolled) if e.skill == "stealth"]
 
 
+def test_hide_behind_a_wall_needs_every_enemy_on_its_other_side():
+    """SRD 5.2 Hide: "behind Three-Quarters Cover or Total Cover". A wall between
+    the hider and every enemy is Total Cover; one enemy with a clear line ends it."""
+    grid = GridScene(width=10, height=10, blocked_cells=[cell(1, row) for row in range(9)])
+    far, near = _foe(zone_id=cell(5, 0)), _foe(entity_id="mon:near", zone_id=cell(0, 5))
+    hide = PlayerIntent(intent_type="hide")
+
+    handle, live = _start([_hero()], [far], grid)
+    _run(submit_player_intent(handle, actor_id="char:hero", intent=hide))
+    assert [e for e in events_of(live, CheckRolled) if e.skill == "stealth"]
+
+    seen, _ = _start([_hero()], [far, near], grid, session="c16b-wall-seen")
+    with pytest.raises(IntentRejectedError) as exc:
+        _run(submit_player_intent(seen, actor_id="char:hero", intent=hide))
+    assert exc.value.reason == "target_invalid"
+
+
 # ── Task 5: Frightened line-of-sight gate + no-approach ──────────────────
 
 

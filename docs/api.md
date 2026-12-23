@@ -22,6 +22,10 @@ For what the engine actually resolves behind these signatures, see the
         - end_combat
         - narration_events
         - get_actor_active_effects
+        - open_bonus_attacks
+        - preview_area
+        - adjudicate
+        - resolved_feature_activities
         - PlayerIntent
         - CombatHandle
 
@@ -129,6 +133,8 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
       members_order: source
       members:
         - LiveCombatView
+        - AreaPreview
+        - BonusAttack
 
 ## Rest & recovery
 
@@ -154,6 +160,7 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
         - ActiveEffect
         - ActiveEffectChange
         - ActiveEffectDuration
+        - EffectSource
 
 ## Dice
 
@@ -170,4 +177,10 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
       members_order: source
       members:
         - CombatEvent
+        - DamageApplied
+        - DamageRoll
+        - DiceGroup
+        - EffectApplied
+        - EffectExpired
+        - ConcentrationDropped
         - IntentType

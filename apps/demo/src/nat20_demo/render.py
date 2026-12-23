@@ -311,6 +311,11 @@ def _friendly_effect_applied(e: Any, names: dict[str, str]) -> str:
     return f"{target} gains {e.effect.name}"
 
 
+def _friendly_effect_expired(e: Any, names: dict[str, str]) -> str:
+    target = names.get(e.target_id, e.target_id)
+    return f"{e.name or e.effect_id} ends on {target}"
+
+
 def _friendly_condition_applied(e: Any, names: dict[str, str]) -> str:
     target = names.get(e.target_id, e.target_id)
     return f"{target} is now {e.condition}"
@@ -324,7 +329,8 @@ def _friendly_concentration_check(e: Any, names: dict[str, str]) -> str:
 
 def _friendly_concentration_dropped(e: Any, names: dict[str, str]) -> str:
     target = names.get(e.target_id, e.target_id)
-    return f"{target} loses concentration on {e.effect_name}"
+    spell = e.source.name if e.source else e.name or e.effect_name
+    return f"{target} loses concentration on {spell}"
 
 
 def _friendly_death_save_rolled(e: Any, names: dict[str, str]) -> str:
@@ -363,6 +369,8 @@ def _friendly_round_started(e: Any, names: dict[str, str]) -> str:
 
 def _friendly_cast_failed(e: Any, names: dict[str, str]) -> str:
     actor = names.get(e.actor_id, e.actor_id)
+    if e.action_slug is not None and not e.spell_id:
+        return f"{actor} can't use {e.action_slug}: {e.reason}"
     return f"{actor} fails to cast {e.spell_id}: {e.reason}"
 
 
@@ -385,6 +393,7 @@ _FRIENDLY: dict[str, Callable[[Any, dict[str, str]], str]] = {
     "healing_applied": _friendly_healing_applied,
     "temphp_applied": _friendly_temphp_applied,
     "effect_applied": _friendly_effect_applied,
+    "effect_expired": _friendly_effect_expired,
     "condition_applied": _friendly_condition_applied,
     "concentration_check": _friendly_concentration_check,
     "concentration_dropped": _friendly_concentration_dropped,

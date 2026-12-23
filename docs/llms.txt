@@ -8,25 +8,29 @@
 > the host. Not affiliated with, endorsed by, or sponsored by Wizards of the
 > Coast; it uses only System Reference Document (SRD 5.2) content.
 
-Three packages in one uv workspace, released together:
+Four packages in one uv workspace. The first three are released together:
 
 - `dnd5e-engine` — the rules engine (combat loop, checks, effects, grid).
 - `dnd5e-srd-data` — the CC-BY-4.0 SRD 5.2 content corpus, a typed
   Foundry-aligned dataset loaded via `BundledAssetLoader`.
 - `nat20-bridge` — a localhost HTTP sidecar that puts the engine behind a
   JSON API for non-Python clients.
+- `glitnir-mcp` — an MCP server that gives an AI chat app a 5e rules referee.
+  Not on PyPI yet; runs from a checkout.
 
 Core public API (`dnd5e_engine.__all__`):
 
 - Combat loop: `start_combat`, `submit_player_intent`, `advance_monster_turn`,
-  `end_combat`, `narration_events`, `get_actor_active_effects`.
+  `end_combat`, `narration_events`, `get_actor_active_effects`,
+  `preview_area`, `adjudicate`, `open_bonus_attacks`, `resolved_feature_activities`.
 - One-shot checks: `resolve_check` (with `CheckSpec` / `CheckResult` /
   `CheckKind`).
 - Character building: `make_build_spec`, `build_party_member` (with
   `CharacterBuildSpec`, `CombatInstance`, `AbilityScores`).
 - Specs and grid: `PartyMemberSpec`, `EncounterMemberSpec`, `GridScene`,
   `WallSegment`, `cell_id`, `parse_cell`.
-- Effects: `ActiveEffect`, `ActiveEffectChange`, `ActiveEffectDuration`.
+- Effects: `ActiveEffect`, `ActiveEffectChange`, `ActiveEffectDuration`,
+  `EffectSource`.
 - Results: `StartCombatResult`, `EndCombatResult`, `CombatOutcome`,
   `DeathRecord`, `KnockOutRecord`, `LootDrop`, `PlayerIntent`, `CombatHandle`,
   `IntentType`, `CombatEvent`.

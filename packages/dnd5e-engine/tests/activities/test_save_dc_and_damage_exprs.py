@@ -120,7 +120,8 @@ def test_an_ability_dc_governs_mod_in_the_damage() -> None:
     constrict = next(a for act in snake.actions for a in act.activities if a.kind == "save")
     assert isinstance(constrict, SaveActivity)
     ctx = _ctx(rng=_MaxDice(0), caster_abilities={"str": 19}, spellcasting_ability=None)
-    assert _roll_shared_damage(constrict, ctx) == [("bludgeoning", 2 * 8 + 4)]
+    [(damage_type, rolled)] = _roll_shared_damage(constrict, ctx)
+    assert (damage_type, rolled.total) == ("bludgeoning", 2 * 8 + 4)
 
 
 # ── damage_part_to_expr ──────────────────────────────────────────────────────

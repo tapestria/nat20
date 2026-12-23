@@ -28,6 +28,7 @@ from dnd5e_engine import (
     CombatInstance,
     PlayerIntent,
     build_party_member,
+    resolved_feature_activities,
 )
 from dnd5e_engine.build_spec import AbilityScores
 from dnd5e_engine.events import (
@@ -236,6 +237,13 @@ def _rage_bonus(bonus: int) -> Check:
 
 
 SELF = {"target_id": HERO}
+
+# Cunning Action's activities -> the intent type each one reports.
+CUNNING_ACTIONS = {
+    "NtS3iThuWWwm8O62": "dash",
+    "AeCciDTvw3kS583a": "disengage",
+    "NiI5qEhg9TepZxMh": "hide",
+}
 
 # Refusal groups: the BACKLOG.md entry each one names.
 RIDES = Refuses("unsupported_activity", "Features that ride a hit, a spell or another activity")
@@ -781,11 +789,19 @@ def test_feature_activity_resolves_or_refuses_before_spending(
     failures = [e for e in new if isinstance(e, CastFailed)]
     if isinstance(expected, Refuses):
         assert expected.backlog in BACKLOG
-        assert [f.reason for f in failures] == [expected.reason]
+        assert [(f.reason, f.feature_id) for f in failures] == [(expected.reason, feature_slug)]
         assert not any(isinstance(e, IntentSubmitted) for e in new)
         assert _state(live) == before
         return
     assert failures == []
+    # The accepted-intent contract: one ``IntentSubmitted``, before any other
+    # event. Cunning Action reports the action it takes.
+    [submitted] = [e for e in new if isinstance(e, IntentSubmitted)]
+    assert new[0] is submitted
+    assert (submitted.actor_id, submitted.intent_type) == (
+        HERO,
+        CUNNING_ACTIONS.get(activity_id, "use_feature"),
+    )
     for kind in expected.events:
         assert any(isinstance(e, kind) for e in new), f"no {kind.__name__} in {new}"
     if expected.check is not None:
@@ -815,6 +831,29 @@ def test_every_corpus_activity_is_classified_and_the_engine_agrees() -> None:
     resolved = {key for key, value in EXPECTED.items() if isinstance(value, Resolves)}
     cunning = {key for key in resolved if key[0] == "cunning-action"}
     assert resolved - cunning == _RESOLVED_FEATURE_ACTIVITIES
+
+
+def test_the_public_list_and_the_refusal_gate_agree_for_every_feature_activity() -> None:
+    """``resolved_feature_activities`` against what submitting each activity of
+    the dataset does, on a build that has the feature: listed, the gate lets it
+    through; unlisted, it is refused as one the engine does not resolve. The
+    gate's answer is read from the refusal alone; ``EXPECTED`` only sets the scene."""
+    gate: dict[tuple[str, str], bool] = {}
+    for case in CASES:
+        class_slug, level, species_slug, choices, subclass_slug, feature_slug, activity_id = (
+            case.values
+        )
+        # Hide needs the scene's cover to be taken at all.
+        expected = EXPECTED[feature_slug, activity_id]
+        scene = expected.scene if isinstance(expected, Resolves) else {}
+        member = _member(class_slug, level, species_slug, choices, subclass_slug)
+        handle, live = _start(member, scene)
+        _invoke(handle, feature_id=feature_slug, activity_id=activity_id, target_id=FOE)
+        reasons = {e.reason for e in live.event_log if isinstance(e, CastFailed)}
+        assert not reasons & {"feature_not_granted", "no_feature_activity", "activity_not_selected"}
+        gate[feature_slug, activity_id] = not reasons & {"unsupported_activity", "not_in_combat"}
+    assert set(gate) == _corpus_activities()
+    assert {pair for pair, resolves in gate.items() if resolves} == resolved_feature_activities()
 
 
 def _refusal(feature_id: str, class_slug: str = "fighter", **intent: Any) -> list[str]:

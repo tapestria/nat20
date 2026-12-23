@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 
 if TYPE_CHECKING:
+    from dnd5e_srd_data.schema.common import Activity, DamagePartBlock
     from dnd5e_srd_data.schema.spell import Spell
 
 SpellcastingProgression = Literal["full", "half", "third", "pact", "none", "artificer"]
@@ -174,6 +175,60 @@ def count_scales_with_cast_level(count_formula: str) -> bool:
     return bool(count_formula.strip()) and _ITEM_LEVEL_TOKEN in count_formula
 
 
+#: The spells whose damage activity is dealt by the caster's later hits, not by
+#: the cast. SRD 5.2 Hunter's Mark: "you deal an extra 1d6 Force damage to the
+#: target whenever you hit it with an attack roll"; Hex reads the same with
+#: Necrotic damage.
+_ON_HIT_DAMAGE_SPELLS = frozenset({"hunters-mark", "hex"})
+
+
+def on_hit_extra_damage(spell: Spell) -> tuple[DamagePartBlock, ...]:
+    """The damage ``spell``'s caster adds to each attack roll that hits the
+    creature the spell is on; empty for a spell that adds none."""
+    return tuple(
+        part
+        for activity in spell.activities
+        if spell.slug in _ON_HIT_DAMAGE_SPELLS and activity.kind == "damage"
+        for part in activity.damage.parts
+    )
+
+
+def cast_activities(spell: Spell) -> list[Activity]:
+    """The activities of ``spell`` a cast of it resolves: all but those that
+    repeat the cast on a later turn and the damage later hits deal
+    (``on_hit_extra_damage``).
+
+    A spell the caster can aim again while it lasts carries the cast and the
+    repeat as two activities landing the same effects, and only the cast
+    expends a spell slot (``consumption.spell_slot``): Hunter's Mark's "Mark
+    Creature" and "Move Mark" ("If the target drops to 0 Hit Points before this
+    spell ends, you can take a Bonus Action to move the mark"), Hex's "Curse New
+    Creature", Eyebite's "While Concentrating", Sunbeam's "Create New Sunbeam".
+    Resolving both at the cast would land every effect twice. A slot-free
+    activity that lands no effect of the cast's is not a repeat, and stays.
+    """
+    landed: set[str] = set()
+    for activity in spell.activities:
+        if activity.consumption.spell_slot:
+            landed |= _landed_effect_ids(activity)
+    return [
+        activity
+        for activity in spell.activities
+        if not (spell.slug in _ON_HIT_DAMAGE_SPELLS and activity.kind == "damage")
+        and (
+            activity.consumption.spell_slot
+            or not (repeated := _landed_effect_ids(activity))
+            or not repeated <= landed
+        )
+    ]
+
+
+def _landed_effect_ids(activity: Activity) -> set[str]:
+    """The ids of the effects ``activity`` lands (a ``cast`` activity has none
+    of its own: the spell it casts lands them)."""
+    return {effect.id for effect in getattr(activity, "effects", ())}
+
+
 def resolve_target_count(count_formula: str, *, cast_level: int) -> int | None:
     """Foundry ``target.affects.count`` roll-data → int, with ``@item.level`` = the
     cast's slot level — SRD 5.2 Magic Missile: "You create three glowing darts
@@ -299,11 +354,13 @@ __all__ = [
     "SPELL_SLOT_TABLE",
     "RitualCast",
     "SpellcastingProgression",
+    "cast_activities",
     "count_scales_with_cast_level",
     "derive_pact_slots",
     "derive_spell_slots",
     "effective_caster_level",
     "multiclass_caster_level",
+    "on_hit_extra_damage",
     "resolve_ritual_cast",
     "resolve_target_count",
     "slots_for_caster_level",

@@ -233,4 +233,4 @@ def test_c29_a_refused_feature_reaches_the_client_with_its_reason(client: TestCl
     assert [(e["type"], e["reason"]) for e in body["events"]] == [
         ("cast_failed", "feature_not_granted")
     ]
-    assert "feature_not_granted" in body["narration"]
+    assert "feature not granted" in body["narration"]

@@ -278,7 +278,7 @@
               "dex"
             ],
             "dc": {
-              "calculation": "",
+              "calculation": "con",
               "formula": "8 + @mod + @prof"
             },
             "ignore_cover": false

@@ -27,6 +27,29 @@ fewest-cells legal route there in one intent ([Grid](grid.md#pathing)). Off-turn
 (Shield, Counterspell, opportunity attacks) are never prompted for
 mid-resolution; they must be [pre-armed](reactions.md).
 
+### Bonus attacks still open
+
+A creature can have an attack left outside its Attack action: the Light
+property's extra attack, a Monk's Bonus Unarmed Strike, or strikes a Flurry of
+Blows still owes. `open_bonus_attacks(handle, actor_id)` lists the ones the
+engine would accept now, so a host can offer them as buttons, or keep a turn
+open while one is left:
+
+```python
+held = {"shortsword", "scimitar"}  # the engine does not know what a creature holds
+for attack in open_bonus_attacks(handle, "char:hero"):
+    attack.kind  # "light_offhand", "martial_arts_bonus" or "flurry"
+    attack.paid_by  # "bonus_action", "attack_action" (Nick) or "already_paid" (Flurry)
+    attack.count  # the strikes a Flurry still owes, else 1
+    usable = [w for w in attack.weapon_ids if w in held or w == "unarmed-strike"]
+```
+
+To make one, submit an `attack` with one of its `weapon_ids` and
+`use_bonus_action=True`. The query runs the submission's own checks, all but
+those on the target (reach, line of sight, a charmer). It returns nothing when
+it is not the creature's turn. After a Light swing, the weapon just swung is not
+listed: a second weapon of the same slug does not make the extra attack.
+
 ### Summoned creatures
 
 The initiative order can grow and shrink mid-combat. SRD 5.2 Summon Dragon
@@ -146,16 +169,133 @@ The engine applies every condition rule that touches a roll it makes. Two SRD
   `get_live(handle).active_conditions` and fail the check without rolling it.
 - **Charmed:** "The charmer has Advantage on any ability check to interact with
   you socially." When the charmer makes a social check against the creature it
-  charmed, pass `CheckSpec(advantage=True)` to `resolve_check`. The
-  `EffectApplied` that charmed the creature names its caster at the end of the
-  effect's `origin`.
+  charmed, pass `CheckSpec(advantage=True)` to `resolve_check`.
+  `get_live(handle).condition_sources_by_entity` names the charmer (below).
+
+## Deciding what the engine doesn't resolve
+
+`adjudicate(handle, Adjudication(...))` changes a creature by the host's word: `damage`,
+`healing`, `condition` or `end_condition`, with a reason. Keep it for a rule the engine doesn't
+resolve or an event no rule covers. It takes no turn and may come at any point between two calls.
+
+The log always shows it. `Adjudicated` carries the reason and comes first; the usual events follow,
+and a `DamageApplied` has `source_id="adjudication"`. The consequences are the engine's:
+Resistances, Temporary Hit Points, a Concentration save, death. A dead or absent creature, a
+condition the creature is immune to, and one that an effect still imposes are refused with
+`IntentRejectedError("target_invalid")`.
+
+## Who imposed a condition
+
+`LiveCombatView.condition_sources_by_entity` maps an entity id to its conditions
+and each condition to the creature that imposed it, the source the engine's own
+rules read:
+
+```python
+view = get_live(handle)
+view.condition_sources_by_entity
+# {"mon:goblin": {"frightened": "char:wizard"}}
+```
+
+A condition with no known creature behind it (a Shove's Prone, the Unconscious
+of a dying character, an effect whose `origin` names no creature) is absent.
+`ActiveCondition.source_entity_id` is not the place to look: for a condition
+imposed during the combat it holds a marker such as `implied:effect`.
+
+Use it to preview movement. SRD 5.2 Frightened: "You can't willingly move closer
+to the source of fear." The engine refuses a route with any step that shortens
+the distance to the source (`MoveFailed(reason="frightened")`), whether or not
+the mover sees it, while the source has an `initiative` row with `is_alive` true
+and a cell in `actor_zone`. The source is still named once it has died
+(`dead_ids`) or left the combat (no `initiative` row), and neither blocks an
+approach, so check that row before excluding a square.
+
+When several creatures impose the same condition, one is named: the one the
+engine enforces.
 
 ## Determinism and events
 
 Every die roll flows through the seeded RNG you pass to `start_combat`, so a
 given seed and intent sequence always reproduce the same combat. Each call
 emits a stream of typed `CombatEvent`s (attacks, damage, deaths, turn and
-round boundaries) that a host renders or narrates.
+round boundaries) that a host renders or narrates. The end of an effect names
+itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
+
+### What a submitted intent emits
+
+`IntentSubmitted` means "accepted". For `submit_player_intent`:
+
+- **An accepted intent**, of any `intent_type`, emits exactly one
+  `IntentSubmitted` for its actor, before any other event of the call. What the
+  intent did follows it: `DashTaken` after a `"dash"`, `ActorMoved` after a
+  `"move"`, `ConditionRemoved` after a `"stand_up"`, rolls and damage after an
+  attack. Some intents have nothing to add (`"disengage"`, `"dodge"`).
+- **A refused intent** emits no `IntentSubmitted` and spends nothing. It either
+  raises `IntentRejectedError` and emits nothing, or emits one `CastFailed`,
+  `AttackFailed` or `MoveFailed` as its only event. `CastFailed` names what was
+  refused: `spell_id`, `item_id` (a `"use_item"`) or `feature_id` (a
+  `"use_feature"`). A cast or an item use that names a spell, an item or an
+  item's activity the loaded dataset does not hold, or names none, is refused
+  `CastFailed(reason="unknown_content")`. One with no slot to pay for it, a slot
+  level below the spell's own, a Ritual, or more targets than the spell affects
+  is refused `no_slot`, `ritual_in_combat` or `target_invalid`. An `"attack"`
+  with nothing to roll is refused `AttackFailed(reason="no_attack")`: it names no
+  weapon, an unknown one, or a magic weapon the data states no damage for (an
+  Unarmed Strike is `weapon_id="unarmed-strike"`, and a creature with a stat
+  block names a `stat_block_action_id`).
+  A dead creature (`dead_ids`) keeps its slot in the initiative order: on its
+  turn every intent but `"pass"` raises `IntentRejectedError("actor_dead")`.
+- **Accepted is not successful.** A cast that is countered emits `CastFailed`
+  *after* its `IntentSubmitted`, with its casting time spent.
+
+A hit emits one `DamageApplied` per damage type, all but the last with
+`hit_continues`, and is followed at once by what it causes, a `Death` included,
+before the next creature's damage. A Magic Missile is the exception, because its darts "all
+strike simultaneously": every dart's `DamageApplied` comes first, then the
+deaths and drops to 0 Hit Points, in the order the creatures were first hit.
+
+`IntentSubmitted.intent_type` is the submitted type, with one exception: a
+`"use_feature"` of Cunning Action runs, and reports, the action it takes
+(`"dash"`, `"disengage"` or `"hide"`), with no `feature_id`.
+
+Match `actor_id` as well as the type: an opportunity attack emits an
+`IntentSubmitted` of its own for the reactor, with `intent_type="reaction"`,
+after the one of the move that provoked it.
+
+`advance_monster_turn` differs, because the engine makes the choice. It emits
+one `IntentSubmitted` for the creature, naming what its turn came to
+(`"attack"`, `"cast_spell"`, `"dash"`, `"dodge"` or `"pass"`), after any
+`DashTaken` and `ActorMoved` of its walk and before its attack or cast. A Prone
+creature first rights itself when it can (`ConditionRemoved`). A
+legendary action emits `LegendaryActionUsed` instead.
+
+### When a creature's own act is refused
+
+The engine also refuses what nobody submitted: an act it picked for a creature
+whose formulas it can't evaluate (a roll-data token it doesn't read, a save that
+names no ability, a malformed bonus on an active effect). It never raises for
+one. It emits a `CastFailed` whose `action_slug` names the act:
+
+| Field | Value |
+|---|---|
+| `actor_id` | the creature whose act it was |
+| `action_slug` | the stat-block action's slug, or the weapon's for a character's opportunity attack (`"synth:legacy-swing"` for the attack built from `damage_dice`) |
+| `spell_id` | the spell, when the action casts one; else `""` |
+| `reason` | `"unsupported_activity"`, or `"no_spellcasting"` for a spell that needs a spellcasting ability the creature lacks |
+
+`action_slug` is `None` on every refusal of a submitted intent, so it tells the
+two apart. Nothing is spent on the act and no die is drawn, and the rest goes on:
+
+- **A monster's turn**: the monster takes its next choice, without the refused
+  spell, action or part of its Multiattack, and passes when none is left. Its
+  Recharge, its N/Day use and its Action are kept, so it may ask again, and be
+  refused again, next turn. The refusals come before its walk and its
+  `IntentSubmitted`.
+- **A legendary action**: the next entry is tried before a use is spent. With
+  none left, `advance_monster_turn(legendary=True)` raises
+  `IntentRejectedError("no_legendary_action")` as it does whenever nothing
+  qualifies; the refusals are in the event stream.
+- **An opportunity attack**: the creature keeps its Reaction and emits no
+  `IntentSubmitted`, and the walk that provoked it goes on.
 
 ## Closing out
 

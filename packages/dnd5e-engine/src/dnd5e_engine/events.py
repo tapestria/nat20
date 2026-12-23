@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from dnd5e_engine.types.effects import ActiveEffect
+from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 # ── canonical closed-set aliases ────────────────────────────────────────────
 
@@ -74,6 +74,13 @@ AdvantageSource = Literal[
     "trait",
 ]
 
+# What kind of thing forced a saving throw: an activity of a spell, item,
+# feature, weapon rider or stat-block action; a weapon mastery (Topple); an
+# Unarmed Strike's Grapple or Shove; the repeat of a save at the end of the
+# target's turn (Hold Person); or the saving creature's own trait (Undead
+# Fortitude).
+SaveCause = Literal["activity", "mastery", "contest", "repeat", "trait"]
+
 EffectExpiryReason = Literal[
     "duration",
     "concentration_drop",
@@ -118,7 +125,8 @@ CastFailedReason = Literal[
     "no_charges_remaining",
     # A variable-charge invocation that violates the activity's
     # ``consumption.scaling`` contract (not allowed, below base cost, or
-    # above the evaluated max). Emitted by the use_item charge gate.
+    # above the evaluated max), or that buys a cast above spell level 9.
+    # Emitted by the use_item charge gate.
     "invalid_charge_spend",
     # SRD 5.2 Charmed — "You can't attack the charmer or target the
     # charmer with damaging abilities or magical effects." (C12)
@@ -135,7 +143,9 @@ CastFailedReason = Literal[
     # SRD 5.2 Wild Shape: "You can't cast spells"; Polymorph: "it can't speak
     # or cast spells" — a shape-shifted caster's cast is refused, and so is a
     # summoned creature's, whose stat block has no Spellcasting (C21), and a
-    # raging barbarian's (Rage: "you can't cast spells").
+    # raging barbarian's (Rage: "you can't cast spells"). Also a spell that adds
+    # the caster's spellcasting ability modifier (Cure Wounds), when neither
+    # ``spell_abilities`` nor a class gives the caster one.
     "no_spellcasting",
     # SRD 5.2 Attunement: "Without becoming attuned to an item that requires
     # Attunement, you gain only its nonmagical benefits" — a ``use_item`` of
@@ -153,7 +163,9 @@ CastFailedReason = Literal[
     # the activity takes a minute or longer, or happens at a rest (Magical
     # Cunning's 1-minute rite, Arcane Recovery "When you finish a Short Rest"):
     "not_in_combat",
-    # the engine does not resolve this activity yet; see BACKLOG.md:
+    # the engine does not resolve this activity yet; see BACKLOG.md. A cast or a
+    # ``use_item`` whose formulas the engine cannot evaluate is refused with it
+    # too:
     "unsupported_activity",
     # SRD 5.2 Font of Magic: the slot level is outside the Creating Spell Slots
     # table, or above what the Sorcerer level allows:
@@ -166,6 +178,11 @@ CastFailedReason = Literal[
     # ``PlayerIntent.damage_type`` names a type the activity's damage does not
     # offer, or one other than the user's Draconic Ancestry for Breath Weapon:
     "invalid_damage_type",
+    # A ``cast_spell``, a readied spell or a ``use_item`` names content the
+    # loaded dataset does not hold: the ``spell_id``, the ``item_id``, or the
+    # spell an item's own ``cast`` activity points at. Emitted before anything
+    # is spent; no retry can succeed until the host supplies the content.
+    "unknown_content",
 ]
 
 IntentType = Literal[
@@ -247,6 +264,23 @@ class TurnPhase(BaseModel):
 
 
 class IntentSubmitted(BaseModel):
+    """An intent the engine accepted: the acting creature's choice this turn.
+
+    Every intent type ``submit_player_intent`` accepts emits exactly one for its
+    actor, before any other event of the call; a refused intent emits none.
+    ``intent_type`` is the submitted one, except that a ``use_feature`` of
+    Cunning Action reports the action it takes (``dash``, ``disengage`` or
+    ``hide``), with no ``feature_id``: the event is the same however the action
+    is paid for. A failure event after it means the accepted intent did not
+    succeed (a countered cast), not that it was refused.
+
+    ``advance_monster_turn`` emits one per turn driven, after the creature's
+    own movement (``DashTaken``, ``ActorMoved``) and before its attack or cast;
+    a legendary action emits ``LegendaryActionUsed`` instead. An opportunity
+    attack emits one for its reactor, with ``intent_type="reaction"``, so match
+    ``actor_id`` as well as the type.
+    """
+
     type: Literal["intent_submitted"] = "intent_submitted"
     actor_id: str
     intent_type: IntentType
@@ -255,6 +289,7 @@ class IntentSubmitted(BaseModel):
     spell_id: str | None = None
     target_id: str | None = None
     item_id: str | None = None
+    feature_id: str | None = None
 
 
 # ── roll resolution ─────────────────────────────────────────────────────────
@@ -281,13 +316,16 @@ class AttackRolled(BaseModel):
     # ``natural`` is the KEPT die after advantage — the face actually used
     # for the total once advantage/disadvantage has picked higher/lower, and
     # the die the natural-20 crit / natural-1 fumble test reads. Under
-    # advantage/disadvantage it is therefore NOT the first draw; the
-    # discarded die is not currently reported (``D20Result.first`` holds it
-    # inside the resolver).
+    # advantage/disadvantage it is therefore not always the first draw.
     natural: int | None = None
+    # Every d20 drawn for the test, in draw order: ``[17, 4]`` with ``natural``
+    # 17 under Advantage, one die on a normal roll. Empty when none was drawn
+    # (an automatic failure) and on an event stored by an earlier version.
+    # Dice added to the total (Bless, Bardic Inspiration) are not in it.
+    dice: list[int] = Field(default_factory=list)
     # ``modifier`` is the FLAT attack bonus (ability mod + proficiency +
     # parsed ``attack.bonus`` + the weapon's magical bonus). It deliberately
-    # EXCLUDES the per-attacker ``passive_attack_bonus`` dice sidecar (SRD
+    # EXCLUDES the per-attacker ``passive_*attack_bonus`` dice sidecars (SRD
     # §Bless / §Bane, a signed d4 rolled fresh per swing): folding that into
     # the primitive's modifier would change the seeded draw ORDER. So
     # ``roll_total == natural + modifier`` holds only when no Bless/Bane-style
@@ -308,6 +346,27 @@ class AttackRolled(BaseModel):
 
 
 class SaveRolled(BaseModel):
+    """One saving throw, and what forced it.
+
+    ``cause`` says what kind of thing forced the save, ``source_id`` which one,
+    in the form ``DamageApplied.source_id`` uses, and ``source_entity_id`` whose:
+
+    * ``activity``: the slug of the spell, item, feature, weapon or stat-block
+      action (a spell cast from an item is the spell), and the creature that
+      used it.
+    * ``mastery``: ``"mastery:topple"`` and the attacker.
+    * ``contest``: ``"contest:grapple"`` or ``"contest:shove"`` and the
+      grappler or shover.
+    * ``repeat``: the ``source_id`` of the save being repeated, and the
+      creature that forced that one.
+    * ``trait``: ``"trait:undead-fortitude"`` and the saving creature itself.
+      The ``DamageApplied`` it answers follows it.
+
+    The engine sets all three on every save it rolls in a combat. They are
+    ``None`` on an event stored by an earlier version, and ``source_id`` is
+    ``None`` when an activity is resolved outside a combat without a source.
+    """
+
     type: Literal["save_rolled"] = "save_rolled"
     target_id: str
     ability: Ability
@@ -319,8 +378,12 @@ class SaveRolled(BaseModel):
     advantage: AdvantageMode = "normal"
     # F2 — optional D20 Test provenance; see ``AttackRolled``.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
+    source_entity_id: str | None = None
+    source_id: str | None = None
+    cause: SaveCause | None = None
 
 
 class CheckRolled(BaseModel):
@@ -336,11 +399,55 @@ class CheckRolled(BaseModel):
     advantage: AdvantageMode = "normal"
     # F2 — optional D20 Test provenance; see ``AttackRolled``.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
 
 
 # ── damage / healing / temp HP ──────────────────────────────────────────────
+
+
+# What a rolled dice group did: its faces are damage; they say how many times
+# the groups after it are rolled (a ``(1d3) * 2d6`` rolls the 2d6 once per dart);
+# or they were rolled and not used (Savage Attacker keeps one of two rolls).
+DiceRole = Literal["damage", "count", "dropped"]
+
+
+class DiceGroup(BaseModel):
+    """Dice of one size rolled together: ``2d6`` that came up 3 and 4 is
+    ``DiceGroup(die_size=6, faces=(3, 4))``.
+
+    ``faces`` are the faces drawn, in draw order; a Critical Hit's extra dice are
+    in the same group. A ``"damage"`` group adds ``multiplier`` times the sum of
+    its faces, a face below ``minimum`` counting as ``minimum`` (Great Weapon
+    Fighting's 3). ``multiplier`` is 1 but for a product with a number
+    (``1d4 * 10`` is 10) or a subtracted group (-1). A ``"count"`` or
+    ``"dropped"`` group adds nothing."""
+
+    model_config = ConfigDict(frozen=True)
+
+    die_size: int
+    faces: tuple[int, ...]
+    role: DiceRole = "damage"
+    minimum: int = 1
+    multiplier: int = 1
+
+
+class DamageRoll(BaseModel):
+    """The roll behind one ``DamageApplied``: everything rolled for that event's
+    damage type, whichever part, critical hit or bonus added it.
+
+    ``total`` is the roll before the target's vulnerability, resistance or
+    immunity and before a successful save's halving; ``DamageApplied.amount`` is
+    what they leave of it. It is ``flat_bonus`` plus what each group of ``dice``
+    adds (see ``DiceGroup``). ``dice`` is in draw order, empty for damage with no
+    dice."""
+
+    model_config = ConfigDict(frozen=True)
+
+    dice: tuple[DiceGroup, ...] = ()
+    flat_bonus: int = 0
+    total: int
 
 
 class DamageApplied(BaseModel):
@@ -360,6 +467,24 @@ class DamageApplied(BaseModel):
     # Only a melee attack's damage carries it; the fold leaves a creature it
     # would have dropped at 1 Hit Point, Unconscious, instead of dead.
     knock_out: bool = False
+    # One hit emits one event per damage type, back to back. ``True`` on all but
+    # the last: more damage of this same hit follows. What the hit causes (a
+    # Concentration save, a drop to 0 Hit Points, a death-save failure) comes
+    # after the last one, once for the whole hit.
+    hit_continues: bool = False
+    # The dice, flat bonus and total ``amount`` was worked out from. One roll
+    # shared by several targets or darts is repeated on each one's event.
+    # ``None`` on an event stored before the engine reported it.
+    roll: DamageRoll | None = None
+
+
+class Adjudicated(BaseModel):
+    """The host decided something the rules engine didn't (``adjudicate``).
+    What it changed follows as the usual events."""
+
+    type: Literal["adjudicated"] = "adjudicated"
+    target_id: str
+    reason: str
 
 
 class HealingApplied(BaseModel):
@@ -391,17 +516,31 @@ class RechargeRolled(BaseModel):
 
 
 class EffectApplied(BaseModel):
+    """An effect lands on ``effect.target_id``. ``effect.name`` and
+    ``effect.source`` are what the matching ``EffectExpired`` repeats."""
+
     type: Literal["effect_applied"] = "effect_applied"
     effect: ActiveEffect
     # statuses live on `effect.statuses`; no separate field.
 
 
 class EffectExpired(BaseModel):
+    """An effect ends on ``target_id``, for ``reason``.
+
+    ``name`` is the ended effect's display name (``ActiveEffect.name``) and
+    ``source`` the spell, item or feature it came from, so a host can narrate
+    the end ("Rage ends") from this event alone. The engine sets ``name`` for
+    every effect it held, whatever ended it. ``source`` is ``None`` when the
+    effect carried none (a host seeded it without one).
+    """
+
     type: Literal["effect_expired"] = "effect_expired"
     effect_id: str
     target_id: str
     origin: str
     reason: EffectExpiryReason
+    name: str | None = None
+    source: EffectSource | None = None
 
 
 class ConditionApplied(BaseModel):
@@ -437,14 +576,25 @@ class ConcentrationCheck(BaseModel):
     advantage: AdvantageMode = "normal"
     # F2 — optional D20 Test provenance; see ``AttackRolled``.
     natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
 
 
 class ConcentrationDropped(BaseModel):
+    """``target_id`` stops concentrating on an effect; one event per effect it
+    maintained, each before that effect's ``EffectExpired``.
+
+    ``effect_name`` is the effect's *id* (``effect:bless``), despite its name.
+    ``name`` and ``source`` are the display name and origin, as on
+    ``EffectExpired``.
+    """
+
     type: Literal["concentration_dropped"] = "concentration_dropped"
     target_id: str
     effect_name: str
+    name: str | None = None
+    source: EffectSource | None = None
 
 
 # ── death + stabilization ───────────────────────────────────────────────────
@@ -467,6 +617,13 @@ class DeathSaveRolled(BaseModel):
     outcome: Literal["success", "failure", "crit_success", "crit_failure"]
     running_successes: int
     running_failures: int
+    # The D20 Test breakdown, as on ``SaveRolled``: ``natural`` is the kept d20
+    # face and ``modifier`` the sum of everything added to it (the Exhaustion
+    # penalty), so ``roll_total == natural + modifier``. ``dice`` is the one d20
+    # drawn.
+    natural: int | None = None
+    dice: list[int] = Field(default_factory=list)
+    modifier: int | None = None
 
 
 class KnockedOut(BaseModel):
@@ -545,7 +702,8 @@ class CombatantMoved(BaseModel):
 
 
 class DashTaken(BaseModel):
-    """Emitted when a Dash intent succeeds.
+    """Emitted when a Dash intent succeeds, after its ``IntentSubmitted`` (a
+    monster's Dash emits this one first).
 
     SRD §Combat — Dash: the actor's movement budget is doubled for the
     current turn (``movement_remaining += base_speed``). ``budget_consumed``
@@ -633,6 +791,11 @@ class AttackFailed(BaseModel):
         # later turns, you can move the force up to 20 feet and repeat the
         # attack").
         "action_unavailable",
+        # The attack has nothing to roll: it names no weapon (an Unarmed Strike
+        # is ``unarmed-strike``), one the loaded dataset does not hold, or a
+        # magic weapon the dataset states no damage for (a Flame Tongue is
+        # "any Melee weapon" enchanted; name the base weapon).
+        "no_attack",
     ]
 
 
@@ -669,10 +832,28 @@ class AreaTargeted(BaseModel):
 
 
 class CastFailed(BaseModel):
+    """A spell, an item use, a feature use or a creature's own act the engine
+    refused, or an accepted cast that failed.
+
+    What was refused is ``spell_id`` for a spell, ``item_id`` for a ``use_item``
+    and ``feature_id`` for a ``use_feature``, as the intent named it. The last
+    two leave ``spell_id`` empty.
+
+    ``action_slug`` is set when nobody submitted what was refused: an action a
+    monster would have taken on its turn or as a Legendary Action, or a
+    creature's opportunity attack. It is the slug of the stat-block action or of
+    the weapon (``synth:legacy-swing`` for the attack built from ``damage_dice``);
+    ``spell_id`` then names the spell when the action casts one. Nothing was
+    spent, and what the creature was doing goes on without the act.
+    """
+
     type: Literal["cast_failed"] = "cast_failed"
     actor_id: str
     spell_id: str
     reason: CastFailedReason
+    item_id: str | None = None
+    feature_id: str | None = None
+    action_slug: str | None = None
 
 
 class SpellCast(BaseModel):
@@ -828,6 +1009,7 @@ CombatEvent = Annotated[
     | CombatEnded
     | RechargeRolled
     | LegendaryActionUsed
+    | Adjudicated
     | LegendaryResistanceUsed,
     Field(discriminator="type"),
 ]
@@ -876,6 +1058,7 @@ ALL_COMBAT_EVENT_TYPES: tuple[type[BaseModel], ...] = (
     CombatEnded,
     RechargeRolled,
     LegendaryActionUsed,
+    Adjudicated,
     LegendaryResistanceUsed,
 )
 
@@ -884,6 +1067,7 @@ __all__ = [
     "ALL_COMBAT_EVENT_TYPES",
     "Ability",
     "ActorMoved",
+    "Adjudicated",
     "AdvantageMode",
     "AdvantageSource",
     "AreaShape",
@@ -905,11 +1089,14 @@ __all__ = [
     "ConditionRemoved",
     "ConditionType",
     "DamageApplied",
+    "DamageRoll",
     "DamageType",
     "DashTaken",
     "Death",
     "DeathSaveRolled",
     "DeathSaveStarted",
+    "DiceGroup",
+    "DiceRole",
     "EffectApplied",
     "EffectExpired",
     "EffectExpiryReason",
@@ -924,6 +1111,7 @@ __all__ = [
     "RechargeRolled",
     "RoundEnded",
     "RoundStarted",
+    "SaveCause",
     "SaveRolled",
     "SpellCast",
     "Stabilized",

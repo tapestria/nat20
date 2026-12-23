@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import json
 
-from dnd5e_engine import PlayerIntent, cell_id
+from dnd5e_engine import EffectSource, PlayerIntent, cell_id
+from dnd5e_engine.events import CastFailed, ConcentrationDropped, EffectExpired
 
 from nat20_demo.render import (
     actions_context,
@@ -376,3 +377,40 @@ async def test_tape_skips_turn_phase_markers() -> None:
     assert not any("turn_phase" in ln["text"] for ln in lines)
     # The boundary is still visible through the structural events proper.
     assert [ln for ln in lines if ln["kind"] == "turn_started"]
+
+
+def test_tape_names_the_effect_that_ends() -> None:
+    """An ended effect reads by its display name, a lost concentration by its
+    spell; an event that carries neither falls back to the effect id."""
+    bless = EffectSource(kind="spell", id="bless", name="Bless")
+    expired = EffectExpired(
+        effect_id="effect:blessed",
+        target_id="char:brynn",
+        origin="cast:blessed:char:brynn",
+        reason="concentration_drop",
+    )
+    dropped = ConcentrationDropped(target_id="char:brynn", effect_name="effect:blessed")
+    named = {"name": "Blessed", "source": bless}
+    lines = tape_lines(
+        [
+            dropped.model_copy(update=named),
+            expired.model_copy(update=named),
+            dropped,
+            expired,
+        ],
+        {"char:brynn": "Brynn"},
+    )
+    assert [ln["text"] for ln in lines] == [
+        "Brynn loses concentration on Bless",
+        "Blessed ends on Brynn",
+        "Brynn loses concentration on effect:blessed",
+        "effect:blessed ends on Brynn",
+    ]
+
+
+def test_a_creatures_own_refused_act_is_named() -> None:
+    refused = CastFailed(
+        actor_id="mon:ogre", spell_id="", reason="unsupported_activity", action_slug="slam"
+    )
+    (line,) = tape_lines([refused], {"mon:ogre": "Ogre"})
+    assert "Ogre can't use slam: unsupported_activity" in str(line)

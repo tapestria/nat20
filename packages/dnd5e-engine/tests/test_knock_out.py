@@ -462,7 +462,7 @@ def test_a_knocked_out_party_counts_as_out_for_the_end_reason() -> None:
         target_id="char:weak",
         knock_out=True,
     )
-    live.dead_ids.add("char:hero")
+    next(c for c in live.initiative if c.entity_id == "char:hero").is_alive = False
     assert asyncio.run(end_combat(handle)).outcome.ended_reason == "defeat_tpk"
 
 
@@ -524,6 +524,29 @@ def test_regeneration_at_turn_start_wakes_a_knocked_out_troll() -> None:
     [heal_at] = [i for i, e in enumerate(after) if isinstance(e, HealingApplied)]
     assert after[heal_at + 1] == ConditionRemoved(target_id="mon:foe", condition="unconscious")
     assert live.knocked_out_ids == set()
+
+
+def test_a_troll_woken_by_regeneration_acts_on_that_turn() -> None:
+    """The bundled Regeneration trait heals "at the start of each of its turns
+    if it has at least 1 Hit Point", so the troll is awake when its turn is
+    decided: it attacks, from Prone, instead of passing."""
+    handle, live = _scripted([pc()], [foe(monster_template_slug="troll", hp_current=1, hp_max=94)])
+    act(
+        handle,
+        "char:hero",
+        intent_type="attack",
+        weapon_id="longsword",
+        target_id="mon:foe",
+        knock_out=True,
+    )
+    first = len(live.event_log)
+    monster_turn(handle)
+    after = live.event_log[first:]
+    assert [e.intent_type for e in after if isinstance(e, IntentSubmitted)] == ["attack"]
+    rolls = [e for e in after if isinstance(e, AttackRolled)]
+    assert rolls
+    assert {(e.attacker_id, e.advantage) for e in rolls} == {("mon:foe", "disadvantage")}
+    assert not combatant(live, "mon:foe").has_fled
 
 
 # ── Hit again ────────────────────────────────────────────────────────────────

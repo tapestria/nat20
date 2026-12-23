@@ -301,6 +301,12 @@ SUMMONS: Final[Mapping[str, SummonSpec]] = MappingProxyType(
     {"summon-dragon": SummonSpec(stat_block_slug="draconic-spirit")}
 )
 
+#: The stat blocks those spells seat, whose to-hit and save DC are their
+#: summoner's.
+SUMMONED_STAT_BLOCKS: Final[frozenset[str]] = frozenset(
+    spec.stat_block_slug for spec in SUMMONS.values()
+)
+
 
 @dataclass(frozen=True)
 class SummonRollData:
@@ -314,6 +320,28 @@ class SummonRollData:
 
     level: int
     mod: int
+
+
+# SRD 5.2 Animate Objects is a "Level 5 Transmutation" whose "Slam damage
+# increases ... for each spell slot level above 5", so the Animated Object stat
+# block prints its Slam at level 5: "1d4 + 3 (Medium or smaller), 2d6 + 3 + your
+# spellcasting ability modifier (Large), or 2d12 + 3 + your spellcasting ability
+# modifier (Huge)". A foe seated from the block has no caster, so that modifier
+# is 0.
+_ANIMATED_OBJECT: Final = SummonRollData(level=5, mod=0)
+
+#: The roll data of a summon stat block fought with nobody behind it: its
+#: spell's own level and no caster's modifier. Only the blocks whose attack or
+#: damage formulas read it are listed.
+UNSUMMONED_ROLL_DATA: Final[Mapping[str, SummonRollData]] = MappingProxyType(
+    {
+        "tiny-animated-object": _ANIMATED_OBJECT,
+        "small-animated-object": _ANIMATED_OBJECT,
+        "medium-animated-object": _ANIMATED_OBJECT,
+        "large-animated-object": _ANIMATED_OBJECT,
+        "huge-animated-object": _ANIMATED_OBJECT,
+    }
+)
 
 
 _SUMMON_TOKEN: Final = re.compile(r"@[A-Za-z_][\w.]*")
@@ -455,9 +483,11 @@ __all__ = [
     "CONJURATION_ALLOWLIST",
     "CONSTRUCTS",
     "ENCHANTED_WEAPON_FLAG",
+    "SUMMONED_STAT_BLOCKS",
     "SUMMONS",
     "TRANSFORM_FORM_FLAG",
     "TRANSFORM_RIDERS",
+    "UNSUMMONED_ROLL_DATA",
     "WILD_SHAPE_TIERS",
     "ConjurationCarrier",
     "ConjurationKind",

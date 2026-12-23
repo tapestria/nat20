@@ -266,15 +266,15 @@
           "special": "",
           "type": ""
         },
-        "override": false,
+        "override": true,
         "prompt": true,
         "template": {
           "contiguous": false,
           "count": "",
           "height": "",
-          "size": "",
+          "size": "60",
           "stationary": false,
-          "type": "",
+          "type": "cone",
           "units": "ft",
           "width": ""
         }

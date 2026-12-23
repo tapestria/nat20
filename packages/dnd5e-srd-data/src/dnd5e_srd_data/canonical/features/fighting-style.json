@@ -23,5 +23,25 @@
   },
   "slug": "fighting-style",
   "source_slug": "ranger",
-  "uses": null
+  "uses": null,
+  "variants": [
+    {
+      "description": "You have honed your martial prowess and gain a Fighting Style feat of your choice. Defense is recommended.\n\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
+      "foundry_id": "phbftrFightingSt",
+      "source_slug": "fighter",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/fighter/class-features/fighting-style.yml"
+    },
+    {
+      "description": "You gain a Fighting Style feat of your choice. Instead of choosing one of those feats, you can choose the option below.\n\n@Embed[Compendium.dnd5e.classes24.Item.phbfstBlessedWar caption=false]",
+      "foundry_id": "phbpdnFightingSt",
+      "source_slug": "paladin",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/paladin/class-features/fighting-style.yml"
+    },
+    {
+      "description": "You gain a Fighting Style feat of your choice. Instead of choosing one of those feats, you can choose the option below.\n\n@Embed[Compendium.dnd5e.classes24.Item.phbfstDruidicWar caption=false]",
+      "foundry_id": "phbrgrFightingSt",
+      "source_slug": "ranger",
+      "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/classes24/ranger/class-features/fighting-style.yml"
+    }
+  ]
 }

@@ -1,11 +1,11 @@
 name: Release
 
-# Publishes the three workspace packages to PyPI via OIDC Trusted Publishing
-# (no stored tokens). Fires when a GitHub Release is published; tag the
+# Publishes dnd5e-srd-data, dnd5e-engine and nat20-bridge to PyPI via OIDC
+# Trusted Publishing (no stored tokens); glitnir-mcp is not published. Fires when a GitHub Release is published; tag the
 # release `v<version>` matching the packages' pyproject versions.
 #
 # srd-data publishes first and the bridge last, so the engine's
-# `dnd5e-srd-data>=0.8.0` and the bridge's `>=0.8.0` floors on both are
+# `dnd5e-srd-data>=0.9.0` and the bridge's `>=0.9.0` floors on both are
 # resolvable for anyone installing immediately after.
 
 on:

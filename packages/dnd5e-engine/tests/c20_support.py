@@ -100,8 +100,8 @@ def hold_person(handle: CombatHandle, target_id: str, caster_id: str = "char:wiz
     )
 
 
-def monster_turn(handle: CombatHandle) -> None:
-    asyncio.run(advance_monster_turn(handle))
+def monster_turn(handle: CombatHandle, *, target_id: str | None = None) -> None:
+    asyncio.run(advance_monster_turn(handle, target_id=target_id))
 
 
 def combatant(live: _LiveCombat, entity_id: str = "char:hero") -> Combatant:

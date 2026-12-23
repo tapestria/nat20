@@ -31,7 +31,7 @@ of Smiting (+1 weapon, base ``1d6`` bludgeoning, ``damage.critical.bonus == "7"`
   1 or 20 / §Making an Attack). The crit threshold is ``attack.critical.threshold
   or 20``.
 * Crit dice doubling + the modifier-once rule run through
-  ``dice.roll_damage_part(crit=...)`` (SRD §Critical Hits). The activity-level
+  ``dice.rolled_damage_part(crit=...)`` (SRD §Critical Hits). The activity-level
   ``damage.critical.bonus`` is a flat formula added ONCE on a crit, assigned to
   the first resolved damage type, as in ``activities/damage.py``.
 
@@ -69,7 +69,7 @@ from dnd5e_srd_data.schema.monster import MonsterTraitMechanic
 
 from dnd5e_engine.activities.apply import apply_damage
 from dnd5e_engine.activities.d20 import AdvantageSources, roll_d20_test
-from dnd5e_engine.activities.dice import roll_damage_part, roll_expr
+from dnd5e_engine.activities.dice import RolledDice, roll_expr, rolled_damage_part, rolled_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
 from dnd5e_engine.activities.formula import resolve_damage_block, resolve_roll_data
 from dnd5e_engine.activities.mastery import apply_mastery_on_hit, apply_mastery_on_miss
@@ -116,6 +116,56 @@ def _fighting_style_attack_bonus(ctx: ActivityResolutionContext, weapon: Weapon 
     return 0
 
 
+def _passive_to_hit_expr(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
+) -> str | None:
+    """The signed dice expression the attacker's active effects add to this
+    attack roll, or ``None``. Rolled once per attack through ``ctx.rng`` in one
+    ``roll_expr`` call, so each swing draws a fresh Bless / Bane d4 (mirrors
+    save_primitive's ``passive_save_bonus``).
+
+    It joins the bonus to any attack, the bonus to this attack's own category
+    (``_attack_category``), and, with a weapon in hand, a magic weapon's bonus:
+    SRD §Making an Attack / §Magic Items apply that one to both the attack roll
+    and the damage roll, never to a spell attack."""
+    attacker_id = ctx.caster.entity_id
+    ranged, spell = _attack_category(activity, ctx, weapon)
+    if spell:
+        by_category = (
+            ctx.passive_ranged_spell_attack_bonus
+            if ranged
+            else ctx.passive_melee_spell_attack_bonus
+        )
+    else:
+        by_category = ctx.passive_ranged_attack_bonus if ranged else ctx.passive_melee_attack_bonus
+    sidecars = [ctx.passive_attack_bonus, by_category]
+    if weapon is not None:
+        sidecars.append(ctx.passive_weapon_attack_bonus)
+    return " + ".join(s[attacker_id] for s in sidecars if s.get(attacker_id)) or None
+
+
+def _attack_category(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
+) -> tuple[bool, bool]:
+    """Which of the four attack categories this attack roll is, as
+    ``(is ranged, is a spell attack)``. Every attack has exactly one.
+
+    With a weapon it is that weapon's, the scope its category damage bonus uses:
+    a melee weapon stays melee when thrown. Without one (a spell, a stat-block
+    action, a synthesized swing) the activity's own ``attack.type`` says, and
+    where that is blank, an attack made resolving a spell is a spell attack, any
+    other is a weapon attack, and it is melee unless marked ranged."""
+    if weapon is not None:
+        return _is_ranged_weapon(weapon), False
+    attack_type = activity.attack.type
+    spell = (
+        attack_type.classification == "spell"
+        if attack_type.classification
+        else ctx.base_spell_level is not None
+    )
+    return attack_type.value == "ranged", spell
+
+
 def resolve_attack(
     activity: AttackActivity,
     ctx: ActivityResolutionContext,
@@ -141,25 +191,7 @@ def resolve_attack(
         + ctx.weapon_enchantment_to_hit
     )
     cast_level = ctx.slot_level or ctx.base_spell_level or 0
-    # SRD §Bless / §Bane apply a signed d4 to the affected creature's OWN attack
-    # rolls (keyed on the attacker). Rolled once per attack so each swing draws a
-    # fresh d4 in the seeded stream — mirrors save_primitive's passive_save_bonus.
-    attack_bonus_expr = ctx.passive_attack_bonus.get(ctx.caster.entity_id)
-    # SRD §Making an Attack / §Magic Items — a magic weapon's bonus applies to
-    # BOTH the attack roll and the damage roll made with it (the to-hit
-    # analogue of ``passive_weapon_damage_bonus``, gated on a weapon being
-    # present so it never leaks into a spell attack). Folded into the SAME
-    # signed-dice-expr sum as the Bless/Bane bonus above so both draws land in
-    # one roll_expr call, keeping the seeded stream shape unchanged when
-    # neither sidecar is populated (the default/empty case).
-    if weapon is not None:
-        weapon_attack_bonus_expr = ctx.passive_weapon_attack_bonus.get(ctx.caster.entity_id)
-        if weapon_attack_bonus_expr:
-            attack_bonus_expr = (
-                f"{attack_bonus_expr} + {weapon_attack_bonus_expr}"
-                if attack_bonus_expr
-                else weapon_attack_bonus_expr
-            )
+    attack_bonus_expr = _passive_to_hit_expr(activity, ctx, weapon)
 
     # SRD §Advantage and Disadvantage — the attacker's own
     # ``flags.advantage.attack`` / ``flags.disadvantage.attack`` override
@@ -242,6 +274,7 @@ def resolve_attack(
                 natural=roll.kept,
                 modifier=attack_bonus,
                 sources=list(roll.sources),
+                dice=list(roll.dice),
                 advantage_sources=list(sources.advantage),
                 disadvantage_sources=list(sources.disadvantage),
             )
@@ -300,6 +333,16 @@ def resolve_attack(
                 governing_ability,
                 knock_out=_pulls_blow(activity, ctx, weapon, target),
             )
+            if ctx.potent_cantrip:
+                _apply_on_hit_damage(
+                    activity,
+                    ctx,
+                    target,
+                    weapon,
+                    governing_ability,
+                    is_crit=False,
+                    half_on_miss=True,
+                )
 
 
 def _resolve_cleave_chain(
@@ -392,6 +435,7 @@ def _resolve_cleave_chain(
             natural=roll.kept,
             modifier=attack_bonus,
             sources=list(roll.sources),
+            dice=list(roll.dice),
             advantage_sources=list(sources.advantage),
             disadvantage_sources=list(sources.disadvantage),
         )
@@ -682,7 +726,7 @@ def sneak_attack_triggers(
 # ── attack-bonus resolution ──────────────────────────────────────────────────
 
 
-def _is_monk_weapon(weapon: Weapon | None) -> bool:
+def is_monk_weapon(weapon: Weapon | None) -> bool:
     """SRD 5.2 Martial Arts — "Monk weapons, which are the following: Simple
     Melee weapons; Martial Melee weapons that have the Light property". The
     corpus files the Unarmed Strike as a Simple Melee weapon."""
@@ -694,7 +738,7 @@ def _is_monk_weapon(weapon: Weapon | None) -> bool:
 
 
 def _martial_arts_applies(ctx: ActivityResolutionContext, weapon: Weapon | None) -> bool:
-    return ctx.martial_arts and _is_monk_weapon(weapon)
+    return ctx.martial_arts and is_monk_weapon(weapon)
 
 
 def _governing_ability(
@@ -711,8 +755,8 @@ def _governing_ability(
        (``_weapon_default_ability``): a melee non-finesse weapon uses STR, a
        ranged weapon uses DEX, and a finesse weapon uses whichever of STR/DEX
        has the higher modifier.
-    3. else under a stat-block carrier (``ctx.stat_block_magnitudes``, C21) →
-       DEX for a ranged attack, STR otherwise;
+    3. else for a stat block's own attack (``_is_stat_block_attack``) → DEX for
+       a ranged attack, STR otherwise;
     4. else (a spell attack with no weapon) → the caster's spellcasting ability.
 
     ``None`` only when neither a weapon nor a spellcasting ability is available
@@ -726,12 +770,29 @@ def _governing_ability(
         return activity.attack.ability
     if weapon is not None:
         return _weapon_default_ability(weapon, ctx)
-    if ctx.stat_block_magnitudes is not None:
-        # A stat-block natural weapon (C21: a transformed creature's form).
+    if _is_stat_block_attack(activity, ctx):
         # Foundry gives an attack with no ability of its own the weapon's
         # default: DEX for a ranged attack, STR otherwise.
         return "dex" if activity.attack.type.value == "ranged" else "str"
     return ctx.spellcasting_ability
+
+
+def _is_stat_block_attack(activity: AttackActivity, ctx: ActivityResolutionContext) -> bool:
+    """Whether an attack made with no ``Weapon`` is a stat block's own.
+
+    It is under a stat-block carrier (``ctx.stat_block_magnitudes``, C21: a
+    transformed creature's form, a summon), and for any other Monster or NPC
+    that isn't casting a spell or rolling an attack marked as a spell attack (a
+    Draconic Spirit seated as a foe: its Rend adds ``@mod`` and names no
+    ability). A character's weaponless attack is a spell's or an item's."""
+    if ctx.stat_block_magnitudes is not None:
+        return True
+    return (
+        ctx.caster.entity_type != "Character"
+        and ctx.spellcasting_ability is None
+        and ctx.base_spell_level is None
+        and activity.attack.type.classification != "spell"
+    )
 
 
 # Foundry ``weapon_category`` values that are ranged (DEX-governed by default).
@@ -996,8 +1057,12 @@ def _apply_on_hit_damage(
     attacker_has_advantage: bool = False,
     attacker_has_disadvantage: bool = False,
     source_id_override: str | None = None,
+    half_on_miss: bool = False,
 ) -> int:
     """Roll base weapon damage + activity parts for one hit target and apply.
+
+    ``half_on_miss`` is Potent Cantrip's miss: half of each type's roll, without
+    what only a hit adds (Sneak Attack, a Hunter's Mark).
 
     ``source_id_override`` replaces the default attribution below
     — the Cleave chain passes ``"mastery:cleave"`` so its ``DamageApplied``
@@ -1018,7 +1083,7 @@ def _apply_on_hit_damage(
     total_dealt = 0
     try:
         die_floor = _great_weapon_fighting_floor(ctx, weapon)
-        by_type: dict[str, int] = defaultdict(int)
+        by_type: dict[str, RolledDice] = defaultdict(RolledDice)
         first_type: str | None = None
 
         if activity.damage.include_base and weapon is not None:
@@ -1033,7 +1098,7 @@ def _apply_on_hit_damage(
             if first_type is None:
                 first_type = damage_type
             resolved = resolve_damage_block(part, ctx, ability=governing_ability)
-            by_type[damage_type] += roll_damage_part(
+            by_type[damage_type] += rolled_damage_part(
                 resolved,
                 ctx.rng,
                 crit=is_crit,
@@ -1048,81 +1113,31 @@ def _apply_on_hit_damage(
                 activity.damage.critical.bonus, ctx, governing_ability
             )
 
-        # SRD §Rage / Foundry ``system.bonuses.mwak.damage`` — a melee weapon
-        # attack damage bonus (Rage's +2 at L5) the caster carries as an active
-        # effect, folded into the ``passive_melee_damage_bonus`` sidecar by the
-        # orchestrator. Add it once to the first damage type, MELEE WEAPON only
-        # (a weapon present that is not a ranged category) — never ranged or
-        # spell. Rolled through ``ctx.rng`` so a dice-valued bonus lands in the
-        # same seed stream (numeric bonuses are seed-inert).
-        if first_type is not None and _is_melee_weapon(weapon):
-            melee_bonus_expr = ctx.passive_melee_damage_bonus.get(ctx.caster.entity_id)
-            if melee_bonus_expr:
-                by_type[first_type] += roll_expr(melee_bonus_expr, ctx.rng)
-
-        # / Foundry ``system.bonuses.rwak.damage`` — a ranged weapon
-        # attack damage bonus, the ranged analog of the melee-only bonus just
-        # above. Add it once to the first damage type, RANGED WEAPON only.
-        if first_type is not None and _is_ranged_weapon(weapon):
-            ranged_bonus_expr = ctx.passive_ranged_damage_bonus.get(ctx.caster.entity_id)
-            if ranged_bonus_expr:
-                by_type[first_type] += roll_expr(ranged_bonus_expr, ctx.rng)
-
-        # Foundry ``system.bonuses.msak.damage`` / ``system.bonuses.rsak.damage``
-        # — melee / ranged SPELL-attack damage bonuses (e.g. Shocking Grasp /
-        # Fire Bolt). No weapon is present for a spell attack; gate on the
-        # activity's own melee/ranged classification instead.
-        if first_type is not None and _is_melee_spell_attack(activity, weapon):
-            melee_spell_bonus_expr = ctx.passive_melee_spell_damage_bonus.get(ctx.caster.entity_id)
-            if melee_spell_bonus_expr:
-                by_type[first_type] += roll_expr(melee_spell_bonus_expr, ctx.rng)
-        if first_type is not None and _is_ranged_spell_attack(activity, weapon):
-            ranged_spell_bonus_expr = ctx.passive_ranged_spell_damage_bonus.get(
-                ctx.caster.entity_id
-            )
-            if ranged_spell_bonus_expr:
-                by_type[first_type] += roll_expr(ranged_spell_bonus_expr, ctx.rng)
-
-        # SRD §Making an Attack / §Magic Items — a magic weapon's bonus
-        # applies to BOTH the attack roll and the damage roll made with it.
-        # Folded into the ``passive_weapon_damage_bonus`` sidecar by the
-        # orchestrator (action-type-tagged so it never leaks into spell
-        # attacks). Applies to ANY weapon swing (melee or ranged), unlike the
-        # Rage-only melee bonus above. Add it once to the first damage type,
-        # rolled through ``ctx.rng`` so a dice-valued bonus lands in the same
-        # seed stream.
-        if first_type is not None and weapon is not None:
-            weapon_bonus_expr = ctx.passive_weapon_damage_bonus.get(ctx.caster.entity_id)
-            if weapon_bonus_expr:
-                by_type[first_type] += roll_expr(weapon_bonus_expr, ctx.rng)
-
-        # An untagged ``damage.bonus`` effect restricts itself to no action
-        # type, so like its to-hit sibling (``passive_attack_bonus``) it rides
-        # every attack roll that hits, weapon or spell. Added once to the first
-        # damage type, rolled exactly as the weapon bonus above (no crit
-        # doubling) so the two buckets of one item stay consistent.
+        # Added once, to the first damage type, and never doubled on a crit.
+        # Rolled through ``ctx.rng`` so a dice-valued bonus lands in the same
+        # seed stream (numeric bonuses are seed-inert).
         if first_type is not None:
-            any_attack_bonus_expr = ctx.passive_damage_bonus.get(ctx.caster.entity_id)
-            if any_attack_bonus_expr:
-                by_type[first_type] += roll_expr(any_attack_bonus_expr, ctx.rng)
+            for bonus_expr in _passive_damage_exprs(activity, ctx, weapon):
+                by_type[first_type] += rolled_expr(bonus_expr, ctx.rng)
 
         # SRD §Sneak Attack (Rogue) — once per turn, on a qualifying hit (Finesse
         # or Ranged weapon, made with Advantage OR the ally-adjacent alternative,
         # rider unspent this turn), add the feature's extra dice. Folded into the
         # FIRST damage type ("the extra damage's type is the same as the
-        # weapon's"). Rolled through ``ctx.rng`` (via ``roll_expr``, matching the
+        # weapon's"). Rolled through ``ctx.rng`` (via ``rolled_expr``, matching the
         # passive-bonus fold pattern) so the dice land in the same seed stream.
         # On a crit the rider dice DOUBLE — SRD 5.2 §Critical Hit ("Roll all of
         # the attack's damage dice twice and add them together",
         # 09_rules_glossary.md; the rider is part of the attack's damage dice) —
         # via the SAME ``_double_dice`` count-doubling idiom the base-weapon
-        # crit path (``roll_damage_part(crit=...)``) uses.
+        # crit path (``rolled_damage_part(crit=...)``) uses.
         # The once-per-turn cap gates the FOLD itself (``sneak_attack_spent``);
         # recording "spent" is an orchestrator-side concern (a per-turn
         # ``Combatant`` flag cleared at ``TurnStarted``).
         if (
             first_type is not None
             and weapon is not None
+            and not half_on_miss
             and not ctx.sneak_attack_spent.get(ctx.caster.entity_id)
             and sneak_attack_triggers(
                 ctx,
@@ -1134,17 +1149,25 @@ def _apply_on_hit_damage(
         ):
             sneak_dice = sneak_attack_dice(ctx)
             if sneak_dice:
-                by_type[first_type] += roll_expr(sneak_dice, ctx.rng, crit=is_crit)
+                by_type[first_type] += rolled_expr(sneak_dice, ctx.rng, crit=is_crit)
+
+        on_hit = () if half_on_miss else ctx.on_hit_extra_damage.get(target.entity_id, ())
+        for part in on_hit:
+            by_type[part.types[0]] += rolled_damage_part(part, ctx.rng, crit=is_crit)
 
         # spell-delivered attack rolls are magical too (spells are magical effects)
         total_dealt = apply_damage(
             target,
-            dict(by_type),
+            {
+                damage_type: rolled.total // 2 if half_on_miss else rolled.total
+                for damage_type, rolled in by_type.items()
+            },
             ctx,
             magical=(weapon is not None and weapon.magical) or ctx.base_spell_level is not None,
             source_id=_damage_source_id(activity, weapon, source_id_override),
             is_crit=is_crit,
             knock_out=_pulls_blow(activity, ctx, weapon, target),
+            rolls=by_type,
         )
     finally:
         if is_crit:
@@ -1153,6 +1176,39 @@ def _apply_on_hit_damage(
             else:
                 ctx.variables[_IN_CRIT] = previous
     return total_dealt
+
+
+def _passive_damage_exprs(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
+) -> list[str]:
+    """The damage bonuses the attacker's active effects add to a hit with this
+    attack, as signed dice expressions in the order they are rolled:
+
+    * SRD §Rage / Foundry ``system.bonuses.mwak.damage``: a melee weapon attack's
+      (Rage's +2), and ``rwak.damage``, its ranged analog;
+    * ``system.bonuses.msak.damage`` / ``rsak.damage``: a melee / ranged SPELL
+      attack's (Shocking Grasp / Fire Bolt), which has no weapon and is told by
+      the activity's own classification;
+    * SRD §Making an Attack / §Magic Items: a magic weapon's bonus applies to both
+      the attack roll and the damage roll made with it, whatever the weapon,
+      never to a spell attack;
+    * an untagged ``damage.bonus``, which like its to-hit sibling
+      (``passive_attack_bonus``) rides every attack, weapon or spell.
+    """
+    sidecars = [
+        (_is_melee_weapon(weapon), ctx.passive_melee_damage_bonus),
+        (_is_ranged_weapon(weapon), ctx.passive_ranged_damage_bonus),
+        (_is_melee_spell_attack(activity, weapon), ctx.passive_melee_spell_damage_bonus),
+        (_is_ranged_spell_attack(activity, weapon), ctx.passive_ranged_spell_damage_bonus),
+        (weapon is not None, ctx.passive_weapon_damage_bonus),
+        (True, ctx.passive_damage_bonus),
+    ]
+    attacker_id = ctx.caster.entity_id
+    return [
+        bonuses[attacker_id]
+        for applies, bonuses in sidecars
+        if applies and bonuses.get(attacker_id)
+    ]
 
 
 def _stat_block_damage_parts(
@@ -1277,15 +1333,15 @@ def _roll_weapon_dice(
     *,
     is_crit: bool,
     die_floor: int | None,
-) -> list[int]:
+) -> list[RolledDice]:
     """One roll of each base damage part's dice, in part order."""
-    return [roll_damage_part(part, ctx.rng, crit=is_crit, die_floor=die_floor) for part in parts]
+    return [rolled_damage_part(part, ctx.rng, crit=is_crit, die_floor=die_floor) for part in parts]
 
 
 def _roll_base_weapon_damage(
     weapon: Weapon,
     ctx: ActivityResolutionContext,
-    by_type: dict[str, int],
+    by_type: dict[str, RolledDice],
     governing_ability: str | None,
     *,
     is_crit: bool,
@@ -1345,11 +1401,18 @@ def _roll_base_weapon_damage(
     if _savage_attacker_applies(ctx, weapon) and any("d" in part.dice for part in parts):
         ctx.savage_attacker_spent[ctx.caster.entity_id] = True
         again = _roll_weapon_dice(parts, ctx, is_crit=is_crit, die_floor=die_floor)
-        if sum(again) > sum(rolls):
-            rolls = again
+        # Both rolls are reported, in draw order; the one not kept adds nothing.
+        if sum(roll.total for roll in again) > sum(roll.total for roll in rolls):
+            rolls = [
+                first.unused("dropped") + second for first, second in zip(rolls, again, strict=True)
+            ]
+        else:
+            rolls = [
+                first + second.unused("dropped") for first, second in zip(rolls, again, strict=True)
+            ]
     for index, (part, rolled) in enumerate(zip(parts, rolls, strict=True)):
         if index == 0:
-            rolled += flat_addition
+            rolled += RolledDice(flat_bonus=flat_addition)
             first_type = part.damage_type
         by_type[part.damage_type] += rolled
     return first_type
@@ -1396,12 +1459,12 @@ def _part_type(
 
 def _resolve_critical_bonus(
     bonus: str, ctx: ActivityResolutionContext, governing_ability: str | None
-) -> int:
-    """Resolve @-tokens in ``damage.critical.bonus`` and fold it to an int.
+) -> RolledDice:
+    """Resolve @-tokens in ``damage.critical.bonus`` and evaluate it.
 
     The crit bonus is a flat formula (the Mace of Smiting ships ``"7"``); it folds
     via the seeded rng for parity with the dice path even though the SRD corpus
     carries no dice in it.
     """
     resolved = resolve_roll_data(bonus, ctx, ability=governing_ability)
-    return roll_expr(resolved, ctx.rng)
+    return rolled_expr(resolved, ctx.rng)

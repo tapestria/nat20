@@ -3,9 +3,10 @@
 The pinned Foundry sources disagree with the SRD 5.2 text on who an area
 affects: four "of your choice" entries carry no ``affects.choice`` flag, two
 "up to six creatures" spells carry no count, and fifteen monster actions carry
-a wrong recharge, shape, size or target type. The translator corrects
-them through ``tools.translators.foundry._AFFECTS_CORRECTIONS`` and
-``_MONSTER_ACTION_CORRECTIONS``; these tests pin the corrected canonical output.
+a wrong recharge, shape, size or target type. One item casts a spell with an area
+of its own and says so in its text alone. The translator corrects
+them through ``tools.translators.foundry._AFFECTS_CORRECTIONS``,
+``_MONSTER_ACTION_CORRECTIONS`` and ``_CAST_TEMPLATE_CORRECTIONS``; these tests pin the corrected canonical output.
 Each monster row quotes the SRD 5.2 stat-block sentence it follows.
 """
 
@@ -16,6 +17,7 @@ import pytest
 from dnd5e_srd_data import BundledAssetLoader
 from tools.translators.foundry import (
     _AFFECTS_CORRECTIONS,
+    _CAST_TEMPLATE_CORRECTIONS,
     _MONSTER_ACTION_CORRECTIONS,
     _recharge_formula,
 )
@@ -77,6 +79,40 @@ def test_every_affects_correction_reached_the_corpus() -> None:
     for (slug, activity_id), fields in _AFFECTS_CORRECTIONS.items():
         affects = _affects(entries[slug], activity_id)
         assert {name: getattr(affects, name) for name in fields} == fields
+
+
+def test_the_wand_of_fears_cone_is_an_override() -> None:
+    """The wand casts "Fear (60-foot Cone)", twice the spell's own 30 feet; its
+    Command keeps that spell's target."""
+    wand = LOADER.get_item("wand-of-fear")
+    fear = LOADER.get_spell("fear")
+    assert wand is not None
+    assert fear is not None
+    assert "Fear (60-foot Cone)" in wand.description
+    assert "Each creature in a 30-foot Cone" in fear.description
+    casts = {a.id: a for a in wand.activities if a.kind == "cast"}
+    assert {i for s, i in _CAST_TEMPLATE_CORRECTIONS if s == "wand-of-fear"} == {"9c7SNgBZU2KJjgFg"}
+    cone = casts.pop("9c7SNgBZU2KJjgFg")
+    assert cone.spell.uuid == fear.foundry_uuid
+    assert cone.target.override
+    assert (cone.target.template.type, cone.target.template.size) == ("cone", "60")
+    assert [a.target.override for a in casts.values()] == [False]
+
+
+def test_the_only_cast_areas_items_state_are_the_known_ones() -> None:
+    """The Cloak of Arachnida ships its override upstream. A new one, or a
+    corrected item upstream starts to override, shows up here."""
+    stated = {
+        (item.slug, a.target.template.type, a.target.template.size)
+        for item in map(LOADER.get_item, LOADER.list_slugs("items"))
+        for a in item.activities
+        if a.kind == "cast" and a.target.override and a.target.template.type
+    }
+    assert stated == {
+        ("cape-of-the-mountebank", "cube", "5"),
+        ("cloak-of-arachnida", "cube", "40"),
+        ("wand-of-fear", "cone", "60"),
+    }
 
 
 # "Lightning Breath (Recharge 5–6)", "Acid Breath (Recharge 5–6)", "Fire Breath
@@ -153,6 +189,44 @@ def test_every_monster_correction_reached_the_corpus() -> None:
                 fix.affects_type or got[2],
             )
             assert got == want, (monster, action)
+        if fix.save_ability:
+            [save] = [a for a in _action(monster, action).activities if a.kind == "save"]
+            assert save.save.ability == [fix.save_ability], (monster, action)
+        if fix.save_damage_bonus:
+            [save] = [a for a in _action(monster, action).activities if a.kind == "save"]
+            bonuses = [part.bonus for part in save.damage.parts]
+            assert bonuses == [fix.save_damage_bonus], (monster, action)
+
+
+def test_no_monster_save_adds_a_modifier_no_ability_governs() -> None:
+    """``@mod`` in a save's damage is the modifier its DC is built from, so a flat
+    DC leaves it nothing to read. SRD 5.2 Air Elemental, Whirlwind: "24 (4d10 + 2)
+    Thunder damage"."""
+    for slug in LOADER.list_slugs("monsters"):
+        for action in LOADER.get_monster(slug).actions:
+            for activity in action.activities:
+                if activity.kind == "save" and activity.save.dc.calculation in ("", "flat"):
+                    assert all("@mod" not in p.bonus for p in activity.damage.parts), slug
+
+
+def test_only_phantasmal_killer_saves_with_no_ability() -> None:
+    """A save activity must name what is rolled. The Pit Fiend's Bite is corrected
+    ("Constitution Saving Throw: DC 21"); *Phantasmal Killer* is the one record
+    that still ships an empty ability."""
+    unnamed = set()
+    for category, get in (("monsters", LOADER.get_monster), ("spells", LOADER.get_spell)):
+        for slug in LOADER.list_slugs(category):
+            record = get(slug)
+            sources = (
+                [record]
+                if category == "spells"
+                else [*record.actions, *record.legendary_actions, *record.special_abilities]
+            )
+            for source in sources:
+                for activity in source.activities:
+                    if activity.kind == "save" and not activity.save.ability:
+                        unnamed.add((slug, source.slug))
+    assert unnamed == {("phantasmal-killer", "phantasmal-killer")}
 
 
 @pytest.mark.parametrize(

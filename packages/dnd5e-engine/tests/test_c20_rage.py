@@ -302,6 +302,6 @@ def test_entering_rage_drops_a_readied_spell() -> None:
     assert [r.owner_id for r in live.pending_reactions] == ["char:wiz"]
     act(handle, "char:hero", intent_type="pass")
     act(handle, "char:wiz", intent_type="pass")
-    act(handle, "mon:foe", intent_type="attack", target_id="char:wiz")
+    monster_turn(handle, target_id="char:wiz")
     assert [(e.actor_id, e.spell_id) for e in events(live, SpellCast)] == [("char:wiz", "shield")]
     assert live.spell_slots_by_entity == {"char:hero": {1: 2}, "char:wiz": {1: 1}}

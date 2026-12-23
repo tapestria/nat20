@@ -115,7 +115,7 @@
           },
           "applied_effects": [],
           "attack": {
-            "ability": "",
+            "ability": "str",
             "bonus": "",
             "critical": {
               "threshold": null

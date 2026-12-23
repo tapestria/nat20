@@ -413,7 +413,7 @@
               "dex"
             ],
             "dc": {
-              "calculation": "dex",
+              "calculation": "str",
               "formula": "8 + @mod + @prof"
             },
             "ignore_cover": false

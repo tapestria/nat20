@@ -321,6 +321,23 @@ def test_spellcasting_dc_without_a_spellcasting_ability_raises() -> None:
         resolve_check(_activity(ability="str", calculation="spellcasting"), ctx)
 
 
+@pytest.mark.parametrize("code", ["str", "con", "cha"])
+def test_an_ability_code_is_eight_plus_proficiency_plus_that_ability(code: str) -> None:
+    """The Cloaker's Attach names its DC by ability, as a save does."""
+    ctx, events = _ctx(
+        forced_d20=14,
+        caster_abilities={**ABILITIES, code: 17},
+        caster_proficiency_bonus=3,
+        spellcasting_ability=None,
+    )
+
+    resolve_check(_activity(ability="str", calculation=code), ctx)
+
+    event = _only_check(events)
+    assert event.dc == 14  # 8 + 3 + 3
+    assert event.succeeded is True
+
+
 def test_an_unknown_dc_calculation_raises() -> None:
     """Loud failure beats silently rolling against a DC nobody authored."""
     ctx, _ = _ctx()

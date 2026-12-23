@@ -726,8 +726,8 @@
               "con"
             ],
             "dc": {
-              "calculation": "str",
-              "formula": "8 + @mod + @prof"
+              "calculation": "",
+              "formula": "21"
             },
             "ignore_cover": false
           },

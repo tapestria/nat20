@@ -17,7 +17,7 @@ any time, and the rules the derivation applies.
 | `ability_scores` | the scores **before** the increases listed in `selected_choices` | a host that stores final scores lists no `background:` / `asi:` tokens |
 | `ability_score_method` | optional: `standard_array` or `point_buy` | the base scores are checked against it |
 | `selected_choices` | one token per choice (below) | skills, Expertise, adjustments, ASIs, feats, feature picks |
-| `equipment` | carried items; armor and Shields listed here are **worn** | one suit of armor and one Shield at most |
+| `equipment` | carried items, one entry per copy (two Shortswords are two entries, which the Light property's extra attack needs); armor and Shields listed here are **worn** | one suit of armor and one Shield at most |
 | `attuned_items` | up to the attunement limit (three, or four with the Thief's Use Magic Device) — items from `equipment` that require attunement | a magic bonus needs attunement when the item requires it |
 | `hp_mode`, `hp_rolls` | `fixed` (default), or `rolled` with the recorded Hit Die results per class | the first class records `level - 1` results, every other class `level` |
 | `ac_calc_mode` | leave unset for the best eligible mode; set it to force one | Unarmored Defense, Draconic Resilience, Mage Armor |

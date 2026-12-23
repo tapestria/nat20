@@ -16,7 +16,11 @@ import random
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from dnd5e_engine.activities.actor_stats import ability_modifier_of, proficiency_bonus_of
+from dnd5e_engine.activities.actor_stats import (
+    ability_modifier_of,
+    ability_scores_of,
+    proficiency_bonus_of,
+)
 from dnd5e_engine.activities.context import ActivityResolutionContext
 from dnd5e_engine.activities.dice import roll_expr
 from dnd5e_engine.events import Ability, CombatEvent
@@ -25,11 +29,15 @@ from dnd5e_engine.rules.dice import proficiency_bonus
 from dnd5e_engine.types.combat import Combatant
 
 if TYPE_CHECKING:
-    from dnd5e_srd_data.schema.common import PassiveEffect
+    from dnd5e_srd_data.schema.common import DamagePartBlock, PassiveEffect
     from dnd5e_srd_data.schema.spell import Spell
 
-    from dnd5e_engine.activities.conjuration import ConjurationCarrier, StatBlockMagnitudes
-    from dnd5e_engine.types.effects import ActiveEffect
+    from dnd5e_engine.activities.conjuration import (
+        ConjurationCarrier,
+        StatBlockMagnitudes,
+        SummonRollData,
+    )
+    from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 _ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
 
@@ -40,13 +48,23 @@ def _caster_mod(caster: Combatant) -> int:
     Monster: ``attack_bonus`` (``monster_ai``). PC: ``max(0, attack_bonus-2)``
     (``intent_resolver._spellcasting_mod``).
     """
-    # C15: ``caster.attack_bonus`` is ``int | None`` (``None`` = host never
-    # set ``PartyMemberSpec.attack_bonus``); ``or 0`` reproduces the old
-    # int-default behaviour exactly for that case. A monster's is always a
-    # concrete int (unaffected).
+    # ``caster.attack_bonus`` is ``None`` when the host set none; ``or 0``
+    # reproduces the old int-default behaviour exactly for that case.
     if caster.entity_type == "Monster":
         return caster.attack_bonus or 0
     return max(0, (caster.attack_bonus or 0) - 2)
+
+
+def _casts_from_stat_block(caster: Combatant, spellcasting_ability: str | None) -> bool:
+    """Whether ``caster`` is a foe or NPC casting with its stat block's own
+    spellcasting ability, so its spell attack, save DC and ``@mod`` come from
+    that block's scores and Proficiency Bonus. Only a stat block sets
+    ``proficiency_bonus_override``."""
+    return (
+        bool(spellcasting_ability)
+        and caster.entity_type != "Character"
+        and caster.proficiency_bonus_override is not None
+    )
 
 
 def _save_dc(
@@ -84,13 +102,13 @@ def _save_dc(
     mod`` (``pb`` hardcoded to ``2``). A Character's ``use_item`` takes
     ``_item_cast_magnitudes`` instead.
     """
+    if _casts_from_stat_block(caster, spellcasting_ability):
+        return (
+            8
+            + proficiency_bonus_of(caster)
+            + ability_modifier_of(caster, cast("Ability", spellcasting_ability))
+        )
     if caster.entity_type == "Monster":
-        if spellcasting_ability:
-            return (
-                8
-                + proficiency_bonus_of(caster)
-                + ability_modifier_of(caster, cast("Ability", spellcasting_ability))
-            )
         return 8 + (caster.attack_bonus or 0)
     if spellcasting_ability:
         ability_mod = (caster_abilities.get(spellcasting_ability, 10) - 10) // 2
@@ -113,7 +131,7 @@ def _attack_bonus_override(caster: Combatant, spellcasting_ability: str | None) 
     ``caster.attack_bonus`` byte-for-byte (a monster's weapon to-hit; C15's
     ``None`` for a PC whose host never set one).
     """
-    if caster.entity_type == "Monster" and spellcasting_ability:
+    if _casts_from_stat_block(caster, spellcasting_ability):
         return proficiency_bonus_of(caster) + ability_modifier_of(
             caster, cast("Ability", spellcasting_ability)
         )
@@ -253,6 +271,7 @@ def build_activity_context(
     undead_fortitude_holds: dict[str, bool] | None = None,
     scaling_value: int | None = None,
     martial_arts: bool = False,
+    potent_cantrip: bool = False,
     granted_die: str | None = None,
     conjuration: ConjurationCarrier | None = None,
     weapon_enchantment_to_hit: int = 0,
@@ -263,6 +282,12 @@ def build_activity_context(
     damage_type_choices: Mapping[str, str] | None = None,
     healing_minimums: Mapping[str, int] | None = None,
     item_user_abilities: Sequence[str] | None = None,
+    effect_source: EffectSource | None = None,
+    item_spell_modifier: int | None = None,
+    item_uses_remaining: int | None = None,
+    activity_source_id: str | None = None,
+    summon_roll_data: SummonRollData | None = None,
+    on_hit_extra_damage: dict[str, tuple[DamagePartBlock, ...]] | None = None,
 ) -> ActivityResolutionContext:
     """Adapt the caster + the pre-computed hydration sidecars into the typed
     ``ActivityResolutionContext`` the new resolver consumes.
@@ -320,6 +345,15 @@ def build_activity_context(
     a weapon to-hit, reaches neither. ``None`` (the default) keeps every other
     path, a monster's or an NPC's item use included, as it was.
 
+    ``item_spell_modifier`` is any item user's spellcasting ability modifier
+    (+0 with none), which a spell the item casts adds where its formulas read
+    one (Cure Wounds' healing). ``None`` on every path but an item use.
+
+    ``item_uses_remaining`` is what ``@item.uses.value`` resolves to: the uses
+    the item has left before this use's own charge is deducted
+    (``activities/formula.py``). ``None`` (the default) keeps the token
+    unhandled, as for a spell cast with a slot.
+
     ``cast_level_override`` passes straight through to
     ``ActivityResolutionContext`` — a ``use_item`` charges_to_spend
     upcast's forced delegated-cast level (orchestrator-computed off the
@@ -335,21 +369,15 @@ def build_activity_context(
         # DC overrides they imply, do not apply.
         caster_abilities = dict(stat_block_magnitudes.ability_scores)
         caster_proficiency_bonus = stat_block_magnitudes.proficiency_bonus
-    elif caster.entity_type == "Character":
-        # PCs carry real six-ability scores + character_level, so the
-        # `@mod`/`@prof`/`@abilities.<ab>.mod` tokens resolve to honest values.
-        caster_abilities = {
-            "str": caster.strength,
-            "dex": caster.dexterity,
-            "con": caster.constitution,
-            "int": caster.intelligence,
-            "wis": caster.wisdom,
-            "cha": caster.charisma,
-        }
-        caster_proficiency_bonus = proficiency_bonus(caster.character_level)
+    elif caster.entity_type == "Character" or _casts_from_stat_block(caster, spellcasting_ability):
+        # PCs carry real six-ability scores + character_level, and a stat
+        # block's caster its template's, so the `@mod`/`@prof`/
+        # `@abilities.<ab>.mod` tokens resolve to honest values.
+        caster_abilities = ability_scores_of(caster)
+        caster_proficiency_bonus = proficiency_bonus_of(caster)
     else:
-        # Monsters/NPCs have no per-ability sheet here: keep the
-        # uniform fake (10 + 2*mod across all six abilities, PB 2) so the
+        # A foe or NPC with no stat block has no per-ability sheet here: keep
+        # the uniform fake (10 + 2*mod across all six abilities, PB 2) so the
         # dynamic governing-ability resolution in attack.py reproduces the old
         # uniform @mod for any ability it picks.
         caster_abilities = {ability: 10 + 2 * mod for ability in _ABILITIES}
@@ -362,7 +390,8 @@ def build_activity_context(
     # the full sidecar.
     passive_save_modifiers: dict[str, dict[str, int]] = {}
     passive_save_bonus: dict[str, str] = {}
-    # Per-attacker to-hit dice bonus (Bless +1d4 / Bane −1d4). The orchestrator
+    # Per-attacker to-hit bonus for any attack (an untagged
+    # ``attack.roll.bonus`` change). The orchestrator
     # projection lands it on ``passive_damage_modifiers[id]["passive_to_hit_bonus"]``
     # (a signed dice string); lift it into its own typed sidecar so attack.py can
     # roll it without reaching into the resistance-shaped damage dict.
@@ -378,6 +407,14 @@ def build_activity_context(
     # attacks); lift it into its own typed sidecar so attack.py can add it to
     # any weapon swing, symmetric with ``passive_weapon_damage_bonus``.
     passive_weapon_attack_bonus: dict[str, str] = {}
+    # Per-attacker to-hit bonuses for ONE attack category (Foundry
+    # ``system.bonuses.{mwak,rwak,msak,rsak}.attack``), the to-hit siblings of
+    # the four category damage bonuses below; Bless and Bane fill all four.
+    # ``attack.py`` reads the one of the attack it rolls.
+    passive_melee_attack_bonus: dict[str, str] = {}
+    passive_ranged_attack_bonus: dict[str, str] = {}
+    passive_melee_spell_attack_bonus: dict[str, str] = {}
+    passive_ranged_spell_attack_bonus: dict[str, str] = {}
     # Per-attacker MELEE-WEAPON damage bonus (Rage +2). The orchestrator fold
     # lands it on ``passive_damage_modifiers[id]["passive_melee_damage_bonus"]``
     # (a signed numeric/dice string); lift it into its own typed sidecar so
@@ -413,6 +450,15 @@ def build_activity_context(
         weapon_to_hit: object = dmg_entry.get("passive_weapon_to_hit_bonus")
         if isinstance(weapon_to_hit, str) and weapon_to_hit:
             passive_weapon_attack_bonus[entity_id] = weapon_to_hit
+        for to_hit_key, to_hit_dest in (
+            ("passive_melee_to_hit_bonus", passive_melee_attack_bonus),
+            ("passive_ranged_to_hit_bonus", passive_ranged_attack_bonus),
+            ("passive_melee_spell_to_hit_bonus", passive_melee_spell_attack_bonus),
+            ("passive_ranged_spell_to_hit_bonus", passive_ranged_spell_attack_bonus),
+        ):
+            category_to_hit: object = dmg_entry.get(to_hit_key)
+            if isinstance(category_to_hit, str) and category_to_hit:
+                to_hit_dest[entity_id] = category_to_hit
         melee_dmg: object = dmg_entry.get("passive_melee_damage_bonus")
         if isinstance(melee_dmg, str) and melee_dmg:
             passive_melee_damage_bonus[entity_id] = melee_dmg
@@ -499,6 +545,8 @@ def build_activity_context(
         spell_save_dc=spell_save_dc,
         spell_save_dc_bonus=spell_save_dc_bonus,
         spell_attack_bonus=item_cast[1] if item_cast is not None else None,
+        item_spell_modifier=item_spell_modifier,
+        item_uses_remaining=item_uses_remaining,
         # C15: ``None`` here (host never set ``PartyMemberSpec.attack_bonus``)
         # correctly falls through in ``attack.py::_attack_bonus`` to the real
         # governing-ability-mod + proficiency-bonus computation instead of a
@@ -518,6 +566,10 @@ def build_activity_context(
         passive_attack_bonus=passive_attack_bonus,
         passive_damage_bonus=passive_damage_bonus,
         passive_weapon_attack_bonus=passive_weapon_attack_bonus,
+        passive_melee_attack_bonus=passive_melee_attack_bonus,
+        passive_ranged_attack_bonus=passive_ranged_attack_bonus,
+        passive_melee_spell_attack_bonus=passive_melee_spell_attack_bonus,
+        passive_ranged_spell_attack_bonus=passive_ranged_spell_attack_bonus,
         passive_melee_damage_bonus=passive_melee_damage_bonus,
         passive_weapon_damage_bonus=passive_weapon_damage_bonus,
         passive_ranged_damage_bonus=passive_ranged_damage_bonus,
@@ -579,6 +631,10 @@ def build_activity_context(
         savage_attacker_spent=savage_attacker_spent or {},
         check_modifiers=_check_modifier_sidecar(check_modifiers),
         source_passive_effects=source_passive_effects,
+        effect_source=effect_source,
+        activity_source_id=activity_source_id,
+        summon_roll_data=summon_roll_data,
+        on_hit_extra_damage=on_hit_extra_damage or {},
         spell_book=spell_book,
         scale_values=scale_values or {},
         class_levels=class_levels or {},
@@ -636,6 +692,7 @@ def build_activity_context(
         ),
         scaling_value=scaling_value,
         martial_arts=martial_arts,
+        potent_cantrip=potent_cantrip,
         granted_die=granted_die,
         conjuration=conjuration,
         weapon_enchantment_to_hit=weapon_enchantment_to_hit,

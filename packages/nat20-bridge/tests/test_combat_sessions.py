@@ -137,3 +137,18 @@ def test_an_engine_fault_on_an_intent_leaves_nothing_behind(
     turn = client.post(f"/v1/combat/{cid}/advance-monster", json={}).json()
     submitted = [e["actor_id"] for e in turn["events"] if e["type"] == "intent_submitted"]
     assert submitted == ["mon:goblin-warrior-1"]
+
+
+def test_a_monster_moves_at_its_own_speed(tmp_path: Path) -> None:
+    # A Wolf walks 40 ft; a Zombie 20 ft; the grid has no altitude, so a dragon
+    # that walks 40 ft and flies 80 ft moves at 80.
+    state = BridgeState(homebrew_path=tmp_path / "homebrew.json")
+    slugs = ["wolf", "zombie", "adult-black-dragon"]
+    cid = (
+        TestClient(create_app(state))
+        .post("/v1/combat", json={"party": [_BROM], "monsters": slugs, "seed": 1})
+        .json()["combat_id"]
+    )
+    live = get_live(state.sessions[cid].handle)
+    speeds = {c.entity_id: c.base_speed for c in live.initiative if c.entity_type == "Monster"}
+    assert speeds == {"mon:wolf-1": 40, "mon:zombie-2": 20, "mon:adult-black-dragon-3": 80}

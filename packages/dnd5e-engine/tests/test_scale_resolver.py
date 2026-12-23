@@ -33,6 +33,7 @@ import random
 import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader
 
+from dnd5e_engine.activities.conjuration import SummonRollData
 from dnd5e_engine.activities.context import ActivityResolutionContext
 from dnd5e_engine.activities.formula import resolve_roll_data
 from dnd5e_engine.activities.scale import build_scale_values, resolve_scale_value
@@ -166,6 +167,24 @@ def test_paren_wrapped_scale_dice_count_normalizes_to_parseable() -> None:
     ctx = _ctx(scale_values={"channel-divinity-cleric.spark": 1})
     resolved = resolve_roll_data("(@scale.channel-divinity-cleric.spark)d8 + 3", ctx)
     assert resolved == "1d8 + 3"
+
+
+@pytest.mark.parametrize(
+    ("expr", "resolved"),
+    [
+        ("(@flags.dnd5e.summon.level - 4)d4 + 3", "2d4 + 3"),
+        ("(@flags.dnd5e.summon.level - 3)d12 + @flags.dnd5e.summon.mod", "3d12 + 4"),
+        ("(@flags.dnd5e.summon.level - 7)d4", "(6 - 7)d4"),  # no such count: d20 rejects it
+    ],
+)
+def test_a_summons_dice_count_folds_with_its_roll_data(expr: str, resolved: str) -> None:
+    ctx = _ctx(summon_roll_data=SummonRollData(level=6, mod=4))
+    assert resolve_roll_data(expr, ctx) == resolved
+
+
+def test_summon_roll_data_is_unhandled_without_a_summons() -> None:
+    with pytest.raises(ValueError, match="Unhandled roll-data token"):
+        resolve_roll_data("@flags.dnd5e.summon.level", _ctx())
 
 
 def test_paren_normalization_leaves_real_grouping_untouched() -> None:

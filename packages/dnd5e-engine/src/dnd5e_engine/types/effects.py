@@ -22,6 +22,26 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 ChangeMode = Literal["custom", "multiply", "add", "downgrade", "upgrade", "override"]
 
+EffectSourceKind = Literal["spell", "item", "feature"]
+
+
+class EffectSource(BaseModel):
+    """The spell, item or feature an effect comes from.
+
+    ``ActiveEffect.name`` is the effect's own label, which often differs from
+    its source's: a Potion of Climbing's effect is named "Climber", a Bardic
+    Inspiration die "Inspired". ``id`` is the content slug (the one
+    ``PlayerIntent.spell_id`` / ``item_id`` / ``feature_id`` takes) and
+    ``name`` the source's display name. A spell cast from an item is the
+    source of its effects, not the item.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: EffectSourceKind
+    id: str
+    name: str
+
 
 class ActiveEffectDuration(BaseModel):
     """Structured duration. All three counters tick in combat (F3b).
@@ -48,7 +68,8 @@ class ActiveEffectDuration(BaseModel):
         ``seconds`` itself is never mutated. **If an effect carries both
         ``rounds`` and ``seconds``, ``rounds`` wins** — the seconds branch only
         fires when ``rounds is None``. Foundry packs routinely ship both
-        (Bless: ``rounds=10, seconds=60``).
+        (Bless: ``rounds=10, seconds=60``); the effect builder keeps the longer
+        of the two in ``rounds``.
 
     ``start_round`` / ``start_turn`` are carried for host bookkeeping and are
     not read by the engine. Concentration-flagged effects are exempt from
@@ -107,6 +128,11 @@ class ActiveEffect(BaseModel):
     actor's next turn end, granting a one-turn grace when the effect was
     applied during that actor's own turn.
 
+    `source` names the spell, item or feature the effect comes from. The
+    engine sets it on every effect a spell, item or feature applies during
+    combat. An effect a host seeds through `start_combat` keeps the `source`
+    the host gave it, `None` included.
+
     Pure Pydantic model. Zero I/O. Engine-owned during combat;
     the host does not persist instances of this class between combats
     (combat-only scope per spec).
@@ -124,6 +150,7 @@ class ActiveEffect(BaseModel):
     changes: list[ActiveEffectChange] = Field(default_factory=list)
     statuses: set[str] = Field(default_factory=set)
     flags: dict[str, Any] = Field(default_factory=dict)
+    source: EffectSource | None = None
 
     @field_serializer("statuses")
     def _statuses_sorted(self, statuses: set[str]) -> list[str]:
@@ -138,4 +165,6 @@ __all__ = [
     "ActiveEffectChange",
     "ActiveEffectDuration",
     "ChangeMode",
+    "EffectSource",
+    "EffectSourceKind",
 ]

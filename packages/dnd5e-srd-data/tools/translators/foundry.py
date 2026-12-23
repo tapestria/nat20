@@ -8,7 +8,7 @@ import math
 import re
 import sys
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -36,6 +36,7 @@ from dnd5e_srd_data import (
     CreatureType,
     CreatureTypeRef,
     DamageActivity,
+    DamageCustomBlock,
     DamagePart,
     DamagePartBlock,
     EnchantActivity,
@@ -44,6 +45,7 @@ from dnd5e_srd_data import (
     FeatPrerequisite,
     Feature,
     FeatureUses,
+    FeatureVariant,
     GrantRef,
     HealActivity,
     HitDie,
@@ -522,7 +524,7 @@ def _foundry_pinned_sha() -> str:
     return str(pins["foundry"]["commit"])
 
 
-def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Provenance:
+def _source_url(yaml_path: Path) -> str:
     # Preserve the full path layout under `_source/` so nested pack dirs
     # (items/weapon/, monsters/aberration/, …) appear in the provenance URL
     # exactly as they do upstream.
@@ -533,9 +535,13 @@ def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Prov
     except ValueError:
         relative = f"{yaml_path.parent.name}/{yaml_path.name}"
     sha = _foundry_pinned_sha()
+    return f"https://github.com/foundryvtt/dnd5e/blob/{sha}/packs/_source/{relative}"
+
+
+def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Provenance:
     return Provenance(
         source="foundry",
-        source_url=f"https://github.com/foundryvtt/dnd5e/blob/{sha}/packs/_source/{relative}",
+        source_url=_source_url(yaml_path),
         ingest_date=ingest_date,
         ingest_version=ingest_version,
         srd_version=frozenset({"5.2"}),
@@ -1469,7 +1475,20 @@ def _daily_uses_max(uses: dict[str, Any]) -> int | None:
     return value if value > 0 else None
 
 
-def _resolve_monster_activities(system: dict[str, Any]) -> list[Activity]:
+def _finesse_ability(system: dict[str, Any], scores: AbilityScores) -> str | None:
+    """The ability a stat block's Finesse weapon attacks with, ``None`` for any
+    other weapon. SRD 5.2 Finesse: "use your choice of your Strength or Dexterity
+    modifier for the attack and damage rolls"; a stat block prints the higher one
+    (the Goblin Warrior's Scimitar, Str 8 and Dex 15, is +4). A canonical action
+    carries no weapon properties, so the choice is made here."""
+    if "fin" not in (system.get("properties") or []):
+        return None
+    return "dex" if scores.dex > scores.str else "str"
+
+
+def _resolve_monster_activities(
+    system: dict[str, Any], scores: AbilityScores | None = None
+) -> list[Activity]:
     """Translate an embedded monster item's ``system.activities`` and resolve
     weapon base damage inline.
 
@@ -1484,16 +1503,40 @@ def _resolve_monster_activities(system: dict[str, Any]) -> list[Activity]:
     Necrotic Sword: slashing base + necrotic rider). ``includeBase`` is the
     sole trigger for base injection — it is not gated on ``parts`` being empty —
     so the base part is preserved alongside any riders. Ordering is
-    deterministic: base first, then the activity's existing rider parts."""
+    deterministic: base first, then the activity's existing rider parts.
+
+    A base whose damage is an enabled ``custom`` formula (the Homunculus's Bite:
+    a flat ``"1"``, no die) keeps it: that formula is the damage, and without it
+    the part would be blank. A disabled one is stale editor state that upstream
+    ignores, so it is not carried.
+
+    ``scores`` are the creature's own: a Finesse weapon's attack that names no
+    ability gets the one it uses (``_finesse_ability``)."""
     activities = _translate_activities(system)
+    finesse = _finesse_ability(system, scores) if scores is not None else None
+    if finesse is not None:
+        activities = [
+            activity.model_copy(
+                update={"attack": activity.attack.model_copy(update={"ability": finesse})}
+            )
+            if isinstance(activity, AttackActivity) and not activity.attack.ability
+            else activity
+            for activity in activities
+        ]
     base = (system.get("damage") or {}).get("base")
     if not isinstance(base, dict):
         return activities
+    custom = base.get("custom") or {}
     resolved_part = DamagePartBlock(
         number=base.get("number"),
         denomination=base.get("denomination"),
         bonus=str(base.get("bonus") or ""),
         types=list(base.get("types") or []),
+        custom=(
+            DamageCustomBlock(enabled=True, formula=str(custom.get("formula") or ""))
+            if custom.get("enabled")
+            else DamageCustomBlock()
+        ),
     )
     out: list[Activity] = []
     for activity in activities:
@@ -1586,7 +1629,10 @@ def _label_bare_item_tokens(description: str, item_names: Mapping[str, str]) -> 
 
 
 def _build_monster_action(
-    item: dict[str, Any], *, item_names: Mapping[str, str] | None = None
+    item: dict[str, Any],
+    *,
+    item_names: Mapping[str, str] | None = None,
+    scores: AbilityScores | None = None,
 ) -> tuple[MonsterAction, MonsterActionKind]:
     """Translate one embedded item document into a ``MonsterAction``. Returns
     the action plus its resolved kind so the caller can bucket it."""
@@ -1617,7 +1663,7 @@ def _build_monster_action(
         name=name,
         kind=kind,
         description=description,
-        activities=_resolve_monster_activities(system),
+        activities=_resolve_monster_activities(system, scores),
         recharge=recharge,
         uses_per_day=uses_per_day,
         legendary_cost=legendary_cost,
@@ -1629,15 +1675,27 @@ def _build_monster_action(
 @dataclass(frozen=True)
 class _ActionCorrection:
     """The SRD 5.2 values a monster action's pinned Foundry data gets wrong:
-    its recharge, and its area activity's template and affected creatures."""
+    its recharge, its area activity's template and affected creatures, the
+    ability of a save activity that names none, the number a save's damage adds
+    where Foundry's ``@mod`` has no ability to read, the ability an attack uses,
+    an attack whose printed damage adds no ability modifier, and the DC of the
+    save made with a given ability (the ability code it is built from, or the
+    printed number)."""
 
     recharge: str | None = None
     template_type: str | None = None
     template_size: str | None = None
     affects_type: str | None = None
+    save_ability: str | None = None
+    save_damage_bonus: str | None = None
+    attack_ability: str | None = None
+    no_damage_modifier: bool = False
+    save_dc: Mapping[str, str] = field(default_factory=dict)
+    base_dice: tuple[int, int] | None = None
+    base_type: str | None = None
 
 
-# SRD 5.2 corrections for monster area actions whose pinned Foundry data
+# SRD 5.2 corrections for monster actions whose pinned Foundry data
 # disagrees with the SRD 5.2 stat block (quoted per row from the SRD 5.2
 # creature text). Keyed by ``(monster slug, action slug)``; the pins live in
 # ``tests/test_area_targeting_corrections.py``.
@@ -1682,7 +1740,44 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     ("centaur-trooper", "trampling-charge"): _ActionCorrection(recharge="5-6"),
     # "Thunderous Bellow (Recharge 5–6). ... each creature and each object
     # that isn't being worn or carried in a 150-foot Cone."
-    ("tarrasque", "thunderous-bellow"): _ActionCorrection(recharge="5-6"),
+    # "Constitution Saving Throw: DC 27": Con 30 and Proficiency Bonus 9.
+    ("tarrasque", "thunderous-bellow"): _ActionCorrection(recharge="5-6", save_dc={"con": "con"}),
+    # "Bite. ... Constitution Saving Throw: DC 21." Foundry leaves the save's
+    # ability empty.
+    ("pit-fiend", "bite"): _ActionCorrection(save_ability="con"),
+    # "Whirlwind (Recharge 4-6). ... 24 (4d10 + 2) Thunder damage". Foundry adds
+    # ``@mod``, and its flat DC names no ability for it.
+    ("air-elemental", "whirlwind"): _ActionCorrection(save_damage_bonus="2"),
+    # "Fiery Bolt. Ranged Attack Roll: +10": Con 20 and Proficiency Bonus 5.
+    ("iron-golem", "fiery-bolt"): _ActionCorrection(attack_ability="con"),
+    # "Force Bolt. Ranged Attack Roll: +9": Con 20 and Proficiency Bonus 4.
+    ("stone-golem", "force-bolt"): _ActionCorrection(attack_ability="con"),
+    # "Storm Bolt. ... 13 (3d8) Thunder damage."
+    ("djinni", "storm-bolt"): _ActionCorrection(no_damage_modifier=True),
+    # "Life Drain. ... 7 (2d6) Necrotic damage."
+    ("specter", "life-drain"): _ActionCorrection(no_damage_modifier=True),
+    # "Life Drain. ... 21 (4d8 + 3) Necrotic damage." Foundry's base damage
+    # already carries the Dexterity modifier.
+    ("wraith", "life-drain"): _ActionCorrection(no_damage_modifier=True),
+    # "Slam. ... 13 (2d8 + 4) Bludgeoning damage."
+    ("awakened-tree", "slam"): _ActionCorrection(base_dice=(2, 8)),
+    # "Beak. ... 5 (1d6 + 2) Slashing damage."
+    ("axe-beak", "beak"): _ActionCorrection(base_dice=(1, 6), base_type="slashing"),
+    # Saves whose DC upstream builds from no ability ("8 + @mod + @prof" alone)
+    # or from the wrong number; each comment quotes the printed DC.
+    ("rust-monster", "antennae"): _ActionCorrection(save_dc={"dex": "con"}),  # "DC 11"
+    ("werebear", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 14"
+    ("wereboar", "gore"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 12"
+    ("wererat", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 11"
+    ("weretiger", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 13"
+    # "Weakening Breath. Strength Saving Throw: DC 21."
+    ("adult-gold-dragon", "weakening-breath"): _ActionCorrection(save_dc={"str": "21"}),
+    # "Freezing Burst. Constitution Saving Throw: DC 20."
+    ("ancient-white-dragon", "freezing-burst"): _ActionCorrection(save_dc={"con": "20"}),
+    # "Quick Grapple. Dexterity Saving Throw: DC 13": Str 17, Proficiency Bonus 2.
+    ("bugbear-stalker", "quick-grapple"): _ActionCorrection(save_dc={"dex": "str"}),
+    # Swallow. "it must succeed on a DC 21 Constitution saving throw".
+    ("purple-worm", "swallow"): _ActionCorrection(save_dc={"con": "21"}),
 }
 
 
@@ -1690,7 +1785,10 @@ def _apply_monster_action_corrections(
     monster_slug: str, actions: list[MonsterAction]
 ) -> list[MonsterAction]:
     """Apply ``_MONSTER_ACTION_CORRECTIONS``: the recharge on the action, the
-    template and affected creatures on its templated activities. Copy-on-write."""
+    template and affected creatures on its templated activities, the ability on
+    a save activity that names none, the flat bonus for its damage's ``@mod``,
+    an attack's ability, base damage and whether it adds a modifier, a save's DC.
+    Copy-on-write."""
     out: list[MonsterAction] = []
     for action in actions:
         fix = _MONSTER_ACTION_CORRECTIONS.get((monster_slug, action.slug))
@@ -1715,6 +1813,44 @@ def _apply_monster_action_corrections(
                     }
                 )
                 act = act.model_copy(update={"target": target})
+            if fix.save_ability and isinstance(act, SaveActivity) and not act.save.ability:
+                save = act.save.model_copy(update={"ability": [fix.save_ability]})
+                act = act.model_copy(update={"save": save})
+            if fix.save_damage_bonus and isinstance(act, SaveActivity):
+                parts = [
+                    part.model_copy(update={"bonus": fix.save_damage_bonus})
+                    if part.bonus == "@mod"
+                    else part
+                    for part in act.damage.parts
+                ]
+                damage = act.damage.model_copy(update={"parts": parts})
+                act = act.model_copy(update={"damage": damage})
+            if fix.attack_ability and isinstance(act, AttackActivity):
+                attack = act.attack.model_copy(update={"ability": fix.attack_ability})
+                act = act.model_copy(update={"attack": attack})
+            if fix.no_damage_modifier and isinstance(act, AttackActivity):
+                # ``include_base`` is what tells a reader to add the modifier; the
+                # base damage itself is already in ``parts``.
+                swing = act.damage.model_copy(update={"include_base": False})
+                act = act.model_copy(update={"damage": swing})
+            if isinstance(act, SaveActivity):
+                stated = next((fix.save_dc[a] for a in act.save.ability if a in fix.save_dc), None)
+                if stated is not None:
+                    dc = act.save.dc.model_copy(
+                        update={"calculation": "", "formula": stated}
+                        if stated.isdigit()
+                        else {"calculation": stated}
+                    )
+                    save = act.save.model_copy(update={"dc": dc})
+                    act = act.model_copy(update={"save": save})
+            if fix.base_dice and isinstance(act, AttackActivity):
+                number, denomination = fix.base_dice
+                base = act.damage.parts[0].model_copy(
+                    update={"number": number, "denomination": denomination}
+                    | ({"types": [fix.base_type]} if fix.base_type else {})
+                )
+                swing = act.damage.model_copy(update={"parts": [base, *act.damage.parts[1:]]})
+                act = act.model_copy(update={"damage": swing})
             activities.append(act)
         update: dict[str, Any] = {"activities": activities}
         if fix.recharge:
@@ -1724,7 +1860,7 @@ def _apply_monster_action_corrections(
 
 
 def _monster_actions(
-    doc: dict[str, Any],
+    doc: dict[str, Any], scores: AbilityScores | None = None
 ) -> tuple[list[MonsterAction], list[MonsterAction], list[MonsterAction], list[MonsterAction]]:
     """Partition a monster's embedded ``items[]`` into the four canonical
     action buckets. Foundry NPC packs store actions/traits/legendary actions
@@ -1754,7 +1890,7 @@ def _monster_actions(
             continue
         if item_type not in {"weapon", "feat"}:
             continue
-        action, kind = _build_monster_action(item, item_names=item_names)
+        action, kind = _build_monster_action(item, item_names=item_names, scores=scores)
         if kind is MonsterActionKind.LEGENDARY:
             legendary_actions.append(action)
         elif kind is MonsterActionKind.LAIR or kind is MonsterActionKind.REGIONAL:
@@ -1912,9 +2048,12 @@ def translate_monster_yaml(
     ac_doc = _with_actor_ac_calc(attrs.get("ac", {}) or {}, doc.get("effects") or [])
     hp_doc = attrs.get("hp", {}) or {}
 
-    actions, legendary_actions, lair_actions, special_abilities = _monster_actions(doc)
+    actions, legendary_actions, lair_actions, special_abilities = _monster_actions(
+        doc, ability_scores
+    )
     slug = _slug(doc, yaml_path)
     actions = _apply_monster_action_corrections(slug, actions)
+    legendary_actions = _apply_monster_action_corrections(slug, legendary_actions)
 
     return Monster(
         slug=slug,
@@ -2015,8 +2154,9 @@ def translate_generic_item_yaml(
     requires_attunement, attunement_constraint = _attunement(system)
     rarity = _rarity(doc)
 
+    slug = _slug(doc, yaml_path)
     base_kwargs: dict[str, Any] = dict(
-        slug=_slug(doc, yaml_path),
+        slug=slug,
         name=doc.get("name", ""),
         description=_description(doc),
         weight=_weight(system),
@@ -2024,7 +2164,7 @@ def translate_generic_item_yaml(
         rarity=rarity,
         provenance=_provenance(yaml_path, ingest_date, ingest_version),
         review=ReviewState(),
-        activities=_translate_activities(system),
+        activities=_apply_cast_template_corrections(slug, _translate_activities(system)),
         passive_effects=_passive_effects(doc),
         requires_attunement=requires_attunement,
         attunement_constraint=attunement_constraint,
@@ -2255,6 +2395,34 @@ def _apply_affects_corrections(slug: str, activities: list[Activity]) -> list[Ac
             target = act.target.model_copy(
                 update={"affects": act.target.affects.model_copy(update=fields)}
             )
+            act = act.model_copy(update={"target": target})
+        out.append(act)
+    return out
+
+
+# SRD 5.2 areas an item's text gives the spell it casts. The pinned Foundry
+# sources leave ``target.override`` false on these ``cast`` activities, so the
+# spell's own area would stand. Keyed by ``(item slug, activity _id)`` → the
+# ``target.template`` fields the text gives, shipped as the ``target.override``
+# upstream itself uses (the Cloak of Arachnida's 40-foot Cube). An entry only
+# fills an activity that overrides nothing: if a future Foundry pin ships its
+# own override, upstream wins. The pins live in
+# ``tests/test_area_targeting_corrections.py``.
+_CAST_TEMPLATE_CORRECTIONS: dict[tuple[str, str], dict[str, str]] = {
+    # "Fear (60-foot Cone)", for 3 charges
+    ("wand-of-fear", "9c7SNgBZU2KJjgFg"): {"type": "cone", "size": "60"},
+}
+
+
+def _apply_cast_template_corrections(slug: str, activities: list[Activity]) -> list[Activity]:
+    """Ship the ``target.override`` templates ``_CAST_TEMPLATE_CORRECTIONS``
+    maps. Copy-on-write like ``_apply_spell_damage_type_corrections``."""
+    out: list[Activity] = []
+    for act in activities:
+        fields = _CAST_TEMPLATE_CORRECTIONS.get((slug, act.id))
+        if fields is not None and not act.target.override:
+            template = act.target.template.model_copy(update=fields)
+            target = act.target.model_copy(update={"template": template, "override": True})
             act = act.model_copy(update={"target": target})
         out.append(act)
     return out
@@ -3042,6 +3210,40 @@ def _feature_type_and_source(yaml_path: Path) -> tuple[str, str]:
     raise ValueError(f"cannot classify feature doc path: {yaml_path}")
 
 
+# The trees ``regen.py`` emits ``canonical/features`` from.
+_FEATURE_SOURCE_DIRS = ("classes24", "origins24/species/traits")
+
+
+@functools.cache
+def _shared_feature_variants(packs_root: Path) -> dict[str, list[FeatureVariant]]:
+    """Every slug that more than one feature document claims → each document's copy.
+
+    ``canonical/features`` holds one file per slug, so without this only the
+    last document written would survive.
+    """
+    by_slug: dict[str, list[FeatureVariant]] = {}
+    for source_dir in _FEATURE_SOURCE_DIRS:
+        for yaml_path in sorted((packs_root / source_dir).rglob("*.yml")):
+            if yaml_path.name == "_folder.yml":
+                continue
+            doc = _load_yaml(yaml_path)
+            if not isinstance(doc, dict) or doc.get("type") != "feat" or not _is_srd_doc(doc):
+                continue
+            by_slug.setdefault(_feature_slug(doc, yaml_path), []).append(
+                FeatureVariant(
+                    source_slug=_feature_type_and_source(yaml_path)[1],
+                    description=_description(doc),
+                    foundry_id=str(doc.get("_id") or ""),
+                    source_url=_source_url(yaml_path),
+                )
+            )
+    return {
+        slug: sorted(variants, key=lambda v: v.source_slug)
+        for slug, variants in by_slug.items()
+        if len(variants) > 1
+    }
+
+
 def translate_feature_yaml(
     yaml_path: Path,
     *,
@@ -3051,13 +3253,15 @@ def translate_feature_yaml(
     doc = _load_yaml(yaml_path)
     system = doc.get("system") or {}
     feature_type, source_slug = _feature_type_and_source(yaml_path)
+    slug = _feature_slug(doc, yaml_path)
     return Feature(
-        slug=_feature_slug(doc, yaml_path),
+        slug=slug,
         name=_name(doc),
         description=_description(doc),
         feature_type=feature_type,
         foundry_id=str(doc.get("_id") or ""),
         source_slug=source_slug,
+        variants=_shared_feature_variants(_packs_root(yaml_path)).get(slug, []),
         activities=_translate_activities(system),
         passive_effects=_passive_effects(doc),
         advancement=_advancement(system),
