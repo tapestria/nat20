@@ -1,6 +1,6 @@
 # dnd5e-engine
 
-The rules engine of [Nat20](https://github.com/tapestria/nat20): deterministic D&D 5e
+The rules engine of [Glitnir](https://github.com/tapestria/nat20) (formerly Nat20): deterministic D&D 5e
 SRD 5.2 combat, checks, saving throws and effects on a 2-D grid, in pure Python.
 Host-agnostic, zero I/O.
 
@@ -191,6 +191,6 @@ packages/dnd5e-engine/
 
 ---
 
-Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+Part of [Glitnir](https://github.com/tapestria/nat20), the rules engine behind
 [Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
 dark-fantasy world that every player shares.

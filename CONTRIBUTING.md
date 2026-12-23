@@ -1,12 +1,12 @@
-# Contributing to Nat20
+# Contributing to Glitnir
 
-Thanks for your interest in improving Nat20, the pure-Python D&D 5e SRD 5.2
+Thanks for your interest in improving Glitnir, the pure-Python D&D 5e SRD 5.2
 rules engine. This guide covers the workspace layout, dev setup, the CI gates
 you must pass, and the licensing ground rules for contributions.
 
 ## Workspace layout
 
-Nat20 is a single [`uv`](https://docs.astral.sh/uv/) workspace:
+Glitnir is a single [`uv`](https://docs.astral.sh/uv/) workspace:
 
 ```
 nat20/
@@ -95,7 +95,7 @@ uv run --group docs mkdocs serve             # live-preview at http://127.0.0.1:
 
 ## Trademark & licensing ground rules
 
-Nat20 is split-licensed: **engine code is MIT, the SRD dataset is CC-BY-4.0**.
+Glitnir is split-licensed: **engine code is MIT, the SRD dataset is CC-BY-4.0**.
 By contributing, you agree your contribution is offered under the license of the
 package you are touching.
 
@@ -105,7 +105,7 @@ package you are touching.
   and 5.2 by Wizards of the Coast LLC). Do not add rules content that is not
   traceable to a CC-BY-4.0 or compatibly-licensed source. Do **not** copy text
   from non-SRD D&D books or other proprietary sources.
-- **Trademark safety**: Nat20 is an independent, unofficial project. It is
+- **Trademark safety**: Glitnir is an independent, unofficial project. It is
   **not affiliated with or endorsed by Wizards of the Coast**. In identity and
   positioning copy, prefer "5e" / "SRD" framing over "Dungeons & Dragons".
   "Dungeons & Dragons" and "D&D" are trademarks of Wizards of the Coast LLC;

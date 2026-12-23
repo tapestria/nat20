@@ -2,7 +2,7 @@
 
 A 5e SRD 5.2 rules referee for AI chat apps, over the
 [Model Context Protocol](https://modelcontextprotocol.io), built on the
-[Nat20](https://github.com/tapestria/nat20) rules engine. The assistant tells the story.
+[Glitnir](https://github.com/tapestria/nat20) rules engine. The assistant tells the story.
 This server rolls the dice, does the arithmetic, runs the fights and remembers the
 characters between chats.
 
@@ -32,6 +32,6 @@ LLC. Not affiliated with or endorsed by Wizards of the Coast.
 
 ---
 
-Part of [Nat20](https://github.com/tapestria/nat20), the rules engine behind
+Part of [Glitnir](https://github.com/tapestria/nat20), the rules engine behind
 [Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
 dark-fantasy world that every player shares.

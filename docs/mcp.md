@@ -1,6 +1,6 @@
 # glitnir-mcp: a rules referee for AI chat apps
 
-`glitnir-mcp` connects the Nat20 rules engine to an AI chat app through the
+`glitnir-mcp` connects the Glitnir rules engine to an AI chat app through the
 [Model Context Protocol](https://modelcontextprotocol.io). The assistant tells the story.
 The server rolls the dice, does the arithmetic, runs the fights and remembers the
 characters between chats.

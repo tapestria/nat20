@@ -24,4 +24,4 @@ For a full playable application built on this same public API, see
 
 ---
 
-Nat20 implements the D&D 5e SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by Wizards of the Coast.
+Glitnir implements the D&D 5e SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by Wizards of the Coast.

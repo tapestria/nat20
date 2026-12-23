@@ -1,23 +1,23 @@
-# Nat20 — Pure-Python D&D 5e SRD 5.2 rules engine
+# Glitnir — Pure-Python D&D 5e SRD 5.2 rules engine
 
 [![Engine: MIT](https://img.shields.io/badge/engine-MIT-blue.svg)](packages/dnd5e-engine/LICENSE)
 [![Data: CC-BY-4.0](https://img.shields.io/badge/data-CC--BY--4.0-lightgrey.svg)](packages/dnd5e-srd-data/LICENSE)
 [![Python: 3.12+](https://img.shields.io/badge/python-3.12%2B-green.svg)](https://www.python.org/)
 [![Powers: tapestria.quest](https://img.shields.io/badge/powers-tapestria.quest-8a2be2.svg)](https://tapestria.quest)
 
-**Nat20** is an open-source, host-agnostic, zero-I/O **D&D 5e SRD 5.2 (CC-BY-4.0)**
+**Glitnir** is an open-source, host-agnostic, zero-I/O **D&D 5e SRD 5.2 (CC-BY-4.0)**
 rules engine for Python. Deterministic combat, skill checks, saving throws, effects,
 and grid movement — driven by a typed, bundled SRD dataset. No network,
-no database, no game host required.
+no database, no game host required. Formerly called Nat20.
 
-> 🎲 **Nat20 is the rules engine behind [Tapestria](https://tapestria.quest)**, an AI-run
+> 🎲 **Glitnir is the rules engine behind [Tapestria](https://tapestria.quest)**, an AI-run
 > tabletop RPG set in Aethernia, a persistent dark-fantasy world that every player shares.
-> The AI narrates the story; Nat20 rolls the dice and applies the rules. The game is in
+> The AI narrates the story; Glitnir rolls the dice and applies the rules. The game is in
 > invite-only alpha: **[join the waitlist at tapestria.quest](https://tapestria.quest)**.
 
 ## When to use it
 
-- **An LLM game master that must not invent rules.** The model narrates; Nat20 decides
+- **An LLM game master that must not invent rules.** The model narrates; Glitnir decides
   hits, damage, saves and conditions, and the same seed gives the same dice.
 - **SillyTavern roleplay with real 5e mechanics**, through `nat20-bridge` and the
   [SillyTavern-nat20](https://github.com/tapestria/SillyTavern-nat20) extension.
@@ -27,9 +27,9 @@ no database, no game host required.
   checks without writing them.
 - **A typed SRD 5.2 lookup** for monsters, spells, items, classes and feats.
 
-## What is Nat20
+## What is Glitnir
 
-Nat20 is a `uv` workspace of four packages:
+Glitnir is a `uv` workspace of four packages:
 
 | Package | What it is | License |
 |---------|-----------|---------|
@@ -42,7 +42,7 @@ The engine is edition-agnostic: it resolves whatever typed content it is handed 
 install your own loader with `set_asset_loader` to drive it from a different corpus.
 The shipped dataset is the 2024 SRD (5.2) corpus.
 
-Nat20 implements much, but not all, of SRD 5.2. The
+Glitnir implements much, but not all, of SRD 5.2. The
 **[capability matrix](https://tapestria.github.io/nat20/capabilities/)** is the
 honest per-mechanic inventory of what resolves and what does not; read it before
 depending on a specific rule.
@@ -184,16 +184,16 @@ See [`NOTICE`](NOTICE) for the consolidated attribution.
 
 ## Disclaimer
 
-Nat20 implements rules from the **D&D 5e System Reference Document (SRD 5.2)**, which
+Glitnir implements rules from the **D&D 5e System Reference Document (SRD 5.2)**, which
 is published by Wizards of the Coast LLC under the Creative Commons Attribution 4.0
-International License (CC-BY-4.0). Nat20 is an independent, unofficial project. It is
+International License (CC-BY-4.0). Glitnir is an independent, unofficial project. It is
 **not affiliated with or endorsed by Wizards of the Coast**. "Dungeons & Dragons" and
 "D&D" are trademarks of Wizards of the Coast LLC; their use here is nominative, to
 identify the SRD ruleset this project implements.
 
 ---
 
-Built by the [Tapestria](https://github.com/tapestria) team. Nat20 is the deterministic
+Built by the [Tapestria](https://github.com/tapestria) team. Glitnir is the deterministic
 rules oracle behind [Tapestria](https://tapestria.quest), an AI-run tabletop RPG where
 every player's choices change one shared, persistent world. Join the alpha waitlist at
 **[tapestria.quest](https://tapestria.quest)**.

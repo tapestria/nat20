@@ -337,7 +337,7 @@ async def _act_response(
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Nat20 demo")
+    app = FastAPI(title="Glitnir demo")
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
     templates = Jinja2Templates(directory=_TEMPLATES_DIR)
 

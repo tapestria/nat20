@@ -1,6 +1,6 @@
-# Nat20
+# Glitnir
 
-> Nat20 is an open-source, pure-Python **D&D 5e SRD 5.2 (CC-BY-4.0) rules
+> Glitnir (formerly Nat20) is an open-source, pure-Python **D&D 5e SRD 5.2 (CC-BY-4.0) rules
 > engine** and typed content dataset. It deterministically resolves combat,
 > ability/skill/saving-throw checks, ongoing effects, and 2-D grid movement.
 > The engine performs zero I/O and is host-agnostic — it returns typed events
@@ -37,7 +37,7 @@ Core public API (`dnd5e_engine.__all__`):
 
 ## Docs
 
-- [Home / positioning](index.md): what Nat20 is and why.
+- [Home / positioning](index.md): what Glitnir is and why.
 - [Quickstart](quickstart.md): install + a ~20-line grid combat, a skill
   check, and character building.
 - [Combat model](concepts/combat.md): the handle-driven turn loop.
