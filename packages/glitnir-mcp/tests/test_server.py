@@ -40,6 +40,7 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "start_fight",
         "fight_action",
         "end_fight",
+        "make_ruling",
     }
     for tool in tools.values():
         assert tool.title

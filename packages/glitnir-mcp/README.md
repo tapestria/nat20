@@ -14,7 +14,7 @@ uv run --package glitnir-mcp glitnir-mcp --http   # over HTTP, at http://127.0.0
 ```
 
 [The documentation](https://tapestria.github.io/nat20/mcp/) covers connecting an app,
-the sixteen tools, how fights are saved and what isn't covered.
+the seventeen tools, how fights are saved and what isn't covered.
 
 ## Development
 

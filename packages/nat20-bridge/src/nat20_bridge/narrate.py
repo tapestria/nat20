@@ -117,6 +117,11 @@ def _fmt_damage_applied(e: Any, names: dict[str, str]) -> str:
     return f"{who} takes {e.amount} {e.damage_type} damage{overkill}."
 
 
+@_register("adjudicated")
+def _fmt_adjudicated(e: Any, names: dict[str, str]) -> str:
+    return f"RULING on {_who(e.target_id, names)}, not from the rules engine: {e.reason}"
+
+
 @_register("healing_applied")
 def _fmt_healing_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)

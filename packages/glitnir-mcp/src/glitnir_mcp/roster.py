@@ -361,7 +361,10 @@ def change_hp(
     rng: random.Random,
 ) -> str:
     if character.dead:
-        raise GameError(f"{character.name} is dead. Healing doesn't bring back the dead.")
+        raise GameError(
+            f"{character.name} is dead. Healing doesn't bring back the dead. If "
+            "magic in the story does, use make_ruling with kind revive."
+        )
     if damage_type is not None and damage_type not in get_args(DamageType):
         raise GameError(
             f"No damage type {damage_type[:40]!r}. Types: {', '.join(get_args(DamageType))}."

@@ -99,6 +99,15 @@ class Store:
             )
         return Row(key=key, version=row[0], campaign=Campaign.model_validate_json(row[1]))
 
+    def rulings(self) -> list[tuple[str, str]]:
+        """Every campaign's rulings, as (SRD entry or "", text)."""
+        with self._connect() as db:
+            return db.execute(
+                "SELECT coalesce(json_extract(note.value, '$.rule'), ''), "
+                "json_extract(note.value, '$.text') "
+                "FROM campaigns, json_each(campaigns.state, '$.rulings') AS note ORDER BY 1, 2"
+            ).fetchall()
+
     def save(self, row: Row) -> None:
         with self._connect() as db:
             written = db.execute(

@@ -1,7 +1,7 @@
 """Running a fight on the engine: from its stored start, to where it stands now.
 
 Nothing of a fight stays in memory between two calls. A fight is its starting
-specs, its dice seed and the characters' accepted actions; the engine is
+specs, its dice seed and the actions and rulings since; the engine is
 deterministic, so playing those again gives the same fight, and a server can
 stop at any point without losing one. Everything the characters don't decide
 (monsters' turns, Legendary Actions, the turns of the fallen) is played here by
@@ -18,11 +18,13 @@ from importlib.metadata import version
 from typing import Literal
 
 from dnd5e_engine import (
+    Adjudication,
     CombatEvent,
     CombatHandle,
     IntentRejectedError,
     LiveCombatView,
     PlayerIntent,
+    adjudicate,
     advance_monster_turn,
     drain_pending_events,
     end_combat,
@@ -117,6 +119,14 @@ class Battle:
         await self._after(self.collect())
         await self._play_out()
 
+    async def rule(self, ruling: Adjudication) -> None:
+        """A change the assistant decided. It takes no turn, but may leave the
+        current creature unable to go on with its own."""
+        self.events.clear()
+        adjudicate(self.handle, ruling)
+        await self._after(self.collect())
+        await self._play_out()
+
     def refused(self) -> bool:
         """Whether the engine turned the last action down with an event."""
         return bool(self.events) and all(event.type in _REFUSALS for event in self.events)
@@ -198,6 +208,9 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
             _ready_legendary_resistance(battle)
             await battle._play_out()
             for command in fight.commands:
+                if isinstance(command, Adjudication):
+                    await battle.rule(command)
+                    continue
                 await battle.act(command)
                 if battle.refused():
                     raise ReplayError(f"{command.intent.intent_type} is refused now")

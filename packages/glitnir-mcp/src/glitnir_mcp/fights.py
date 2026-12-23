@@ -6,9 +6,15 @@ import secrets
 from collections.abc import Sequence
 from itertools import takewhile
 from string import ascii_lowercase, ascii_uppercase
-from typing import Literal
+from typing import Any, Literal
 
-from dnd5e_engine import CombatEvent, IntentRejectedError, PlayerIntent, open_bonus_attacks
+from dnd5e_engine import (
+    Adjudication,
+    CombatEvent,
+    IntentRejectedError,
+    PlayerIntent,
+    open_bonus_attacks,
+)
 from dnd5e_engine.events import ActorMoved, EffectApplied
 from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.types.combat import Combatant
@@ -24,6 +30,7 @@ from glitnir_mcp.actions import (
     block_attacks,
     build_intent,
     distance_ft,
+    find_creature,
     stat_block_of,
 )
 from glitnir_mcp.battle import Battle, Decision, ReplayError, replayed, rules_version
@@ -129,6 +136,38 @@ async def act(campaign: Campaign, character: str | None, request: Request) -> st
         return _lost(campaign, "its record no longer plays back")
 
 
+async def rule(campaign: Campaign, target: str, decided: dict[str, Any], *, most: int) -> str:
+    """Change the creature called ``target`` as ``decided`` (a ``Adjudication``'s
+    fields). Ending a condition is always open, so that no ruling is for good."""
+    fight = _running(campaign)
+    made = [ruling for ruling in _rulings(fight) if ruling.kind != "end_condition"]
+    if decided["kind"] != "end_condition" and len(made) >= most:
+        raise GameError(
+            f"This fight has had its {most} rulings. Go on with what the rules give, or close it "
+            "with end_fight."
+        )
+    if fight.rules != rules_version():
+        return _lost(campaign, "the rules were updated since it began")
+    try:
+        async with replayed(fight) as battle:
+            if not _matches(campaign, battle):
+                return _lost(campaign, "its record no longer matches the characters")
+            target_id = find_creature(target, battle.view, battle.names)
+            ruling = Adjudication.model_validate({**decided, "target_id": target_id})
+            try:
+                await battle.rule(ruling)
+            except IntentRejectedError as exc:
+                raise GameError(f"This ruling changes nothing: {exc.detail}.") from exc
+            fight.commands.append(ruling)
+            return _report(campaign, battle)
+    except ReplayError:
+        return _lost(campaign, "its record no longer plays back")
+
+
+def _rulings(fight: Fight) -> list[Adjudication]:
+    return [step for step in fight.commands if isinstance(step, Adjudication)]
+
+
 def _running(campaign: Campaign) -> Fight:
     if campaign.fight is None:
         raise GameError(
@@ -225,7 +264,8 @@ def _unapplied(request: Request, events: Sequence[CombatEvent]) -> str:
     what = " and ".join(dict.fromkeys(empty)) or "it"
     return (
         f"The rules engine doesn't work out what {what} does. "
-        f"Apply the text yourself: {srd.text_of(category, slug)}"
+        "Apply the text yourself, and if it changes someone's Hit Points or conditions, record "
+        f"that with make_ruling and rule {slug!r}: {srd.text_of(category, slug)}"
     )
 
 
@@ -330,6 +370,9 @@ def _close(campaign: Campaign, battle: Battle | None, ending: str) -> str:
     if battle is not None:
         rounds = battle.view.round_number
         lines[0] += f" It took {rounds} round{'s' if rounds > 1 else ''}. Dice seed {fight.seed}."
+    if rulings := _rulings(fight):
+        lines.append("Rulings in this fight, not from the rules engine:")
+        lines += [f"- {ruling.reason}" for ruling in rulings]
     fought = {member.entity_id for member in fight.party}
     for character in campaign.characters:
         if character.id in fought:
@@ -465,4 +508,4 @@ def end(campaign: Campaign) -> str:
     return _close(campaign, None, "The fight is closed.")
 
 
-__all__ = ["MAX_FOES", "act", "end", "show", "start"]
+__all__ = ["MAX_FOES", "act", "end", "rule", "show", "start"]

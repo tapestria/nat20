@@ -172,6 +172,18 @@ The engine applies every condition rule that touches a roll it makes. Two SRD
   charmed, pass `CheckSpec(advantage=True)` to `resolve_check`.
   `get_live(handle).condition_sources_by_entity` names the charmer (below).
 
+## Deciding what the engine doesn't resolve
+
+`adjudicate(handle, Adjudication(...))` changes a creature by the host's word: `damage`,
+`healing`, `condition` or `end_condition`, with a reason. Keep it for a rule the engine doesn't
+resolve or an event no rule covers. It takes no turn and may come at any point between two calls.
+
+The log always shows it. `Adjudicated` carries the reason and comes first; the usual events follow,
+and a `DamageApplied` has `source_id="adjudication"`. The consequences are the engine's:
+Resistances, Temporary Hit Points, a Concentration save, death. A dead or absent creature, a
+condition the creature is immune to, and one that an effect still imposes are refused with
+`IntentRejectedError("target_invalid")`.
+
 ## Who imposed a condition
 
 `LiveCombatView.condition_sources_by_entity` maps an entity id to its conditions

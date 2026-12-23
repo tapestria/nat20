@@ -262,17 +262,19 @@ def _apply_save_damage(
     The parts are pre-rolled ONCE (``_roll_shared_damage``) so every target shares
     the identical base roll. On a SUCCESS each part's raw amount is scaled by
     ``on_save`` BEFORE being added to its per-type bucket: "half" → ``raw // 2``,
-    "none" → 0, "full" → ``raw``. On a FAILURE every part is full. The scaled
+    "none" → 0 (half with Potent Cantrip), "full" → ``raw``. On a FAILURE every
+    part is full. The scaled
     per-type buckets are then handed to ``apply.apply_damage`` (one ``DamageApplied``
     per type, after this target's own vuln/resist/immune), each with the unscaled
     roll it came from.
     """
+    on_save = activity.damage.on_save
+    if ctx.potent_cantrip and on_save == "none":
+        on_save = "half"
     by_type: dict[str, int] = defaultdict(int)
     rolls: dict[str, RolledDice] = defaultdict(RolledDice)
     for damage_type, rolled in shared_parts:
-        by_type[damage_type] += _scale_on_save(
-            rolled.total, activity.damage.on_save, succeeded=succeeded
-        )
+        by_type[damage_type] += _scale_on_save(rolled.total, on_save, succeeded=succeeded)
         rolls[damage_type] += rolled
 
     # cast attribution is a C17+ seam — source_id left None here.

@@ -333,6 +333,16 @@ def resolve_attack(
                 governing_ability,
                 knock_out=_pulls_blow(activity, ctx, weapon, target),
             )
+            if ctx.potent_cantrip:
+                _apply_on_hit_damage(
+                    activity,
+                    ctx,
+                    target,
+                    weapon,
+                    governing_ability,
+                    is_crit=False,
+                    half_on_miss=True,
+                )
 
 
 def _resolve_cleave_chain(
@@ -1047,8 +1057,12 @@ def _apply_on_hit_damage(
     attacker_has_advantage: bool = False,
     attacker_has_disadvantage: bool = False,
     source_id_override: str | None = None,
+    half_on_miss: bool = False,
 ) -> int:
     """Roll base weapon damage + activity parts for one hit target and apply.
+
+    ``half_on_miss`` is Potent Cantrip's miss: half of each type's roll, without
+    what only a hit adds (Sneak Attack, a Hunter's Mark).
 
     ``source_id_override`` replaces the default attribution below
     — the Cleave chain passes ``"mastery:cleave"`` so its ``DamageApplied``
@@ -1123,6 +1137,7 @@ def _apply_on_hit_damage(
         if (
             first_type is not None
             and weapon is not None
+            and not half_on_miss
             and not ctx.sneak_attack_spent.get(ctx.caster.entity_id)
             and sneak_attack_triggers(
                 ctx,
@@ -1136,13 +1151,17 @@ def _apply_on_hit_damage(
             if sneak_dice:
                 by_type[first_type] += rolled_expr(sneak_dice, ctx.rng, crit=is_crit)
 
-        for part in ctx.on_hit_extra_damage.get(target.entity_id, ()):
+        on_hit = () if half_on_miss else ctx.on_hit_extra_damage.get(target.entity_id, ())
+        for part in on_hit:
             by_type[part.types[0]] += rolled_damage_part(part, ctx.rng, crit=is_crit)
 
         # spell-delivered attack rolls are magical too (spells are magical effects)
         total_dealt = apply_damage(
             target,
-            {damage_type: rolled.total for damage_type, rolled in by_type.items()},
+            {
+                damage_type: rolled.total // 2 if half_on_miss else rolled.total
+                for damage_type, rolled in by_type.items()
+            },
             ctx,
             magical=(weapon is not None and weapon.magical) or ctx.base_spell_level is not None,
             source_id=_damage_source_id(activity, weapon, source_id_override),

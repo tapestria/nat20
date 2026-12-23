@@ -24,6 +24,7 @@ For what the engine actually resolves behind these signatures, see the
         - get_actor_active_effects
         - open_bonus_attacks
         - preview_area
+        - adjudicate
         - resolved_feature_activities
         - PlayerIntent
         - CombatHandle

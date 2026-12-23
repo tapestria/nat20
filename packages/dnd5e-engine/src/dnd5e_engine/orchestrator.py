@@ -91,6 +91,7 @@ from dnd5e_engine.activities.actor_stats import (
     save_modifier,
     skill_ability,
 )
+from dnd5e_engine.activities.apply import apply_damage
 from dnd5e_engine.activities.attack import (
     attacker_advantage_flags,
     is_melee_attack,
@@ -157,6 +158,7 @@ from dnd5e_engine.death_saves import DeathSaveState, roll_death_save
 from dnd5e_engine.events import (
     Ability,
     ActorMoved,
+    Adjudicated,
     AdvantageMode,
     AdvantageSource,
     AreaTargeted,
@@ -236,6 +238,7 @@ from dnd5e_engine.rules.effects import filter_changes_by_bucket
 from dnd5e_engine.rules.uses import UsesRollData, evaluate_uses_formula
 from dnd5e_engine.spatial import GridTopology, SpatialTopology, cell_id, parse_cell
 from dnd5e_engine.specs import (
+    Adjudication,
     EncounterMemberSpec,
     GridScene,
     PartyMemberSpec,
@@ -9413,6 +9416,9 @@ def _scale_values_of(c: Combatant) -> dict[str, int | str]:
     )
 
 
+_POTENT_CANTRIP: Final = "potent-cantrip"
+
+
 def _granted_feature_slugs(caster: Combatant) -> frozenset[str]:
     """Feature slugs the caster's class(es) (+ subclass) + species grants at/below
     each source's own level, plus the options picked from their feature-choice
@@ -14790,6 +14796,11 @@ async def _resolve_player_intent(
             # bard now — ``None`` for every non-attack intent and an attack
             # that asks for none.
             granted_die=_redeemed_die(live, current, intent),
+            potent_cantrip=(
+                cast_spell is not None
+                and cast_spell.level == 0
+                and _POTENT_CANTRIP in _granted_feature_slugs(current)
+            ),
             # A feature's or an item's save activity states its own DC; the
             # caster's spell DC is a spell's (and an item cast's) alone.
             activities_state_own_dc=bool(intent.feature_id) or intent.intent_type == "use_item",
@@ -15601,6 +15612,90 @@ async def advance_monster_turn(
     _end_turn_and_advance(live, current.entity_id)
 
 
+def adjudicate(handle: CombatHandle, adjudication: Adjudication) -> None:
+    """Change a creature by the host's word instead of the rules: a last resort,
+    for a rule this engine doesn't resolve or something no rule covers.
+
+    Emits ``Adjudicated`` with the reason first, so a log shows what the engine
+    didn't decide, then the usual events. What the change causes follows the
+    rules: Resistance, Immunity and Temporary Hit Points, a Concentration save,
+    death. Nobody is credited with a death. It takes no turn and no action, and
+    may come at any point between two calls.
+
+    ``IntentRejectedError``: ``combat_ended``, or ``target_invalid`` for a
+    creature that isn't there or is dead, one immune to the condition, and a
+    condition to end that it doesn't have or that an effect still imposes."""
+    live = _get_live(handle)
+    if live.ended:
+        raise IntentRejectedError("combat_ended", f"handle={handle.handle_id}")
+    target = _find_combatant(live, adjudication.target_id)
+    if target is None or not target.is_alive:
+        raise IntentRejectedError(
+            "target_invalid", f"target_id={adjudication.target_id!r} is not a living creature here"
+        )
+    if adjudication.condition is not None:
+        _check_adjudicated_condition(live, target, adjudication.kind, adjudication.condition)
+    _emit(live, Adjudicated(target_id=target.entity_id, reason=adjudication.reason))
+    if adjudication.kind == "damage" and adjudication.damage_type is not None:
+        _deal_adjudicated_damage(live, target, adjudication.amount, adjudication.damage_type)
+    elif adjudication.kind == "healing":
+        _emit(live, HealingApplied(target_id=target.entity_id, amount=adjudication.amount))
+    elif adjudication.kind == "condition" and adjudication.condition is not None:
+        _emit(live, ConditionApplied(target_id=target.entity_id, condition=adjudication.condition))
+    elif adjudication.condition is not None:
+        _emit(live, ConditionRemoved(target_id=target.entity_id, condition=adjudication.condition))
+    _hand_off_departed_turn(live)
+
+
+def _check_adjudicated_condition(
+    live: _LiveCombat, target: Combatant, kind: str, condition: ConditionType
+) -> None:
+    held = [ac for ac in target.conditions if ac.condition == condition]
+    effects = {effect.id for effect in live.active_effects.get(target.entity_id, [])}
+    why = ""
+    if kind == "condition":
+        if is_condition_immune(target, condition):
+            why = f"is immune to {condition}"
+        elif held:
+            why = f"is already {condition}"
+    elif kind == "end_condition":
+        if not held:
+            why = f"is not {condition}"
+        elif any(
+            ac.source_effect_id in effects or _is_own_unconscious_entry(live, target.entity_id, ac)
+            for ac in held
+        ):
+            why = f"stays {condition}: what causes it is still there"
+    if why:
+        raise IntentRejectedError("target_invalid", f"{target.name} {why}")
+
+
+def _deal_adjudicated_damage(
+    live: _LiveCombat, target: Combatant, amount: int, damage_type: DamageType
+) -> None:
+    payload = _build_hydration_payload(live)
+    apply_damage(
+        target,
+        {damage_type: amount},
+        build_activity_context(
+            target,
+            [target],
+            rng=live.rng,
+            event_emitter=lambda event: _emit(live, event),
+            slot_level=None,
+            base_spell_level=None,
+            spellcasting_ability=None,
+            concentration=False,
+            source_passive_effects=[],
+            spell_book={},
+            passive_damage_modifiers=payload["passive_damage_modifiers"],
+            save_modifiers=payload["save_modifiers"],
+            undead_fortitude_holds=live.undead_fortitude_holds,
+        ),
+        source_id="adjudication",
+    )
+
+
 def drain_pending_events(handle: CombatHandle) -> list[CombatEvent]:
     """Non-blocking drain of currently queued events for ``handle``.
 
@@ -15816,6 +15911,7 @@ __all__ = [
     "PlayerIntent",
     "StartCombatResult",
     "UnknownHandleError",
+    "adjudicate",
     "advance_monster_turn",
     "drain_pending_events",
     "end_combat",

@@ -1,4 +1,4 @@
-"""The MCP server: sixteen tools over the campaign store and the rules."""
+"""The MCP server: seventeen tools over the campaign store and the rules."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import AbilityScoresModel
 from pydantic import Field
 
-from glitnir_mcp import __version__, fights, inventory, items, roster, srd
+from glitnir_mcp import __version__, fights, inventory, items, roster, rulings, srd
 from glitnir_mcp.actions import Action, Request
 from glitnir_mcp.campaign import Campaign
 from glitnir_mcp.dice import new_rng, roll
@@ -47,6 +47,9 @@ You are the storyteller. This server is the rules referee for fifth edition
   A thing is on the sheet only if a tool put it there. find_items browses what exists, with
   prices. create_item makes a new item that works in the rules: when you invent a treasure, make
   it there first, then give it.
+- make_ruling is a last resort: for a rule this server says it doesn't apply, or an event no rule
+  covers, such as a falling chandelier. Never use it for what another tool does or has refused,
+  to undo a roll or to spare anyone. Say to the players that it was your ruling, and why.
 - Tell every result as it came out: a miss is a miss, and nobody is hurt, healed or out of a
   spell unless a result says so. If monsters acted before the player's turn, tell that first.
 
@@ -140,6 +143,8 @@ class _Tools:
         if state.items:
             names = ", ".join(item.name for item in state.items)
             parts.append(f"Items made for this campaign (read one with find_items): {names}.")
+        if state.rulings:
+            parts.append(f"Rulings, not from the rules engine:\n{rulings.listed(state.rulings)}")
         if state.fight is not None:
             parts.append(f"A fight is running.\n{await fights.show(state)}")
         return "\n\n".join(parts)
@@ -720,6 +725,58 @@ class _Tools:
         self._store.save(row)
         return text
 
+    async def make_ruling(
+        self,
+        campaign: _CODE,
+        target: Annotated[str, Field(description="Who it changes, by name.", max_length=80)],
+        kind: rulings.Kind,
+        reason: Annotated[
+            str,
+            Field(
+                description="One sentence the players will read: what happens, and why the rules "
+                "don't decide it.",
+                max_length=200,
+            ),
+        ],
+        rule: Annotated[
+            str | None,
+            Field(
+                description="The SRD spell, item, feature or monster whose text the server didn't "
+                "apply. Leave it out only when no rule covers this.",
+                max_length=80,
+            ),
+        ] = None,
+        dice: Annotated[
+            str | None,
+            Field(description="For damage and healing: the dice to roll, such as 2d6."),
+        ] = None,
+        damage_type: Annotated[str | None, Field(description="For damage, such as fire.")] = None,
+        condition: Annotated[
+            rulings.Condition | None, Field(description="For condition and end_condition.")
+        ] = None,
+    ) -> str:
+        """LAST RESORT. Change a creature in a fight by your own decision, when the rules engine
+        can't: a rule it says it doesn't apply, or an event no rule covers. Not for anything
+        another tool does or refused, and never to change a result or spare someone. A fight takes
+        5. Each is shown to the players as your ruling and kept with the campaign. It spends no
+        action: if a hero's own action caused it, end their turn or don't let them use that action
+        again. revive, only outside a fight, returns a dead character with 1 HP, for magic that
+        raises the dead or a death that was a mistake."""
+        row = self._open(campaign)
+        text = await rulings.make(
+            row.campaign,
+            target=target,
+            kind=kind,
+            reason=reason,
+            rule=rule,
+            dice=dice,
+            damage_type=damage_type.strip().lower() if damage_type else None,
+            condition=condition,
+            rng=new_rng(),
+        )
+        self._store.save(row)
+        return text
+
 
 _TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
     ("start_campaign", "Start a campaign", _ADD),
@@ -738,6 +795,7 @@ _TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
     ("start_fight", "Start a fight", _CHANGE),
     ("fight_action", "Act in a fight", _CHANGE),
     ("end_fight", "End a fight", _CHANGE),
+    ("make_ruling", "Overrule the rules", _CHANGE),
 )
 
 

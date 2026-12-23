@@ -568,6 +568,12 @@ class ActivityResolutionContext:
     # wears no armor and wields no Shield (orchestrator-checked). ``attack.py``
     # applies it to an Unarmed Strike or a Monk weapon only.
     martial_arts: bool = False
+    # SRD 5.2 Potent Cantrip: "When you cast a cantrip at a creature and you miss
+    # with the attack roll or the target succeeds on a saving throw against the
+    # cantrip, the target takes half the cantrip's damage (if any) but suffers no
+    # additional effect from the cantrip." The orchestrator sets it for a cantrip
+    # cast by a creature with the feature, and only then.
+    potent_cantrip: bool = False
     # SRD 5.2 Bardic Inspiration: "when the creature fails a D20 Test, the
     # creature can roll the Bardic Inspiration die and add the number rolled to
     # the d20". The die an ``attack`` intent redeems (``"1d6"`` … ``"1d12"``,

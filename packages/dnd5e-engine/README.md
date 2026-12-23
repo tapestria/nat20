@@ -135,6 +135,8 @@ All exported names live in `__all__` in `src/dnd5e_engine/__init__.py`. The key 
   narrator.
 - `get_actor_active_effects(handle, entity_id)` — read-only snapshot of one combatant's
   active effects.
+- `adjudicate(handle, adjudication)` — change a creature by the host's word, for what the engine
+  doesn't resolve. The event log says so.
 - `preview_area(handle, actor_id, intent)` — where a not-yet-submitted intent would place its
   area of effect and whom it would affect (`AreaPreview`), or `None`. Changes nothing.
 - `open_bonus_attacks(handle, actor_id)` — the bonus attacks a creature could make now and what

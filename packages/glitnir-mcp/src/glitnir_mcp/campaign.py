@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from dnd5e_engine import EncounterMemberSpec, GridScene, PartyMemberSpec, PlayerIntent
+from dnd5e_engine import Adjudication, EncounterMemberSpec, GridScene, PartyMemberSpec, PlayerIntent
 from dnd5e_engine.types.effects import ActiveEffect
 from nat20_bridge.models import BuildRequest
 from pydantic import BaseModel, Field, field_serializer
@@ -43,7 +43,7 @@ class Command(BaseModel):
 
 class Fight(BaseModel):
     """A fight in progress: how it started, its dice seed and every action
-    since. The engine replays it exactly, on the ``rules`` that recorded it."""
+    and ruling since. The engine replays it exactly, on the ``rules`` that recorded it."""
 
     rules: str
     seed: int
@@ -54,7 +54,7 @@ class Fight(BaseModel):
     scene: GridScene
     # What the characters' magic items add to their rolls.
     effects: list[ActiveEffect] = Field(default_factory=list)
-    commands: list[Command] = Field(default_factory=list)
+    commands: list[Command | Adjudication] = Field(default_factory=list)
 
     @field_serializer("party")
     def _only_what_was_set(self, party: list[PartyMemberSpec]) -> list[dict[str, Any]]:
@@ -62,6 +62,16 @@ class Fight(BaseModel):
         # differently from one set to its default, so a stored spec keeps the
         # difference.
         return [member.model_dump(mode="json", exclude_unset=True) for member in party]
+
+
+class RulingNote(BaseModel):
+    """A ruling the assistant made instead of the rules, kept for the players
+    and for whoever runs the server."""
+
+    # What was decided, as the players were told.
+    text: str
+    # The SRD entry the server didn't apply, or none for something no rule covers.
+    rule: str | None = None
 
 
 class Campaign(BaseModel):
@@ -73,6 +83,7 @@ class Campaign(BaseModel):
     fight: Fight | None = None
     # Items made up for this campaign.
     items: list[CustomItem] = Field(default_factory=list)
+    rulings: list[RulingNote] = Field(default_factory=list)
 
     def character(self, wanted: str) -> Character:
         """The character with this id or name."""
@@ -87,4 +98,4 @@ class Campaign(BaseModel):
         return [c for c in self.characters if not c.dead]
 
 
-__all__ = ["Campaign", "Character", "Command", "Fight"]
+__all__ = ["Campaign", "Character", "Command", "Fight", "RulingNote"]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import sys
 from pathlib import Path
 
 from mcp.server.transport_security import TransportSecuritySettings
@@ -48,6 +49,11 @@ def _parser() -> argparse.ArgumentParser:
         default=30,
         help="HTTP: new campaigns, everyone together (default: 30)",
     )
+    parser.add_argument(
+        "--rulings",
+        action="store_true",
+        help="list the rulings assistants made instead of the rules, by SRD entry, and stop",
+    )
     return parser
 
 
@@ -60,6 +66,10 @@ def main() -> None:
     logging.getLogger("glitnir_mcp").setLevel(logging.INFO)
     logging.getLogger("dnd5e_engine").setLevel(logging.ERROR)
     store = Store(args.data_dir / "campaigns.db")
+    if args.rulings:
+        for rule, text in store.rulings():
+            sys.stdout.write(f"{rule or 'no rule'}\t{text}\n")
+        return
     if not args.http:
         create_server(store).run("stdio")
         return

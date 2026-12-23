@@ -52,6 +52,7 @@ a campaign. I want to play a dwarf cleric."
 | `start_fight` | Starts a fight against SRD monsters, on a map from the library |
 | `fight_action` | Takes one action for the character whose turn it is |
 | `end_fight` | Closes a fight that the foes flee or give up |
+| `make_ruling` | Changes a creature by the assistant's own decision. A last resort: see [Rulings](#rulings) |
 
 The server plays the monsters, their Legendary Actions and death saves. It asks for an
 action only when a player has something to choose.
@@ -98,6 +99,27 @@ About 20 SRD items have a lasting effect that isn't applied, or only in part, su
 Resistance, whose damage type is the storyteller's to choose. The server says so when a character
 gets one.
 
+## Rulings
+
+Sometimes the rules engine can't decide: a chandelier falls on the ogre, or a spell does something
+the engine doesn't resolve. `make_ruling` then lets the assistant deal damage, heal, or start or end
+a condition. It is a last resort, and it always shows:
+
+- The server rolls the dice. The assistant can't name a number of Hit Points.
+- Rulings need a reason, which the players read. The reply marks each one "not from the rules
+  engine", the end of the fight lists it, and it stays on the campaign.
+- A fight takes 5. Ending a condition doesn't count.
+- The creature's Resistances and Immunities still apply.
+- Outside a fight, rulings can only bring back a dead character, with 1 Hit Point.
+
+Rulings about an SRD rule name that rule, because a rule that needs one is a gap to fix here.
+Whoever runs the server can list them all, by rule and without campaign codes. The list shows the
+reasons the assistants wrote:
+
+```bash
+uv run --package glitnir-mcp glitnir-mcp --rulings
+```
+
 ## Campaigns
 
 A campaign's code is the only way back to it, and anyone who has it can play. The database
@@ -134,7 +156,8 @@ what was said.
   Attacks are taken for you.
 - What a spell does outside a fight. `cast_or_use` spends the slot and gives the text, and
   the assistant applies it.
-- Damage in a fight that no creature deals, such as a falling tree.
+- Damage in a fight that no creature deals, such as a falling tree, other than by
+  [rulings](#rulings).
 - Temporary Hit Points and lasting effects don't carry from one fight to the next.
 - Experience points, and homebrew monsters, spells and classes.
 - People who aren't in the party. An SRD stat block can stand in for one in a fight, but the server

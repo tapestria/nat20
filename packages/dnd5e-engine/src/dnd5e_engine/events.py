@@ -478,6 +478,15 @@ class DamageApplied(BaseModel):
     roll: DamageRoll | None = None
 
 
+class Adjudicated(BaseModel):
+    """The host decided something the rules engine didn't (``adjudicate``).
+    What it changed follows as the usual events."""
+
+    type: Literal["adjudicated"] = "adjudicated"
+    target_id: str
+    reason: str
+
+
 class HealingApplied(BaseModel):
     type: Literal["healing_applied"] = "healing_applied"
     target_id: str
@@ -1000,6 +1009,7 @@ CombatEvent = Annotated[
     | CombatEnded
     | RechargeRolled
     | LegendaryActionUsed
+    | Adjudicated
     | LegendaryResistanceUsed,
     Field(discriminator="type"),
 ]
@@ -1048,6 +1058,7 @@ ALL_COMBAT_EVENT_TYPES: tuple[type[BaseModel], ...] = (
     CombatEnded,
     RechargeRolled,
     LegendaryActionUsed,
+    Adjudicated,
     LegendaryResistanceUsed,
 )
 
@@ -1056,6 +1067,7 @@ __all__ = [
     "ALL_COMBAT_EVENT_TYPES",
     "Ability",
     "ActorMoved",
+    "Adjudicated",
     "AdvantageMode",
     "AdvantageSource",
     "AreaShape",

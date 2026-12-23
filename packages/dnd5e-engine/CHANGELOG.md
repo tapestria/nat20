@@ -14,6 +14,11 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 
 ### Added
 
+- **`adjudicate(handle, adjudication)`**, the `Adjudication` it takes and the
+  `Adjudicated` event: a host changes a creature's Hit Points or conditions by its
+  own word, for what the engine doesn't resolve. The event carries the reason and
+  comes before what follows from it. A host that matches every event type sees a
+  new one.
 - **`resolved_feature_activities()`**: the feature activities `use_feature`
   resolves, as `(feature_id, activity_id)` pairs. Every other one is refused
   with `unsupported_activity` (or `not_in_combat`), so a host can build an
@@ -166,6 +171,10 @@ out of `submit_player_intent` with the slot or charges, the Action and the
 
 ### Fixed
 
+- **Potent Cantrip** (Evoker 3) works: a cantrip that misses, or that its target
+  saves against, deals half its damage and nothing else. It dealt none.
+- **Hide** behind a wall that stands between the hider and every living enemy is
+  allowed, as SRD 5.2 Total Cover. Only cover on the hider's own cell counted.
 - **A monster rolls at the numbers its stat block prints.** A foe seated with a
   `monster_template_slug` attacked at `EncounterMemberSpec.attack_bonus`, +0 unless
   the host set it, added no ability modifier to its damage and built its save DCs

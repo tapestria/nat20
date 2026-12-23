@@ -782,13 +782,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_fold_d20_test_bonus`).
 ## Class / species feature mechanics
 
-- **Potent Cantrip does nothing (2026-12-22).** SRD 5.2, Evoker 3: "When you
-  cast a cantrip at a creature and you miss with the attack roll or the target
-  succeeds on a saving throw against the cantrip, the target takes half the
-  cantrip's damage (if any) but suffers no additional effect from the cantrip."
-  A missed Fire Bolt deals 0, and no event says the feature was left out, so a
-  host that knows the rule keeps a different Hit Point total from the engine's.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/attack.py`)
 - **Unconsumed `system.bonuses.heal.*` buckets (2026-08-26).**
   `activities/heal.py::resolve_heal` never reads any bonus sidecar off
   `ActivityResolutionContext` (unlike `attack.py`'s `passive_*_damage_bonus`

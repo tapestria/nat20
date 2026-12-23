@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dnd5e_engine.activities.passive_stats import CombatantMovementModes, CombatantSenses
+from dnd5e_engine.events import ConditionType, DamageType
 from dnd5e_engine.types.combat import FightingStyle, SpellcastingAbility
 
 
@@ -420,7 +421,34 @@ class GridScene(BaseModel):
     sunlight: bool = False
 
 
+class Adjudication(BaseModel):
+    """What the host decides for a creature in a running combat, when the rules
+    engine doesn't resolve the rule behind it (``adjudicate``).
+
+    ``damage`` deals ``amount`` of ``damage_type``, the creature's own
+    Resistances and Immunities applied; ``healing`` restores ``amount``;
+    ``condition`` and ``end_condition`` start and end ``condition``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    target_id: str
+    kind: Literal["damage", "healing", "condition", "end_condition"]
+    reason: str = Field(min_length=1)
+    amount: int = Field(default=0, ge=0)
+    damage_type: DamageType | None = None
+    condition: ConditionType | None = None
+
+    @model_validator(mode="after")
+    def _names_what_it_changes(self) -> Adjudication:
+        if self.kind == "damage" and self.damage_type is None:
+            raise ValueError("a damage adjudication needs a damage_type")
+        if self.kind in ("condition", "end_condition") and self.condition is None:
+            raise ValueError(f"a {self.kind} adjudication needs a condition")
+        return self
+
+
 __all__ = [
+    "Adjudication",
     "EncounterMemberSpec",
     "GridScene",
     "LightLevel",

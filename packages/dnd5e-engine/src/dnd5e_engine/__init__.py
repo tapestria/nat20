@@ -46,6 +46,7 @@ from dnd5e_engine.orchestrator import (
     IntentRejectedError,
     LiveCombatView,
     PlayerIntent,
+    adjudicate,
     advance_monster_turn,
     drain_pending_events,
     end_combat,
@@ -79,6 +80,7 @@ from dnd5e_engine.results import EndCombatResult, StartCombatResult
 from dnd5e_engine.rules.effects import roll_dice_str
 from dnd5e_engine.spatial import cell_id, parse_cell
 from dnd5e_engine.specs import (
+    Adjudication,
     EncounterMemberSpec,
     GridScene,
     PartyMemberSpec,
@@ -98,6 +100,7 @@ __all__ = [
     "ActiveEffect",
     "ActiveEffectChange",
     "ActiveEffectDuration",
+    "Adjudication",
     "AdvantageSource",
     "AreaPreview",
     "BonusAttack",
@@ -128,6 +131,7 @@ __all__ = [
     "RitualCast",
     "StartCombatResult",
     "WallSegment",
+    "adjudicate",
     "advance_monster_turn",
     "build_party_member",
     "cell_id",
