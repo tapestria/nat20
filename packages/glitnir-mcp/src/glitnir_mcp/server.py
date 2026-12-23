@@ -6,7 +6,9 @@ import functools
 import inspect
 import logging
 import time
+import traceback
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Annotated, Literal
 
 from mcp.server import MCPServer
@@ -70,7 +72,10 @@ _CHANGE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_worl
 
 def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str]]:
     """Log each call by name, time and outcome, and turn a refusal into a tool
-    error the assistant reads. The campaign shows up as a piece of its hash."""
+    error the assistant reads. The campaign shows up as a piece of its hash.
+
+    A crash is logged by its kind and place alone: the message of an exception
+    can quote the campaign, and the SDK would log it whole."""
 
     @functools.wraps(tool)
     async def call(*args: P.args, **kwargs: P.kwargs) -> str:
@@ -82,6 +87,12 @@ def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str
         except GameError as exc:
             outcome = "refused"
             raise ToolError(str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001  # the SDK would log its message
+            _LOGGER.error("tool=%s crashed: %s", tool.__name__, _where(exc))  # noqa: TRY400  # the message stays out
+            raise ToolError(
+                "Something went wrong in the server, not in your request. Call get_campaign to "
+                "see where things stand, then try again."
+            ) from None
         else:
             outcome = "ok"
             return text
@@ -96,6 +107,12 @@ def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str
             )
 
     return call
+
+
+def _where(exc: Exception) -> str:
+    steps = traceback.extract_tb(exc.__traceback__)[-5:]
+    places = " > ".join(f"{Path(s.filename).name}:{s.lineno} {s.name}" for s in steps)
+    return f"{type(exc).__name__} at {places}"
 
 
 def _use_items(campaign: Campaign) -> None:
