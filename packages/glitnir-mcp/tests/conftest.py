@@ -65,6 +65,7 @@ class Player:
         text = result.content[0].text
         assert result.is_error, text
         assert text != f"Error executing tool {tool}", "crashed instead of refusing"
+        assert "Something went wrong in the server" not in text, "crashed"
         return text
 
     async def play(self, tool: str, **arguments: Any) -> str:

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import logging
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -75,6 +77,21 @@ async def test_the_log_never_holds_a_code(player: Player, caplog: pytest.LogCapt
     assert lines[-1].endswith(f"campaign={code_key(player.code)[:8]}")
     assert player.code not in "".join(lines)
     assert "Zed" not in "".join(lines)
+
+
+async def test_a_crash_is_logged_without_what_the_campaign_says(
+    player: Player, database: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    await player.begin(BROM)
+    with closing(sqlite3.connect(database, autocommit=True)) as db:
+        # As a later version would find it, had a character's build changed shape.
+        db.execute("UPDATE campaigns SET state = json_remove(state, '$.characters[0].build')")
+    result = await player.client.call_tool("get_campaign", {"campaign": player.code})
+    assert result.is_error
+    assert "Something went wrong in the server" in result.content[0].text
+    logged = "\n".join(logging.Formatter().format(record) for record in caplog.records)
+    assert "tool=get_campaign crashed: ValidationError at " in logged
+    assert "Brom" not in logged
 
 
 async def test_a_public_server_limits_each_campaign_and_new_ones(database: Path) -> None:
