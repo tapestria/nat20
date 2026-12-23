@@ -10,6 +10,7 @@ from pathlib import Path
 
 from mcp.server.transport_security import TransportSecuritySettings
 
+from glitnir_mcp.errors import GameError
 from glitnir_mcp.limits import Limits
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
@@ -49,11 +50,16 @@ def _parser() -> argparse.ArgumentParser:
         default=30,
         help="HTTP: new campaigns, everyone together (default: 30)",
     )
-    parser.add_argument(
+    upkeep = parser.add_mutually_exclusive_group()
+    upkeep.add_argument(
         "--rulings",
         action="store_true",
         help="list the rulings assistants made instead of the rules, by SRD entry, and stop",
     )
+    upkeep.add_argument(
+        "--export", metavar="CODE", help="print everything kept about a campaign, and stop"
+    )
+    upkeep.add_argument("--delete", metavar="CODE", help="delete a campaign for good, and stop")
     return parser
 
 
@@ -69,6 +75,15 @@ def main() -> None:
     if args.rulings:
         for rule, text in store.rulings():
             sys.stdout.write(f"{rule or 'no rule'}\t{text}\n")
+        return
+    if args.export or args.delete:
+        try:
+            if args.export:
+                sys.stdout.write(store.export(args.export) + "\n")
+            else:
+                sys.stdout.write(f"Deleted '{store.delete(args.delete)}'.\n")
+        except GameError as error:
+            sys.exit(str(error))
         return
     if not args.http:
         create_server(store).run("stdio")
