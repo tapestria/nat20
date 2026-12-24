@@ -119,12 +119,16 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"
   ],
   "concentration": false,
-  "description": "You hurl three fiery rays. You can hurl them at one target within range or at several. Make a ranged spell attack for each ray. On a hit, the target takes 2d6 Fire damage.\n\nUsing a Higher-Level Spell Slot. You create one additional ray for each spell slot level above 2.\n\n[[@item.level + 1]]{Total Rays}",
+  "description": "You hurl three fiery rays. You can hurl them at one target within range or at several. Make a ranged spell attack for each ray. On a hit, the target takes 2d6 Fire damage.\n\nUsing a Higher-Level Spell Slot. You create one additional ray for each spell slot level above 2.",
   "duration": {
     "units": "inst",
     "value": null

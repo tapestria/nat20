@@ -83,7 +83,7 @@ def test_the_djinni_makes_three_attacks_and_raises_no_whirlwind() -> None:
 
 def test_a_mage_never_fireballs_itself() -> None:
     # 10 ft away, a Fireball centred on the hero would catch the mage: it casts
-    # its next daily spell, Cone of Cold, and keeps both Fireballs.
+    # Cone of Cold and keeps both Fireballs.
     handle, live = start([pc()], seed=5, encounter=[_monster("mage", 2)])
     monster_turn(handle)
     assert [e.spell_id for e in events(live, SpellCast)] == ["cone-of-cold"]
@@ -114,6 +114,17 @@ def test_a_sphere_lands_only_on_an_enemy_within_its_range(column: int, spits: bo
     else:
         assert _areas(live) == []
         assert events(live, SaveRolled) == []
+
+
+def test_a_dryad_entangles_an_enemy_across_the_map() -> None:
+    # Entangle: "a 20-foot square within range", 90 feet. Three heroes in it are
+    # worth more to the dryad than its Multiattack on one.
+    party = [pc(), *(pc(f"char:{n}", zone_id=cell_id(0, n)) for n in (1, 2))]
+    handle, live = start(party, seed=1, encounter=[_monster("dryad", 8)])
+    monster_turn(handle)
+    [area] = _areas(live)
+    assert (area.source_id, area.shape) == ("entangle", "cube")
+    assert {e.target_id for e in events(live, SaveRolled)} == {"char:hero", "char:1", "char:2"}
 
 
 def test_a_dying_pc_still_answers_each_creature_in_a_cone() -> None:
@@ -185,8 +196,7 @@ def test_a_dying_enemy_still_answers_each_enemy_in_an_emanation() -> None:
 def test_a_multiattack_resolves_its_area_part_against_its_area() -> None:
     # "The sphinx makes two Claw attacks and uses Roar": the claws strike its
     # target, the Roar reaches each enemy in its 500-foot Emanation. Both
-    # heroes stand within 15 ft, so its daily Zone of Truth would catch the
-    # sphinx itself and it takes its Multiattack.
+    # heroes stand within 15 ft.
     handle, live = start(
         [
             pc(hp_current=300, hp_max=300, zone_id=cell_id(5, 6)),
@@ -201,25 +211,17 @@ def test_a_multiattack_resolves_its_area_part_against_its_area() -> None:
     assert (area.source_id, area.affected_ids) == ("roar", ["char:far", "char:hero"])
 
 
-@pytest.mark.parametrize(("column", "fires"), [(0, True), (5, False)])
+@pytest.mark.parametrize(("column", "fires"), [(0, True), (5, True), (9, False)])
 def test_a_multiattacks_recharge_action_is_spent_only_when_it_fires(
     column: int, fires: bool
 ) -> None:
-    # The built-in ranking uses a charged Unsettling Visage on its own, so this
-    # resolves the Multiattack's parts directly, the visage still charged. From
-    # 20 ft away its 15-foot Emanation catches no one: it is skipped, unspent.
-    from dnd5e_engine.activities.monster_actions import expand_action_to_parts
-    from dnd5e_engine.orchestrator import _resolve_monster_parts
-
-    _handle, live = start(
+    # "The doppelganger makes two Slam attacks and uses Unsettling Visage if
+    # available." 20 ft from its target it walks up first; 40 ft away it Dashes,
+    # and the visage stays unspent.
+    handle, live = start(
         [pc(zone_id=cell_id(column, 0))], seed=1, encounter=[_monster("doppelganger", 1)]
     )
-    doppelganger = BundledAssetLoader().get_monster("doppelganger")
-    assert doppelganger is not None
-    multiattack = next(a for a in doppelganger.actions if a.slug == "multiattack")
-    parts = expand_action_to_parts(doppelganger, multiattack, is_available=lambda _a: True)
-    assert [action.slug for action, _ in parts] == ["slam", "slam", "unsettling-visage"]
-    _resolve_monster_parts(live, combatant(live, "mon:foe"), combatant(live), parts)
+    monster_turn(handle)
     assert [e.source_id for e in _areas(live)] == (["unsettling-visage"] if fires else [])
     visage = live.monster_action_uses_by_entity["mon:foe"]["unsettling-visage"]
     assert visage.recharge_spent is fires
@@ -230,7 +232,7 @@ def test_a_one_creature_action_keeps_the_turns_target() -> None:
     # creature Grappled by the chuul": its template counts one creature, so it
     # resolves against the chuul's target alone, with no AreaTargeted.
     handle, live = start(
-        [pc(hp_current=10, hp_max=10), pc("char:other", zone_id=cell_id(2, 1))],
+        [pc(hp_current=30), pc("char:other", zone_id=cell_id(2, 1))],
         seed=1,
         encounter=[_monster("chuul", 1)],
     )
@@ -318,7 +320,7 @@ def test_a_charmed_monsters_choice_area_spares_its_charmer() -> None:
 def test_a_multiattacks_area_part_is_aimed_from_where_its_walk_ends() -> None:
     # "The sphinx makes two Claw attacks and uses Roar": 25 ft from its target
     # it walks into reach, and the Roar's Emanation starts where the walk
-    # ended. Its first turn spends its daily Zone of Truth.
+    # ended.
     handle, live = start(
         [
             pc(zone_id=cell_id(5, 5)),
@@ -328,24 +330,18 @@ def test_a_multiattacks_area_part_is_aimed_from_where_its_walk_ends() -> None:
         encounter=[_monster("sphinx-of-valor", 0, 5)],
     )
     monster_turn(handle)
-    for pid in [c.entity_id for c in live.initiative if c.entity_id.startswith("char:")]:
-        act(handle, pid, intent_type="pass")
-    turn_two = len(live.event_log)
-    monster_turn(handle)
-    later = live.event_log[turn_two:]
-    assert [e for e in later if isinstance(e, ActorMoved) and e.actor_id == "mon:foe"]
-    [roar] = [e for e in later if e.type == "area_targeted"]
+    assert [e for e in events(live, ActorMoved) if e.actor_id == "mon:foe"]
+    [roar] = _areas(live)
     assert roar.source_id == "roar"
     assert roar.origin == live.actor_zone["mon:foe"] != cell_id(0, 5)
 
 
 def test_a_monster_spell_is_aimed_within_its_own_range() -> None:
     # A Sphere spell whose activity reads 150 ft but whose own range is Self:
-    # the gate and the cast both read the spell's range, so neither aims it.
+    # the choice and the cast both read the spell's range, so neither aims it.
     from dnd5e_engine.orchestrator import (
         _monster_aim,
         _monster_area,
-        _monster_area_unaimable,
         _range_ft,
     )
 
@@ -373,5 +369,6 @@ def test_a_monster_spell_is_aimed_within_its_own_range() -> None:
     area = _monster_area(self_range.activities)
     assert area is not None
     assert _monster_aim(live, mage, *area, _range_ft(self_range.range)) is None
-    assert _monster_area_unaimable(live, mage, self_range.activities, self_range) is True
-    assert _monster_area_unaimable(live, mage, fireball.activities, fireball) is False
+    area = _monster_area(fireball.activities)
+    assert area is not None
+    assert _monster_aim(live, mage, *area, _range_ft(fireball.range)) is not None

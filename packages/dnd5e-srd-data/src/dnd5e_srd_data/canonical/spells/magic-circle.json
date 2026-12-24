@@ -96,6 +96,12 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "paladin",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

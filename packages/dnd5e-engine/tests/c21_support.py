@@ -91,15 +91,16 @@ def start(
     *,
     seed: int,
     encounter: list[EncounterMemberSpec] | None = None,
+    grid_scene: GridScene | None = None,
     **kwargs: Any,
 ) -> tuple[CombatHandle, _LiveCombat]:
-    """Start a combat on a 10x10 grid; ``kwargs`` pass through (``active_effects=``)."""
+    """Start a combat, by default on a 10x10 grid; ``kwargs`` pass through (``active_effects=``)."""
     result = asyncio.run(
         start_combat(
             session_id=f"c21a-{seed}",
             party=party,
             encounter=encounter or [foe()],
-            grid_scene=GridScene(width=10, height=10),
+            grid_scene=grid_scene or GridScene(width=10, height=10),
             rng_seed=seed,
             **kwargs,
         )

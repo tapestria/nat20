@@ -192,6 +192,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"

@@ -107,7 +107,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 20000.0,
-  "description": "Potion, Very Rare\n\nWhen you drink this potion, it removes any &amp;Reference[Exhaustion apply=false] levels you have and ends the &amp;Reference[Poisoned apply=false] condition on you. For the next 24 hours, you regain the maximum number of Hit Points for any Hit Point Die you spend.\n\nThis potion's crimson liquid regularly pulses with dull light, calling to mind a heartbeat.\n\nFoundry Note\n\nThe Full of Vitality Active Effect can be used for tracking.",
+  "description": "Potion, Very Rare\n\nWhen you drink this potion, it removes any &amp;Reference[Exhaustion apply=false] levels you have and ends the &amp;Reference[Poisoned apply=false] condition on you. For the next 24 hours, you regain the maximum number of Hit Points for any Hit Point Die you spend.\n\nThis potion's crimson liquid regularly pulses with dull light, calling to mind a heartbeat.",
   "item_kind": "magic_item",
   "name": "Potion of Vitality",
   "passive_effects": [
@@ -131,7 +131,7 @@
     "source": "foundry",
     "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/equipment24/consumables/potions/potion-of-vitality.yml",
     "srd_version": [
-      "5.2"
+      "5.2.1"
     ]
   },
   "rarity": "very_rare",

@@ -19,25 +19,7 @@
       },
       "damage": {
         "on_save": "full",
-        "parts": [
-          {
-            "bonus": "",
-            "custom": {
-              "enabled": false,
-              "formula": ""
-            },
-            "denomination": 4,
-            "number": 2,
-            "scaling": {
-              "formula": "",
-              "mode": "",
-              "number": 1
-            },
-            "types": [
-              "fire"
-            ]
-          }
-        ]
+        "parts": []
       },
       "description": {
         "chat_flavor": ""
@@ -49,7 +31,17 @@
         "units": "inst",
         "value": null
       },
-      "effects": [],
+      "effects": [
+        {
+          "id": "webRestrained000",
+          "level": {
+            "max": null,
+            "min": null
+          },
+          "on_save": false,
+          "riders": null
+        }
+      ],
       "flags": {},
       "id": "dnd5eactivity000",
       "img": "",
@@ -114,6 +106,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -135,7 +131,22 @@
     "value": "a bit of spiderweb"
   },
   "name": "Web",
-  "passive_effects": [],
+  "passive_effects": [
+    {
+      "changes": [],
+      "description": "",
+      "disabled": false,
+      "duration": {
+        "seconds": 3600
+      },
+      "id": "webRestrained000",
+      "name": "Restrained",
+      "statuses": [
+        "restrained"
+      ],
+      "transfer": false
+    }
+  ],
   "preparation": {
     "mode": "prepared",
     "prepared": false

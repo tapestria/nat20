@@ -88,6 +88,9 @@
     "unit": "hour",
     "value": 24
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "M",
     "S",

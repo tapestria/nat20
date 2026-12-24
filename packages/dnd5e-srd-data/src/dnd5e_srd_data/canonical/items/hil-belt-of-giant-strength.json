@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See: dmgBeltOfGiantSt\n\nWhile wearing this belt, your Strength changes to 21. The type of giant determines the score. The item has no effect on you if your Strength without the belt is equal to or greater than 21.",
+  "description": "See: Belt of Giant Strength\n\nWhile wearing this belt, your Strength changes to 21. The type of giant determines the score. The item has no effect on you if your Strength without the belt is equal to or greater than 21.",
   "item_kind": "magic_item",
   "name": "Belt of Giant Strength (hill)",
   "passive_effects": [

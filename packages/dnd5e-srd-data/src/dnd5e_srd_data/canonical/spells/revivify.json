@@ -107,6 +107,12 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "paladin",
+    "ranger"
+  ],
   "components": [
     "M",
     "S",

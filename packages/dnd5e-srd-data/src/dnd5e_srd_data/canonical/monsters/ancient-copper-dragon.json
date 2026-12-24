@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -1160,6 +1160,16 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Slowing Breath",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target can't take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both.",
+          "This effect lasts until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "slowing-breath",
       "uses_per_day": null
@@ -1178,6 +1188,7 @@
   "description": "",
   "hp": 367,
   "hp_dice": "21d20 + 147",
+  "initiative_bonus": 15,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1301,6 +1312,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Giggling Magic",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "Until the end of its next turn, the target rolls [[/r 1d8]] whenever it makes an ability check or attack roll and subtracts the number rolled from the D20 Test."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "giggling-magic",
       "uses_per_day": null

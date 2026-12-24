@@ -181,6 +181,13 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "paladin",
+    "ranger"
+  ],
   "components": [
     "M",
     "S",
@@ -212,7 +219,7 @@
           "value": "5"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -231,7 +238,7 @@
           "value": "10"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -250,7 +257,7 @@
           "value": "15"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -269,7 +276,7 @@
           "value": "20"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -288,7 +295,7 @@
           "value": "25"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -307,7 +314,7 @@
           "value": "30"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -326,7 +333,7 @@
           "value": "35"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800
@@ -345,7 +352,7 @@
           "value": "40"
         }
       ],
-      "description": "<p>The target's Hit Point maximum is increased for the duration.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 28800

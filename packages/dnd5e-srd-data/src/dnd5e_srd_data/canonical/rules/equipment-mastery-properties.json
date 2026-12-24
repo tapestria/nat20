@@ -1,0 +1,20 @@
+{
+  "chapter": "Equipment",
+  "description": "Each weapon has a mastery property, which is usable only by a character who has a feature, such as Weapon Mastery, that unlocks the property for the character. The properties are defined below.\n\nCleave\n\nIf you hit a creature with a melee attack roll using this weapon, you can make a melee attack roll with the weapon against a second creature within 5 feet of the first that is also within your reach. On a hit, the second creature takes the weapon\u2019s damage, but don\u2019t add your ability modifier to that damage unless that modifier is negative. You can make this extra attack only once per turn.\n\nGraze\n\nIf your attack roll with this weapon misses a creature, you can deal damage to that creature equal to the ability modifier you used to make the attack roll. This damage is the same type dealt by the weapon, and the damage can be increased only by increasing the ability modifier.\n\nNick\n\nWhen you make the extra attack of the Light property, you can make it as part of the Attack action instead of as a Bonus Action. You can make this extra attack only once per turn.\n\nPush\n\nIf you hit a creature with this weapon, you can push the creature up to 10 feet straight away from yourself if it is Large or smaller.\n\nSap\n\nIf you hit a creature with this weapon, that creature has Disadvantage on its next attack roll before the start of your next turn.\n\nSlow\n\nIf you hit a creature with this weapon and deal damage to it, you can reduce its Speed by 10 feet until the start of your next turn. If the creature is hit more than once by weapons that have this property, the Speed reduction doesn\u2019t exceed 10 feet.\n\nTopple\n\nIf you hit a creature with this weapon, you can force the creature to make a Constitution saving throw (DC 8 plus the ability modifier used to make the attack roll and your Proficiency Bonus). On a failed save, the creature has the Prone condition.\n\nVex\n\nIf you hit a creature with this weapon and deal damage to the creature, you have Advantage on your next attack roll against that creature before the end of your next turn.",
+  "name": "Weapon Mastery Properties",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/equipment.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "equipment-mastery-properties"
+}

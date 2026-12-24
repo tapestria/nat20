@@ -20,6 +20,7 @@ if TYPE_CHECKING:
         SummonRollData,
         TransformRequest,
     )
+    from dnd5e_engine.spatial import CoverDegree
     from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 
@@ -205,6 +206,16 @@ class ActivityResolutionContext:
     # draw (matching ``conditions.py`` semantics), so the
     # deterministic rng stream is not perturbed. Empty default = no auto-fail.
     passive_save_auto_fail: dict[str, list[str]] = field(default_factory=dict)
+    # Per-target conditions a species trait gives Advantage on saves to avoid,
+    # keyed entity_id -> list[condition] (SRD 5.2 Dwarven Resilience, Brave, Fey
+    # Ancestry), and the conditions a failed save gives when no effect of the
+    # activity says so: a stat-block action's (``MonsterAction.outcome``).
+    save_adv_against: dict[str, list[str]] = field(default_factory=dict)
+    save_conditions: frozenset[str] = frozenset()
+    # Whom a failed save deals no damage, by ``entity_id``: SRD 5.2 Sea Hag, Death
+    # Glare, "If the target has 20 Hit Points or fewer, it drops to 0 Hit Points.
+    # Otherwise, the target takes 13 (3d8) Psychic damage."
+    spared_failure_damage: frozenset[str] = frozenset()
     # Per-TARGET SRD 5.2 §Cover degree ("none"/"half"/"three_quarters"/
     # "total"), keyed entity_id -> degree. Computed once per activity
     # resolution by the orchestrator (``_target_cover_map``) from the
@@ -214,7 +225,7 @@ class ActivityResolutionContext:
     # +2/+5 onto a DEXTERITY save's total only — SRD: cover grants "a bonus
     # to AC and Dexterity saving throws"). Absent target -> "none" (+0).
     # Empty default keeps the golden corpus identical (no cover geometry).
-    target_cover: dict[str, str] = field(default_factory=dict)
+    target_cover: dict[str, CoverDegree] = field(default_factory=dict)
     # C16b — SRD 5.2 "Unseen Attackers and Targets". Per-target visibility
     # projected by the orchestrator (``_target_visibility_maps`` via
     # ``SpatialTopology.can_see`` + ``Combatant.senses``). ``target_unseen[id]``
@@ -660,6 +671,20 @@ class ActivityResolutionContext:
     # additional effect from the cantrip." The orchestrator sets it for a cantrip
     # cast by a creature with the feature, and only then.
     potent_cantrip: bool = False
+    # What each creature this resolution restores Hit Points to regains on top. SRD
+    # 5.2 Disciple of Life: "The additional Hit Points equal 2 plus the spell slot's
+    # level." The orchestrator sets it for a spell cast with a slot, and only then.
+    healing_bonus: int = 0
+    # Asked when an attack roll hits ``target``, before it counts: ``(target,
+    # attack total, its AC, whether the roll would hit another AC)`` to the bonus
+    # to AC the target's Reaction gives it now, 0 for none. SRD 5.2 Shield: "a +5
+    # bonus to AC, including against the triggering attack". The orchestrator's
+    # ``_shield_reaction``; ``None`` asks nobody.
+    hit_reaction: Callable[[Combatant, int, int, Callable[[int], bool]], int] | None = None
+    # Who fails every save asked here without rolling: SRD 5.2 Saving Throws, "If
+    # you don't want to resist the effect, you can choose to fail the save without
+    # rolling." (``PlayerIntent.willing_target_ids``)
+    willing_ids: frozenset[str] = frozenset()
 
     @property
     def save_source_id(self) -> str | None:

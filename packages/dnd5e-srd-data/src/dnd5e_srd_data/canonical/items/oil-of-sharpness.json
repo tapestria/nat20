@@ -245,12 +245,6 @@
           "value": "{} Oiled"
         },
         {
-          "key": "system.description.value",
-          "mode": 5,
-          "priority": null,
-          "value": "{}<p>This item has been oiled and is +3 weapon for the next hour.</p>"
-        },
-        {
           "key": "system.properties",
           "mode": 2,
           "priority": null,
@@ -280,12 +274,6 @@
           "mode": 5,
           "priority": null,
           "value": "{} Oiled"
-        },
-        {
-          "key": "system.description.value",
-          "mode": 5,
-          "priority": null,
-          "value": "{}<p>This ammunition has been oiled and is a +3 for the next hour.</p>"
         },
         {
           "key": "system.properties",

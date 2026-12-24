@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -389,6 +389,7 @@
   "description": "",
   "hp": 32,
   "hp_dice": "5d8 + 10",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Draconic"

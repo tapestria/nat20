@@ -169,6 +169,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid"
+  ],
   "components": [
     "S",
     "V"
@@ -192,7 +196,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<ul><li><p>While &amp;Reference[Poisoned apply=false], the target has Disadvantage on saving throws made with the chosen ability.</p></li><li><p><span style=\"font-family:Signika, sans-serif\">The target must repeat the [[/save ability=con format=long]] at the end of each of its turns until it gets three successes or failures.</span></p></li><li><p>Whenever the target receives an effect that would end the Poisoned condition, the target must succeed on a [[/save ability=con format=long]], or the condition doesn\u2019t end on it.</p></li></ul>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 604800
@@ -206,7 +210,7 @@
     },
     {
       "changes": [],
-      "description": "<ul><li><p>While &amp;Reference[Poisoned apply=false], the target has Disadvantage on saving throws made with the chosen ability.</p></li><li><p><span style=\"font-family:Signika, sans-serif\">The target must repeat the [[/save ability=con format=long]] at the end of each of its turns until it gets three successes or failures.</span></p></li><li><p>Whenever the target receives an effect that would end the Poisoned condition, the target must succeed on a [[/save ability=con format=long]], or the condition doesn\u2019t end on it.</p></li></ul>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 604800
@@ -220,7 +224,7 @@
     },
     {
       "changes": [],
-      "description": "<ul><li><p>While &amp;Reference[Poisoned apply=false], the target has Disadvantage on saving throws made with the chosen ability.</p></li><li><p><span style=\"font-family:Signika, sans-serif\">The target must repeat the [[/save ability=con format=long]] at the end of each of its turns until it gets three successes or failures.</span></p></li><li><p>Whenever the target receives an effect that would end the Poisoned condition, the target must succeed on a [[/save ability=con format=long]], or the condition doesn\u2019t end on it.</p></li></ul>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 604800
@@ -234,7 +238,7 @@
     },
     {
       "changes": [],
-      "description": "<ul><li><p>While &amp;Reference[Poisoned apply=false], the target has Disadvantage on saving throws made with the chosen ability.</p></li><li><p><span style=\"font-family:Signika, sans-serif\">The target must repeat the [[/save ability=con format=long]] at the end of each of its turns until it gets three successes or failures.</span></p></li><li><p>Whenever the target receives an effect that would end the Poisoned condition, the target must succeed on a [[/save ability=con format=long]], or the condition doesn\u2019t end on it.</p></li></ul>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 604800
@@ -248,7 +252,7 @@
     },
     {
       "changes": [],
-      "description": "<ul><li><p>While &amp;Reference[Poisoned apply=false], the target has Disadvantage on saving throws made with the chosen ability.</p></li><li><p><span style=\"font-family:Signika, sans-serif\">The target must repeat the [[/save ability=con format=long]] at the end of each of its turns until it gets three successes or failures.</span></p></li><li><p>Whenever the target receives an effect that would end the Poisoned condition, the target must succeed on a [[/save ability=con format=long]], or the condition doesn\u2019t end on it.</p></li></ul>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 604800
@@ -262,7 +266,7 @@
     },
     {
       "changes": [],
-      "description": "<ul><li><p>While &amp;Reference[Poisoned apply=false], the target has Disadvantage on saving throws made with the chosen ability.</p></li><li><p><span style=\"font-family:Signika, sans-serif\">The target must repeat the [[/save ability=con format=long]] at the end of each of its turns until it gets three successes or failures.</span></p></li><li><p>Whenever the target receives an effect that would end the Poisoned condition, the target must succeed on a [[/save ability=con format=long]], or the condition doesn\u2019t end on it.</p></li></ul>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 604800

@@ -1,7 +1,7 @@
 {
   "activities": [],
   "advancement": [],
-  "description": "While you aren't wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers.\n\nFoundry Note\n\nThis feature includes an Active Effect which updates your Armor Class.",
+  "description": "While you aren't wearing armor or wielding a Shield, your base Armor Class equals 10 plus your Dexterity and Wisdom modifiers.",
   "entry_kind": "feature",
   "feature_type": "class_feature",
   "foundry_id": "phbmnkUnarmoredD",

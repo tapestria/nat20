@@ -1464,6 +1464,17 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Create Whirlwind",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "While in the whirlwind, the target has the &amp;Reference[Restrained apply=false] condition and moves with the whirlwind.",
+          "At the start of each of its turns, the Restrained target takes [[/damage average]] damage.",
+          "At the end of each of its turns, the target repeats the save, ending the effect on itself on a success."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "create-whirlwind",
       "uses_per_day": null
@@ -1560,8 +1571,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -1741,6 +1752,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Storm Bolt",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "storm-bolt",
       "uses_per_day": null
@@ -1760,6 +1792,7 @@
   "description": "",
   "hp": 218,
   "hp_dice": "19d10 + 114",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Auran"
@@ -1830,7 +1863,7 @@
   "special_abilities": [
     {
       "activities": [],
-      "description": "If the [[lookup @name lowercase]]{monster} dies outside the Elemental Plane of Air, its body dissolves into dirt, and it gains a new body in [[/r 1d4#Days]] days, reviving with all its Hit Points somewhere on the Plane of Air.",
+      "description": "If the [[lookup @name lowercase]]{monster} dies outside the Elemental Plane of Air, its body dissolves into mist, and it gains a new body in [[/r 1d4#Days]] days, reviving with all its Hit Points somewhere on the Plane of Air.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "restoration",

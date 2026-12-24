@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "If you have Truesight, your vision is enhanced within a specified range. Within that range, your vision pierces through the following:\n\nDarkness. You can see in normal and magical Darkness.\n\nInvisibility. You see creatures and objects that have the Invisible condition.\n\nVisual Illusions. Visual illusions appear transparent to you, and you automatically succeed on saving throws against them.\n\nTransformations. You discern the true form of any creature or object you see that has been transformed by magic.\n\nEthereal Plane. You see into the Ethereal Plane.",
+  "name": "Truesight",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "truesight"
+}

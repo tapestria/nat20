@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes three [[/item .mmBite0000000000]]{Bite} attacks. It can replace one attack with a [[/item .mmTail0000000000]]{Tail}.",
+      "description": "The [[lookup @name lowercase]]{monster} makes three [[/item .mmBite0000000000]]{Bite} attacks. It can replace one attack with a [[/item .mmTail0000000000]]{Tail} attack.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -236,11 +236,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]].",
+      "description": "[[/attack extended]]. [[/damage average extended]]. Being underwater doesn't grant Resistance to this Fire damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "Being underwater doesn't grant Resistance to this Fire damage."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -265,7 +274,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -330,8 +339,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -376,6 +385,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Tail",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "huge",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "tail",
       "uses_per_day": null
@@ -524,6 +554,7 @@
   "description": "",
   "hp": 356,
   "hp_dice": "23d20 + 115",
+  "initiative_bonus": 6,
   "lair_actions": [],
   "languages": [
     "Draconic",

@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -60,7 +60,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "all magic items you wear or carry",
+          "special": "",
           "type": "object"
         },
         "override": false,

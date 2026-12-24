@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "If destroyed, the [[lookup @name lowercase]]{monster} gains a new body in [[/r 5d10]] days, reviving with all its Hit Points in the Far Realm or another location chosen by the DM.",
+      "description": "If destroyed, the [[lookup @name lowercase]]{monster} gains a new body in [[/r 5d10]] days, reviving with all its Hit Points in the Far Realm or another location chosen by the GM.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -188,8 +188,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -316,11 +316,32 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Large or smaller creature, it has the &amp;Reference[Grappled apply=false] condition (escape DC [[lookup @skills.ath.passive]]) from one of four tentacles.",
+      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Large or smaller creature, it has the &amp;Reference[Grappled apply=false] condition (escape DC 14) from one of four tentacles.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Tentacle",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 4,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": 14,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "tentacle",
       "uses_per_day": null
@@ -527,6 +548,18 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Dominate Mind",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target has the &amp;Reference[Charmed apply=false] condition until the [[lookup @name lowercase]]{monster} dies or is on a different plane of existence from the target.",
+          "While Charmed, the target acts as an ally to the [[lookup @name lowercase]]{monster} and is under its control while within [[lookup @target.template.size activity=zdXAMnjaOcsVmLZP]] feet of it.",
+          "In addition, the [[lookup @name lowercase]]{monster} and the target can communicate telepathically with each other over any distance.",
+          "The target repeats the save whenever it takes damage as well as after every 24 hours it spends at least 1 mile away from the [[lookup @name lowercase]]{monster}, ending the effect on itself on a success."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "dominate-mind",
       "uses_per_day": 2
@@ -647,6 +680,14 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Consume Memories",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": true,
+        "has_any": [
+          "charmed",
+          "grappled"
+        ]
+      },
       "recharge": null,
       "slug": "consume-memories",
       "uses_per_day": null
@@ -663,6 +704,7 @@
   "description": "",
   "hp": 150,
   "hp_dice": "20d10 + 40",
+  "initiative_bonus": 7,
   "lair_actions": [],
   "languages": [
     "Deep Speech",
@@ -1192,7 +1234,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "Damage: Every 10 min. unless skin is wet."
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,

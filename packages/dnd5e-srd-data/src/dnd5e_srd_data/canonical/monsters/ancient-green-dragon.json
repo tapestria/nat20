@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes three \u00a0[[/item .mmRend0000000000]]{Rend} attacks. It can replace one attack with a use of Spellcasting to cast [[/item .mmSpellcasting00.Activity.hHQiQYfo3AV5ZW6F]] (level 5 version).",
+      "description": "The [[lookup @name lowercase]]{monster} makes three \u00a0[[/item .mmRend0000000000]]{Rend} attacks. It can replace one attack with a use of Spellcasting to cast Mind Spike (level 5 version).",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -787,6 +787,7 @@
   "description": "",
   "hp": 402,
   "hp_dice": "23d20 + 161",
+  "initiative_bonus": 15,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -883,7 +884,7 @@
           }
         }
       ],
-      "description": "The dragon uses [[/item Spellcasting]] to cast [[/item .mmSpellcasting00.Activity.hHQiQYfo3AV5ZW6F]] (level 3 version).",
+      "description": "The dragon uses [[/item Spellcasting]] to cast Mind Spike (level 5 version).",
       "kind": "legendary",
       "legendary_cost": 1,
       "mechanic": null,
@@ -1018,6 +1019,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Noxious Miasma",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target takes a \u22122 penalty to AC until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "noxious-miasma",
       "uses_per_day": null

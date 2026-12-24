@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import random
-import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -12,7 +11,6 @@ from typing import Any, Literal, get_args
 from dnd5e_engine import (
     BuildRefusedError,
     CharacterBuildSpec,
-    CheckSpec,
     DerivedSheet,
     HitDicePool,
     PartyMemberSpec,
@@ -21,7 +19,6 @@ from dnd5e_engine import (
     recover_feature_uses,
     recover_item_uses,
     recover_slotless_casts,
-    resolve_check,
     resolve_short_rest,
 )
 from dnd5e_engine.events import DamageType
@@ -30,15 +27,14 @@ from dnd5e_engine.rest import (
     ITEM_USE_COUNTER_PREFIX,
     SLOTLESS_CAST_COUNTER_PREFIX,
 )
-from dnd5e_engine.rules.skills import SKILL_ABILITIES
-from nat20_bridge.models import ABILITY_ALIASES, BuildRequest, full_ability
+from nat20_bridge.models import BuildRequest
 from nat20_bridge.sheet import derive_sheet as build_member
 
 from glitnir_mcp import gear, grants, picks, srd
+from glitnir_mcp.actions import spell_cast_by
 from glitnir_mcp.campaign import Character
 from glitnir_mcp.dice import roll
 from glitnir_mcp.errors import GameError
-from glitnir_mcp.prose import signed
 
 _SHORT_REST: tuple[RecoveryPeriod, ...] = ("sr",)
 # A Long Rest is a night: the uses that come back at a time of day come too.
@@ -273,81 +269,6 @@ def counted(slugs: Iterable[str]) -> str:
     )
 
 
-# ── checks ───────────────────────────────────────────────────────────────────
-
-
-def check(
-    character: Character,
-    *,
-    kind: Literal["skill", "ability", "saving_throw"],
-    name: str,
-    dc: int | None,
-    advantage: bool,
-    disadvantage: bool,
-    rng: random.Random,
-) -> str:
-    """Roll a check or a saving throw with the character's own numbers."""
-    if character.dead:
-        raise GameError(f"{character.name} is dead.")
-    asked = _check_name(kind, name)
-    sheet = sheet_of(character)
-    clumsy = sheet.stealth_disadvantage and asked == "stealth"
-    result = resolve_check(
-        CheckSpec(
-            kind=kind,
-            ability_scores=sheet.ability_scores.model_dump(),
-            proficient_skills=tuple(sheet.skill_proficiencies),
-            proficient_saves=tuple(full_ability(s) for s in sheet.save_proficiencies),
-            proficiency_bonus=sheet.proficiency_bonus,
-            skill=asked if kind == "skill" else None,
-            ability=None if kind == "skill" else asked,
-            dc=dc,
-            advantage=advantage,
-            disadvantage=disadvantage or clumsy,
-            expertise_skills=tuple(sheet.skill_expertise),
-            jack_of_all_trades=sheet.jack_of_all_trades,
-            reliable_talent=sheet.reliable_talent,
-            active_effects=gear.check_bonuses(character.id, character.build),
-            rng=rng,
-        )
-    )
-    label = asked.replace("_", " ").title()
-    what = {"skill": "check", "ability": "check", "saving_throw": "saving throw"}[kind]
-    if kind == "skill":
-        label = f"{SKILL_ABILITIES[asked].title()} ({label})"
-    text = (
-        f"{character.name}, {label} {what}: {result.roll_total} "
-        f"(d20 {result.natural_roll} {signed(result.modifier)}"
-        f"{_edge(advantage, disadvantage or clumsy)})"
-    )
-    if dc is None:
-        text += ". No DC was given: compare it with your own."
-    else:
-        text += f", {'success' if result.success else 'failure'} against DC {dc}."
-    return f"{text} Their armor gives Disadvantage on Stealth." if clumsy else text
-
-
-def _edge(advantage: bool, disadvantage: bool) -> str:
-    if advantage == disadvantage:
-        return ", Advantage and Disadvantage cancel out" if advantage else ""
-    return ", with Advantage" if advantage else ", with Disadvantage"
-
-
-def _check_name(kind: str, name: str) -> str:
-    key = re.sub(r"[\s-]+", "_", name.strip().lower())
-    if kind == "skill":
-        if key not in SKILL_ABILITIES:
-            raise GameError(
-                f"No skill called {name[:40]!r}. Skills: {', '.join(sorted(SKILL_ABILITIES))}. "
-                "For a plain ability check use kind 'ability'."
-            )
-        return key
-    ability = full_ability(key)
-    if ability not in ABILITY_ALIASES.values():
-        raise GameError(f"No ability called {name[:40]!r}. Use strength, dexterity and so on.")
-    return ability
-
-
 # ── Hit Points ───────────────────────────────────────────────────────────────
 
 
@@ -417,16 +338,20 @@ def cast(character: Character, spell: str, slot_level: int | None) -> str:
     slug = srd.find("spells", spell)
     if slug not in castable(character):
         known = ", ".join(castable(character)) or "none"
-        raise GameError(f"{character.name} doesn't have {slug} prepared. Known: {known}.")
-    level = srd.lookup("spells", slug).level
+        name = srd.name_of("spells", slug)
+        raise GameError(f"{character.name} doesn't have {name} prepared. Known: {known}.")
+    entry = srd.lookup("spells", slug)
+    level, slot = entry.level, 0
     if level == 0:
         spent = "a cantrip, so no slot is spent"
     elif slot_level in (None, level) and (free := _cast_free(character, slug)):
         spent = free
     else:
-        spent = _spend_slot(character, slug, level, slot_level)
-    text = f"{character.name} casts {slug}: {spent}.\n{srd.text_of('spells', slug)}"
-    if srd.lookup("spells", slug).duration.units == "inst":
+        slot, spent = _spend_slot(character, entry, slot_level)
+    text = f"{character.name} casts {entry.name}: {spent}.\n{srd.text_of('spells', slug)}"
+    if unhealed := _not_healed_yet(entry):
+        text += _heals_more(character, slot) + unhealed
+    if entry.duration.units == "inst":
         return text
     return (
         f"{text}\nThe sheet doesn't show what lasts, and a fight starts without it: keep track of "
@@ -448,17 +373,30 @@ def _cast_free(character: Character, slug: str) -> str:
     return grants.slotless(character.picks, slug, total, spent)
 
 
-def _spend_slot(character: Character, slug: str, level: int, wanted: int | None) -> str:
+def _heals_more(character: Character, slot: int) -> str:
+    """SRD 5.2 Disciple of Life and Blessed Healer: "2 plus the spell slot's level"."""
+    features = sheet_of(character).features if slot else ()
+    more = 2 + slot
+    text = ""
+    if "disciple-of-life" in features:
+        text += f"\nDisciple of Life: each creature it heals now regains {more} HP more."
+    if "blessed-healer" in features:
+        text += f"\nBlessed Healer: if it heals anyone else, {character.name} regains {more} HP."
+    return text
+
+
+def _spend_slot(character: Character, spell: Any, wanted: int | None) -> tuple[int, str]:
+    """The level of the slot, and what to say of it."""
+    level = spell.level
     if wanted is not None and wanted < level:
-        raise GameError(f"{slug} needs a slot of level {level} or higher.")
+        raise GameError(f"{spell.name} needs a slot of level {level} or higher.")
     for kind, slots in (("Pact Magic", character.pact_slots), ("spell", character.spell_slots)):
         for size in sorted(slots):
             if slots[size] and (size == wanted if wanted else size >= level):
                 slots[size] -= 1
-                return f"one level {size} {kind} slot spent, {slots[size]} left"
-    raise GameError(
-        f"{character.name} has no slot {f'of level {wanted}' if wanted else f'for {slug}'} left."
-    )
+                return size, f"one level {size} {kind} slot spent, {slots[size]} left"
+    which = f"of level {wanted}" if wanted else f"for {spell.name}"
+    raise GameError(f"{character.name} has no slot {which} left.")
 
 
 def use_item(character: Character, item: str) -> str:
@@ -467,7 +405,8 @@ def use_item(character: Character, item: str) -> str:
     copies = character.build.equipment.count(slug)
     if not copies:
         carried = counted(character.build.equipment) or "nothing"
-        raise GameError(f"{character.name} doesn't carry {slug}. They carry: {carried}.")
+        name = srd.name_of("items", slug)
+        raise GameError(f"{character.name} doesn't carry {name}. They carry: {carried}.")
     uses = srd.lookup("items", slug).uses
     if uses is None or not uses.max.strip().isdigit():
         left = "it isn't used up"
@@ -476,11 +415,24 @@ def use_item(character: Character, item: str) -> str:
         spent = character.counters.get(key, {}).get("spent", 0) + 1
         remaining = int(uses.max) * (copies if uses.auto_destroy else 1) - spent
         if remaining < 0:
-            raise GameError(f"{slug} has no uses left. A rest may bring them back.")
+            name = srd.name_of("items", slug)
+            raise GameError(f"{name} has no uses left. A rest may bring them back.")
         character.counters[key] = {"spent": spent}
         discard_used_up(character)
         left = f"{remaining} left"
-    return f"{character.name} uses {srd.marked(slug)}: {left}.\n{srd.text_of('items', slug)}"
+    text = f"{character.name} uses {srd.marked(slug)}: {left}.\n{srd.text_of('items', slug)}"
+    entry = srd.lookup("items", slug)
+    casts = {spell_cast_by(slug, a.id) for a in entry.activities if a.kind == "cast"} - {None}
+    if len(casts) == 1:
+        spell = srd.lookup("spells", str(casts.pop()))
+        text += f"\nIt casts {spell.name}: {srd.text_of('spells', spell.slug)}"
+        text += _not_healed_yet(spell)
+    return text + _not_healed_yet(entry)
+
+
+def _not_healed_yet(entry: Any) -> str:
+    healing = [a for a in entry.activities if a.kind == "heal" and a.healing.types == ["healing"]]
+    return "\nNobody is healed yet: call change_hp for that." if healing else ""
 
 
 # ── rests ────────────────────────────────────────────────────────────────────
@@ -495,11 +447,8 @@ def rest(
 ) -> str:
     if character.dead:
         raise GameError(f"{character.name} is dead and can't rest.")
-    if character.hp == 0:
-        raise GameError(
-            f"{character.name} is at 0 HP, and a rest needs at least 1. "
-            "Heal them first. A Stable creature regains 1 HP after 1d4 hours."
-        )
+    if why := too_hurt_to_rest(character):
+        raise GameError(why)
     sheet = sheet_of(character)
     if kind == "long":
         character.hp = sheet.hp_max
@@ -512,6 +461,20 @@ def rest(
         _recover(character, _SHORT_REST, rng)
     character.pact_slots = dict(sheet.pact_slots)
     return f"{character.name}: {text}.\n  {summary(character)}"
+
+
+# SRD 5.2: "If a creature is Stable and isn't healed, it regains 1 Hit Point after 1d4 hours."
+WAKES = (
+    "A Stable creature that nobody heals regains 1 HP after 1d4 hours: roll them with roll_dice, "
+    "let them pass, then record it with change_hp."
+)
+
+
+def too_hurt_to_rest(character: Character) -> str:
+    """What keeps the character from a rest. SRD 5.2: "you must have at least 1 Hit Point"."""
+    if character.hp:
+        return ""
+    return f"{character.name} is at 0 HP and can't rest: heal them first, with change_hp. {WAKES}"
 
 
 def _spend_hit_dice(
@@ -599,11 +562,11 @@ def discard_used_up(character: Character) -> list[str]:
 
 
 __all__ = [
+    "WAKES",
     "always_prepared",
     "cast",
     "castable",
     "change_hp",
-    "check",
     "counted",
     "derive",
     "discard_used_up",
@@ -616,6 +579,7 @@ __all__ = [
     "spellbook",
     "summary",
     "title",
+    "too_hurt_to_rest",
     "use_item",
     "without_a_slot",
 ]

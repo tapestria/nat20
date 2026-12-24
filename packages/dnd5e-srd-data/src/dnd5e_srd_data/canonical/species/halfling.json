@@ -51,7 +51,7 @@
     "subtype": "Halfling",
     "value": "humanoid"
   },
-  "description": "@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixSpeci.JournalEntryPage.phbspHalfling000 inline classes=\"free-rules-embed\"]\n\nHalfling Traits\n\nCreature Type: Humanoid\n\nSize: Small (about 2\u20133 feet tall)\n\nSpeed: 30 feet\n\nAs a Halfling, you have these special traits.\n\nBrave. You have Advantage on saving throws you make to avoid or end the Frightened condition.\n\nHalfling Nimbleness. You can move through the space of any creature that is a size larger than you, but you can't stop in the same space.\n\nLuck. When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.\n\nNaturally Stealthy. You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
+  "description": "Creature Type: Humanoid\n\nSize: Small (about 2\u20133 feet tall)\n\nSpeed: 30 feet\n\nAs a Halfling, you have these special traits.\n\nBrave. You have Advantage on saving throws you make to avoid or end the Frightened condition.\n\nHalfling Nimbleness. You can move through the space of any creature that is a size larger than you, but you can't stop in the same space.\n\nLuck. When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.\n\nNaturally Stealthy. You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
   "entry_kind": "species",
   "feature_choices": [],
   "granted_features": [

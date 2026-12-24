@@ -5,7 +5,12 @@ trigger detection, Counterspell, Shield, the monster-reactor opportunity
 attack, and Disengage. These share one piece of machinery and were designed
 together rather than piecemeal; this note is that shared design.
 
-**Hard governing constraint: reactions are pre-armed auto-fire.** There is no mid-resolution host round-trip anywhere
+Since 0.10.0 a host can also be asked at the moment, through `start_combat`'s
+`choose_reaction` (see [Reactions](../concepts/reactions.md)). It reuses the resolution
+described here (`_resolve_readied_spell_cast`, `_counterspelled`) without the queue. The
+rest of this note is about the queue.
+
+**Hard governing constraint: queued reactions are pre-armed auto-fire.** There is no mid-resolution host round-trip anywhere
 in this design — `submit_player_intent` / `advance_monster_turn` remain the
 only two ingress points, and a queued reaction is drained and fully resolved
 entirely inside whichever of those two calls processes the trigger. A host
@@ -391,12 +396,9 @@ movement doesn't provoke... for the rest of the turn," not permanently.
 
 ## Explicitly out of scope
 
-- **Interactive prompts.** A host asking "do you want to Counterspell
-  this?" mid-resolution is a host concern; this engine only supports
-  pre-armed auto-fire, by hard constraint.
-- **Monster spellcasting.** `select_typed_monster_action` still never picks
-  a `CastActivity`-only action (Spellcasting/Protective Magic), so a monster
-  cannot cast Counterspell/Shield on its own turn through the public API;
+- **Interactive prompts.** They are `choose_reaction`'s, not the queue's.
+- **Monster spellcasting.** The AI casts only harmful spells, on the monster's own
+  turn, so a monster cannot cast Counterspell/Shield through the public API;
   a pinned scenario model the "enemy caster" as a second PC for this reason (a
   documented substitution, not an error — see the catalog's own
   "Constructibility finding").

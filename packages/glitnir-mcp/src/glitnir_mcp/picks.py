@@ -63,12 +63,22 @@ def split(choices: Iterable[str]) -> tuple[list[str], list[str]]:
             engine.append(f"mastery:{srd.find('items', name)}")
         elif kind in (*_SPELL_KINDS, "lineage"):
             own.append(f"{kind}:{srd.find('spells', name)}")
+        elif kind == "magic-initiate" and name.count(":") == 3:
+            engine.append(f"{kind}:{_initiate(name)}")
         elif kind in _ENGINE_KINDS and name:
             engine.append(f"{kind}:{name.strip()}")
         else:
             # By name, also one with a colon of its own: "Divine Order: Protector".
             engine.append(srd.key(choice).replace(" ", "-"))
     return engine, list(dict.fromkeys(own))
+
+
+def _initiate(name: str) -> str:
+    """``cleric:wis:guidance,sacred-flame:guiding-bolt`` with each name as the engine has it."""
+    class_name, ability, cantrips, spell = name.split(":")
+    chosen = srd.find_all("spells", [*cantrips.split(","), spell])
+    code = full_ability(ability)[:3]
+    return f"{class_name.strip().lower()}:{code}:{','.join(chosen[:-1])}:{chosen[-1]}"
 
 
 def form(name: str) -> str:

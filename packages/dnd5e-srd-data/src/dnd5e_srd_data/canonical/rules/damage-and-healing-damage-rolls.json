@@ -1,0 +1,20 @@
+{
+  "chapter": "Damage and Healing",
+  "description": "Each weapon, spell, and damaging monster ability specifies the damage it deals. You roll the damage dice, add any modifiers, and deal the damage to your target. If there\u2019s a penalty to the damage, it\u2019s possible to deal 0 damage but not negative damage.\n\nWhen attacking with a weapon, you add your ability modifier\u2014the same modifier used for the attack roll\u2014to the damage roll. A spell tells you which dice to roll for damage and whether to add any modifiers. Unless a rule says otherwise, you don\u2019t add your ability modifier to a fixed damage amount that doesn\u2019t use a roll, such as the damage of a Blowgun. See Equipment for weapons\u2019 damage dice and Spells for spells\u2019 damage dice.",
+  "name": "Damage Rolls",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/damage-and-healing.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "damage-and-healing-damage-rolls"
+}

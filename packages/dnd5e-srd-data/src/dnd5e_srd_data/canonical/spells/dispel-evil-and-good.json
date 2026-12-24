@@ -274,6 +274,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "paladin"
+  ],
   "components": [
     "M",
     "S",

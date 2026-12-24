@@ -108,10 +108,10 @@ async def test_a_sheet_carries_the_srd_numbers(player: Player) -> None:
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        ({"species": "elf"}, "Did you mean elf-drow, elf-high, elf-wood"),
+        ({"species": "elf"}, "Choose which elf: elf-drow, elf-high, elf-wood"),
         ({"class_levels": {"figter": 1}}, "fighter"),
         ({"class_levels": {"fighter": 15, "wizard": 15}}, "20"),
-        ({"spells": ["fire ball"]}, "fireball"),
+        ({"spells": ["firebal"]}, "fireball"),
         ({"equipment": ["lightsaber"]}, "lightsaber"),
         ({"name": "***"}, "name"),
     ],
@@ -134,9 +134,11 @@ async def test_a_character_is_replaced_and_not_doubled(player: Player) -> None:
 
 async def test_a_check_uses_the_sheet(player: Player) -> None:
     await player.begin(BROM)
-    # Soldier: Athletics. +3 Strength, +3 proficiency.
+    # Soldier: Athletics. +3 Strength, +3 proficiency. A Champion rolls it with Advantage.
     text = await player.play("make_check", character="Brom", kind="skill", name="athletics", dc=15)
-    found = re.search(r"check: (\d+) \(d20 (\d+) \+6\), (success|failure) against DC 15", text)
+    found = re.search(
+        r"check: (\d+) \(d20 (\d+) \+6, with Advantage, .*\), (success|failure) against DC 15", text
+    )
     assert found, text
     assert int(found[1]) == int(found[2]) + 6
     assert (found[3] == "success") == (int(found[1]) >= 15)
@@ -202,7 +204,7 @@ async def test_a_spell_between_fights_spends_its_slot(player: Player) -> None:
     assert "level 1: 3/4, level 2: 3/3, level 3: 1/2" in await player.play("get_campaign")
 
     await player.play("cast_or_use", character="Mira", spell="fireball")
-    assert "no slot for fireball left" in await player.denied(
+    assert "no slot for Fireball left" in await player.denied(
         "cast_or_use", character="Mira", spell="fireball"
     )
     assert "no slot is spent" in await player.play(
@@ -220,7 +222,7 @@ async def test_a_potion_between_fights_is_gone(player: Player) -> None:
         assert f"{left} left" in text
         assert "2d4 + 2" in text
     assert "potion-of-healing" not in await player.play("get_campaign")
-    assert "doesn't carry potion-of-healing" in await player.denied(
+    assert "doesn't carry Potion of Healing" in await player.denied(
         "cast_or_use", character="Brom", item="potion of healing"
     )
 
@@ -481,7 +483,9 @@ async def test_a_fight_of_other_rules_is_not_played_back(
     await player.play("start_fight", monsters=["ogre"])
     monkeypatch.setattr(fights, "rules_version", lambda: "newer")
     monkeypatch.setattr(battle, "start_combat", lambda **_: json.loads("{"))
-    assert "no longer plays back. Close it with end_fight" in await player.play("get_campaign")
+    assert "the rules were updated since it began. Close it with end_fight" in await player.play(
+        "get_campaign"
+    )
     await player.play("end_fight")
 
 
@@ -520,6 +524,9 @@ async def test_homebrew_whose_base_the_srd_lost_does_not_block_the_campaign(
     assert "longsword" in await player.play("find_items", query="longsword")
     assert "Ogre" in await player.play("find_monsters", query="ogre")
     await player.play("create_item", name="Ember Ring", **looks, kind="ring", resistances=["fire"])
+
+    assert "Removed Spark Wand" in await player.play("remove_item", name="spark wand")
+    assert "Brom has Winterbite" in await player.denied("remove_item", name="winterbite")
 
     # Made anew, the owner has it as before.
     for name, made in _HOMEBREW.items():

@@ -226,8 +226,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -751,7 +751,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts Bless, Dispel Magic, Healing Word, or Lesser Restoration, using the same spellcasting ability as Spellcasting.",
+      "description": "The [[lookup @name lowercase]]{monster} casts Bless, Healing Word, or Sanctuary, using the same spellcasting ability as Spellcasting.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -772,6 +772,7 @@
   "description": "",
   "hp": 11,
   "hp_dice": "2d8 + 2",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Common"

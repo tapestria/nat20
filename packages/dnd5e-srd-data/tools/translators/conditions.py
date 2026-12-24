@@ -22,9 +22,16 @@ from pathlib import Path
 import yaml
 
 from dnd5e_srd_data.schema.common import ReviewState
-from dnd5e_srd_data.schema.condition import Condition, ConditionEffect, ConditionEffectKind
+from dnd5e_srd_data.schema.condition import (
+    Condition,
+    ConditionEffect,
+    ConditionEffectKind,
+    ConditionEnding,
+)
+from dnd5e_srd_data.schema.rule import Rule
 from tools.translators.foundry import _provenance
 from tools.translators.prose_cleanup import cleanup_prose
+from tools.translators.srd_text import srd_document
 
 K = ConditionEffectKind
 
@@ -240,7 +247,7 @@ CONDITION_MECHANICS: dict[str, ConditionMechanics] = {
             _e(
                 K.DISADVANTAGE_ATTACKS_AGAINST,
                 value=5,
-                qualifier="otherwise (the attacker is more than 5 feet from you)",
+                qualifier="otherwise, that attack roll has Disadvantage",
             ),
         ),
         srd_quote=(
@@ -292,6 +299,42 @@ CONDITION_MECHANICS: dict[str, ConditionMechanics] = {
     ),
 }
 
+#: slug → the rules that say how the condition ends, each with how the paragraph begins.
+#: Of any other condition the SRD only says that "various rules define how to end" it.
+_ENDINGS: dict[str, tuple[tuple[str, str], ...]] = {
+    "exhaustion": (
+        ("dehydration", "A creature requires an amount of water"),
+        ("malnutrition", "Exhaustion caused by malnutrition"),
+        ("suffocation", "A creature can hold its breath"),
+    ),
+    "grappled": (("grappling", "Ending a Grapple."),),
+    "invisible": (
+        ("hide", "On a successful check, you have the Invisible condition"),
+        ("hide", "You stop being hidden immediately"),
+    ),
+    "unconscious": (
+        ("damage-and-healing-dropping-to-0-hit-points", "If you reach 0 Hit Points"),
+        ("damage-and-healing-dropping-to-0-hit-points", "When you would reduce a creature"),
+    ),
+}
+
+
+def with_endings(conditions: list[Condition], rules: list[Rule]) -> list[Condition]:
+    """The conditions with the paragraphs of ``rules`` that say how each ends."""
+    texts = {rule.slug: rule.description.split("\n\n") for rule in rules}
+
+    def ending(rule: str, begins: str) -> ConditionEnding:
+        (text,) = (paragraph for paragraph in texts[rule] if paragraph.startswith(begins))
+        return ConditionEnding(rule=rule, text=text)
+
+    return [
+        condition.model_copy(
+            update={"endings": [ending(*e) for e in _ENDINGS.get(condition.slug, ())]}
+        )
+        for condition in conditions
+    ]
+
+
 # ``&Reference[Blinded]`` / ``&amp;Reference[Blinded]`` — journal-only enricher
 # the shared cleanup does not know; keep the label text.
 _REFERENCE_ENRICHER = re.compile(r"&(?:amp;)?Reference\[([^\]]+)\]")
@@ -319,7 +362,7 @@ def translate_condition_pages(
     conditions is absent — a silent drop would ship an incomplete category.
     Tests translating a partial fixture pass ``False``.
     """
-    doc = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    doc = srd_document(yaml_path, yaml.safe_load(yaml_path.read_text(encoding="utf-8")))
     pages = doc.get("pages") if isinstance(doc, dict) else None
     if not isinstance(pages, list):
         return []

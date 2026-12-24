@@ -124,6 +124,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

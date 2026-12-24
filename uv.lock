@@ -612,7 +612,7 @@ wheels = [
 
 [[package]]
 name = "glitnir-mcp"
-version = "0.10.0"
+version = "0.11.0"
 source = { editable = "packages/glitnir-mcp" }
 dependencies = [
     { name = "dnd5e-engine" },

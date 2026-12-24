@@ -30,6 +30,7 @@ _EVERY_FIELD: dict[str, Any] = {
     "target_zone_id": "3,4",
     "direction": [1, -1],
     "excluded_target_ids": ["char:brom"],
+    "willing_target_ids": ["char:brom"],
     "use_bonus_action": True,
     "shove_push": True,
     "two_handed": True,
@@ -179,4 +180,4 @@ def test_a_refused_call_still_names_a_creature_that_joined(
     )
     assert cast.status_code == 422
     turn = client.post(f"/v1/combat/{cid}/advance-monster", json={})
-    assert "Draconic Spirit attempts dodge." in turn.json()["narration"].splitlines()
+    assert "Draconic Spirit takes the Dodge action." in turn.json()["narration"].splitlines()

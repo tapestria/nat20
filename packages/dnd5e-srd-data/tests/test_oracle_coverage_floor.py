@@ -9,7 +9,7 @@ These floors make oracle coverage itself a tested property, so a shrinking
 oracle fails loudly instead of quietly weakening the gate.
 
 The monster floor is deliberately low: the monster oracle currently holds only a
-handful of entries against 341 canonical monsters. That gap is tracked in
+handful of entries against 344 canonical monsters. That gap is tracked in
 ``BACKLOG.md``. The floor exists to stop it getting *worse* and to be ratcheted
 up as entries are added — raise it, never lower it.
 """
@@ -38,7 +38,7 @@ COVERAGE_FLOORS: dict[str, tuple[str, float]] = {
     # Known-thin. Both are tracked in BACKLOG.md; the floors pin today's
     # baseline so coverage cannot regress while the gap is being closed.
     "subclasses": ("srd_subclass_oracle.json", 0.30),  # 33.3%
-    "monsters": ("srd_monster_oracle.json", 0.008),  # 0.9% — 3 of 341
+    "monsters": ("srd_monster_oracle.json", 0.008),  # 0.9% — 3 of 344
 }
 
 

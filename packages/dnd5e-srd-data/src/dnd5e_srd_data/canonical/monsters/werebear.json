@@ -82,7 +82,9 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "60",
             "override": false,
+            "reach": "5",
             "special": "",
             "units": "ft",
             "value": "20"
@@ -248,7 +250,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -557,11 +559,28 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Humanoid, it is subjected to the following effect.\n\nConstitution Saving Throw: DC [[lookup @save.dc.value activity=q7leyHRdAkccDyqG]].\n\nFailure: The target is cursed. If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the DM's control and has 10 Hit Points.\n\nSuccess: The target is immune to this [[lookup @name lowercase]]{monster}'s' curse for 24 hours.",
+      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Humanoid, it is subjected to the following effect.\n\nConstitution Saving Throw: DC [[lookup @save.dc.value activity=q7leyHRdAkccDyqG]].\n\nFailure: The target is cursed. If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM's control and has 10 Hit Points.\n\nSuccess: The target is immune to this [[lookup @name lowercase]]{monster}'s curse for 24 hours.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite (Bear or Hybrid Form Only)",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": {
+          "activity_id": "q7leyHRdAkccDyqG",
+          "except_species": [],
+          "except_types": [],
+          "only_types": [
+            "humanoid"
+          ]
+        },
+        "text": [
+          "The target is cursed.",
+          "If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM's control and has 10 Hit Points."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -586,7 +605,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -776,7 +795,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} shape-shifts into a Large bear-humanoid hybrid form or a Large bear, or it returns to its true humanoid form, or it returns to its true form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.\n\nFoundry Note\n\nThis feature also provides an Active Effect (AE) that will modify this creature's speed in bear form. You can enable the AE in the effects tab of the character sheet.",
+      "description": "The [[lookup @name lowercase]]{monster} shape-shifts into a Large bear-humanoid hybrid form or a Large bear, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -795,8 +814,10 @@
   "damage_resistances": [],
   "damage_vulnerabilities": [],
   "description": "",
+  "form_speeds": "40 ft. (bear form only), Climb 30 ft. (bear form only)",
   "hp": 135,
   "hp_dice": "18d8 + 54",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Common",

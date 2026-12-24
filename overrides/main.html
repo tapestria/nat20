@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  <link rel="icon" type="image/png" sizes="48x48" href="{{ 'assets/favicon-48.png' | url }}">
+  <link rel="apple-touch-icon" href="{{ 'assets/touch-icon.png' | url }}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ 'assets/fonts/lora-400.woff2' | url }}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ 'assets/fonts/lora-700.woff2' | url }}">
+  {% if page %}
+  {% set title = config.site_name if page.is_homepage else page.title | striptags ~ " - Doomring" %}
+  {% set description = page.meta.description or config.site_description %}
+  {% set image_alt = "Doomring, the 5e rules engine for Python, by Tapestria. A ring of seven stones around an eighth, stitched in linen on a blue cloth with a fringe." %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Doomring">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  <meta property="og:image" content="{{ config.site_url }}assets/sharing.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ image_alt }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="{{ image_alt }}">
+  {% endif %}
+{% endblock %}
+
+{#- The front page opens on the cloth: its own heading moves there from the text. -#}
+{% block hero %}
+  {% if page and page.is_homepage %}
+  <div class="brand-cloth md-typeset">
+    <div class="brand-cloth__inner md-grid">
+      {{ page.content.split("</h1>")[0] }}</h1>
+      <span class="brand-logo" aria-hidden="true"></span>
+    </div>
+  </div>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  {% if page and page.is_homepage %}
+    {{ page.content.split("</h1>", 1)[1] }}
+  {% else %}
+    {{ super() }}
+  {% endif %}
+{% endblock %}

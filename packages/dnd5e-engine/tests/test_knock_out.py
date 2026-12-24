@@ -239,12 +239,8 @@ def test_a_magic_weapon_with_no_attack_of_its_own_is_refused() -> None:
     assert reason == "knock_out_not_melee"
 
 
-def test_a_natural_attack_with_no_attack_type_is_refused() -> None:
-    """SRD 5.2 Grick: "Multiattack. The grick makes one Beak attack and one
-    Tentacles attack." The data gives its Beak no attack type and no reach,
-    and there is no weapon to classify, so the engine cannot tell it is a
-    melee attack and refuses the pulled blow rather than risk an unpulled
-    one."""
+def test_a_natural_melee_attack_can_knock_out() -> None:
+    """SRD 5.2 Grick, Beak: "Melee Attack Roll: +4, reach 5 ft." It has no weapon."""
     grick = foe(
         entity_id="npc:grick",
         entity_type="NPC",
@@ -256,16 +252,16 @@ def test_a_natural_attack_with_no_attack_type_is_refused() -> None:
     )
     handle, live = _scripted([pc()], [grick, _frail(zone_id=cell_id(1, 1))])
     act(handle, "char:hero", intent_type="pass")
-    assert _current_actor(live).entity_id == "npc:grick"
-    reason = _refused(
+    act(
         handle,
         "npc:grick",
         intent_type="attack",
-        stat_block_action_id="multiattack",
+        stat_block_action_id="beak",
         target_id="mon:foe",
         knock_out=True,
     )
-    assert reason == "knock_out_not_melee"
+    assert "mon:foe" in live.knocked_out_ids
+    assert events(live, Death) == []
 
 
 def test_the_same_swing_without_the_choice_is_accepted() -> None:

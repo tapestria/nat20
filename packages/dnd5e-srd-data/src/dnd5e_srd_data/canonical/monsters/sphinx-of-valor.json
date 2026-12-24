@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -602,9 +602,18 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Roar",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The sphinx emits a magical roar. Whenever it roars, the roar has a different effect, as detailed below (the sequence resets when it takes a Long Rest):\n\nFirst Roar.\n\nWisdom Saving Throw: DC [[lookup @save.dc.value activity=Igeu89TALGlNPXDg]], each enemy in a [[lookup @target.template.size activity=Igeu89TALGlNPXDg]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: The target has the &amp;Reference[Frightened apply=false] condition for [[lookup @duration.value activity=Igeu89TALGlNPXDg]] [[lookup @duration.units activity=Igeu89TALGlNPXDg]].\n\nSecond Roar.\n\nWisdom Saving Throw: DC [[lookup @save.dc.value activity=uFTndQPvULZVHT9R]], each [[lookup @target.affects.type activity=uFTndQPvULZVHT9R]] in a [[lookup @target.template.size activity=uFTndQPvULZVHT9R]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: The target has the &amp;Reference[Paralyzed apply=false] condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After [[lookup @duration.value activity=uFTndQPvULZVHT9R]] [[lookup @duration.units activity=uFTndQPvULZVHT9R]], it succeeds automatically.\n\nThird Roar.\n\nConstitution Saving Throw: DC [[lookup @save.dc.value activity=Td8ArIMDfxWDLbE9]], each [[lookup @target.affects.type activity=Td8ArIMDfxWDLbE9]] in a [[lookup @target.template.size activity=Td8ArIMDfxWDLbE9]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: [[/damage average]] damage, and the target has the &amp;Reference[Prone apply=false] condition.\n\nSuccess: [[lookup @damage.onSave capitalize activity=Td8ArIMDfxWDLbE9]] damage only."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "roar",
-      "uses_per_day": null
+      "uses_per_day": 3
     },
     {
       "activities": [
@@ -1334,6 +1343,7 @@
   "description": "",
   "hp": 199,
   "hp_dice": "19d10 + 95",
+  "initiative_bonus": 12,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1625,6 +1635,16 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Weight of Years",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target gains 1 &amp;Reference[Exhaustion apply=false] level.",
+          "While the target has any Exhaustion levels, it appears [[/r 3d10]] years older."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "weight-of-years",
       "uses_per_day": null

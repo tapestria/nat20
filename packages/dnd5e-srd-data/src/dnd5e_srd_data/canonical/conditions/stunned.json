@@ -1,5 +1,5 @@
 {
-  "description": "When you have the Stunned condition, you experience the following effects.\n\nIncapacitated. You have the Incapacitated condition.\n\nSaving Throws Affected. You automatically fail Strength and Dexterity saving throws.\n\nAttacks Affected. Attack rolls against you have Advantage.",
+  "description": "While you have the Stunned condition, you experience the following effects.\n\nIncapacitated. You have the Incapacitated condition.\n\nSaving Throws Affected. You automatically fail Strength and Dexterity saving throws.\n\nAttacks Affected. Attack rolls against you have Advantage.",
   "effects": [
     {
       "abilities": [
@@ -17,6 +17,7 @@
       "value": null
     }
   ],
+  "endings": [],
   "implies": [
     "incapacitated"
   ],

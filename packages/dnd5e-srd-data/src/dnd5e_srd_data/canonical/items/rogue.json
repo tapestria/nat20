@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -35,7 +35,7 @@
       "duration": {
         "concentration": false,
         "override": false,
-        "special": "a Wish spell or divine intervention can end the hostility",
+        "special": "",
         "units": "spec",
         "value": ""
       },
@@ -107,13 +107,13 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "An NPC of the DM's choice becomes Hostile toward you. You don't know the identity of this NPC until they or someone else reveals it. Nothing less than a Wish spell or divine intervention can end the NPC's hostility toward you.",
+  "description": "An NPC of the GM's choice becomes Hostile toward you. You don't know the identity of this NPC until they or someone else reveals it. Nothing less than a Wish spell or divine intervention can end the NPC's hostility toward you.",
   "item_kind": "item",
   "name": "Rogue",
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p><em>Source: @UUID[Compendium.dnd5e.equipment24.Item.dmgDmtRogue00000]{Rogue}</em></p><p>An NPC (unknown identity) is Hostile towards you.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "qwsSkmGQOC4YLbCy",

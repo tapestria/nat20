@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "Before you can cast a spell, you must have the spell prepared in your mind or have access to the spell from a magic item, such as a Spell Scroll. Your features specify which spells you have access to, if any; whether you always have certain spells prepared; and whether you can change the list of spells you have prepared.\n\nPreparing Spells\n\nIf you have a list of level 1+ spells you prepare, your spellcasting feature specifies when you can change the list and the number of spells you can change, as summarized in the Spell Preparation by Class table.\n\nSpell Preparation by Class\nClass | Change When You \u2026 | Number of Spells\nBard | Gain a level | One\nCleric | Finish a Long Rest | Any\nDruid | Finish a Long Rest | Any\nPaladin | Finish a Long Rest | One\nRanger | Finish a Long Rest | One\nSorcerer | Gain a level | One\nWarlock | Gain a level | One\nWizard | Finish a Long Rest | Any\n\nMost spellcasting monsters don\u2019t change their lists of prepared spells, but the GM is free to alter them.\n\nAlways-Prepared Spells\n\nCertain features might give you a spell that you always have prepared. If you also have a list of prepared spells that you can change, a spell that you always have prepared doesn\u2019t count against the number of spells on that list.",
+  "name": "Gaining Spells",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-gaining-spells"
+}

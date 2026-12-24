@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -28,7 +28,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "Creates 25 pieces of @UUID[Compendium.dnd5e.equipment24.Item.dmgJewelry2000GP]{Jewelry}"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -94,7 +94,7 @@
     },
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -120,7 +120,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "Creates 50 @UUID[Compendium.dnd5e.equipment24.Item.dmgGemstone1000G]{Gemstones}"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

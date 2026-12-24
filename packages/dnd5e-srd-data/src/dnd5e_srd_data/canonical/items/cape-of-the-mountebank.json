@@ -17,7 +17,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": " The space you left is &Reference[LightlyObscured] by smoke until the end of your next turn."
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

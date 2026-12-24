@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -252,6 +252,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Fetid Cloud",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "target_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "While Poisoned, the creature can take either an action or a Bonus Action on its turn, not both, and it can't take Reactions."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "fetid-cloud",
       "uses_per_day": 1
@@ -276,6 +299,7 @@
   "description": "",
   "hp": 18,
   "hp_dice": "4d6 + 4",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Abyssal",

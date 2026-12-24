@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "Each spell description has a series of entries that provide the details needed to cast the spell. The following sections explain each of those entries, which follow a spell\u2019s name.\n\nCasting in Armor\n\nYou must have training with any armor you are wearing to cast spells while wearing it. You are otherwise too hampered by the armor for spellcasting.",
+  "name": "Casting Spells",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-casting-spells"
+}

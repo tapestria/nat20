@@ -1,18 +1,47 @@
 # Reactions
 
-Reactions work — opportunity attacks, Shield, Counterspell — but they work
-differently from how a table plays them, and the difference shapes any
-integration. Read this before wiring a host.
+Opportunity attacks happen by themselves. For Shield and Counterspell the host has two
+ways: answer when the engine asks, or arm the spell in advance.
 
-## The constraint: reactions are pre-armed
+## Asked at the moment
 
-**The engine never pauses mid-resolution to ask whether a creature wants to
-react.** There is no callback, no "do you want to cast Shield?" prompt, and no
-mid-turn round-trip to the host.
+`start_combat` takes a `choose_reaction` function. The engine calls it with a
+`ReactionOffer` in the middle of a resolution, when a creature could cast one of the
+two spells and it would matter, and goes by the answer:
 
-This is deliberate. `submit_player_intent` and `advance_monster_turn` are the
-only two ways into the engine, and each resolves to completion before it
-returns. A reaction is therefore *armed in advance* and fires automatically when
+```python
+def choose(offer: ReactionOffer) -> bool:
+    return offer.spell_id == "shield" and offer.slot_level == 1
+
+
+started = await start_combat(..., choose_reaction=choose)
+```
+
+| `offer.trigger` | Asked when |
+|---|---|
+| `"hit_by_attack"` | An attack roll has hit and Shield's +5 to AC turns it into a miss. Never for a natural 20. `attack_total` and `armor_class` say by how much |
+| `"targeted_by_magic_missile"` | Magic Missile is cast at the creature |
+| `"cast_spell"` | An enemy within Counterspell's range, in sight, casts `triggering_spell_id`: a character's cast, or a monster's from its stat block unless that says "requiring no spell components" |
+
+The creature must have the spell in `spells_known`, `slotless_casts` or
+`at_will_casts`, be able to pay for it (`slot_level` is the lowest slot that does, `None`
+for a cast without one), have its Reaction, not be Incapacitated, not rage and not be in another
+shape. The call is synchronous and the rest of the resolution waits for it. Without
+`choose_reaction` nobody is asked.
+
+### When a player has to answer first
+
+A host that can't block while a person thinks raises its own exception from
+`choose_reaction`. It comes out of the `submit_player_intent` or
+`advance_monster_turn` that led to the question, and the combat is left in the middle of
+that act, good only for reading (`get_live`, `drain_pending_events`) and `end_combat`. The
+engine is deterministic, so play the same combat again from its seed and
+intents, with the answers so far; the replay reaches the same question and goes on.
+The MCP server does this (`packages/glitnir-mcp/src/glitnir_mcp/battle.py`).
+
+## Armed in advance
+
+A `"ready"` intent spends the creature's Action to arm a spell, which fires without asking when
 its trigger occurs.
 
 ```python
@@ -32,8 +61,8 @@ await submit_player_intent(
 await advance_monster_turn(handle)
 ```
 
-If you want a player to *choose* in the moment, your host has to ask them
-before their turn ends and arm accordingly. You cannot ask them mid-resolution.
+It fires when an attack is made, before the roll, whether or not it changes the
+outcome.
 
 ## Recognized triggers
 
@@ -41,15 +70,16 @@ before their turn ends and arm accordingly. You cannot ask them mid-resolution.
 
 | Trigger | Fires when |
 |---|---|
-| `"hit_by_attack"` | The reactor is hit by an attack (Shield) |
+| `"hit_by_attack"` | The reactor is attacked (Shield) |
 | `"cast_spell"` | Another creature casts a spell (Counterspell) |
 | `"targeted_by_magic_missile"` | The reactor is targeted by Magic Missile |
 
 Opportunity attacks are separate: they need no arming. Every walk that leaves
 an enemy's reach draws one, on either side, unless the mover took the Disengage
 action; a summon makes none. A character strikes with
-`PartyMemberSpec.opportunity_attack_weapon_id`, else the first melee weapon in
-its `equipment`, else an Unarmed Strike; a monster with the first non-ranged
+`PartyMemberSpec.opportunity_attack_weapon_id`, else with whichever melee weapon
+in its `equipment`, or its Unarmed Strike, deals the most to that creature on
+average, though never a Two-Handed weapon beside a Shield; a monster with the first non-ranged
 attack on its stat block. An attack the engine can't evaluate is refused with a
 `CastFailed` naming it in `action_slug`: the creature keeps its Reaction and the
 walk goes on (see
@@ -70,17 +100,11 @@ it; firing does.
 
 ## Known limits
 
-Two gaps are worth knowing about before you rely on these (both in `BACKLOG.md`):
-
-- **Counterspell ignores its 60 ft range.** An armed reactor counters a cast at
-  any distance.
-- **A readied spell fires without a slot.** The reaction spends a spell slot
-  when one is available but fires regardless, so a reactor with an empty pool
-  gets a free cast.
-
-Neither is reachable by accident — the host chooses to arm the reaction — but
-neither is gated by the engine.
+- A readied Shield doesn't answer a spell attack; one chosen at the moment does.
+- Only these two spells can be chosen. Hellish Rebuke is cast on its caster's next
+  turn, against a creature that damaged it, and the Reactions in monsters' stat blocks
+  (Parry, a Mage's Protective Magic) don't happen.
 
 For the full design, including how the queue drains relative to attack
-resolution and why Shield's AC bonus lands before the hit/miss comparison, see
+resolution and why a readied Shield's AC bonus lands before the hit/miss comparison, see
 the [reaction queue design note](../dev/reaction-queue.md).

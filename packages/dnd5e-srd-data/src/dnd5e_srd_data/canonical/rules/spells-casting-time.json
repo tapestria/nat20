@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "Most spells require the Magic action to cast, but some spells require a Bonus Action, a Reaction, or 1 minute or more. A spell\u2019s Casting Time entry specifies which of those is required.\n\nOne Spell with a Spell Slot per Turn\n\nOn a turn, you can expend only one spell slot to cast a spell. This rule means you can\u2019t, for example, cast a spell with a spell slot using the Magic action and another one using a Bonus Action on the same turn.\n\nReaction and Bonus Action Triggers\n\nA spell that has a casting time of a Reaction is cast in response to a trigger that is defined in the spell\u2019s Casting Time entry. Some spells that have a casting time of a Bonus Action are also cast in response to a trigger defined in the spell.\n\nLonger Casting Times\n\nCertain spells\u2014including a spell cast as a Ritual\u2014require more time to cast: minutes or even hours. While you cast a spell with a casting time of 1 minute or more, you must take the Magic action on each of your turns, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you don\u2019t expend a spell slot. To cast the spell again, you must start over.",
+  "name": "Casting Time",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-casting-time"
+}

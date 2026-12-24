@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -155,6 +155,7 @@
   "description": "",
   "hp": 9,
   "hp_dice": "2d8",
+  "initiative_bonus": -3,
   "lair_actions": [],
   "languages": [
     "Understands Infernal but can\u2019t speak"

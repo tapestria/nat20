@@ -246,6 +246,12 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

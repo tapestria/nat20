@@ -1,0 +1,20 @@
+{
+  "chapter": "Exploration",
+  "description": "While traveling outside combat, a group can move at a Fast, Normal, or Slow pace, as shown on the Travel Pace table. The table states how far the party can move in a period of time; if riding horses or other mounts, the group can move twice that distance for 1 hour, after which the mounts need a Short or Long Rest before they can move at that increased pace again (see Equipment for a selection of mounts for sale). Gameplay Toolbox has rules that affect which pace you can choose in certain types of terrain.\n\nTravel Pace\n| Distance Traveled Per \u2026\nPace | Minute | Hour | Day\nFast | 400 feet | 4 miles | 30 miles\nNormal | 300 feet | 3 miles | 24 miles\nSlow | 200 feet | 2 miles | 18 miles\n\nEach travel pace has a game effect, as defined below.\n\nFast. Traveling at a Fast pace imposes Disadvantage on a traveler\u2019s Wisdom (Perception or Survival) and Dexterity (Stealth) checks.\n\nNormal. Traveling at a Normal pace imposes Disadvantage on Dexterity (Stealth) checks.\n\nSlow. Traveling at a Slow pace grants Advantage on Wisdom (Perception or Survival) checks.\n\nMarching Order\n\nThe adventurers should establish a marching order while they travel, whether indoors or outdoors. A marching order makes it easier to determine which characters are affected by traps, which ones can spot hidden enemies, and which ones are the closest to those enemies if a fight breaks out. You can change your marching order outside combat and record the order any way you like: write it down, for example, or arrange miniatures to show it.",
+  "name": "Travel Pace",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/exploration.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "exploration-travel-pace"
+}

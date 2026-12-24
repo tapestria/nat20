@@ -6,8 +6,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from dnd5e_engine import DerivedSheet, resolved_feature_activities
+from dnd5e_engine.events import Ability
 from dnd5e_engine.rest import FEATURE_USE_COUNTER_PREFIX
-from dnd5e_engine.rules.character import ABILITY_NAME_BY_CODE, AbilityName
+from dnd5e_engine.rules.character import ABILITY_NAME_BY_CODE
 from nat20_bridge.models import full_ability
 
 from glitnir_mcp import gear, grants, picks, srd
@@ -64,9 +65,20 @@ def full_sheet(character: Character) -> str:
         "Weapon mastery": ", ".join(sheet.weapon_masteries),
         **picks.rows(character.picks),
         **_made_of(character),
+        "Taken off the sheet": _taken_off(character),
         "Still to choose": "; ".join(still_to_choose(character)),
     }
     return "\n".join([summary(character), *_labeled(rows), _owned(character)])
+
+
+def _taken_off(character: Character) -> str:
+    if not character.taken_off:
+        return ""
+    return (
+        f"{', '.join(character.taken_off)} isn't in the SRD 5.2, so this server no longer has it. "
+        "Tell the player, who chooses another spell for its place at the next level_up, or now: "
+        f"call add_character with everything shown here and `replaces`: {character.name!r}"
+    )
 
 
 def _made_of(character: Character) -> dict[str, str]:
@@ -168,28 +180,45 @@ def _slotless(character: Character) -> str:
 
 
 def _spellcasting(character: Character, sheet: DerivedSheet) -> list[str]:
-    """The save DC and attack bonus, with the ability the engine casts with: the
-    first class's that has one, and the one chosen for each Magic Initiate spell."""
-    docs = [srd.lookup("classes", slug) for slug in character.build.classes or {}]
-    own = next((doc.spellcasting.ability for doc in docs if doc.spellcasting.ability), None)
-    effects = gear.roll_bonuses(character.id, character.build)
+    """The save DC and attack bonus of each ability the character casts with."""
+    dcs = spell_save_dcs(character, sheet)
 
-    def bonus(key: str) -> int:
-        values = [str(c.value) for e in effects for c in e.changes if c.key == key]
-        return sum(int(value) for value in values if value.lstrip("+-").isdigit())
+    def numbers(code: Ability) -> str:
+        name = ABILITY_NAME_BY_CODE[code]
+        attack = sheet.proficiency_bonus + sheet.ability_modifiers[name]
+        attack += _worn_bonus(character, "system.bonuses.rsak.attack")
+        return f"{name.title()}, spell save DC {dcs[code]}, spell attack {signed(attack)}"
 
-    def numbers(ability: AbilityName) -> str:
-        base = sheet.proficiency_bonus + sheet.ability_modifiers[ability]
-        dc = 8 + base + bonus("system.bonuses.spell.dc")
-        attack = base + bonus("system.bonuses.rsak.attack")
-        return f"{ability.title()}, spell save DC {dc}, spell attack {signed(attack)}"
-
-    found = [numbers(ABILITY_NAME_BY_CODE[own])] if own else []
-    for code, name in ABILITY_NAME_BY_CODE.items():
+    own = _casts_with(character)
+    found = [numbers(own)] if own else []
+    for code in dcs:
         spells = [spell for spell, ability in sheet.spell_abilities.items() if ability == code]
         if spells and code != own:
-            found.append(f"{', '.join(spells)} with {numbers(name)}")
+            found.append(f"{', '.join(spells)} with {numbers(code)}")
     return found
+
+
+def spell_save_dcs(character: Character, sheet: DerivedSheet) -> dict[Ability, int]:
+    """The spell save DC with each ability the engine casts with: the first class's
+    that has one, and the one chosen for each Magic Initiate spell."""
+    casts_with = {_casts_with(character), *sheet.spell_abilities.values()}
+    bonus = _worn_bonus(character, "system.bonuses.spell.dc")
+    return {
+        code: 8 + sheet.proficiency_bonus + sheet.ability_modifiers[name] + bonus
+        for code, name in ABILITY_NAME_BY_CODE.items()
+        if code in casts_with
+    }
+
+
+def _casts_with(character: Character) -> Ability | None:
+    docs = [srd.lookup("classes", slug) for slug in character.build.classes or {}]
+    return next((doc.spellcasting.ability for doc in docs if doc.spellcasting.ability), None)
+
+
+def _worn_bonus(character: Character, key: str) -> int:
+    effects = gear.roll_bonuses(character.id, character.build)
+    values = [str(c.value) for e in effects for c in e.changes if c.key == key]
+    return sum(int(value) for value in values if value.lstrip("+-").isdigit())
 
 
 def _labeled(rows: dict[str, str]) -> list[str]:
@@ -211,4 +240,4 @@ def belongings(character: Character) -> str:
     return f"{summary(character)}\n{_owned(character)}"
 
 
-__all__ = ["belongings", "full_sheet"]
+__all__ = ["belongings", "full_sheet", "spell_save_dcs"]

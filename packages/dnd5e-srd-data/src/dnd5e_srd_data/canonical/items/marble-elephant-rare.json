@@ -126,7 +126,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See Figurine of Wondrous Power\n\nThis marble statuette resembles a trumpeting elephant. It can become an Elephant for up to 24 hours. Once it has been used, it can't be used again until 7 days have passed.\n\nFoundry Note\n\nThis item's limited uses represent the 7 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis marble statuette resembles a trumpeting elephant. It can become an Elephant for up to 24 hours. Once it has been used, it can't be used again until 7 days have passed.",
   "item_kind": "magic_item",
   "name": "Marble Elephant",
   "passive_effects": [],

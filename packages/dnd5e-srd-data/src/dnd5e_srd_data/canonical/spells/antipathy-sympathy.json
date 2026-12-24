@@ -311,6 +311,11 @@
     "unit": "hour",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "druid",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

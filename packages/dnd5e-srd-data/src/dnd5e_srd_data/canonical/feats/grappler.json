@@ -30,7 +30,7 @@
     }
   ],
   "category": "general",
-  "description": "You gain the following benefits.\n\nAbility Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 20.\n\nPunch and Grab. When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.\n\nAttack Advantage. You have Advantage on attack rolls against a creature &amp;Reference[Grappled] by you.\n\nFast Wrestler. You don't have to spend extra movement to move a creature by you if the creature is your size or smaller.\n\nFoundry Note\n\nThe Advantage is not automated.",
+  "description": "You gain the following benefits.\n\nAbility Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 20.\n\nPunch and Grab. When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.\n\nAttack Advantage. You have Advantage on attack rolls against a creature &amp;Reference[Grappled] by you.\n\nFast Wrestler. You don't have to spend extra movement to move a creature &amp;Reference[Grappled] by you if the creature is your size or smaller.",
   "entry_kind": "feat",
   "name": "Grappler",
   "prerequisites": [

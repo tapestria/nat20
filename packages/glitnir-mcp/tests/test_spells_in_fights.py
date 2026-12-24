@@ -13,9 +13,13 @@ Dice = Callable[[int], None]
 BY_HAND = "The rules engine doesn't work out"
 
 
+# One wizard casts the spells of every class here.
+ANY_LIST = "Mira learns spells from every class's list."
+
+
 async def mira_casts(player: Player, *spells: str, foe: str = "ogre", **changes: Any) -> None:
     """A fight with one foe next to a wizard who has these spells ready."""
-    await player.begin({**MIRA, "spells": list(spells), **changes})
+    await player.begin({**MIRA, "spells": list(spells), "house_rule": ANY_LIST, **changes})
     await player.play("start_fight", monsters=[foe], distance_ft=5)
 
 
@@ -41,6 +45,7 @@ async def no_cast(player: Player, spell: str, *targets: str, **rest: Any) -> str
         ("call-lightning", ["Ogre"], None, "what it does after this turn"),
         ("acid-arrow", ["Ogre"], None, "what it does after this turn"),
         ("haste", ["Mira"], None, "the extra action it gives each turn"),
+        ("ice-knife", ["Ogre"], None, "the explosion and its saving throw"),
     ],
 )
 async def test_what_a_spell_leaves_to_the_table_is_told(
@@ -55,7 +60,9 @@ async def test_what_a_spell_leaves_to_the_table_is_told(
     await mira_casts(player, spell)
     text = await cast(player, spell, *targets, option=option)
     assert BY_HAND in text
-    assert left_to_do in text.split(BY_HAND, 1)[1].partition(". Apply the text")[0]
+    told = text.split(BY_HAND, 1)[1].partition(". Apply the text")[0]
+    assert left_to_do in told
+    assert ("after this turn" in told) == ("after this turn" in left_to_do)  # Nothing twice.
 
 
 @pytest.mark.parametrize(
@@ -90,8 +97,8 @@ async def test_an_area_takes_a_shape_without_being_asked(player: Player, dice: D
 @pytest.mark.parametrize(
     ("spell", "reason"),
     [
-        ("shield", "shield is a Reaction"),
-        ("counterspell", "counterspell is a Reaction"),
+        ("shield", "Shield is a Reaction"),
+        ("counterspell", "Counterspell is a Reaction"),
         ("true-strike", "Use attack with the weapon instead"),
         ("sorcerous-burst", "Tell what happens from its text"),
     ],
@@ -119,7 +126,9 @@ async def test_magic_weapon_goes_on_the_weapon_carried(player: Player, dice: Dic
 
 async def test_beams_and_rays_go_where_the_player_says(player: Player, dice: Dice) -> None:
     dice(3)
-    await player.begin({**MIRA, "spells": ["eldritch-blast", "scorching-ray"]})
+    await player.begin(
+        {**MIRA, "spells": ["eldritch-blast", "scorching-ray"], "house_rule": ANY_LIST}
+    )
     await player.play("start_fight", monsters=["ogre", "ogre"], distance_ft=30)
     why = await no_cast(player, "eldritch-blast", "Ogre 1", "Ogre 2", "Ogre 2")
     assert "Name at most 2" in why
@@ -191,7 +200,7 @@ async def test_a_spiritual_weapon_strikes_again(player: Player, dice: Dice) -> N
     assert "Mira attacks Ogre 1" in await player.play("fight_action", **strike)
 
 
-@pytest.mark.parametrize("spell", ["darkness", "arcane-eye", "fog-cloud", "dimension-door"])
+@pytest.mark.parametrize("spell", ["darkness", "arcane-eye", "fog-cloud"])
 async def test_a_spell_that_only_marks_concentration_gives_its_text(
     player: Player, dice: Dice, spell: str
 ) -> None:

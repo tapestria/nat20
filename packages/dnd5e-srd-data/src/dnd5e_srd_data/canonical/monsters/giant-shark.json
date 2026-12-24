@@ -107,7 +107,7 @@
       "activities": [
         {
           "activation": {
-            "condition": "with Advantage if the target doesn\u2019t have all its Hit Point",
+            "condition": "with Advantage if the target doesn\u2019t have all its Hit Points",
             "override": false,
             "reaction_conditions": [],
             "type": "action",
@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -219,7 +219,7 @@
           }
         }
       ],
-      "description": "Melee Attack Roll: [[/attack]] ([[lookup @activation.condition activity=xWlMeXFjELfSUWX9]]), reach [[lookup @item.range.reach item=xWlMeXFjELfSUWX9]] ft. [[/damage average extended]]",
+      "description": "Melee Attack Roll: [[/attack]] ([[lookup @activation.condition activity=xWlMeXFjELfSUWX9]]), reach 5 ft. [[/damage average extended]]",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -240,6 +240,7 @@
   "description": "",
   "hp": 92,
   "hp_dice": "8d12 + 40",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,
@@ -308,7 +309,7 @@
   "special_abilities": [
     {
       "activities": [],
-      "description": "The [[lookup @name lowercase]]{monster} can breathe only underwater. It can hold its breath for {duration} outside water.",
+      "description": "The [[lookup @name lowercase]]{monster} can breathe only underwater.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "water_breathing",

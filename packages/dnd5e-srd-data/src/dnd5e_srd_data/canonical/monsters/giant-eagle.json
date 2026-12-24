@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -252,11 +252,15 @@
   "creature_size": "large",
   "creature_type": "celestial",
   "damage_immunities": [],
-  "damage_resistances": [],
+  "damage_resistances": [
+    "necrotic",
+    "radiant"
+  ],
   "damage_vulnerabilities": [],
   "description": "",
   "hp": 26,
   "hp_dice": "4d10 + 4",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Common",

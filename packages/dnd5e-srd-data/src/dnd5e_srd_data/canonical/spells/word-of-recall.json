@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "6",
-          "special": "you and five other creatures",
+          "special": "",
           "type": "willing"
         },
         "override": false,
@@ -170,6 +170,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "V"
   ],

@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "Your size and Strength score determine the maximum weight in pounds that you can carry, as shown in the Carrying Capacity table. The table also shows the maximum weight you can drag, lift, or push.\n\nWhile dragging, lifting, or pushing weight in excess of the maximum weight you can carry, your Speed can be no more than 5 feet.\n\nCarrying Capacity\nCreature Size | Carry | Drag/Lift/Push\nTiny | Str. \u00d7 7.5 lb. | Str. \u00d7 15 lb.\nSmall/Medium | Str. \u00d7 15 lb. | Str. \u00d7 30 lb.\nLarge | Str. \u00d7 30 lb. | Str. \u00d7 60 lb.\nHuge | Str. \u00d7 60 lb. | Str. \u00d7 120 lb.\nGargantuan | Str. \u00d7 120 lb. | Str. \u00d7 240 lb.",
+  "name": "Carrying Capacity",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "carrying-capacity"
+}

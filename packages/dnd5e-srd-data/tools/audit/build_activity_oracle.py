@@ -38,6 +38,9 @@ from typing import Any
 
 import yaml
 
+from tools.translators.srd_gate import NOT_IN_THE_SRD
+from tools.translators.srd_text import srd_document
+
 ROOT = Path(__file__).resolve().parents[2]
 FOUNDRY_PACKS = ROOT / "raw_sources" / "foundry" / "packs" / "_source"
 OUT_PATH = ROOT / "tests" / "oracle" / "activity_oracle.json"
@@ -71,7 +74,7 @@ def build_oracle() -> dict[str, dict[str, Any]]:
         if yaml_path.name.startswith("_"):
             continue
         try:
-            doc = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+            doc = srd_document(yaml_path, yaml.safe_load(yaml_path.read_text(encoding="utf-8")))
         except Exception:  # noqa: BLE001  # malformed YAML — skip in audit
             continue
         if not isinstance(doc, dict):
@@ -84,6 +87,8 @@ def build_oracle() -> dict[str, dict[str, Any]]:
             continue
         entity_kind = str(doc.get("type") or "unknown")
         rel = yaml_path.relative_to(FOUNDRY_PACKS).with_suffix("").as_posix()
+        if rel in NOT_IN_THE_SRD:
+            continue
         for activity_id, activity in activities.items():
             if not isinstance(activity, dict):
                 continue

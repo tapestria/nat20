@@ -96,6 +96,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "paladin"
+  ],
   "components": [
     "V"
   ],

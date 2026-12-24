@@ -587,3 +587,16 @@ def test_no_monster_action_has_a_damage_type_and_nothing_to_roll():
         ("roper", "tentacle"),
         ("weasel", "bite"),
     }
+
+
+def test_web_restrains_whom_it_catches():
+    """SRD 5.2 Web: "it must succeed on a Dexterity saving throw or have the
+    Restrained condition while in the webs". The pinned source puts the 2d4 Fire
+    damage of burning webs on that save, and no effect."""
+    web = BundledAssetLoader().get_spell("web")
+    assert web is not None
+    [save] = web.activities
+    [caught] = web.passive_effects
+    assert caught.statuses == ["restrained"]
+    assert [(effect.id, effect.on_save) for effect in save.effects] == [(caught.id, False)]
+    assert save.damage.parts == []

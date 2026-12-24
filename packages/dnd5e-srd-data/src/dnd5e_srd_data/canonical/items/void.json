@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -107,13 +107,13 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "Your soul is drawn from your body and contained in an object in a place of the DM's choice. One or more powerful beings guard the place. While your soul is trapped in this way, your body is inert, ceases aging, and requires no food, air, or water. A Wish spell can't return your soul to your body, but the spell reveals the location of the object that holds your soul. You draw no more cards.",
+  "description": "Your soul is drawn from your body and contained in an object in a place of the GM's choice. One or more powerful beings guard the place. While your soul is trapped in this way, your body is inert, ceases aging, and requires no food, air, or water. A Wish spell can't return your soul to your body, but the spell reveals the location of the object that holds your soul. You draw no more cards.",
   "item_kind": "item",
   "name": "Void",
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p><em>Source: @UUID[Compendium.dnd5e.equipment24.Item.dmgDmtVoid000000]{Void}</em></p><p>While your soul is trapped in this way, your body is inert, ceases aging, and requires no food, air, or water.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "ZCkhbQFg4H5ePlNm",

@@ -106,6 +106,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "warlock"
+  ],
   "components": [
     "S",
     "V"
@@ -136,7 +140,7 @@
           "value": "-10"
         }
       ],
-      "description": "<p><span style=\"font-family:Signika, sans-serif\">The target has a \u221210 penalty to [[/check ability=wis skill=prc]] checks and Passive Perception until the spell ends.</span></p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 60

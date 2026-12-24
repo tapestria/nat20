@@ -119,6 +119,12 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"

@@ -1,0 +1,20 @@
+{
+  "chapter": "Mounts and Vehicles",
+  "description": "An animal pulling a carriage, cart, chariot, sled, or wagon can move weight up to five times its base carrying capacity, including the weight of the vehicle. If multiple animals pull the same vehicle, add their carrying capacities together.\n\nBarding\n\nBarding is armor designed for a mount. Any type of armor on the Armor table in Equipment can be purchased as barding. The cost is four times the normal cost, and it weighs twice as much.\n\nSaddles\n\nA saddle comes with a bit, a bridle, reins, and any other equipment needed to use the saddle. A Military Saddle gives Advantage on any ability check you make to remain mounted. An Exotic Saddle is required for riding an aquatic or a flying mount.\n\nMounts and Other Animals\nItem | Carrying Capacity | Cost\nCamel | 450 lb. | 50 GP\nElephant | 1,320 lb. | 200 GP\nHorse, Draft | 540 lb. | 50 GP\nHorse, Riding | 480 lb. | 75 GP\nMastiff | 195 lb. | 25 GP\nMule | 420 lb. | 8 GP\nPony | 225 lb. | 30 GP\nWarhorse | 540 lb. | 400 GP\n\nTack, Harness, and Drawn Vehicles\nItem | Weight | Cost\nCarriage | 600 lb. | 100 GP\nCart | 200 lb. | 15 GP\nChariot | 100 lb. | 250 GP\nFeed per day | 10 lb. | 5 CP\nSaddle\nExotic | 40 lb. | 60 GP\nMilitary | 30 lb. | 20 GP\nRiding | 25 lb. | 10 GP\nSled | 300 lb. | 20 GP\nStabling per day | \u2014 | 5 SP\nWagon | 400 lb. | 35 GP",
+  "name": "Mounts and Cargo",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/mounts-and-vehicles.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "mounts-and-vehicles-mounts-and-cargo"
+}

@@ -320,8 +320,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -599,10 +599,10 @@
               "override": false,
               "save": null
             },
-            "level": 2,
+            "level": 3,
             "properties": [],
             "spellbook": true,
-            "uuid": "Compendium.dnd5e.spells24.Item.phbsplSpiritualW"
+            "uuid": "Compendium.dnd5e.spells24.Item.phbsplSpiritGuar"
           },
           "target": {
             "affects": {
@@ -647,7 +647,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, using Wisdom as the spellcasting ability:\n\nAt Will: Light, Thaumaturgy\n\n1/Day: Spirit Guardians",
+      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, using Wisdom as the spellcasting ability:\n\nAt Will: Light, Thaumaturgy\n\n1/Day Each: Spirit Guardians",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1064,6 +1064,7 @@
   "description": "",
   "hp": 38,
   "hp_dice": "7d8 + 7",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"

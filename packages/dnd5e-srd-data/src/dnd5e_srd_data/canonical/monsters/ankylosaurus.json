@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -188,8 +188,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -234,6 +234,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Tail",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "huge",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "tail",
       "uses_per_day": null
@@ -250,6 +271,7 @@
   "description": "",
   "hp": 68,
   "hp_dice": "8d12 + 16",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

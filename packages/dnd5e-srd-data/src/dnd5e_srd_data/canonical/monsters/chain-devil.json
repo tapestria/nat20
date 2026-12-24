@@ -229,6 +229,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Conjure Infernal Chain",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "restrained",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is Large or smaller, the devil moves the target up to 30 feet straight toward itself."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "conjure-infernal-chain",
       "uses_per_day": null
@@ -341,6 +364,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Unnerving Gaze",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target has the &amp;Reference[Frightened apply=false] condition until the end of its turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "unnerving-gaze",
       "uses_per_day": null
@@ -365,7 +397,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -430,8 +462,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -563,6 +595,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Chain",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 2,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": [
+              "restrained"
+            ]
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "chain",
       "uses_per_day": null
@@ -589,6 +644,7 @@
   "description": "",
   "hp": 85,
   "hp_dice": "10d8 + 40",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [
     "Infernal",

@@ -88,6 +88,9 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

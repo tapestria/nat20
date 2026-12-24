@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "when the specified creature type is damaged by this ammunition",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -76,7 +76,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "specific creature type",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -423,7 +423,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "This magic ammunition is meant to slay creatures of a particular type, which the GM chooses or determines randomly by rolling on the table below. If a creature of that type takes damage from the ammunition, the creature makes a DC 17 Constitution saving throw, taking an extra 6d10 Force damage on a failed save or half as much extra damage on a successful one.\n\nAfter dealing its extra damage to a creature, the ammunition becomes nonmagical. Creature Type Table (click to expand) @Embed[Compendium.dnd5e.tables24.RollTable.dmgSlayingAmmuni rollable]\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.dmgFoundryRefere.JournalEntryPage.Ok4iCgD25ENgoRxE cite=false caption=false classes=\"hide-in-embed\"]",
+  "description": "This magic ammunition is meant to slay creatures of a particular type, which the GM chooses or determines randomly by rolling on the table below. If a creature of that type takes damage from the ammunition, the creature makes a DC 17 Constitution saving throw, taking an extra 6d10 Force damage on a failed save or half as much extra damage on a successful one.\n\nAfter dealing its extra damage to a creature, the ammunition becomes nonmagical.\n\n@Embed[Compendium.dnd5e.tables24.RollTable.dmgSlayingAmmuni rollable]",
   "item_kind": "magic_item",
   "name": "Ammunition of Slaying",
   "passive_effects": [

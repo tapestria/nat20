@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -330,8 +330,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "500"
           },
           "sort": 0,
           "target": {
@@ -376,6 +376,40 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Thunderbolt",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "blinded",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          },
+          {
+            "at_most": null,
+            "condition": "deafened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "thunderbolt",
       "uses_per_day": null
@@ -501,7 +535,7 @@
           }
         }
       ],
-      "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=YVri6iuieFUUiO1d]], each creature in a [[lookup @target.template.size activity=YVri6iuieFUUiO1d]]-foot-radius, [[lookup @target.template.height activity=YVri6iuieFUUiO1d]]-feet-high Cylinder originating from a point the [[lookup @name lowercase]]{monster} can see within [[lookup @range.value activity=YVri6iuieFUUiO1d]] feet.\n\nFailure: [[/damage average]] damage.\n\nSuccess: Half damage.",
+      "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=YVri6iuieFUUiO1d]], each creature in a [[lookup @target.template.size activity=YVri6iuieFUUiO1d]]-foot-radius, [[lookup @target.template.height activity=YVri6iuieFUUiO1d]]-foot-high Cylinder originating from a point the [[lookup @name lowercase]]{monster} can see within [[lookup @range.value activity=YVri6iuieFUUiO1d]] feet.\n\nFailure: [[/damage average]] damage.\n\nSuccess: Half damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -819,6 +853,7 @@
   "description": "",
   "hp": 230,
   "hp_dice": "20d12 + 100",
+  "initiative_bonus": 7,
   "lair_actions": [],
   "languages": [
     "Common",

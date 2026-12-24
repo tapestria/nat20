@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -60,7 +60,7 @@
                   "number": 1
                 },
                 "types": [
-                  "piercing"
+                  "poison"
                 ]
               }
             ]
@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -173,7 +173,7 @@
                   "number": 1
                 },
                 "types": [
-                  "piercing"
+                  "poison"
                 ]
               }
             ]
@@ -197,8 +197,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -238,7 +238,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]], or [[/damage average activity=3Yo83eZUNwX51AcE]] if [[lookup @activation.condition activity=3Yo83eZUNwX51AcE]]",
+      "description": "[[/attack extended]]. [[/damage average extended]], or [[/damage average activity=3Yo83eZUNwX51AcE]] damage if [[lookup @activation.condition activity=3Yo83eZUNwX51AcE]]",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -272,6 +272,7 @@
   "description": "",
   "hp": 19,
   "hp_dice": "3d8 + 6",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,
@@ -340,7 +341,7 @@
   "special_abilities": [
     {
       "activities": [],
-      "description": "The [[lookup @name lowercase]]{monster} can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
+      "description": "If the swarm has a Climb Speed, the swarm can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "spider_climb",

@@ -62,7 +62,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "Small to Large creature with the Incapacitated condition",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -96,7 +96,7 @@
     },
     {
       "activation": {
-        "condition": "is bound by Dimensional Shackles",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "action",
@@ -122,7 +122,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "Can be attempted once every 30 days"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -148,7 +148,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "Dimensional Shackles binding self",
+          "special": "",
           "type": "object"
         },
         "override": false,

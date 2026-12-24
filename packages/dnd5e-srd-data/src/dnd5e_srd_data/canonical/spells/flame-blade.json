@@ -201,6 +201,10 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "sorcerer"
+  ],
   "components": [
     "M",
     "S",

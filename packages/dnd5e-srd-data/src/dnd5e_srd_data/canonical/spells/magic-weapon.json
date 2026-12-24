@@ -132,6 +132,12 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "paladin",
+    "ranger",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"
@@ -205,7 +211,7 @@
           "value": "Magic {} +2"
         }
       ],
-      "description": "<p>Until the spell ends, that weapon becomes a magic weapon with a +2 bonus to attack rolls and damage rolls.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 3600
@@ -236,7 +242,7 @@
           "value": "Magic {} +3"
         }
       ],
-      "description": "<p>Until the spell ends, that weapon becomes a magic weapon with a +3 bonus to attack rolls and damage rolls.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 3600

@@ -201,6 +201,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "S",
     "V"

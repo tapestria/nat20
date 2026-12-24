@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes two attacks, using [[/item .mmThunderousMace]]{Thunderous Mace} or [[/item .mmThundercloud00]]{Thundercloud} in any combination. It can replace one attack with a use of Spellcasting to cast [[/item .mmSpellcasting00.Activity.NdueMCpXRc7fLDFa]].",
+      "description": "The [[lookup @name lowercase]]{monster} makes two attacks, using [[/item .mmThunderousMace]]{Thunderous Mace} or [[/item .mmThundercloud00]]{Thundercloud} in any combination. It can replace one attack with a use of Spellcasting to cast Fog Cloud.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -330,8 +330,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "240"
           },
           "sort": 0,
           "target": {
@@ -376,6 +376,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Thundercloud",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "incapacitated",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "target_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "thundercloud",
       "uses_per_day": null
@@ -1067,7 +1088,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts Misty Step, using the same spellcasting ability as Spellcasting.",
+      "description": "The [[lookup @name lowercase]]{monster} casts the Misty Step spell, using the same spellcasting ability as Spellcasting.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1088,6 +1109,7 @@
   "description": "",
   "hp": 200,
   "hp_dice": "16d12 + 96",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [
     "Common",

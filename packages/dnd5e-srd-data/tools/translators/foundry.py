@@ -21,6 +21,7 @@ from dnd5e_srd_data import (
     Activity,
     AdvancementEntry,
     AdvancementType,
+    AppliedEffectRef,
     Armor,
     ArmorCategory,
     AttackActivity,
@@ -91,7 +92,11 @@ from dnd5e_srd_data import (
     WeaponProperty,
 )
 from dnd5e_srd_data.schema.common import ReactionCondition, ReactionTriggerKind
+from tools.translators.action_outcome import action_outcome, action_target
 from tools.translators.prose_cleanup import cleanup_prose
+from tools.translators.srd_gate import ONLY_IN_5_2_1, document_name
+from tools.translators.srd_text import srd_document
+from tools.translators.srd_words import TRANSCRIPTION, not_in_the_srd, passage
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -461,7 +466,7 @@ def _translate_activities(system: dict[str, Any]) -> list[Activity]:
 
 
 def _load_yaml(yaml_path: Path) -> dict[str, Any]:
-    return yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    return srd_document(yaml_path, yaml.safe_load(yaml_path.read_text(encoding="utf-8")))
 
 
 _INDEX_PACK_REF_TYPE: dict[str, str] = {
@@ -555,7 +560,7 @@ def _provenance(yaml_path: Path, ingest_date: date, ingest_version: str) -> Prov
         source_url=_source_url(yaml_path),
         ingest_date=ingest_date,
         ingest_version=ingest_version,
-        srd_version=frozenset({"5.2"}),
+        srd_version=frozenset({"5.2.1" if document_name(yaml_path) in ONLY_IN_5_2_1 else "5.2"}),
     )
 
 
@@ -610,8 +615,7 @@ def _is_foundry_random_id(value: str) -> bool:
 
 
 def _description(doc: dict[str, Any]) -> str:
-    raw = doc.get("system", {}).get("description", {}).get("value", "") or ""
-    return cleanup_prose(raw)
+    return cleanup_prose(doc.get("system", {}).get("description", {}).get("value", "") or "")
 
 
 def _weight(system: dict[str, Any]) -> float:
@@ -785,7 +789,7 @@ def _attunement(system: dict[str, Any]) -> tuple[bool, str | None]:
     # blank, and it carries the "by ..." constraint phrase the flag never has.
     desc_raw = (system.get("description") or {}).get("value") or ""
     # Strip HTML before matching so tags don't split the phrase.
-    desc_plain = re.sub(r"<[^>]+>", " ", desc_raw)
+    desc_plain = re.sub(r"<[^>]+>|@UUID\[[^\]]*\]|[{}]", " ", desc_raw)
     match = _ATTUNEMENT_DESC_RE.search(desc_plain)
     constraint: str | None = None
     if match:
@@ -794,6 +798,14 @@ def _attunement(system: dict[str, Any]) -> tuple[bool, str | None]:
         if captured:
             constraint = re.sub(r"\s+", " ", captured).strip().rstrip(".")
     return flag_required, constraint
+
+
+def _is_a_note(key: str, value: str) -> bool:
+    """Whether a change writes upstream's own words on its character sheet, and not a number
+    of a rule or a name."""
+    if key.endswith("name") or not re.search(r"[A-Za-z]{2} [A-Za-z]{2}", value):
+        return False
+    return bool(not_in_the_srd(value))
 
 
 def _passive_effects(doc: dict[str, Any]) -> list[PassiveEffect]:
@@ -823,7 +835,7 @@ def _passive_effects(doc: dict[str, Any]) -> list[PassiveEffect]:
                 if not isinstance(ch, dict):
                     continue
                 key = ch.get("key")
-                if not key:
+                if not key or _is_a_note(str(key), str(ch.get("value"))):
                     continue
                 try:
                     mode = int(ch.get("mode") or 0)
@@ -852,11 +864,12 @@ def _passive_effects(doc: dict[str, Any]) -> list[PassiveEffect]:
                 duration = None
         raw_statuses = entry.get("statuses")
         statuses = [str(s) for s in raw_statuses] if isinstance(raw_statuses, list) else []
+        description = str(entry.get("description") or "")
         out.append(
             PassiveEffect(
                 id=str(entry.get("_id") or ""),
                 name=str(entry.get("name") or ""),
-                description=str(entry.get("description") or ""),
+                description="" if not_in_the_srd(description) else description,
                 changes=changes,
                 statuses=statuses,
                 duration=duration,
@@ -1119,10 +1132,7 @@ def _ability_mod(score: int) -> int:
 # real ability there — cha — while their top-level field is the "str"
 # placeholder; Cloaker's is wis with an empty top-level field). We only ever
 # emit a value for monsters with at least one ``cast``-kind activity;
-# everyone else gets ``None``. One residual: Mummy Lord's spellcasting
-# ability is stated only in its trait prose, not in any structured field
-# (top-level "str" placeholder, every cast activity's ability is empty) — it
-# resolves to ``None`` (tracked in BACKLOG.md as upstream data debt).
+# everyone else gets ``None``.
 _VALID_SPELLCASTING_ABILITIES = {"int", "wis", "cha", "con"}
 
 
@@ -1158,12 +1168,18 @@ def _spellcasting_ability(
             counts[ability] = 0
             first_seen.append(ability)
         counts[ability] += 1
+    top_level = attrs.get("spellcasting")
+    if top_level not in _VALID_SPELLCASTING_ABILITIES:
+        top_level = None
+    # A cast activity that names no ability uses the creature's own: the Green Hag's
+    # Spellcasting is by Wisdom, though more of her spells are her coven's, by Intelligence.
+    if top_level and any(activity.spell.ability in {"", top_level} for activity in cast_activities):
+        return top_level
     if first_seen:
         # `max` returns the first item achieving the max when iterating a
         # list, so ties resolve to first occurrence in `first_seen` order.
         return max(first_seen, key=lambda ability: counts[ability])
-    top_level = attrs.get("spellcasting")
-    return top_level if top_level in _VALID_SPELLCASTING_ABILITIES else None
+    return top_level
 
 
 def _resource_max(system: dict[str, Any], key: str) -> int | None:
@@ -1393,6 +1409,16 @@ def _monster_ac(
     return None
 
 
+def _initiative_bonus(attrs: dict[str, Any], scores: AbilityScores, proficiency: int) -> int:
+    """The Dexterity modifier and upstream's formula for what is added to it: "",
+    "@prof", "@prof * 2" or "@abilities.int.mod"."""
+    formula = str((attrs.get("init") or {}).get("bonus") or "0")
+    formula = formula.replace("@prof", str(proficiency))
+    for ability, score in scores:
+        formula = formula.replace(f"@abilities.{ability}.mod", str(_ability_mod(score)))
+    return _ability_mod(scores.dex) + math.prod(int(factor) for factor in formula.split("*"))
+
+
 def _proficiency_bonus(attrs: dict[str, Any], cr: float) -> int:
     """SRD proficiency bonus scales with CR: +2 (CR 0-4), +3 (5-8), +4 (9-12),
     +5 (13-16), +6 (17-20), +7 (21-24), +8 (25-28), +9 (29-30)."""
@@ -1495,6 +1521,29 @@ def _finesse_ability(system: dict[str, Any], scores: AbilityScores) -> str | Non
     return "dex" if scores.dex > scores.str else "str"
 
 
+def _attack_as_printed(system: dict[str, Any], attack: AttackActivity) -> AttackActivity:
+    """A stat block's attack with what upstream leaves to its item: how far it goes,
+    unless the activity states a distance (the item's range, or its reach when it
+    only strikes: "reach 10 ft.", but 20 for "reach 5 ft. or range 20/60 ft."), the
+    long range and the reach beside a range, and that one without a range is a Melee
+    Attack Roll."""
+    item = system.get("range") or {}
+    distance = item.get("value") or item.get("reach")
+    update: dict[str, Any] = {}
+    states_one = attack.range.units == "ft" and attack.range.value
+    if item.get("units") == "ft" and distance:
+        far = {} if states_one else {"value": str(distance), "units": "ft"}
+        if item.get("value") and attack.attack.type.value != "melee":
+            thrown = attack.attack.type.value != "ranged"
+            far["long"] = str(item.get("long") or "") or None
+            far["reach"] = (str(item.get("reach") or "") or None) if thrown else None
+        update["range"] = attack.range.model_copy(update=far)
+    if not attack.attack.type.value and not item.get("value"):
+        melee = attack.attack.type.model_copy(update={"value": "melee"})
+        update["attack"] = attack.attack.model_copy(update={"type": melee})
+    return attack.model_copy(update=update)
+
+
 def _resolve_monster_activities(
     system: dict[str, Any], scores: AbilityScores | None = None
 ) -> list[Activity]:
@@ -1520,8 +1569,13 @@ def _resolve_monster_activities(
     ignores, so it is not carried.
 
     ``scores`` are the creature's own: a Finesse weapon's attack that names no
-    ability gets the one it uses (``_finesse_ability``)."""
-    activities = _translate_activities(system)
+    ability gets the one it uses (``_finesse_ability``).
+
+    An attack takes its distance and type from the item (``_attack_as_printed``)."""
+    activities = [
+        _attack_as_printed(system, activity) if isinstance(activity, AttackActivity) else activity
+        for activity in _translate_activities(system)
+    ]
     finesse = _finesse_ability(system, scores) if scores is not None else None
     if finesse is not None:
         activities = [
@@ -1689,9 +1743,17 @@ class _ActionCorrection:
     where Foundry's ``@mod`` has no ability to read, the ability an attack uses,
     an attack whose printed damage adds no ability modifier, and the DC of the
     save made with a given ability (the ability code it is built from, or the
-    printed number)."""
+    printed number); its name, its uses per day, the range of its attack in feet,
+    and whether it is an action or a Bonus Action. ``srd_text`` corrects what is
+    wrong in the document's own words and values."""
 
+    #: With what the stat block says beside it and no other field holds.
+    name: str | None = None
+    kind: MonsterActionKind | None = None
+    #: ``""`` for an action that has none.
     recharge: str | None = None
+    uses_per_day: int | None = None
+    attack_range_ft: int | None = None
     template_type: str | None = None
     template_size: str | None = None
     affects_type: str | None = None
@@ -1752,8 +1814,8 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     # "Constitution Saving Throw: DC 27": Con 30 and Proficiency Bonus 9.
     ("tarrasque", "thunderous-bellow"): _ActionCorrection(recharge="5-6", save_dc={"con": "con"}),
     # "Bite. ... Constitution Saving Throw: DC 21." Foundry leaves the save's
-    # ability empty.
-    ("pit-fiend", "bite"): _ActionCorrection(save_ability="con"),
+    # ability empty, and its "reach 10 ft." out.
+    ("pit-fiend", "bite"): _ActionCorrection(save_ability="con", attack_range_ft=10),
     # "Whirlwind (Recharge 4-6). ... 24 (4d10 + 2) Thunder damage". Foundry adds
     # ``@mod``, and its flat DC names no ability for it.
     ("air-elemental", "whirlwind"): _ActionCorrection(save_damage_bonus="2"),
@@ -1779,6 +1841,7 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     ("wereboar", "gore"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 12"
     ("wererat", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 11"
     ("weretiger", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 13"
+    ("werewolf", "bite"): _ActionCorrection(save_dc={"con": "con"}),  # "DC 12"
     # "Weakening Breath. Strength Saving Throw: DC 21."
     ("adult-gold-dragon", "weakening-breath"): _ActionCorrection(save_dc={"str": "21"}),
     # "Freezing Burst. Constitution Saving Throw: DC 20."
@@ -1787,6 +1850,72 @@ _MONSTER_ACTION_CORRECTIONS: dict[tuple[str, str], _ActionCorrection] = {
     ("bugbear-stalker", "quick-grapple"): _ActionCorrection(save_dc={"dex": "str"}),
     # Swallow. "it must succeed on a DC 21 Constitution saving throw".
     ("purple-worm", "swallow"): _ActionCorrection(save_dc={"con": "21"}),
+    # "Possession (Recharge 6)."
+    ("ghost", "possession"): _ActionCorrection(recharge="6"),
+    # "Gore (Recharge 5–6)."
+    ("minotaur-of-baphomet", "gore"): _ActionCorrection(recharge="5-6"),
+    # "Charm. The succubus casts Dominate Person": no recharge.
+    ("succubus", "charm"): _ActionCorrection(recharge=""),
+    # Among the Actions, or the Bonus Actions, of the stat block.
+    ("kraken", "swallow"): _ActionCorrection(kind=MonsterActionKind.ACTION),
+    ("roper", "reel"): _ActionCorrection(kind=MonsterActionKind.ACTION),
+    ("seahorse", "bubble-dash"): _ActionCorrection(kind=MonsterActionKind.ACTION),
+    ("solar", "divine-aid"): _ActionCorrection(kind=MonsterActionKind.BONUS_ACTION),
+    ("unicorn", "unicorns-blessing"): _ActionCorrection(kind=MonsterActionKind.BONUS_ACTION),
+    # What stands beside a name and upstream leaves out.
+    ("cloaker", "phantasms"): _ActionCorrection(
+        name="Phantasms (Recharge after a Short or Long Rest)"
+    ),
+    ("celestial-steed", "healing-touch"): _ActionCorrection(
+        name="Healing Touch (Celestial Only; Recharges after a Long Rest)"
+    ),
+    ("erinyes", "entangling-rope"): _ActionCorrection(name="Entangling Rope (Requires Magic Rope)"),
+    ("fey-steed", "fey-step"): _ActionCorrection(
+        name="Fey Step (Fey Only; Recharges after a Long Rest)"
+    ),
+    ("fiend-steed", "fell-glare"): _ActionCorrection(
+        name="Fell Glare (Fiend Only; Recharges after a Long Rest)"
+    ),
+    ("giant-insect", "web-bolt"): _ActionCorrection(name="Web Bolt (Spider Only)"),
+    ("giant-insect", "venomous-spew"): _ActionCorrection(name="Venomous Spew (Centipede Only)"),
+    ("night-hag", "nightmare-haunting"): _ActionCorrection(
+        name="Nightmare Haunting (Requires Soul Bag)"
+    ),
+    ("werewolf", "longbow"): _ActionCorrection(name="Longbow (Humanoid or Hybrid Form Only)"),
+    # "Roar (3/Day)."
+    ("sphinx-of-valor", "roar"): _ActionCorrection(uses_per_day=3),
+    # "Pistol. Ranged Attack Roll: ... range 30/90 ft."
+    ("bandit-captain", "pistol"): _ActionCorrection(attack_range_ft=30),
+    ("pirate-captain", "pistol"): _ActionCorrection(attack_range_ft=30),
+    # "reach 10 ft.", "reach 15 ft." or "reach 30 ft.", where Foundry has no reach or
+    # another one, and the Mimic's "reach 5 ft."
+    ("aboleth", "tentacle"): _ActionCorrection(attack_range_ft=15),
+    ("adult-brass-dragon", "rend"): _ActionCorrection(attack_range_ft=10),
+    ("adult-green-dragon", "rend"): _ActionCorrection(attack_range_ft=10),
+    ("adult-silver-dragon", "rend"): _ActionCorrection(attack_range_ft=10),
+    ("ancient-black-dragon", "rend"): _ActionCorrection(attack_range_ft=15),
+    ("ancient-gold-dragon", "rend"): _ActionCorrection(attack_range_ft=15),
+    ("ancient-green-dragon", "rend"): _ActionCorrection(attack_range_ft=15),
+    ("dragon-turtle", "bite"): _ActionCorrection(attack_range_ft=15),
+    ("giant-constrictor-snake", "bite"): _ActionCorrection(attack_range_ft=10),
+    ("giant-octopus", "tentacles"): _ActionCorrection(attack_range_ft=10),
+    ("giant-venomous-snake", "bite"): _ActionCorrection(attack_range_ft=10),
+    ("guardian-naga", "bite"): _ActionCorrection(attack_range_ft=10),
+    ("kraken", "tentacle"): _ActionCorrection(attack_range_ft=30),
+    ("mimic", "pseudopod"): _ActionCorrection(attack_range_ft=5),
+    ("plesiosaurus", "bite"): _ActionCorrection(attack_range_ft=10),
+    ("spirit-naga", "bite"): _ActionCorrection(attack_range_ft=10),
+    ("tyrannosaurus-rex", "tail"): _ActionCorrection(attack_range_ft=15),
+}
+
+
+#: The Speeds that a stat block prints for one form of its creature, which upstream keeps on an
+#: effect, or, the Weretiger's, leaves out.
+_FORM_SPEEDS = {
+    "werebear": "40 ft. (bear form only), Climb 30 ft. (bear form only)",
+    "wereboar": "40 ft. (boar form only)",
+    "weretiger": "40 ft. (tiger form only)",
+    "werewolf": "40 ft. (wolf form only)",
 }
 
 
@@ -1796,7 +1925,8 @@ def _apply_monster_action_corrections(
     """Apply ``_MONSTER_ACTION_CORRECTIONS``: the recharge on the action, the
     template and affected creatures on its templated activities, the ability on
     a save activity that names none, the flat bonus for its damage's ``@mod``,
-    an attack's ability, base damage and whether it adds a modifier, a save's DC.
+    an attack's ability, range, base damage and whether it adds a modifier,
+    a save's DC, the action's kind and uses.
     Copy-on-write."""
     out: list[MonsterAction] = []
     for action in actions:
@@ -1837,6 +1967,11 @@ def _apply_monster_action_corrections(
             if fix.attack_ability and isinstance(act, AttackActivity):
                 attack = act.attack.model_copy(update={"ability": fix.attack_ability})
                 act = act.model_copy(update={"attack": attack})
+            if fix.attack_range_ft and isinstance(act, AttackActivity):
+                far = act.range.model_copy(
+                    update={"value": str(fix.attack_range_ft), "units": "ft"}
+                )
+                act = act.model_copy(update={"range": far})
             if fix.no_damage_modifier and isinstance(act, AttackActivity):
                 # ``include_base`` is what tells a reader to add the modifier; the
                 # base damage itself is already in ``parts``.
@@ -1862,10 +1997,28 @@ def _apply_monster_action_corrections(
                 act = act.model_copy(update={"damage": swing})
             activities.append(act)
         update: dict[str, Any] = {"activities": activities}
-        if fix.recharge:
-            update["recharge"] = fix.recharge
+        if fix.name:
+            update["name"] = fix.name
+        if fix.kind:
+            update["kind"] = fix.kind
+        if fix.recharge is not None:
+            update["recharge"] = fix.recharge or None
+        if fix.uses_per_day:
+            update["uses_per_day"] = fix.uses_per_day
         out.append(action.model_copy(update=update))
     return out
+
+
+def _with_outcomes(actions: list[MonsterAction]) -> list[MonsterAction]:
+    return [
+        action.model_copy(
+            update={
+                "outcome": action_outcome(action.description, action.activities),
+                "only_against": action_target(action.description, action.activities),
+            }
+        )
+        for action in actions
+    ]
 
 
 def _monster_actions(
@@ -2061,8 +2214,8 @@ def translate_monster_yaml(
         doc, ability_scores
     )
     slug = _slug(doc, yaml_path)
-    actions = _apply_monster_action_corrections(slug, actions)
-    legendary_actions = _apply_monster_action_corrections(slug, legendary_actions)
+    actions = _with_outcomes(_apply_monster_action_corrections(slug, actions))
+    legendary_actions = _with_outcomes(_apply_monster_action_corrections(slug, legendary_actions))
 
     return Monster(
         slug=slug,
@@ -2076,9 +2229,11 @@ def translate_monster_yaml(
         hp_dice=hp_doc.get("formula") or "",
         ability_scores=ability_scores,
         movement=movement,
+        form_speeds=_FORM_SPEEDS.get(slug),
         senses=senses,
         cr=cr_value,
         proficiency_bonus=prof_bonus,
+        initiative_bonus=_initiative_bonus(attrs, ability_scores, prof_bonus),
         spellcasting_ability=_spellcasting_ability(
             attrs, actions, legendary_actions, special_abilities
         ),
@@ -2461,6 +2616,33 @@ def _apply_spell_save_cover_overrides(slug: str, activities: list[Activity]) -> 
     return out
 
 
+def _apply_web_correction(spell: Spell) -> Spell:
+    """Web's one activity ships the damage of burning webs ("dealing 2d4 Fire damage to
+    any creature that starts its turn in the fire") on the save against being caught,
+    and no effect. SRD 5.2: a creature in the webs "must succeed on a Dexterity saving
+    throw or have the Restrained condition while in the webs or until it breaks free".
+    If a future Foundry pin ships an effect, upstream wins. The pin lives in
+    ``tests/test_canonical_srd_values.py``."""
+    if spell.slug != "web" or spell.passive_effects:
+        return spell
+    caught = PassiveEffect(
+        id="webRestrained000",
+        name="Restrained",
+        statuses=["restrained"],
+        duration={"seconds": 3600},
+        transfer=False,
+    )
+    [save] = spell.activities
+    assert isinstance(save, SaveActivity)
+    save = save.model_copy(
+        update={
+            "damage": save.damage.model_copy(update={"parts": []}),
+            "effects": [AppliedEffectRef(id=caught.id, on_save=False)],
+        }
+    )
+    return spell.model_copy(update={"activities": [save], "passive_effects": [caught]})
+
+
 def translate_spell_yaml(
     yaml_path: Path,
     *,
@@ -2483,7 +2665,7 @@ def translate_spell_yaml(
     except (TypeError, ValueError):
         level = 0
     slug = _slug(doc, yaml_path)
-    return Spell(
+    spell = Spell(
         slug=slug,
         name=_name(doc),
         description=_description(doc),
@@ -2508,6 +2690,7 @@ def translate_spell_yaml(
         review=ReviewState(),
         foundry_uuid=_spell_foundry_uuid(yaml_path, doc),
     )
+    return _apply_web_correction(spell)
 
 
 # --- advancement (shared by class/subclass/race) ---
@@ -3281,7 +3464,62 @@ def translate_feature_yaml(
     )
 
 
+#: Upstream's id of a class feature it grants, but has no document of, and where it stands in the
+#: SRD: its class, the file of the transcription and the heading.
+FEATURES_FROM_THE_SRD = {
+    "phbmnkSelfrestor": ("monk", "src/03_Classes/06_Monk.md", "#### Level 10: Self-Restoration"),
+}
+
+
+def features_from_the_srd(*, ingest_date: date, ingest_version: str) -> dict[str, Feature]:
+    """The features that upstream leaves out → by its id for them, with the SRD's text."""
+    features = {}
+    for foundry_id, (class_slug, file, heading) in FEATURES_FROM_THE_SRD.items():
+        name = heading.partition(": ")[2]
+        features[foundry_id] = Feature(
+            slug=name.lower(),
+            name=name,
+            description=passage(heading),
+            feature_type="class_feature",
+            foundry_id=foundry_id,
+            source_slug=class_slug,
+            provenance=Provenance(
+                source="srd",
+                source_url=f"{TRANSCRIPTION}/{file}",
+                ingest_date=ingest_date,
+                ingest_version=ingest_version,
+                srd_version=frozenset({"5.2"}),
+            ),
+            review=ReviewState(),
+        )
+    return features
+
+
 T = TypeVar("T", bound=BaseModel)
+
+
+#: Fields that no rule is read from. Upstream words them for its own app, some with the SRD's
+#: text and some without.
+_SIDE_TEXT = {"chat_flavor", "condition", "condition_text", "hint", "special"}
+
+
+def _side_text_from_the_srd(node: Any, lookups: set[str], path: str = "") -> Any:
+    """``node`` without the side text that isn't the SRD's, unless ``lookups`` show it."""
+    if isinstance(node, dict):
+        if "activation" in node:
+            lookups = {it for it in lookups if "activity=" not in it or it.endswith(node["id"])}
+        return {
+            name: _side_text_from_the_srd(value, lookups, f"{path.rpartition('.')[2]}.{name}")
+            for name, value in node.items()
+        }
+    if isinstance(node, list):
+        return [_side_text_from_the_srd(value, lookups, path) for value in node]
+    if path.rpartition(".")[2] not in _SIDE_TEXT or not node or any(path in it for it in lookups):
+        return node
+    if not not_in_the_srd(node):
+        return node
+    print(f"  not in the SRD, left out: {path}: {node}")
+    return ""
 
 
 def write_canonical_with_overrides[T: BaseModel](entity: T, canonical_dir: Path) -> None:
@@ -3295,6 +3533,8 @@ def write_canonical_with_overrides[T: BaseModel](entity: T, canonical_dir: Path)
     # frozenset-typed fields define their own deterministic serializers
     # (see schema field_serializer hooks) so model_dump is byte-stable.
     fresh_dict = entity.model_dump(mode="json")
+    lookups = set(re.findall(r"\[\[lookup @([^\]]+)", json.dumps(fresh_dict)))
+    fresh_dict = _side_text_from_the_srd(fresh_dict, lookups)
 
     if target.is_file():
         existing = json.loads(target.read_text(encoding="utf-8"))

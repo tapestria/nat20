@@ -82,6 +82,7 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "60",
             "override": false,
             "special": "",
             "units": "ft",
@@ -354,6 +355,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Shield Bash",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "shield-bash",
       "uses_per_day": null
@@ -464,6 +486,7 @@
   "description": "",
   "hp": 112,
   "hp_dice": "15d8 + 45",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [
     "Common"

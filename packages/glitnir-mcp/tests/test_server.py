@@ -42,6 +42,7 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "cast_or_use",
         "change_inventory",
         "create_item",
+        "remove_item",
         "find_items",
         "create_monster",
         "find_monsters",
@@ -68,6 +69,30 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "roll_dice",
         "make_check",
     }
+
+
+async def test_the_same_call_again_changes_nothing_where_the_tool_says_so(player: Player) -> None:
+    await player.begin(BROM)
+    await player.play("start_fight", monsters=["ogre"], distance_ft=60)
+    calls: dict[str, dict[str, Any]] = {
+        "end_fight": {},
+        "create_item": {
+            "name": "Ember",
+            "description": "It is warm to the touch.",
+            "kind": "weapon",
+            "rarity": "uncommon",
+            "base": "longsword",
+            "bonus": 1,
+        },
+        "create_monster": {"name": "Frost Wolf", "description": "White.", "based_on": "wolf"},
+    }
+    tools = (await player.client.list_tools()).tools
+    assert calls.keys() == {t.name for t in tools if t.annotations.idempotent_hint}
+    for tool, arguments in calls.items():
+        await player.play(tool, **arguments)
+        after = await player.play("get_campaign")
+        await player.client.call_tool(tool, {"campaign": player.code, **arguments})
+        assert await player.play("get_campaign") == after
 
 
 async def test_add_character_names_every_kind_of_pick(player: Player) -> None:
@@ -106,7 +131,7 @@ async def test_every_argument_has_a_size_limit(database: Path) -> None:
     async with Client(create_server(Store(database), accounts=True)) as client:
         tools = (await client.list_tools()).tools
     schemas = {tool.name: tool.input_schema for tool in tools}
-    assert len(schemas) == 23
+    assert len(schemas) == 24
     unlimited = [
         path
         for name, schema in schemas.items()
@@ -191,7 +216,7 @@ def http_server(tmp_path: Path) -> Iterator[str]:
         [sys.executable, "-c", _RUN, "--http", "--port", str(port), "--data-dir", str(tmp_path)]
     )
     try:
-        for _ in range(100):
+        for _ in range(200):
             with socket.socket() as probe:
                 if probe.connect_ex(("127.0.0.1", port)) == 0:
                     break

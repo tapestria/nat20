@@ -99,6 +99,11 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid"
+  ],
   "components": [
     "V"
   ],

@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": null,
   "cost_gp": 400.0,
-  "description": "Wondrous Item, Uncommon (Requires Attunement)\n\nWhile this polished agate is on your person, you gain a +1 bonus to ability checks and saving throws.\n\nFoundry Note\n\nThis item includes an Active Effect that automates the bonus.",
+  "description": "Wondrous Item, Uncommon (Requires Attunement)\n\nWhile this polished agate is on your person, you gain a +1 bonus to ability checks and saving throws.",
   "item_kind": "magic_item",
   "name": "Stone of Good Luck (Luckstone)",
   "passive_effects": [

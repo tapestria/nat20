@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -199,8 +199,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -240,7 +240,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]].",
+      "description": "[[/attack extended]]. Hit: 6 (1d4 + 4) Slashing damage plus 7 (2d6) damage of the type chosen for the Draconic Origin trait.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -374,7 +374,7 @@
           }
         }
       ],
-      "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=YfxQb5tcONgLb2nD]], each [[lookup @target.affects.type activity=YfxQb5tcONgLb2nD]] in a [[lookup @target.template.size activity=YfxQb5tcONgLb2nD]]-foot Cone.\n\nFailure: [[/damage average]] damage of the type chosen for the Draconic Origin trait.\n\nSuccess: Half damage.",
+      "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=YfxQb5tcONgLb2nD]], each [[lookup @target.affects.type activity=YfxQb5tcONgLb2nD]] in a [[lookup @target.template.size activity=YfxQb5tcONgLb2nD]]-foot Cone.\n\nFailure: 28 (8d6) damage of the type chosen for the Draconic Origin trait.\n\nSuccess: Half damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -489,6 +489,7 @@
   "description": "",
   "hp": 105,
   "hp_dice": "14d8 + 42",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -560,7 +561,7 @@
   "special_abilities": [
     {
       "activities": [],
-      "description": "The [[lookup @name lowercase]]{monster} is related to a type of dragon associated with one of the following damage types (DM's choice): Acid, Cold, Fire, Lightning, or Poison. This choice affects other aspects of the stat block.\n\nFoundry Note\n\nThis feature provides an Active Effect to manage Damage Resistances in the character sheet's Effects tab. The resistances outlined will need to be manually enabled/disabled.",
+      "description": "The [[lookup @name lowercase]]{monster} is related to a type of dragon associated with one of the following damage types (GM's choice): Acid, Cold, Fire, Lightning, or Poison. This choice affects other aspects of the stat block.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

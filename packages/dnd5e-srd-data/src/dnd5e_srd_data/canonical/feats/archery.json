@@ -2,7 +2,7 @@
   "activities": [],
   "advancement": [],
   "category": "fighting_style",
-  "description": "(Prerequisite: Fighting Style Feature)\n\nYou gain a +2 bonus to attack rolls you make with Ranged weapons.\n\nFoundry Note\n\nThis feature includes an Active Effect which adds the bonus to Ranged weapon attack rolls.",
+  "description": "(Prerequisite: Fighting Style Feature)\n\nYou gain a +2 bonus to attack rolls you make with Ranged weapons.",
   "entry_kind": "feat",
   "name": "Archery",
   "prerequisites": [

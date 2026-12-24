@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -384,7 +384,7 @@
           }
         }
       ],
-      "description": "The mephit casts phbsplFogCloud00, requiring no spell components and using Charisma as the spellcasting ability.",
+      "description": "The mephit casts Fog Cloud, requiring no spell components and using Charisma as the spellcasting ability.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -413,6 +413,7 @@
   "description": "",
   "hp": 21,
   "hp_dice": "6d6",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Aquan",

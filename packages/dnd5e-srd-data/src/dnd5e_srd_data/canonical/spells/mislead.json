@@ -119,6 +119,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "S"
   ],
@@ -141,7 +146,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>The &amp;Reference[invisible apply=false] immediately after you make an attack roll, deals damage, or casts a spell.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 3600

@@ -1,5 +1,5 @@
 {
-  "description": "The monster can see 60 feet into the Ethereal Plane when it is on the Material Plane.",
+  "description": "The monster can see 60 feet into the Ethereal Plane while on the Material Plane and vice versa.",
   "mechanic": null,
   "name": "Ethereal Sight",
   "provenance": {

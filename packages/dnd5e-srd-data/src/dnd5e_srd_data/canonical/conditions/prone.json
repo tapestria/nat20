@@ -22,10 +22,11 @@
     {
       "abilities": [],
       "kind": "disadvantage_attacks_against",
-      "qualifier": "otherwise (the attacker is more than 5 feet from you)",
+      "qualifier": "otherwise, that attack roll has Disadvantage",
       "value": 5
     }
   ],
+  "endings": [],
   "implies": [],
   "name": "Prone",
   "provenance": {

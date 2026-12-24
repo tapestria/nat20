@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "Every spell has a level from 0 to 9, which is indicated in a spell\u2019s description. A spell\u2019s level is an indicator of how powerful it is. Cantrips\u2014simple spells that can be cast almost by rote\u2014are level 0. The rules for each spellcasting class say when its members gain access to spells of certain levels.\n\nSpell Slots\n\nSpellcasting is taxing, so a spellcaster can cast only a limited number of level 1+ spells before resting. Spell slots are the main way a spellcaster\u2019s magical potential is represented. Each spellcasting class gives its members a limited number of spell slots of certain spell levels. For example, a level 3 Wizard has four level 1 spell slots and two level 2 slots.\n\nWhen you cast a spell, you expend a slot of that spell\u2019s level or higher, effectively \u201cfilling\u201d a slot with the spell. Imagine a spell slot is a groove of a certain size\u2014small for a level 1 slot and larger for a higher-level spell. A level 1 spell fits into a slot of any size, but a level 2 spell fits only into a slot that\u2019s at least level 2. So when a level 3 Wizard casts Magic Missile, a level 1 spell, that Wizard spends one of four level 1 slots and has three remaining.\n\nFinishing a Long Rest restores any expended spell slots.\n\nCasting without Slots\n\nThere are several ways to cast a spell without expending a spell slot:\n\nCantrips. A cantrip is cast without a spell slot.\n\nRituals. Certain spells have the Ritual tag in the Casting Time entry. Such a spell can be cast following the normal rules for spellcasting, or it can be cast as a Ritual. The Ritual version of a spell takes 10 minutes longer to cast than normal, but it doesn\u2019t expend a spell slot. To cast a spell as a Ritual, a spellcaster must have it prepared.\n\nSpecial Abilities. Some characters and monsters have special abilities that allow them to cast specific spells without a spell slot. This casting is usually limited in another way, such as being able to cast the spell a limited number of times per day.\n\nMagic Items. Spell Scrolls and some other magic items contain spells that can be cast without a spell slot. The description of such an item specifies how many times a spell can be cast from it.\n\nUsing a Higher-Level Spell Slot\n\nWhen a spellcaster casts a spell using a slot that is of a higher level than the spell, the spell takes on the higher level for that casting. For instance, if a Wizard casts Magic Missile using a level 2 slot, that Magic Missile is level 2. Effectively, the spell expands to fill the slot it is put into.\n\nSome spells, such as Magic Missile and Cure Wounds, have more powerful effects when cast at a higher level, as detailed in a spell\u2019s description.",
+  "name": "Spell Level",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-spell-level"
+}

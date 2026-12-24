@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -140,6 +140,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Rend",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "rend",
       "uses_per_day": null
@@ -260,6 +281,7 @@
   "description": "",
   "hp": 30,
   "hp_dice": "4d10 + 8",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

@@ -7,6 +7,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from dnd5e_engine import GridScene, WallSegment
+from dnd5e_engine.spatial import GridTopology
 from mcp import Client
 
 from glitnir_mcp import battle, fights
@@ -63,6 +65,26 @@ async def test_a_fight_is_won_and_the_wounds_stay(player: Player, dice: Dice) ->
     assert "Dice seed 5." in text
     assert hp_in(text, "Brom") == await player.hp("Brom")
     assert "No fight is running" in await player.denied("fight_action", action="end_turn")
+
+
+@pytest.mark.parametrize(
+    ("carried", "used"),
+    [
+        # Dexterity 14 with the dagger, Strength 8 with the staff.
+        (["quarterstaff", "dagger"], "dagger"),
+        (["robe"], "unarmed strike"),
+    ],
+)
+async def test_an_opportunity_attack_is_made_with_the_best_weapon_carried(
+    player: Player, dice: Dice, carried: list[str], used: str
+) -> None:
+    dice(9)
+    await player.begin({**MIRA, "equipment": carried})
+    await player.play("start_fight", monsters=["wolf"], distance_ft=5)
+    rock = {"reason": "A rock falls on it", "dice": "1d4+6", "damage_type": "bludgeoning"}
+    await player.play("make_ruling", target="wolf", kind="damage", **rock)
+    text = await player.play("fight_action", action="end_turn")  # and the wolf runs
+    assert f"Mira's Opportunity Attack on Wolf 1 ({used}): rolls" in text
 
 
 async def test_a_lost_fight_leaves_the_party_down(player: Player, dice: Dice) -> None:
@@ -180,7 +202,7 @@ async def test_an_effect_the_engine_only_names_comes_with_its_text(
     bard = MIRA | {
         "class_levels": {"bard": 5},
         "subclass": "lore",
-        "spells": ["vicious mockery", "blur"],
+        "spells": ["vicious mockery", "sleep"],
     }
     await player.begin(bard)
     for seed in range(5, 30):
@@ -321,7 +343,7 @@ async def test_wild_shape_takes_only_the_forms_picked(player: Player, dice: Dice
     await player.play("start_fight", monsters=["ogre"], distance_ft=5)
     shift = {"action": "use_feature", "feature": "wild shape", "bonus_action": True}
     refused = await player.denied("fight_action", **shift, form="mastiff")
-    assert "Mira doesn't know the form mastiff. Known: wolf, rat." in refused
+    assert "Mira doesn't know the form Mastiff. Known: wolf, rat." in refused
     assert "Attacks in this form: Bite." in await player.play("fight_action", **shift, form="wolf")
 
 
@@ -355,3 +377,117 @@ async def test_two_shortswords_strike_twice(player: Player, dice: Dice) -> None:
         "fight_action", action="attack", weapon="shortsword", targets=["ogre"], bonus_action=True
     )
     assert "Brom attacks Ogre" in text
+
+
+# ── the ground ───────────────────────────────────────────────────────────────
+
+
+async def test_every_square_the_movement_pays_for_can_be_walked_to(
+    database: Path, dice: Dice
+) -> None:
+    dice(5)  # Brom goes first, so the fight has no turn that the changes below would undo.
+    store = Store(database)
+    async with Client(create_server(store)) as client:
+        player = Player(client)
+        await player.begin(BROM)
+        await player.play("start_fight", monsters=["commoner"], map="forest-road")
+        row = store.load(player.code)
+        fight = row.campaign.fight
+        assert fight is not None
+        # Among the trees and the brush, not on the road.
+        fight.party[0].zone_id, fight.party[0].initiative = "2,2", 20
+        fight.foes[0].zone_id, fight.foes[0].initiative = "19,11", 1
+        reach = GridTopology(fight.scene).reachable_cells("2,2", 30)
+        assert len(reach) > 40
+        for cell, (price, _before) in reach.items():
+            if cell == "2,2":
+                continue
+            now = store.load(player.code)
+            now.campaign.fight = fight
+            store.save(now)
+            text = await player.play("fight_action", action="move", cell=cell)
+            assert f"at {cell}" in text
+            left = f", {30 - price} ft of movement" if price < 30 else ""
+            assert f"has action, bonus action{left}, reaction left" in text, cell
+
+
+async def test_next_to_a_foe_but_behind_a_thin_wall_is_not_next_to_it(
+    database: Path, dice: Dice
+) -> None:
+    dice(5)  # Brom goes first, so the fight has no turn that the changes below would undo.
+    store = Store(database)
+    async with Client(create_server(store)) as client:
+        player = Player(client)
+        await player.begin(BROM)
+        await player.play("start_fight", monsters=["commoner"])
+        row = store.load(player.code)
+        fight = row.campaign.fight
+        assert fight is not None
+        # The wall runs between Brom and the foe, and ends where their squares do. So the
+        # square below Brom touches the foe's, but the end of the wall is between them.
+        wall = WallSegment(x1=3, y1=0, x2=3, y2=3)
+        fight.scene = GridScene(width=8, height=8, wall_segments=[wall])
+        fight.party[0].zone_id, fight.party[0].initiative = "2,2", 20
+        fight.foes[0].zone_id, fight.foes[0].initiative = "3,2", 1
+        store.save(row)
+
+        strike = {"action": "attack", "weapon": "longsword", "targets": ["Commoner 1"]}
+        assert "Behind a wall from here: Commoner 1" in await player.denied(
+            "fight_action", **strike
+        )
+        await player.play("fight_action", action="move", targets=["Commoner 1"])
+        refused = await player.denied("fight_action", action="move", targets=["Commoner 1"])
+        assert "already next to" in refused
+        assert "Brom attacks Commoner 1" in await player.play("fight_action", **strike)
+
+
+@pytest.mark.parametrize(
+    ("battlefield", "start", "foe", "left"),
+    [("forest-road", "2,9", "0,10", 25), ("cave", "1,3", "2,10", 0)],
+)
+async def test_a_foe_diagonally_past_a_rock_can_be_walked_up_to_and_struck(
+    database: Path, dice: Dice, battlefield: str, start: str, foe: str, left: int
+) -> None:
+    dice(5)  # Brom goes first, so the fight has no turn that the changes below would undo.
+    store = Store(database)
+    async with Client(create_server(store)) as client:
+        player = Player(client)
+        await player.begin(BROM)
+        await player.play("start_fight", monsters=["commoner"], map=battlefield)
+        row = store.load(player.code)
+        fight = row.campaign.fight
+        assert fight is not None
+        # The one square in reach to strike from is 1,9. Rock and rough ground lie between it
+        # and the foe, so walking on from there to the foe would cost more than 10 ft.
+        fight.party[0].zone_id, fight.party[0].initiative = start, 20
+        fight.foes[0].zone_id, fight.foes[0].initiative = foe, 1
+        store.save(row)
+        text = await player.play("fight_action", action="move", targets=["Commoner 1"])
+        assert "at 1,9" in text
+        assert ("ft of movement" in text) == (left > 0)
+        assert not left or f"{left} ft of movement" in text
+        strike = {"action": "attack", "weapon": "longsword", "targets": ["Commoner 1"]}
+        assert "Brom attacks Commoner 1" in await player.play("fight_action", **strike)
+
+
+async def test_the_list_says_who_stands_on_the_rough_ground_a_letter_hides(
+    database: Path, dice: Dice
+) -> None:
+    dice(5)  # Brom goes first, so the fight has no turn that the changes below would undo.
+    store = Store(database)
+    async with Client(create_server(store)) as client:
+        player = Player(client)
+        await player.begin(BROM)
+        await player.play("start_fight", monsters=["commoner"], map="river-crossing")
+        row = store.load(player.code)
+        fight = row.campaign.fight
+        assert fight is not None
+        fight.party[0].zone_id, fight.party[0].initiative = "8,0", 20
+        store.save(row)
+        [wading] = re.findall(r"- Brom \(A\): .*", await player.play("get_campaign"))
+        assert wading.endswith("at 8,0, on rough ground")
+        text = await player.play("fight_action", action="move", cell="7,0")
+        [ashore] = re.findall(r"- Brom \(A\): .*", text)
+        assert ashore.endswith("at 7,0")
+        assert "- Commoner 1 (a): unhurt" in text
+        assert "rough ground" not in text.rsplit("- Commoner 1", 1)[-1]

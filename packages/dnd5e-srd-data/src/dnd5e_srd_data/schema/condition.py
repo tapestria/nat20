@@ -74,6 +74,14 @@ class ConditionEffect(BaseModel, frozen=True):
     qualifier: str = ""
 
 
+class ConditionEnding(BaseModel, frozen=True):
+    """What a rule outside the condition's own text says about how it ends."""
+
+    rule: str
+    """Slug of the ``Rule`` that ``text`` is a paragraph of."""
+    text: str
+
+
 class Condition(BaseModel):
     slug: str
     name: str
@@ -82,5 +90,8 @@ class Condition(BaseModel):
     implies: list[str] = Field(default_factory=list)
     """Sibling condition slugs this condition includes (SRD: "You have the
     Incapacitated condition")."""
+    endings: list[ConditionEnding] = Field(default_factory=list)
+    """Grappled ends by "Ending a Grapple" of ``grappling``. Empty where no rule outside the
+    condition's own text ends it, so that the effect that imposed it has to say."""
     provenance: Provenance
     review: ReviewState

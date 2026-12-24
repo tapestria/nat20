@@ -22,12 +22,18 @@ For what the engine actually resolves behind these signatures, see the
         - end_combat
         - narration_events
         - get_actor_active_effects
+        - get_live
+        - drain_pending_events
         - open_bonus_attacks
         - preview_area
         - adjudicate
         - resolved_feature_activities
+        - can_use_mastery
+        - unread_changes
+        - ReactionOffer
         - PlayerIntent
         - CombatHandle
+        - IntentRejectedError
 
 ## Results and outcome
 
@@ -98,6 +104,12 @@ drive the engine from a different corpus.
         - derive_multiclass_slots
         - derive_multiclass_pact_slots
 
+::: dnd5e_engine.rules.character
+    options:
+      members_order: source
+      members:
+        - BuildRefusedError
+
 ## Spellcasting
 
 Pure SRD 5.2 spell-slot tables and derivations (C17) — per-class Spellcasting
@@ -115,6 +127,9 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
         - effective_caster_level
         - resolve_target_count
         - count_scales_with_cast_level
+        - cast_options
+        - CastOption
+        - later_activities
         - resolve_ritual_cast
         - RitualCast
         - SPELL_SLOT_TABLE
@@ -183,4 +198,5 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
         - EffectApplied
         - EffectExpired
         - ConcentrationDropped
+        - AdvantageSource
         - IntentType

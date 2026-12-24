@@ -168,7 +168,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "Bonus Damage: 1d8 Force vs Giant"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -227,7 +227,7 @@
       }
     }
   ],
-  "attunement_constraint": "by a Dwarf or a Creature Attuned to a @UUID[Compendium",
+  "attunement_constraint": "by a Dwarf or a Creature Attuned to a Belt of Dwarvenkind",
   "base_weapon": "warhammer",
   "cost_gp": 40015.0,
   "damage_parts": [

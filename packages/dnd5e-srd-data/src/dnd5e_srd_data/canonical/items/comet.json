@@ -35,7 +35,7 @@
       "duration": {
         "concentration": false,
         "override": false,
-        "special": "length of that combat",
+        "special": "",
         "units": "spec",
         "value": null
       },
@@ -106,7 +106,7 @@
     },
     {
       "activation": {
-        "condition": "when the selected Hostile creature dies during this combat",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -229,7 +229,7 @@
     },
     {
       "changes": [],
-      "description": "<p><em>Source: @UUID[Compendium.dnd5e.equipment24.Item.dmgDmtComet00000]{Comet}</em></p><p>You have Advantage on Death Saving Throws for 1 year.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "asqZlVwoKSS1ckCU",

@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -506,7 +506,7 @@
             "override": false,
             "special": "",
             "units": "minute",
-            "value": "1"
+            "value": "10"
           },
           "effects": [
             {
@@ -545,7 +545,7 @@
             "affects": {
               "choice": false,
               "count": "",
-              "special": "Creatures who failed the first save",
+              "special": "",
               "type": "creature"
             },
             "override": false,
@@ -578,11 +578,46 @@
           }
         }
       ],
-      "description": "Constitution Saving Throw: DC [[lookup @save.dc.value activity=6ce9oevQRWomSVSF]], each [[lookup @target.affects.type activity=6ce9oevQRWomSVSF]] in a [[lookup @target.template.size activity=6ce9oevQRWomSVSF]]-foot Cone.\n\nFailure: The target has the &amp;Reference[Incapacitated apply=false] condition until the end of its next turn, at which point it repeats the save.\n\nSecond Failure: The target has the &amp;Reference[Unconscious apply=false] condition for [[lookup @duration.value activity=EZma0lCmQeTuVuAL]] minute. This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it.",
+      "description": "Constitution Saving Throw: DC [[lookup @save.dc.value activity=6ce9oevQRWomSVSF]], each [[lookup @target.affects.type activity=6ce9oevQRWomSVSF]] in a [[lookup @target.template.size activity=6ce9oevQRWomSVSF]]-foot Cone.\n\nFailure: The target has the &amp;Reference[Incapacitated apply=false] condition until the end of its next turn, at which point it repeats the save.\n\nSecond Failure: The target has the &amp;Reference[Unconscious apply=false] condition for [[lookup @duration.value activity=EZma0lCmQeTuVuAL]] minutes. This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Sleep Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "incapacitated",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "unconscious",
+              "ends_on_damage": true,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": 10,
+              "repeats_save": null,
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": [
+          "This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it."
+        ]
+      },
       "recharge": null,
       "slug": "sleep-breath",
       "uses_per_day": null
@@ -1262,6 +1297,7 @@
   "description": "",
   "hp": 332,
   "hp_dice": "19d20 + 133",
+  "initiative_bonus": 12,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1597,6 +1633,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Scorching Sands",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target's Speed is halved until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "scorching-sands",
       "uses_per_day": null

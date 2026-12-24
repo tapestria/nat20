@@ -555,7 +555,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 400.0,
-  "description": "Wondrous Item, Uncommon\n\nThis robe has cloth patches of various shapes and colors covering it. While wearing the robe, you can take a Magic action to detach one of the patches, causing it to become the object or creature it represents. Once the last patch is removed, the robe becomes an ordinary garment.\n\nThe robe has two of each of the following patches:\n\nBullseye Lantern (filled and lit) Dagger Mirror Pole Rope (coiled)\n\nSack\n\nIn addition, the robe has [[/r 4d4]] other patches. The GM chooses the patches or determines them randomly by rolling on the following table. Table @Embed[Compendium.dnd5e.tables24.RollTable.dmgRobeOfUsefulI rollable]\n\nFoundry Note\n\nThis item includes activities for each of the always present patches above which include limited uses for tracking how many are left. They can be duplicated and renamed for the additional patches after rolling for the results.",
+  "description": "Wondrous Item, Uncommon\n\nThis robe has cloth patches of various shapes and colors covering it. While wearing the robe, you can take a Magic action to detach one of the patches, causing it to become the object or creature it represents. Once the last patch is removed, the robe becomes an ordinary garment.\n\nThe robe has two of each of the following patches:\n\nBullseye Lantern (filled and lit) Dagger Mirror Pole Rope (coiled)\n\nSack\n\nIn addition, the robe has [[/r 4d4]] other patches. The GM chooses the patches or determines them randomly by rolling on the following table.\n\n@Embed[Compendium.dnd5e.tables24.RollTable.dmgRobeOfUsefulI rollable]",
   "item_kind": "magic_item",
   "name": "Robe of Useful Items",
   "passive_effects": [],

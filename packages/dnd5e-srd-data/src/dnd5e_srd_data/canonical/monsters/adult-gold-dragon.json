@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -366,7 +366,7 @@
           }
         }
       ],
-      "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=bDqgmtLG3zcVuqdi]], each [[lookup @target.affects.type activity=bDqgmtLG3zcVuqdi]] in a [[lookup @target.template.size activity=bDqgmtLG3zcVuqdi]]-foot-long, [[lookup @target.template.width activity=bDqgmtLG3zcVuqdi]]-foot-wide Line.\n\nFailure: [[/damage average]] damage.\n\nSuccess: Half damage.",
+      "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=bDqgmtLG3zcVuqdi]], each [[lookup @target.affects.type activity=bDqgmtLG3zcVuqdi]] in a [[lookup @target.template.size activity=bDqgmtLG3zcVuqdi]]-foot Cone.\n\nFailure: [[/damage average]] damage.\n\nSuccess: Half damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -851,7 +851,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC [[lookup @attributes.spell.dc]]):\n\nAt Will: Detect Magic, Guiding Bolt (level 2 version), Shapechange (Beast or Humanoid form only, no Temporary Hit Points gained from the spell, and no Concentration or Temporary Hit Points required to maintain the spell)\n\n1/Day Each: Flame Strike, Zone of Truth",
+      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC [[lookup @attributes.spell.dc]], +13 to hit with spell attacks):\n\nAt Will: Detect Magic, Guiding Bolt (level 2 version), Shapechange (Beast or Humanoid form only, no Temporary Hit Points gained from the spell, and no Concentration or Temporary Hit Points required to maintain the spell)\n\n1/Day Each: Flame Strike, Zone of Truth",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -968,6 +968,17 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Weakening Breath",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target has Disadvantage on Strength-based D20 Tests and subtracts 3 ([[/r 1d6]]) from its damage rolls.",
+          "It repeats the save at the end of each of its turns, ending the effect on itself on a success.",
+          "After [[lookup @duration.value activity=EGZ4bS4HpJkfNG9s]] minute, it succeeds automatically."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "weakening-breath",
       "uses_per_day": null
@@ -986,6 +997,7 @@
   "description": "",
   "hp": 243,
   "hp_dice": "18d12 + 126",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1081,7 +1093,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "target is visible",
+              "special": "",
               "type": "creature"
             },
             "override": false,
@@ -1119,6 +1131,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Banish",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target has the &amp;Reference[Incapacitated apply=false] condition and is transported to a harmless demiplane until the start of the [[lookup @name lowercase]]{monster}'s next turn, at which point it re\u00adappears in an unoccupied space of the [[lookup @name lowercase]]{monster}'s choice within [[lookup @range.value activity=kWKwiAYgyeKBLMNJ]] feet of the [[lookup @name lowercase]]{monster}."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "banish",
       "uses_per_day": null

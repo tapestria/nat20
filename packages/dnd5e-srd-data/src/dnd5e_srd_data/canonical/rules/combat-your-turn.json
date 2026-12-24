@@ -1,0 +1,20 @@
+{
+  "chapter": "Combat",
+  "description": "On your turn, you can move a distance up to your Speed and take one action. You decide whether to move first or take your action first.\n\nThe main actions you can take are listed in Actions earlier in Playing the Game. A character\u2019s features and a monster\u2019s stat block also provide action options. Movement and Position later in Playing the Game gives the rules for movement.\n\nCommunicating. You can communicate however you are able\u2014through brief utterances and gestures\u2014as you take your turn. Doing so uses neither your action nor your move.\n\nExtended communication, such as a detailed explanation of something or an attempt to persuade a foe, requires an action. The Influence action is the main way you try to influence a monster.\n\nInteracting with Things. You can interact with one object or feature of the environment for free, during either your move or action. For example, you could open a door during your move as you stride toward a foe.\n\nIf you want to interact with a second object, you need to take the Utilize action. Some magic items and other special objects always require an action to use, as stated in their descriptions.\n\nThe GM might require you to use an action for any of these activities when it needs special care or when it presents an unusual obstacle. For instance, the GM might require you to take the Utilize action to open a stuck door or turn a crank to lower a drawbridge.\n\nDoing Nothing on Your Turn. You can forgo moving, taking an action, or doing anything at all on your turn. If you can\u2019t decide what to do, consider taking the defensive Dodge action or the Ready action to delay acting.",
+  "name": "Your Turn",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/combat.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "combat-your-turn"
+}

@@ -251,7 +251,16 @@
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
-      "name": "Fell Glare",
+      "name": "Fell Glare (Fiend Only; Recharges after a Long Rest)",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target has the &amp;Reference[frightened] condition until the end of your next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "fell-glare",
       "uses_per_day": null
@@ -268,6 +277,7 @@
   "description": "",
   "hp": 5,
   "hp_dice": "0d10 + 5",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Telepathy 1 mile (works only with you)"

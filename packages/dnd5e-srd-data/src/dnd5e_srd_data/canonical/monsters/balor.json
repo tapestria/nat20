@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -177,7 +177,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "On Hit: Huge or smaller creatures pulled 25 ft. toward attacking creature."
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -205,8 +205,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "30"
           },
           "sort": 0,
           "target": {
@@ -251,6 +251,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Flame Whip",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "huge",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Huge or smaller creature, the [[lookup @name lowercase]]{monster} pulls the target up to 25 feet straight toward itself, and the target has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "flame-whip",
       "uses_per_day": null
@@ -369,7 +392,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -441,8 +464,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -482,11 +505,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]], and the target can't take &amp;Reference[Reaction] until the start of the [[lookup @name lowercase]]{monster}'s next turn.",
+      "description": "[[/attack extended]]. [[/damage average extended]], and the target can't take &amp;Reference[Reaction]{Reactions} until the start of the [[lookup @name lowercase]]{monster}'s next turn.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Lightning Blade",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target can't take &amp;Reference[Reaction]{Reactions} until the start of the [[lookup @name lowercase]]{monster}'s next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "lightning-blade",
       "uses_per_day": null
@@ -513,6 +545,7 @@
   "description": "",
   "hp": 287,
   "hp_dice": "23d12 + 138",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Abyssal",
@@ -602,7 +635,7 @@
             "targets": []
           },
           "damage": {
-            "on_save": "none",
+            "on_save": "half",
             "parts": [
               {
                 "bonus": "",
@@ -710,7 +743,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} explodes when it dies.\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=jTq2czA8KQITUK4c]], each creature in a [[lookup @target.template.size activity=jTq2czA8KQITUK4c]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: [[/damage average]] damage.\n\nFailure or Success: If the [[lookup @name lowercase]]{monster} dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
+      "description": "The [[lookup @name lowercase]]{monster} explodes when it dies.\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=jTq2czA8KQITUK4c]], each creature in a [[lookup @target.template.size activity=jTq2czA8KQITUK4c]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: [[/damage average]] damage.\n\nSuccess: Half damage.\n\nFailure or Success: If the [[lookup @name lowercase]]{monster} dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,
@@ -788,7 +821,7 @@
           "sort": 0,
           "target": {
             "affects": {
-              "choice": true,
+              "choice": false,
               "count": "",
               "special": "",
               "type": "creature"
@@ -799,7 +832,7 @@
               "contiguous": false,
               "count": "",
               "height": "",
-              "size": "10",
+              "size": "5",
               "stationary": false,
               "type": "radius",
               "units": "ft",
@@ -823,7 +856,7 @@
           }
         }
       ],
-      "description": "At the end of each of the [[lookup @name lowercase]]{monster}'s turns, each [[lookup @target.affects.type activity=15VgJKVXwYBOFSqJ]] of the [[lookup @name lowercase]]{monster}'s choice in a [[lookup @target.template.size activity=15VgJKVXwYBOFSqJ]]-foot Emanation originating from the [[lookup @name lowercase]]{monster} takes [[/damage average]] damage.",
+      "description": "At the end of each of the [[lookup @name lowercase]]{monster}'s turns, each [[lookup @target.affects.type activity=15VgJKVXwYBOFSqJ]] in a [[lookup @target.template.size activity=15VgJKVXwYBOFSqJ]]-foot Emanation originating from the [[lookup @name lowercase]]{monster} takes [[/damage average]] damage.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

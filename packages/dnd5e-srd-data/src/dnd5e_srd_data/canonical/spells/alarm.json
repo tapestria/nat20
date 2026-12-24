@@ -170,6 +170,10 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "ranger",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

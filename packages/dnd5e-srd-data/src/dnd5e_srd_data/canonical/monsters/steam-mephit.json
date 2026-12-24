@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -282,11 +282,20 @@
           }
         }
       ],
-      "description": "Constitution Saving Throw: DC [[lookup @save.dc.value activity=5iI1KQRWrdMGh9sy]], each creature in a [[lookup @target.template.size activity=5iI1KQRWrdMGh9sy]]-foot Cone.\n\nFailure: [[/damage average]] damage, and the target's Speed decreases by 10 feet until the end of the [[lookup @name lowercase]]{monster} next turn..\n\nSuccess: Half damage.\n\nFailure or Success: Being underwater doesn't grant Resistance to this Fire damage.",
+      "description": "Constitution Saving Throw: DC [[lookup @save.dc.value activity=5iI1KQRWrdMGh9sy]], each creature in a [[lookup @target.template.size activity=5iI1KQRWrdMGh9sy]]-foot Cone.\n\nFailure: [[/damage average]] damage, and the target's Speed decreases by 10 feet until the end of the [[lookup @name lowercase]]{monster}'s next turn.\n\nSuccess: Half damage only.\n\nFailure or Success: Being underwater doesn't grant Resistance to this Fire damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Steam Breath",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target's Speed decreases by 10 feet until the end of the [[lookup @name lowercase]]{monster}'s next turn."
+        ],
+        "then_text": []
+      },
       "recharge": "6",
       "slug": "steam-breath",
       "uses_per_day": null
@@ -309,6 +318,7 @@
   "description": "",
   "hp": 17,
   "hp_dice": "5d6",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Aquan",

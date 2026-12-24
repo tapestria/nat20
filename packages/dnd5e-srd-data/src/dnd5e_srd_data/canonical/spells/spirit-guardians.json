@@ -209,6 +209,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "M",
     "S",
@@ -264,7 +267,7 @@
           "value": "0.5"
         }
       ],
-      "description": "<p>The creature's speed is halved while within the Emanation.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 600

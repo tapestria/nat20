@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from glitnir_mcp import srd
 from tests.conftest import MIRA, Player
 
 Dice = Callable[[int], None]
@@ -93,7 +94,7 @@ async def test_a_lesson_goes_with_its_invocation(player: Player) -> None:
         player,
         WARLOCK,
         choices=["lessons-of-the-first-ones", "alert", "armor-of-shadows", "misty-visions"],
-        spells=["eldritch-blast", "mage-hand", "hex", "charm-person", "sleep"],
+        spells=["eldritch-blast", "mage-hand", "hex", "charm-person", "bane"],
     )
     text = await player.play(
         "level_up",
@@ -196,7 +197,7 @@ async def test_an_invocation_casts_at_will(player: Player, invocation: str, spel
     assert f"{spell} at will" in row(text, "Cast without a slot")
     for _ in range(3):
         cast = await player.play("cast_or_use", character="Vex", spell=spell)
-        assert f"casts {spell}: without a slot." in cast
+        assert f"casts {srd.name_of('spells', spell)}: without a slot." in cast
     assert "Pact Magic slots 2/2" in await player.play("get_campaign")
 
 
@@ -276,10 +277,10 @@ async def test_signature_spells_come_back_after_a_short_rest(player: Player) -> 
 
 
 async def test_what_lasts_after_a_cast_is_left_to_the_table(player: Player) -> None:
-    await made(player, WARLOCK, choices=["armor-of-shadows"], spells=["burning-hands"])
+    await made(player, WARLOCK, choices=["armor-of-shadows"], spells=["hellish-rebuke"])
     text = await player.play("cast_or_use", character="Vex", spell="mage-armor")
     assert "a fight starts without it" in text
-    text = await player.play("cast_or_use", character="Vex", spell="burning-hands")
+    text = await player.play("cast_or_use", character="Vex", spell="hellish-rebuke")
     assert "a fight starts without it" not in text
 
 
@@ -321,7 +322,7 @@ async def test_a_boon_gives_truesight(player: Player) -> None:
     ("said", "carried"),
     [
         ("arcane focus (crystal)", "crystal"),
-        ("arcane focus (a bone)", "arcane-focus-varies"),
+        ("arcane focus (a bone)", "arcane-focus"),
         ("Arcane Focus (Quarterstaff)", "quarterstaff"),
         ("book (history)", "book"),
         ("arrow", "arrows"),
@@ -359,6 +360,86 @@ async def test_choices_are_read_as_they_are_written_in_the_book(player: Player) 
     text = await made(player, WARLOCK, **cleric)
     assert "divine-order-protector" in row(text, "Features")
     assert "insight" in row(text, "Skills")
+
+
+CLERIC: dict[str, Any] = {
+    **WARLOCK,
+    "name": "Cael",
+    "class_levels": {"cleric": 1},
+    "ability_scores": {"str": 14, "dex": 8, "con": 13, "int": 10, "wis": 15, "cha": 12},
+}
+
+
+@pytest.mark.parametrize(
+    ("who", "said", "chosen"),
+    [
+        (CLERIC, ["protector"], "divine-order-protector"),
+        (WARLOCK, ["blade", "agonizing"], "pact-of-the-blade"),
+        ({**WARLOCK, "species": "goliath"}, ["Cloud's"], "clouds-jaunt"),
+    ],
+)
+async def test_a_short_name_will_do_for_an_option(
+    player: Player, who: dict[str, Any], said: list[str], chosen: str
+) -> None:
+    assert chosen in row(await made(player, who, choices=said), "Features")
+
+
+async def test_a_short_name_will_do_at_a_new_level_and_in_a_swap(player: Player) -> None:
+    await made(player, WARLOCK, class_levels={"warlock": 1}, choices=["armor"])
+    text = await player.play(
+        "level_up",
+        character="Vex",
+        choices=["blade", "agonizing"],
+        spells=["hex"],
+        swaps={"armor": "mask"},
+    )
+    features = row(text, "Features")
+    assert "pact-of-the-blade" in features and "agonizing-blast" in features
+    assert "mask-of-many-faces" in features and "armor-of-shadows" not in features
+    why = await player.denied(
+        "level_up", character="Vex", spells=["misty step"], subclass="fiend", swaps={"mask": "eld"}
+    )
+    assert "Vex can swap mask-of-many-faces for one of:" in why
+
+
+@pytest.mark.parametrize(
+    ("who", "said", "reason"),
+    [
+        (CLERIC, "divine order", "divine-order-protector or divine-order-thaumaturge"),
+        (CLERIC, "protecter", "Options now: divine-order-protector, divine-order-thaumaturge"),
+        (WARLOCK, "blast", "agonizing-blast"),
+        (WARLOCK, "agonising blast", "Did you mean agonizing-blast"),
+        (CLERIC, "insight", "`skill:insight`"),
+    ],
+)
+async def test_a_refused_option_names_the_spelling_that_works(
+    player: Player, who: dict[str, Any], said: str, reason: str
+) -> None:
+    await made(player, WARLOCK, name="Someone")
+    why = await player.denied("add_character", **{**who, "choices": [said]})
+    assert reason in why
+
+
+async def test_an_option_named_twice_is_said_to_be(player: Player) -> None:
+    await made(player, WARLOCK)
+    twice = ["protector", "divine-order-protector"]
+    why = await player.denied("add_character", **{**CLERIC, "choices": twice})
+    assert "names divine-order-protector twice. Name it once." in why
+
+
+async def test_a_focus_of_any_form_goes_by_its_plain_name(player: Player) -> None:
+    text = await made(player, CLERIC, equipment=["Holy Symbol", "arcane focus", "ammunition"])
+    assert row(text, "Carries") == "holy-symbol, arcane-focus, ammunition"
+    for name in ("holy-symbol", "holy-symbol-varies"):
+        entry = await player.call("get_srd_entry", name=name, category="items")
+        assert entry.startswith("Holy Symbol (items, holy-symbol)")
+    assert "- Holy Symbol (items): holy-symbol, gear" in await player.call(
+        "search_srd", query="holy symbol"
+    )
+    text = await player.play("change_inventory", character="Cael", lose={"holy-symbol": 1})
+    assert "loses holy-symbol" in text
+    why = await player.denied("change_inventory", character="Cael", lose={"holy symbol": 1})
+    assert "varies" not in why
 
 
 async def test_a_refused_pick_says_why(player: Player) -> None:

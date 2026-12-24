@@ -11,8 +11,8 @@ fixed rules, and so is never stored.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from importlib.metadata import version
 from typing import Literal
@@ -24,6 +24,7 @@ from dnd5e_engine import (
     IntentRejectedError,
     LiveCombatView,
     PlayerIntent,
+    ReactionOffer,
     adjudicate,
     advance_monster_turn,
     drain_pending_events,
@@ -54,9 +55,24 @@ class ReplayError(Exception):
     """A stored fight no longer plays back the way it was recorded."""
 
 
+class _AskedError(Exception):
+    """A Reaction nobody has answered for yet. Raised out of the engine, in the
+    middle of whatever led to it."""
+
+    def __init__(self, offer: ReactionOffer) -> None:
+        super().__init__()
+        self.offer = offer
+
+
+# Raise it with any change to how a fight plays that no version number shows, so that
+# a fight recorded before the change is closed and not played on differently.
+_PLAYS = "2"
+
+
 def rules_version() -> str:
-    """The versions a recorded fight depends on. The driver below is one of them."""
-    return "/".join(version(name) for name in ("dnd5e-engine", "dnd5e-srd-data", "glitnir-mcp"))
+    """What a recorded fight depends on. The driver below is part of it."""
+    packages = ("dnd5e-engine", "dnd5e-srd-data", "glitnir-mcp")
+    return "/".join([*map(version, packages), _PLAYS])
 
 
 _REFUSALS = frozenset({"cast_failed", "attack_failed", "move_failed"})
@@ -69,8 +85,13 @@ class Battle:
     handle: CombatHandle
     characters: frozenset[str]
     names: dict[str, str]
+    # What the last action brought about, and everything since the fight began.
     events: list[CombatEvent] = field(default_factory=list)
+    log: list[CombatEvent] = field(default_factory=list)
     stalled: bool = False
+    # The Reaction the fight stopped to ask about. Nothing can happen in this
+    # battle any more: the answer is given by playing the fight again with it.
+    question: ReactionOffer | None = None
 
     @property
     def view(self) -> LiveCombatView:
@@ -109,23 +130,34 @@ class Battle:
             if isinstance(event, CombatantJoined):
                 self.names[event.entity_id] = sanitize_name(event.name)
         self.events += events
+        self.log += events
         return events
 
     async def act(self, command: Command) -> None:
         """One action of a character, then every turn nobody has to choose.
         ``events`` holds what this one brought about."""
         self.events.clear()
-        await submit_player_intent(self.handle, command.actor, command.intent)
-        await self._after(self.collect())
-        await self._play_out()
+        with self._until_asked():
+            await submit_player_intent(self.handle, command.actor, command.intent)
+            await self._after(self.collect())
+            await self._play_out()
 
     async def rule(self, ruling: Adjudication) -> None:
         """A change the assistant decided. It takes no turn, but may leave the
         current creature unable to go on with its own."""
         self.events.clear()
-        adjudicate(self.handle, ruling)
-        await self._after(self.collect())
-        await self._play_out()
+        with self._until_asked():
+            adjudicate(self.handle, ruling)
+            await self._after(self.collect())
+            await self._play_out()
+
+    @contextmanager
+    def _until_asked(self) -> Iterator[None]:
+        try:
+            yield
+        except _AskedError as asked:
+            self.collect()
+            self.question = asked.offer
 
     def refused(self) -> bool:
         """Whether the engine turned the last action down with an event."""
@@ -187,6 +219,14 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
     ``Battle.events`` holds the opening of a fight with no action yet. Raises
     ``ReplayError`` when the engine refuses an action it once accepted."""
     library()  # the engine reads the same cached entries
+    answers = iter(fight.reactions)
+
+    def choose(offer: ReactionOffer) -> bool:
+        taken = next(answers, None)
+        if taken is None:
+            raise _AskedError(offer)
+        return taken
+
     started = await start_combat(
         session_id=f"mcp:{uuid.uuid4().hex}",
         party=[member.model_copy(deep=True) for member in fight.party],
@@ -194,6 +234,7 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
         grid_scene=fight.scene,
         rng_seed=fight.seed,
         active_effects=[effect.model_copy(deep=True) for effect in fight.effects],
+        choose_reaction=choose,
     )
     battle = Battle(
         handle=started.handle,
@@ -206,8 +247,11 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
         battle.collect()
         try:
             _ready_legendary_resistance(battle)
-            await battle._play_out()
+            with battle._until_asked():
+                await battle._play_out()
             for command in fight.commands:
+                if battle.question is not None:
+                    raise ReplayError("a Reaction is asked about before the last action")
                 if isinstance(command, Adjudication):
                     await battle.rule(command)
                     continue

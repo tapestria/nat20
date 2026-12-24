@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "A creature requires an amount of water per day based on its size, as shown in the Water Needs per Day table. A creature that drinks less than half the required water for a day gains 1 Exhaustion level at the day\u2019s end. Exhaustion caused by dehydration can\u2019t be removed until the creature drinks the full amount of water required for a day.\n\nWater Needs per Day\nSize | Water\nTiny | 1/4 gallon\nSmall | 1 gallon\nMedium | 1 gallon\nLarge | 4 gallons\nHuge | 16 gallons\nGargantuan | 64 gallons",
+  "name": "Dehydration",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "dehydration"
+}

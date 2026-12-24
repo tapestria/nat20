@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "Attacks and other harmful effects deal different types of damage. Damage types have no rules of their own, but other rules, such as Resistance, rely on the types. The Damage Types table offers examples to help a GM assign a type to a new effect.\n\nDamage Types\nType | Examples\nAcid | Corrosive liquids, digestive enzymes\nBludgeoning | Blunt objects, constriction, falling\nCold | Freezing water, icy blasts\nFire | Flames, unbearable heat\nForce | Pure magical energy\nLightning | Electricity\nNecrotic | Life-draining energy\nPiercing | Fangs, puncturing objects\nPoison | Toxic gas, venom\nPsychic | Mind-rending energy\nRadiant | Holy energy, searing radiation\nSlashing | Claws, cutting objects\nThunder | Concussive sound",
+  "name": "Damage Types",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "damage-types"
+}

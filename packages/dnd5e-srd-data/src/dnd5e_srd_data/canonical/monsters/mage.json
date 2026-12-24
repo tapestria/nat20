@@ -177,9 +177,10 @@
           "name": "",
           "range": {
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "120"
           },
           "sort": 0,
           "target": {
@@ -219,7 +220,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]].",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 120 ft. [[/damage average extended]].",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1402,6 +1403,7 @@
   "description": "",
   "hp": 81,
   "hp_dice": "18d8",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Common",

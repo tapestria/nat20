@@ -157,6 +157,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Shortsword",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "shortsword",
       "uses_per_day": null
@@ -251,6 +272,7 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "320",
             "override": false,
             "special": "",
             "units": "ft",
@@ -482,7 +504,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} takes the &amp;Reference[Dash apply=false], the &amp;Reference[Disengage apply=false], or &amp;Reference[Hide apply=false] action.",
+      "description": "The [[lookup @name lowercase]]{monster} takes the &amp;Reference[Dash apply=false], &amp;Reference[Disengage apply=false], or &amp;Reference[Hide apply=false] action.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -505,6 +527,7 @@
   "description": "",
   "hp": 97,
   "hp_dice": "15d8 + 30",
+  "initiative_bonus": 10,
   "lair_actions": [],
   "languages": [
     "Common",

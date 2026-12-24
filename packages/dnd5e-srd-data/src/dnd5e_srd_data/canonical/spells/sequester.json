@@ -98,6 +98,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -122,7 +125,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>If the target is a creature, it enters a state of suspended animation; it has the &amp;Reference[Unconscious apply=false] condition, doesn\u2019t age, and doesn\u2019t need food, water, or air. This spell also ends if the target takes any damage.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "DWu3UoqOICFFQA1W",

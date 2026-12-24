@@ -38,7 +38,7 @@
       "creature_sizes": [],
       "creature_types": [],
       "description": {
-        "chat_flavor": " [[/r 1d10cs1]]{10 percent chance} of ignoring your orders."
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -126,7 +126,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 40000.0,
-  "description": "See Figurine of Wondrous Power\n\nThis polished obsidian horse can become a Nightmare for up to 24 hours. The nightmare fights only to defend itself. Once it has been used, it can't be used again until 5 days have passed.\n\nThe figurine has a [[/r 1d10cs1]]{10 percent chance} each time you use it to ignore your orders, including a command to revert to figurine form. If you mount the nightmare while it is ignoring your orders, you and the nightmare are instantly transported to a random location on the plane of Hades, where the nightmare reverts to figurine form.\n\nFoundry Note\n\nThis item's limited uses represent the 5 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis polished obsidian horse can become a Nightmare for up to 24 hours. The nightmare fights only to defend itself. Once it has been used, it can't be used again until 5 days have passed.\n\nThe figurine has a [[/r 1d10cs1]]{10 percent chance} each time you use it to ignore your orders, including a command to revert to figurine form. If you mount the nightmare while it is ignoring your orders, you and the nightmare are instantly transported to a random location on the plane of Hades, where the nightmare reverts to figurine form.",
   "item_kind": "magic_item",
   "name": "Obsidian Steed",
   "passive_effects": [],

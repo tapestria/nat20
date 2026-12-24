@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -113,7 +113,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p><em>Source: @UUID[Compendium.dnd5e.equipment24.Item.dmgDmtDonjon0000]{Donjon}</em></p><p>You remain imprisoned until you are found and removed from the sphere. You can\u2019t be located by any Divination magic, but a <em>@UUID[Compendium.dnd5e.spells24.Item.phbsplWish000000]{Wish}</em> spell can reveal the location of your prison.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "dJN7ArhjS5DHmArT",

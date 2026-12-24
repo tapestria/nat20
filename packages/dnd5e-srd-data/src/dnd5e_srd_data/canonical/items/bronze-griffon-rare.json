@@ -132,7 +132,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See Figurine of Wondrous Power\n\nThis bronze statuette is of a griffon rampant. It can become a Griffon for up to 6 hours. Once it has been used, it can't be used again until 5 days have passed.\n\nFoundry Note\n\nThis item's limited uses represent the 5 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis bronze statuette is of a griffon rampant. It can become a Griffon for up to 6 hours. Once it has been used, it can't be used again until 5 days have passed.",
   "item_kind": "magic_item",
   "name": "Bronze Griffon",
   "passive_effects": [],

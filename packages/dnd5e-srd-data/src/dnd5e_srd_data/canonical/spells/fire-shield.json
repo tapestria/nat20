@@ -107,6 +107,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -138,7 +143,7 @@
           "value": "cold"
         }
       ],
-      "description": "<p>Whenever a creature within 5 feet of you hits you with a melee attack roll, the attacker takes [[/damage 2d8 type=fire]] damage.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 600
@@ -157,7 +162,7 @@
           "value": "fire"
         }
       ],
-      "description": "<p>Whenever a creature within 5 feet of you hits you with a melee attack roll, the attacker takes [[/damage 2d8 type=cold]] damage.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 600

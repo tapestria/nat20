@@ -1,6 +1,6 @@
 # Combat model
 
-Combat in Glitnir is a stateful, turn-based loop driven through an opaque
+Combat in Doomring, the 5e rules engine for Python, is a stateful, turn-based loop driven through an opaque
 **`CombatHandle`**. You open a combat, submit intents turn by turn, and close
 it — the engine owns all runtime state in memory behind the handle.
 
@@ -23,9 +23,9 @@ AI](monsters.md); `advance_monster_turn(handle, target_id=...)` names the
 creature it attacks instead ([Monsters](monsters.md#how-the-ai-chooses)).
 
 A `"move"` intent names a destination cell, and the engine walks the
-fewest-cells legal route there in one intent ([Grid](grid.md#pathing)). Off-turn reactions
-(Shield, Counterspell, opportunity attacks) are never prompted for
-mid-resolution; they must be [pre-armed](reactions.md).
+cheapest legal route there in one intent ([Grid](grid.md#pathing)). Off-turn reactions
+are described in [Reactions](reactions.md): opportunity attacks happen by themselves,
+and Shield and Counterspell are chosen by the host or pre-armed.
 
 ### Bonus attacks still open
 
@@ -202,10 +202,10 @@ of a dying character, an effect whose `origin` names no creature) is absent.
 imposed during the combat it holds a marker such as `implied:effect`.
 
 Use it to preview movement. SRD 5.2 Frightened: "You can't willingly move closer
-to the source of fear." The engine refuses a route with any step that shortens
-the distance to the source (`MoveFailed(reason="frightened")`), whether or not
-the mover sees it, while the source has an `initiative` row with `is_alive` true
-and a cell in `actor_zone`. The source is still named once it has died
+to the source of fear." The engine takes no step that shortens the distance to
+the source, and refuses the move (`MoveFailed(reason="frightened")`) when no other
+route can be paid for. That holds whether or not the mover sees the source, while
+the source has an `initiative` row with `is_alive` true and a cell in `actor_zone`. The source is still named once it has died
 (`dead_ids`) or left the combat (no `initiative` row), and neither blocks an
 approach, so check that row before excluding a square.
 

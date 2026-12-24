@@ -109,7 +109,7 @@
   "base_weapon": null,
   "cost_gp": 4000.0,
   "damage_parts": [],
-  "description": "Weapon (Any Simple or Martial), Rare\n\nYou gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.\n\nThe weapon deals an extra 3d6 damage of the weapon's type if the target is a Dragon.\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.dmgFoundryRefere.JournalEntryPage.Ok4iCgD25ENgoRxE cite=false caption=false classes=\"hide-in-embed\"]",
+  "description": "Weapon (Any Simple or Martial), Rare\n\nYou gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.\n\nThe weapon deals an extra 3d6 damage of the weapon's type if the target is a Dragon.",
   "item_kind": "weapon",
   "magical": true,
   "magical_bonus": 1,
@@ -147,12 +147,6 @@
           "mode": 4,
           "priority": null,
           "value": "1"
-        },
-        {
-          "key": "activities[attack].description.chatFlavor",
-          "mode": 5,
-          "priority": null,
-          "value": "{} Bonus Damage: 3d6 vs Dragon"
         }
       ],
       "description": "",

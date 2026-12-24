@@ -1,5 +1,5 @@
 {
-  "description": "If the monster dies, it returns to life in [[/r 1d6#Days]] days and regains all its Hit Points unless phbsplDispelEvil is cast on its remains.",
+  "description": "If the monster dies, it returns to life in [[/r 1d6#Days]] days and regains all its Hit Points unless Dispel Evil and Good is cast on its remains.",
   "mechanic": "restoration",
   "name": "Celestial Restoration",
   "provenance": {

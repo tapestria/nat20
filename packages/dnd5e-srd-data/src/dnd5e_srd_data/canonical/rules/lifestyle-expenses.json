@@ -1,0 +1,20 @@
+{
+  "chapter": "Lifestyle Expenses",
+  "description": "Lifestyle expenses summarize the cost of living in a fantasy world. They cover lodging, food, equipment maintenance, and other necessities.\n\nAt the start of each week or month (GM\u2019s choice), choose a lifestyle below\u2014Wretched, Squalid, Poor, Modest, Comfortable, Wealthy, or Aristocratic\u2014and pay the price to sustain that lifestyle.\n\nLifestyles have no inherent consequences, but the GM might take them into account when determining risks or how others perceive your character.\n\nWretched (Free)\n\nYou survive via chance and charity. You\u2019re often exposed to natural dangers as a result of sleeping outside.\n\nSqualid (1 SP per Day)\n\nYou spend the bare minimum for your necessities. You might be exposed to unhealthy conditions and opportunistic criminals.\n\nPoor (2 SP per Day)\n\nYou spend frugally for your necessities.\n\nModest (1 GP per Day)\n\nYou support yourself at an average level.\n\nComfortable (2 GP per Day)\n\nYou spend modestly for your necessities and enjoy a few luxuries.\n\nWealthy (4 GP per Day)\n\nYou\u2019re accustomed to the finer things in life and might have servants.\n\nAristocratic (10 GP per Day)\n\nYou pay for the best and might have a staff that supports your lifestyle. Others notice your wealth and might encourage you to share it, either legally or otherwise.",
+  "name": "Lifestyle Expenses",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/lifestyle-expenses.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "lifestyle-expenses"
+}

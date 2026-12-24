@@ -88,13 +88,18 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
     "V"
   ],
   "concentration": false,
-  "description": "You receive an omen from an otherworldly entity about the results of a course of action that you plan to take within the next 30 minutes. The DM chooses the omen from the Omens table.\n\nOmen\n\nFor Results That Will Be \u2026\n\nWeal\n\nGood\n\nWoe\n\nBad\n\nWeal and woe\n\nGood and bad\n\nIndifference\n\nNeither good nor bad\n\nThe spell doesn't account for circumstances, such as other spells, that might change the results.\n\nIf you cast the spell more than once before finishing a Long Rest, there is a cumulative 25 percent chance for each casting after the first that you get no answer.",
+  "description": "You receive an omen from an otherworldly entity about the results of a course of action that you plan to take within the next 30 minutes. The GM chooses the omen from the Omens table.\n\nOmen\n\nFor Results That Will Be \u2026\n\nWeal\n\nGood\n\nWoe\n\nBad\n\nWeal and woe\n\nGood and bad\n\nIndifference\n\nNeither good nor bad\n\nThe spell doesn't account for circumstances, such as other spells, that might change the results.\n\nIf you cast the spell more than once before finishing a Long Rest, there is a cumulative 25 percent chance for each casting after the first that you get no answer.",
   "duration": {
     "units": "inst",
     "value": null

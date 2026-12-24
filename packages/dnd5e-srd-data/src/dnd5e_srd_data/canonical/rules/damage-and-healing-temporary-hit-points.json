@@ -1,0 +1,20 @@
+{
+  "chapter": "Damage and Healing",
+  "description": "Some spells and other effects confer Temporary Hit Points, which are a buffer against losing actual Hit Points, as explained below.\n\nLose Temporary Hit Points First\n\nIf you have Temporary Hit Points and take damage, those points are lost first, and any leftover damage carries over to your Hit Points. For example, if you have 5 Temporary Hit Points and take 7 damage, you lose those points and then lose 2 Hit Points.\n\nDuration\n\nTemporary Hit Points last until they\u2019re depleted or you finish a Long Rest.\n\nThey Don\u2019t Stack\n\nTemporary Hit Points can\u2019t be added together. If you have Temporary Hit Points and receive more of them, you decide whether to keep the ones you have or to gain the new ones. For example, if a spell grants you 12 Temporary Hit Points when you already have 10, you can have 12 or 10, not 22.\n\nThey\u2019re Not Hit Points or Healing\n\nTemporary Hit Points can\u2019t be added to your Hit Points, healing can\u2019t restore them, and receiving Temporary Hit Points doesn\u2019t count as healing. Because Temporary Hit Points aren\u2019t Hit Points, a creature can be at full Hit Points and receive Temporary Hit Points.\n\nIf you have 0 Hit Points, receiving Temporary Hit Points doesn\u2019t restore you to consciousness. Only true healing can save you.",
+  "name": "Temporary Hit Points",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/damage-and-healing.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "damage-and-healing-temporary-hit-points"
+}

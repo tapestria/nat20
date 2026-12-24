@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -234,6 +234,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Burn",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature or a flammable object, it starts &amp;Reference[burning]."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "burn",
       "uses_per_day": null
@@ -266,6 +275,7 @@
   "description": "",
   "hp": 93,
   "hp_dice": "11d10 + 33",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Ignan"
@@ -438,7 +448,7 @@
           }
         }
       ],
-      "description": "At the end of each of the [[lookup @name lowercase]]{monster}'s turns, each [[lookup @target.affects.type activity=15VgJKVXwYBOFSqJ]] of the [[lookup @name lowercase]]{monster}'s choice in a [[lookup @target.template.size activity=15VgJKVXwYBOFSqJ]]-foot Emanation originating from the [[lookup @name lowercase]]{monster} takes [[/damage average]] damage. Creatures and flammable objects in the Emanation start burning.",
+      "description": "At the end of each of the [[lookup @name lowercase]]{monster}'s turns, each [[lookup @target.affects.type activity=15VgJKVXwYBOFSqJ]] in a [[lookup @target.template.size activity=15VgJKVXwYBOFSqJ]]-foot Emanation originating from the [[lookup @name lowercase]]{monster} takes [[/damage average]] damage. Creatures and flammable objects in the Emanation start burning.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,
@@ -675,7 +685,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} takes 3 (1d6) Cold damage damage for every 5 feet the [[lookup @name lowercase]]{monster} moves in water or for every gallon of water splashed on it.\n\nFoundry Note\n\nScaling is configured to roll the correct number of dice based on the distance traveled through water. 1 is default for 5 feet, 2 is for 10 feet, and so forth.",
+      "description": "The [[lookup @name lowercase]]{monster} takes 3 (1d6) Cold damage for every 5 feet the [[lookup @name lowercase]]{monster} moves in water or for every gallon of water splashed on it.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

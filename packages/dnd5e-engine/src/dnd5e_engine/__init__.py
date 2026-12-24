@@ -1,4 +1,4 @@
-"""dnd5e-engine — a host-agnostic, zero-I/O D&D 5e SRD 5.2 rules engine.
+"""dnd5e-engine — a host-agnostic, zero-I/O 5e SRD 5.2 rules engine.
 
 Everything exported here is listed in ``__all__`` below; that list is the
 package's stable contract and is pinned by ``tests/test_public_api_surface.py``.
@@ -12,7 +12,7 @@ Rules content is never bundled with the engine. It is read at runtime from the
 companion ``dnd5e-srd-data`` package; call ``configure_lib_loader`` to
 substitute your own typed corpus.
 
-See the ``docs/`` tree (published at https://tapestria.github.io/nat20/) for the
+See the ``docs/`` tree (published at https://doomring.tapestria.quest/) for the
 combat model, the activity corpus, and a per-mechanic capability matrix
 describing exactly which SRD rules this engine resolves today.
 """
@@ -47,6 +47,7 @@ from dnd5e_engine.orchestrator import (
     IntentRejectedError,
     LiveCombatView,
     PlayerIntent,
+    ReactionOffer,
     adjudicate,
     advance_monster_turn,
     can_use_mastery,
@@ -138,6 +139,7 @@ __all__ = [
     "LootDrop",
     "PartyMemberSpec",
     "PlayerIntent",
+    "ReactionOffer",
     "RecoveryPeriod",
     "RestOutcome",
     "RitualCast",

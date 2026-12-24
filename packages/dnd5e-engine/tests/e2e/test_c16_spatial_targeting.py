@@ -548,9 +548,10 @@ def test_c16_s06_multicell_move_succeeds_with_terrain_cost_or_fails_unreachable_
         return live
 
     # Run A — succeeds with a difficult-terrain leg, single intent to (3,0).
+    # One row, so that no way leads round it.
     live_a = run_async(
         _run(
-            GridScene(width=10, height=10, difficult_terrain_cells=[cell(2, 0)]),
+            GridScene(width=10, height=1, difficult_terrain_cells=[cell(2, 0)]),
             [_occupant()],
             cell(3, 0),
         )
@@ -588,6 +589,68 @@ def test_c16_s06_multicell_move_succeeds_with_terrain_cost_or_fails_unreachable_
     assert failed_c
     assert live_c.actor_zone["char:hero"] == cell(0, 0)
     assert live_c.actor_zone["mon:occupant"] == cell(4, 0)
+
+
+def _walk_to_the_far_side(rough: list[str]):
+    """Speed 30, from (0,0) to (4,0) of a field two squares deep."""
+
+    async def _run():
+        start = await start_combat(
+            session_id="e2e-cheapest-route",
+            party=[
+                PartyMemberSpec(
+                    entity_id="char:hero",
+                    name="Hero",
+                    initiative=20,
+                    hp_current=20,
+                    hp_max=20,
+                    base_speed=30,
+                    zone_id=cell(0, 0),
+                )
+            ],
+            encounter=[
+                EncounterMemberSpec(
+                    entity_id="mon:foe",
+                    entity_type="Monster",
+                    name="Foe",
+                    initiative=1,
+                    hp_current=10,
+                    hp_max=10,
+                    ac=10,
+                    zone_id=cell(9, 0),
+                )
+            ],
+            grid_scene=GridScene(width=10, height=2, difficult_terrain_cells=rough),
+            rng_seed=1,
+        )
+        await submit_player_intent(
+            start.handle,
+            actor_id="char:hero",
+            intent=PlayerIntent(intent_type="move", target_zone_id=cell(4, 0)),
+        )
+        return _get_live(start.handle)
+
+    live = run_async(_run())
+    assert not events_of(live, MoveFailed)
+    [moved] = events_of(live, ActorMoved)
+    [hero] = [c for c in live.initiative if c.entity_id == "char:hero"]
+    assert live.actor_zone["char:hero"] == cell(4, 0)
+    assert hero.movement_remaining == 30 - moved.distance_ft
+    return moved.distance_ft
+
+
+def test_a_move_goes_round_difficult_terrain_where_that_costs_less():
+    """SRD 5.2 §Difficult Terrain: "every foot of movement in Difficult Terrain
+    costs 1 extra foot". Straight on, the walk costs 35 feet, which Speed 30
+    does not pay; along the second row it costs 20."""
+    assert _walk_to_the_far_side([cell(col, 0) for col in (1, 2, 3)]) == 20
+
+
+def test_a_move_crosses_difficult_terrain_where_nothing_leads_round_it():
+    """A stream across the whole field: one square of it costs 10 feet, two 20."""
+    stream = [cell(2, 0), cell(2, 1)]
+    assert _walk_to_the_far_side(stream) == 25
+    assert _walk_to_the_far_side([*stream, cell(3, 0), cell(3, 1)]) == 30
 
 
 def test_c16_s07_thunderwave_pushes_failed_save_target_10ft_away():

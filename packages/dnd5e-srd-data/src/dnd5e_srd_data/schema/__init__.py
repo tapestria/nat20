@@ -84,7 +84,12 @@ from dnd5e_srd_data.schema.common import (
     VisibilityBlock,
     VisibilityLevelBlock,
 )
-from dnd5e_srd_data.schema.condition import Condition, ConditionEffect, ConditionEffectKind
+from dnd5e_srd_data.schema.condition import (
+    Condition,
+    ConditionEffect,
+    ConditionEffectKind,
+    ConditionEnding,
+)
 from dnd5e_srd_data.schema.feat import Feat, FeatCategory, FeatPrerequisite
 from dnd5e_srd_data.schema.feature import (
     Feature,
@@ -105,6 +110,10 @@ from dnd5e_srd_data.schema.item import (
 )
 from dnd5e_srd_data.schema.monster import (
     AbilityScores,
+    ActionCondition,
+    ActionOutcome,
+    ActionSave,
+    ActionTarget,
     CreatureSize,
     CreatureType,
     Monster,
@@ -116,6 +125,7 @@ from dnd5e_srd_data.schema.monster import (
     SkillProficiencies,
 )
 from dnd5e_srd_data.schema.refs import ChoiceLevel, FeatureChoice, GrantRef, GrantRefType
+from dnd5e_srd_data.schema.rule import Rule
 from dnd5e_srd_data.schema.species import CreatureKind, CreatureTypeRef, Species
 from dnd5e_srd_data.schema.spell import (
     CastingTime,
@@ -133,6 +143,10 @@ from dnd5e_srd_data.schema.spell import (
 
 __all__ = [
     "AbilityScores",
+    "ActionCondition",
+    "ActionOutcome",
+    "ActionSave",
+    "ActionTarget",
     "ActivationBlock",
     "Activity",
     "ActivityKind",
@@ -161,6 +175,7 @@ __all__ = [
     "Condition",
     "ConditionEffect",
     "ConditionEffectKind",
+    "ConditionEnding",
     "ConsumptionBlock",
     "ConsumptionScalingBlock",
     "ConsumptionTargetEntry",
@@ -215,6 +230,7 @@ __all__ = [
     "RecoveryRule",
     "ReviewState",
     "RollBlock",
+    "Rule",
     "SaveActivity",
     "SaveBlock",
     "SaveDamageBlock",

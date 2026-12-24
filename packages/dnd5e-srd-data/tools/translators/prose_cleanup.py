@@ -6,12 +6,29 @@ import re
 
 _UUID_WITH_LABEL = re.compile(r"@UUID\[[^\]]+\]\{([^}]+)\}")
 _UUID_NO_LABEL = re.compile(r"@UUID\[[^\]]*\.([^\].]+)\]")
+#: What upstream's app shows for a link that has no label.
+_LINKED_NAMES = {
+    "dmgBeltOfGiantSt": "Belt of Giant Strength",
+    "dmgDemonArmor000": "Demon Armor",
+    "dmgElementalGem0": "Elemental Gem",
+    "mmOozeCube000000": "Ooze Cube",
+    "phbsplCharmPerso": "Charm Person",
+    "phbsplCommand000": "Command",
+    "phbsplDispelEvil": "Dispel Evil and Good",
+    "phbsplFogCloud00": "Fog Cloud",
+    "phbsplHoldMonste": "Hold Monster",
+    "phbsplInvisibili": "Invisibility",
+    "phbsplMending000": "Mending",
+    "phbsplSleep00000": "Sleep",
+}
+#: The prefixes of upstream's ids for documents of the 2024 rules.
+_IS_ID = re.compile(r"(?:dmg|mm|phb)\w{13,14}")
 _SAVE_MACRO = re.compile(r"\[\[/save\s+(\w+)\s+(\d+)\]\]")
 # Block-level tags become paragraph breaks; inline tags get dropped.
 # This avoids "</p><p>" silently merging adjacent words (e.g. staff-of-fire
 # rendered as "wizard)Youhave"). Match opening + closing variants in one pass.
 _HTML_BLOCK_TAG = re.compile(
-    r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|table|thead|tbody|hr|blockquote|pre|section|article)\b[^>]*>",
+    r"</?(?:p|div|br|li|ul|ol|h[1-6]|tr|td|table|thead|tbody|hr|blockquote|pre|section|article|summary|caption)\b[^>]*>",
     re.IGNORECASE,
 )
 _HTML_INLINE_TAG = re.compile(r"<[^>]+>")
@@ -28,9 +45,16 @@ _ABILITY_FULLNAME = {
 }
 
 
+def _linked_name(match: re.Match[str]) -> str:
+    target = match[1]
+    if _IS_ID.fullmatch(target) and target not in _LINKED_NAMES:
+        raise RuntimeError(f"a link without a label, to {target}: add its name")
+    return _LINKED_NAMES.get(target, target)
+
+
 def cleanup_prose(text: str) -> str:
     text = _UUID_WITH_LABEL.sub(r"\1", text)
-    text = _UUID_NO_LABEL.sub(r"\1", text)
+    text = _UUID_NO_LABEL.sub(_linked_name, text)
 
     def _save(m: re.Match[str]) -> str:
         ability_short = m.group(1).lower()

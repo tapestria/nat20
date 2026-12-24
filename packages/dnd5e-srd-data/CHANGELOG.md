@@ -18,6 +18,118 @@ Lockstep release with `dnd5e-engine` 0.10.0 and `nat20-bridge` 0.10.0.
 - `Feat.advancement`: the choices a feat gives, in the shape `Feature.advancement`
   has. Grappler, the Epic Boons and Ability Score Improvement carry their ability
   score increase, with the abilities it can raise and an Epic Boon's maximum of 30.
+- A `rules` category with the text of the rules themselves: `Rule`, read with
+  `AssetLoader.get_rule(slug)`. It has the Rules Glossary (`grappling`, `falling`,
+  `long-rest`) and the sections of the chapters on play, named after the chapter
+  (`combat-cover`, `exploration-travel-pace`, `equipment-mastery-properties`). The
+  glossary's conditions stay in `conditions`. Where upstream's text strays from the SRD
+  5.2, the entry has the SRD's wording. A loader of your own that is typed as an
+  `AssetLoader` needs the method too.
+- `Condition.endings`: the rules that end a condition, each with its text and the slug
+  of the `Rule` it is from. Grappled has "Ending a Grapple", with the escape. Exhaustion,
+  Invisible and Unconscious have theirs. For the others the SRD has no such rule.
+- `Spell.classes`: the classes whose SRD 5.2 spell list has the spell, as slugs.
+- The Couatl's Divine Aid and the Gnoll Warrior's Rampage, which upstream leaves out.
+- `MonsterAction.outcome` (`ActionOutcome`): what an attack's hit, or a failed save
+  against an action, does beyond damage, read from the action's own text. Its
+  `conditions` carry the limits the text sets: the largest size, what the target
+  also has meanwhile, how long, the repeated save, the second failure, how many
+  creatures a grapple can hold. `save` is the save a hit forces and whom it spares.
+  `text` keeps every sentence about a hit or a failed save that no field states: a
+  charge, a push, swallowing, a web. `then_text` is the same about the second failure, and with
+  `hp_at_most` the text stands in for the damage. What follows "Success:" is not kept. 129 attack and save actions of 111 monsters
+  have typed conditions; 43 more name one in `text` alone.
+- `MonsterAction.only_against` (`ActionTarget`): an action only a creature with a
+  certain condition, or with 0 Hit Points, can be the target of, such as the Behir's Swallow
+  ("one Large or smaller creature Grappled by the behir"). 19 actions.
+  Both fields are `None`, and left out of the JSON, for every other action. An action that deals
+  damage without an attack roll or a save, such as the Giant Toad's Swallow, has its whole text in
+  `outcome.text`.
+- `ActionCondition.escape_dc`: the printed DC to escape a grapple, where it isn't 10 plus the
+  monster's Strength (Athletics) modifier: the Aboleth's.
+- `Monster.initiative_bonus`: what a stat block adds to its Initiative roll, 12 in "Initiative
+  +12 (22)". `None` in a stat block of your own that doesn't say.
+- `RangeBlock.long` and `RangeBlock.reach`: the long range of a stat block's attack ("range 80/320
+  ft."), and its reach beside a range where upstream gives one. `None`, and left out of the JSON,
+  for everything else.
+- `ice-knife`, with its classes, and the monsters `giant-centipede` and `giant-wasp`. They are in the
+  SRD 5.2, though upstream doesn't tag them so.
+- The monster `werewolf`. Upstream writes its creature type in a way that the translator refused.
+- `self-restoration`, the Monk's feature of level 10, granted by `monk`. Upstream has no document of
+  it, so its text is from the transcription of the SRD that the tests use, and its
+  `provenance.source` is `"srd"`, a new value.
+- `Monster.form_speeds`: the Speeds that a lycanthrope has in one form only, as the SRD prints them
+  ("40 ft. (wolf form only)"). `None`, and left out of the JSON, for every other monster.
+- `provenance.srd_version` can be `"5.2.1"`. It is for the fifteen magic items that only that version
+  has, which said `"5.2"`.
+
+### Changed
+
+- The engine is now called Doomring, the 5e rules engine for Python. It was Nat20, and
+  its docs briefly said Glitnir, which is now the name of the toolkit built on it. The
+  repository is `tapestria/doomring` and the docs are at <https://doomring.tapestria.quest/>.
+  Package and import names are unchanged.
+
+### Removed
+
+- `arcane-vigor`, which isn't in the SRD 5.2, though upstream tags it so. `get_spell` returns
+  `None` for it.
+- Upstream's own words beside the rules' text: in `chat_flavor`, `hint`, `special`,
+  `condition`, `condition_text` and the description of a passive effect. These fields are
+  now empty unless their text is the SRD's.
+- Effect changes that write upstream's own notes on a character sheet, as Oil of Sharpness had.
+- Pointers to a creature and to Fighting Style feats that aren't in the SRD, from Pact of the
+  Chain's and the Champion's choices.
+
+### Fixed
+
+- The rules' text is the SRD's, in every category, which `tests/test_srd_text.py` checks against
+  transcriptions of the SRD. The names of effects and activities ("Blanked") are still
+  upstream's labels. About 550 entries had other text: notes on upstream's
+  app, "DM" and the names of books and their chapters, the Fiend patron's and the Fiendish
+  Legacies' names of demon lords and planes, passages and sentences from the full books,
+  and slips of the keyboard. Fifteen magic items, such as the Cloak of Invisibility, are only in
+  the SRD 5.2.1, which is under the same licence.
+- Stat blocks have the words and numbers that the SRD prints, checked act by act. About 100 had
+  another: the Behir's Lightning Breath rolls d10s, the Mimic's acid is 1d8, the Balor's Fire Aura
+  is a 5-foot Emanation and its Death Throes deal half damage on a success, the Troll regenerates
+  15 Hit Points, the Priest casts Spirit Guardians, and the Boar's and the Couatl's text no longer
+  has another monster's numbers. Seventeen attacks have their damage type or another one: without
+  one, the engine dealt none of it, as with the Frost Giant's axe. The Mummy Lord's Dreadful Glare
+  deals 6d6 + 4, and its Glare can't be used again "until the start of its next turn".
+- The Badger, Giant Badger, Giant Eagle, Giant Elk, Giant Fire Beetle, Giant Owl, Giant Vulture and
+  Polar Bear have their Resistances, the Elk AC 10 and the Flying Snake AC 14, the Ancient Gold
+  Dragon and the Ogre Zombie their saving throws, and the Giant Frog and the Shambling Mound their
+  Stealth. The Swarm of Venomous Snakes has its Resistances.
+- Fifteen stat blocks have the Immunities to conditions that upstream leaves out: Archmage, Cloaker,
+  Cockatrice, Death Dog, Deva, Ettin, Gibbering Mouther, Gorgon, Gray Ooze, Knight, Planetar,
+  Rakshasa, Shrieker Fungus, Swarm of Venomous Snakes and Violet Fungus.
+- `Monster.spellcasting_ability` is a hag's own, not that of her coven's spells: Wisdom for the
+  Green Hag and Constitution for the Sea Hag. The Mummy Lord's, which was `None`, is Wisdom.
+- Nine actions have what the SRD prints beside their name and upstream leaves out: "Phantasms
+  (Recharge after a Short or Long Rest)", "Longbow (Humanoid or Hybrid Form Only)".
+- A stray ">" in the Bandit's Light Crossbow, and a second apostrophe after the name in the texts of the
+  Unicorn and four lycanthropes.
+- Arcane Hand says what each of its four effects does. Upstream has pointers there.
+- Multiattacks and other actions that named another action only by its id, or not at all, name
+  it: those of the Ancient Bronze, Gold, Green, Red and Silver Dragons, the Cloud Giant, the
+  Dryad and the Treant.
+- Spider's Sting, Crawler Mucus, Plane Shift and Wish no longer name persons and places
+  that the SRD 5.2 leaves out.
+- A monster's attack has the range its stat block prints, or its reach if that isn't 5 feet
+  (a melee attack without a `range` reaches 5). Upstream keeps them on the attack's item, and
+  they were lost: the Medusa's Poison Ray and the Frost Giant's Great
+  Bow (range 150 feet) and every dragon's Rend (reach 10 or 15 feet) had none.
+  `range` holds the reach of a melee attack, and the normal range of a ranged one or of
+  one that is both. An attack that is only melee says so in `attack.type`. Twenty distances that upstream
+  gets wrong or leaves out are the SRD 5.2's, such as the Kraken's Tentacle (30 feet) and
+  the Bandit Captain's Pistol (30 feet).
+- The Ghost's Possession has its Recharge 6, and the Sphinx of Valor's Roar its 3/Day. The Gore of
+  the Minotaur of Baphomet recharges on 5-6, and the Succubus's Charm doesn't.
+- The Kraken's Swallow, the Roper's Reel and the Seahorse's Bubble Dash are Actions; the Solar's
+  Divine Aid and the Unicorn's Blessing are Bonus Actions.
+- Web's saving throw gives the Restrained condition on a failure. Upstream puts the
+  2d4 Fire damage of burning webs on it, and no effect.
 
 ## [0.9.0]
 

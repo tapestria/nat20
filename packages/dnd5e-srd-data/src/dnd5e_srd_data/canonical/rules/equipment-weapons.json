@@ -1,0 +1,20 @@
+{
+  "chapter": "Equipment",
+  "description": "The Weapons table in this section shows the game\u2019s main weapons. The table lists the cost and weight of each weapon, as well as the following details:\n\nCategory. Every weapon falls into a category: Simple or Martial. Weapon proficiencies are usually tied to one of these categories. For example, you might have proficiency with Simple weapons.\n\nMelee or Ranged. A weapon is classified as either Melee or Ranged. A Melee weapon is used to attack a target within 5 feet, whereas a Ranged weapon is used to attack at a greater distance.\n\nDamage. The table lists the amount of damage a weapon deals when an attacker hits with it as well as the type of that damage.\n\nProperties. Any properties a weapon has are listed in the Properties column. Each property is defined in the \u201cProperties\u201d section.\n\nMastery. Each weapon has a mastery property, which is defined in the \u201cMastery Properties\u201d section. To use that property, you must have a feature that lets you use it.\n\nSelling Equipment\n\nEquipment fetches half its cost when sold. In contrast, trade goods and valuables\u2014like gems and art objects\u2014retain their full value in the marketplace. Magic Items has prices for magic items.\n\nWeapon Proficiency\n\nAnyone can wield a weapon, but you must have proficiency with it to add your Proficiency Bonus to an attack roll you make with it. A player character\u2019s features can provide weapon proficiencies. A monster is proficient with any weapon in its stat block.",
+  "name": "Weapons",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/equipment.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "equipment-weapons"
+}

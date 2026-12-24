@@ -1,10 +1,10 @@
-"""Looking through the items and monsters of a campaign: the SRD's and its own together, by
+"""Looking through the items and monsters of a campaign: the SRD's and homebrew together, by
 filters, by name, and by what a query says of them."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -19,25 +19,70 @@ from glitnir_mcp.search import Homebrew
 if TYPE_CHECKING:
     from glitnir_mcp.meaning import Meaning
 
+Source = Literal["srd", "homebrew"]
+
 MAX_SHOWN = 25
-# How many entries to show that a query describes and doesn't name, and how many guesses.
-_DESCRIBED, _GUESSES = 10, 5
+# How many entries to show that a query describes and doesn't name, how many guesses, and how
+# many that other campaigns made.
+_DESCRIBED, _GUESSES, _ELSEWHERE = 10, 5, 3
 
 
 @dataclass(frozen=True)
 class Shelf:
-    """The entries that the filters let through, the campaign's own first."""
+    """The entries that the filters let through: the campaign's own, the SRD's, then the
+    homebrew of the player's other campaigns."""
 
     thing: Literal["item", "monster"]
     entries: list[Any]
-    # The campaign's own ones among them, for the search.
+    # All the homebrew among them, for the search.
     homebrew: list[Homebrew]
-    line: Callable[[Any], str]
-    whole: Callable[[Any], str]
+    # The slugs of what other campaigns have and this one hasn't.
+    elsewhere: frozenset[str]
+    facts: Callable[[Any], str]
+    text: Callable[[Any], str]
+
+    @property
+    def category(self) -> srd.Category:
+        return "items" if self.thing == "item" else "monsters"
 
     def name(self, entry: Any) -> str:
-        own = any(entry.slug == each.slug for each in self.homebrew)
-        return f"{entry.name} (homebrew)" if own else str(entry.name)
+        if entry.slug in self.elsewhere:
+            return f"{entry.name} (homebrew, another campaign)"
+        return f"{entry.name} (homebrew)" if self._made(entry) else srd.shown(entry.name)
+
+    def line(self, entry: Any) -> str:
+        return f"- {self.name(entry)}: {self.facts(entry)}"
+
+    def whole(self, entry: Any) -> str:
+        if entry.slug not in self.elsewhere:
+            return self.text(entry)
+        bring = "change_inventory" if self.thing == "item" else "start_fight"
+        return (
+            f"{self.text(entry)}\nIt is from another of the player's campaigns. {bring} brings it "
+            "into this one."
+        )
+
+    def parted(self) -> tuple[Shelf, Shelf]:
+        """What belongs here, and what other campaigns made."""
+        here = self._only(lambda slug: slug not in self.elsewhere)
+        return here, self._only(lambda slug: slug in self.elsewhere)
+
+    def _only(self, fits: Callable[[str], bool]) -> Shelf:
+        return replace(
+            self,
+            entries=[entry for entry in self.entries if fits(entry.slug)],
+            homebrew=[entry for entry in self.homebrew if fits(entry.slug)],
+        )
+
+    def credit(self, shown: Sequence[Any]) -> list[str]:
+        """The line that says where a list is from. The player's own work isn't the SRD's."""
+        made = sum(map(self._made, shown))
+        if made == len(shown):
+            return []
+        return [srd.SOURCE_OF_THE_REST if made else srd.SOURCE]
+
+    def _made(self, entry: Any) -> bool:
+        return any(entry.slug == each.slug for each in self.homebrew)
 
 
 # ── what there is ────────────────────────────────────────────────────────────
@@ -45,7 +90,9 @@ class Shelf:
 
 def item_shelf(
     own: Sequence[CustomItem],
+    others: Sequence[CustomItem],
     *,
+    source: Source | None,
     kind: Kind | None,
     rarity: Rarity | None,
     max_price: float | None,
@@ -59,13 +106,11 @@ def item_shelf(
             and (max_price is None or (entry.cost_gp or max_price + 1) <= max_price)
         )
 
-    homebrew = {item.slug: item for item in own if items.lost(item) is None}
-    made = [items.build(item) for item in homebrew.values()]
-    entries = [entry for entry in (*made, *_srd("items")) if fits(entry)]
-
-    def line(entry: Any) -> str:
-        mark = " (homebrew)" if entry.slug in homebrew else ""
-        return f"- {entry.name}: {items.kind_of(entry)}, {srd.item_facts(entry)}{mark}"
+    own = [item for item in own if items.buildable(item)]
+    others = [item for item in others if items.buildable(item)]
+    homebrew = {item.slug: item for item in (*own, *others)}
+    every = _in_order(map(items.build, own), _srd("items"), map(items.build, others), source)
+    entries = [entry for entry in every if fits(entry)]
 
     return Shelf(
         thing="item",
@@ -75,16 +120,24 @@ def item_shelf(
             for entry in entries
             if entry.slug in homebrew
         ],
-        line=line,
-        whole=lambda entry: srd.item_text(entry.slug),
+        elsewhere=frozenset(item.slug for item in others),
+        facts=lambda entry: f"{items.kind_of(entry)}, {srd.item_facts(entry)}",
+        text=lambda entry: srd.item_text(entry.slug),
     )
 
 
 def monster_shelf(
-    own: Sequence[CustomMonster], *, creature_type: CreatureType | None, max_cr: float | None
+    own: Sequence[CustomMonster],
+    others: Sequence[CustomMonster],
+    *,
+    source: Source | None,
+    creature_type: CreatureType | None,
+    max_cr: float | None,
 ) -> Shelf:
     """The monsters that fit, the SRD's from the strongest down."""
-    homebrew = {monster.slug: monster for monster in own if monsters.lost(monster) is None}
+    own = [monster for monster in own if monsters.lost(monster) is None]
+    others = [monster for monster in others if monsters.lost(monster) is None]
+    homebrew = {monster.slug: monster for monster in (*own, *others)}
     bestiary = sorted(_srd("monsters"), key=lambda e: (-e.cr, e.name))
     ratings = {entry.slug: entry.cr for entry in bestiary} | {
         slug: monsters.challenge_rating(monster) for slug, monster in homebrew.items()
@@ -96,16 +149,15 @@ def monster_shelf(
             max_cr is None or (cr is not None and cr <= max_cr)
         )
 
-    made = [monsters.build(monster) for monster in homebrew.values()]
-    entries = [entry for entry in (*made, *bestiary) if fits(entry)]
+    every = _in_order(map(monsters.build, own), bestiary, map(monsters.build, others), source)
+    entries = [entry for entry in every if fits(entry)]
 
-    def line(entry: Any) -> str:
+    def facts(entry: Any) -> str:
         cr = ratings[entry.slug]
         rated = "no CR" if cr is None else f"CR {srd.challenge(cr)}"
-        mark = " (homebrew)" if entry.slug in homebrew else ""
-        return f"- {entry.name}{mark}: {entry.creature_type}, {rated}, {entry.hp} HP, AC {entry.ac}"
+        return f"{entry.creature_type}, {rated}, {entry.hp} HP, AC {entry.ac}"
 
-    def whole(entry: Any) -> str:
+    def text(entry: Any) -> str:
         own_one = homebrew.get(entry.slug)
         return monsters.sheet(own_one) if own_one else srd.entry_text(entry.slug, "monsters")
 
@@ -117,13 +169,27 @@ def monster_shelf(
             for entry in entries
             if entry.slug in homebrew
         ],
-        line=line,
-        whole=whole,
+        elsewhere=frozenset(monster.slug for monster in others),
+        facts=facts,
+        text=text,
     )
 
 
+def _in_order(
+    own: Iterable[Any], from_srd: Iterable[Any], others: Iterable[Any], source: Source | None
+) -> list[Any]:
+    if source == "srd":
+        return [*from_srd]
+    return [*own, *(from_srd if source is None else ()), *others]
+
+
 def _srd(category: Literal["items", "monsters"]) -> Iterable[Any]:
-    return (srd.lookup(category, slug) for kind, slug, _ in srd.index() if kind == category)
+    """The SRD's entries, without those that homebrew of the same name stands before."""
+    return (
+        srd.lookup(category, slug)
+        for kind, slug, _ in srd.index()
+        if kind == category and not srd.is_own(category, slug)
+    )
 
 
 # Written out once: a search reads the words of each of them.
@@ -170,26 +236,56 @@ def by_name(shelf: Shelf, query: str | None) -> str | None:
 
 
 def by_description(shelf: Shelf, query: str, meaning: Meaning | None) -> str:
-    """The entries with the query's words in their names, then those it describes."""
+    """The entries with the query's words in their names, then those it describes. Homebrew of
+    other campaigns comes after the rest, so that it never takes the place of an SRD entry."""
     wanted = srd.key(srd.unmarked(query))
+    here, others = shelf.parted()
+    if len(here.entries) == len(here.homebrew):  # no SRD entry fits, or none was asked for
+        return _best(shelf, wanted, meaning)
+    return "\n".join(filter(None, [_best(here, wanted, meaning), _others(others, wanted, meaning)]))
+
+
+def _others(shelf: Shelf, wanted: str, meaning: Meaning | None) -> str:
+    """The homebrew of other campaigns that has the name, or else the few that fit best."""
+    if not shelf.entries:
+        return ""
     asked = search.ask(wanted, shelf.homebrew)
+    named, partly, _ = _with_the_name(shelf, wanted, asked)
+    found = [*named, *partly]
+    if not found:
+        entries = {entry.slug: entry for entry in shelf.entries}
+        near = asked.nearest(shelf.category, entries.keys(), meaning)
+        found = [] if near.guessed else [entries[slug] for slug in near.slugs[:_ELSEWHERE]]
+    return f"From the player's other campaigns:\n{_list(shelf, found)}" if found else ""
+
+
+def _with_the_name(
+    shelf: Shelf, wanted: str, asked: search.Question
+) -> tuple[list[Any], list[Any], str]:
+    """The entries that ``_named`` finds, by the query with its misspelled words put right if
+    need be, and how those were read."""
     named, partly = _named(shelf, wanted)
-    read = ""
-    if not named:
-        respelled = srd.key(asked.respelled)
-        exact = _exact(shelf, respelled)
-        if exact is not None:
-            return "\n".join(filter(None, [asked.read, _in_full(shelf, exact, respelled)]))
-        close, close_partly = _named(shelf, respelled)
-        # "lightsaber" is read as "lights", which is in no name. That is no Light Crossbow.
-        if named := [e for e in close if asked.put_right <= {*_title(e.name, e.slug).words}]:
-            partly, read = close_partly, asked.read
+    if named:
+        return named, partly, ""
+    close, close_partly = _named(shelf, srd.key(asked.respelled))
+    # "lightsaber" is read as "lights", which is in no name. That is no Light Crossbow.
+    if named := [e for e in close if asked.put_right <= {*_title(e.name, e.slug).words}]:
+        return named, close_partly, asked.read
+    return [], partly, ""
+
+
+def _best(shelf: Shelf, wanted: str, meaning: Meaning | None) -> str:
+    """The entries that have the name, or else those that fit best."""
+    asked = search.ask(wanted, shelf.homebrew)
+    respelled = srd.key(asked.respelled)
+    if not _named(shelf, wanted)[0] and (exact := _exact(shelf, respelled)) is not None:
+        return "\n".join(filter(None, [asked.read, _in_full(shelf, exact, respelled)]))
+    named, partly, read = _with_the_name(shelf, wanted, asked)
     if len(named) + len(partly) >= MAX_SHOWN:
         return "\n".join(filter(None, [read, _list(shelf, [*named, *partly])]))
-    category: srd.Category = "items" if shelf.thing == "item" else "monsters"
     called = {entry.slug for entry in (*named, *partly)} if named else set()
     entries = {entry.slug: entry for entry in shelf.entries if entry.slug not in called}
-    near = asked.nearest(category, entries.keys(), meaning)
+    near = asked.nearest(shelf.category, entries.keys(), meaning)
     if named:
         text = _with_names(shelf, [*named, *partly], [entries[slug] for slug in near.worded])
         return "\n".join(filter(None, [read, text]))
@@ -212,12 +308,13 @@ def _described(shelf: Shelf, found: list[Any], guessed: bool) -> str:
             "Try other words, or fewer filters. If there is none, make one with "
             f"create_{shelf.thing}."
         )
-        return "\n".join([head, *map(shelf.line, found[:_GUESSES]), tail, srd.SOURCE])
+        found = found[:_GUESSES]
+        return "\n".join([head, *map(shelf.line, found), tail, *shelf.credit(found)])
     head = (
         f"No {shelf.thing} that fits has this name. These come nearest by what they are, the best "
         "first, but what was asked for may not be there. Read one by its name before you use it:"
     )
-    return "\n".join([head, *map(shelf.line, found), srd.SOURCE])
+    return "\n".join([head, *map(shelf.line, found), *shelf.credit(found)])
 
 
 @dataclass(frozen=True)
@@ -287,15 +384,22 @@ def _with_names(shelf: Shelf, named: list[Any], mention: list[Any]) -> str:
     lines = [*map(shelf.line, named)]
     if others:
         lines += ["Not in the name, but in the text:", *map(shelf.line, others)]
-    return "\n".join([*lines, srd.SOURCE])
+    return "\n".join([*lines, *shelf.credit([*named, *others])])
 
 
 def _list(shelf: Shelf, entries: list[Any]) -> str:
-    lines = [shelf.line(entry) for entry in entries[:MAX_SHOWN]]
-    more = len(entries) - MAX_SHOWN
-    if more > 0:
-        lines.append(f"{more} more fit. Narrow it down with a filter.")
-    return "\n".join([*lines, srd.SOURCE])
+    shown, more = entries[:MAX_SHOWN], entries[MAX_SHOWN:]
+    lines = [*map(shelf.line, shown)]
+    if more:
+        lines.append(f"{len(more)} more fit. Narrow it down with a filter.")
+    # They come last, so without this line nobody would know of them.
+    if names := [entry.name for entry in more if entry.slug in shelf.elsewhere]:
+        rest = len(names) - MAX_SHOWN
+        lines.append(
+            f"Among them, from the player's other campaigns: {', '.join(names[:MAX_SHOWN])}"
+            f"{f' and {rest} more' if rest > 0 else ''}."
+        )
+    return "\n".join([*lines, *shelf.credit(shown)])
 
 
 def _nothing(shelf: Shelf) -> str:
@@ -305,4 +409,4 @@ def _nothing(shelf: Shelf) -> str:
     )
 
 
-__all__ = ["Shelf", "by_description", "by_name", "item_shelf", "monster_shelf"]
+__all__ = ["Shelf", "Source", "by_description", "by_name", "item_shelf", "monster_shelf"]

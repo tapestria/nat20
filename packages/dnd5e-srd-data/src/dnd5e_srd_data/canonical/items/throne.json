@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -95,7 +95,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "You gain proficiency and &amp;Reference[Expertise] in your choice of History, Insight, Intimidation, or Persuasion. In addition, you gain rightful ownership of a small keep somewhere in the world. However, the keep is currently home to one or more monsters, which must be cleared out before you can claim the keep as yours.\n\nFoundry Note\n\nUnlike the other cards from the Deck, this item will not destroy itself upon use in order to serve as a symbol of ownership of the keep.",
+  "description": "You gain proficiency and &amp;Reference[Expertise] in your choice of History, Insight, Intimidation, or Persuasion. In addition, you gain rightful ownership of a small keep somewhere in the world. However, the keep is currently home to one or more monsters, which must be cleared out before you can claim the keep as yours.",
   "item_kind": "item",
   "name": "Throne",
   "passive_effects": [],

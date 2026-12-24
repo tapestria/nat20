@@ -451,11 +451,32 @@
           }
         }
       ],
-      "description": "Wisdom Saving Throw: DC [[lookup @save.dc.value activity=v8KiqUloIE5eocSu]], each creature in a [[lookup @target.template.size activity=v8KiqUloIE5eocSu]]-foot Cone that can see the [[lookup @name lowercase]]{monster} and isn't an Undead.\n\nFailure: [[/damage average]] damage, and the target has the &amp;Reference[Frightened apply=false] condition until the start of the [[lookup @name lowercase]]{monster}'s next turn.\n\nSuccess: The target is immune to this [[lookup @name lowercase]]{monster}'s Horrifying Visage for 24 hours.",
+      "description": "Wisdom Saving Throw: DC [[lookup @save.dc.value activity=v8KiqUloIE5eocSu]], each creature in a [[lookup @target.template.size activity=v8KiqUloIE5eocSu]]-foot Cone that can see the [[lookup @name lowercase]]{monster} and isn't an Undead.\n\nFailure: [[/damage average]] damage, and the target has the &amp;Reference[Frightened apply=false] condition until the start of the [[lookup @name lowercase]]{monster}'s next turn.\n\nSuccess: The target is immune to this [[lookup @name lowercase]]{monster}'s Horrific Visage for 24 hours.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Horrific Visage",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "frightened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "horrific-visage",
       "uses_per_day": null
@@ -530,7 +551,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "Humanioid",
+              "special": "Humanoid",
               "type": "creature"
             },
             "override": false,
@@ -568,7 +589,21 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Possession",
-      "recharge": null,
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target is possessed by the [[lookup @name lowercase]]{monster}; the [[lookup @name lowercase]]{monster} disappears, and the target has the &amp;Reference[Incapacitated apply=false] condition and loses control of its body.",
+          "The [[lookup @name lowercase]]{monster} now controls the body, but the target retains awareness.",
+          "The [[lookup @name lowercase]]{monster} can't be targeted by any attack, spell, or other effect, except ones that specifically target Undead.",
+          "The [[lookup @name lowercase]]{monster}'s game statistics are the same, except it uses the possessed target's Speed, as well as the target's Strength, Dexterity, and Constitution modifiers.",
+          "The possession lasts until the body drops to 0 Hit Points or the [[lookup @name lowercase]]{monster} leaves as a Bonus Action.",
+          "When the possession ends, the [[lookup @name lowercase]]{monster} appears in an unoccupied space within 5 feet of the target, and the target is immune to this ghost's Possession for 24 hours."
+        ],
+        "then_text": []
+      },
+      "recharge": "6",
       "slug": "possession",
       "uses_per_day": null
     }
@@ -606,6 +641,7 @@
   "description": "",
   "hp": 45,
   "hp_dice": "10d8",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"

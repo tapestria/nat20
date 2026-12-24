@@ -337,6 +337,7 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "320",
             "override": false,
             "special": "",
             "units": "ft",
@@ -467,6 +468,7 @@
           "kind": "attack",
           "name": "Attack with Advantage",
           "range": {
+            "long": "320",
             "override": false,
             "special": "",
             "units": "ft",
@@ -635,6 +637,7 @@
   "description": "",
   "hp": 10,
   "hp_dice": "3d6",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Common",

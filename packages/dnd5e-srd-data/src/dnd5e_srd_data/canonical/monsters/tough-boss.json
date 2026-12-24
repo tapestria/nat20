@@ -130,6 +130,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Warhammer",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Large or smaller creature, the [[lookup @name lowercase]]{monster} pushes the target up to 10 feet straight away from itself."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "warhammer",
       "uses_per_day": null
@@ -207,6 +216,7 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "400",
             "override": false,
             "special": "",
             "units": "ft",
@@ -365,6 +375,7 @@
   "description": "",
   "hp": 82,
   "hp_dice": "11d8 + 33",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"

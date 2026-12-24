@@ -4,8 +4,7 @@ The monster turn previously selected an Avrae wrapper DICT
 (``select_monster_action``), resolved it to IR
 (``resolve_monster_action_to_automation``), and drove the legacy
 ``evaluate_automation``. It now fetches the typed ``Monster`` from the lib
-loader, picks an action with ``select_typed_monster_action``, fans multiattack
-out with ``expand_action_to_activities``, and resolves each returned
+loader, picks an act (``activities/monster_choice.py``) and resolves each returned
 ``Activity`` through ``resolve_activity`` — the same typed resolver the PC path
 uses.
 

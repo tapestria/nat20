@@ -95,7 +95,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 10.0,
-  "description": "A hooded lantern casts bright light in a 30-foot radius and dim light for an additional 30 feet. Once lit, it burns for 6 hours on a flask (1 pint) of oil. As an action, you can lower the hood, reducing the light to dim light in a 5-foot radius.",
+  "description": "A Hooded Lantern burns Oil as fuel to cast Bright Light in a 30-foot radius and Dim Light for an additional 30 feet. As a Bonus Action, you can lower the hood, reducing the light to Dim Light in a 5-foot radius, or raise it again.",
   "item_kind": "item",
   "name": "Hooded Lantern",
   "passive_effects": [],

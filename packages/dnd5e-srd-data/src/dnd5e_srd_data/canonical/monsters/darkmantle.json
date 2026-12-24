@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -103,8 +103,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -235,6 +235,20 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Crush",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the [[lookup @name lowercase]]{monster} attaches to the target.",
+          "If the target is a Medium or smaller creature and the [[lookup @name lowercase]]{monster} had Advantage on the attack roll, it covers the target, which has the &amp;Reference[Blinded apply=false] condition and is &amp;Reference[suffocating apply=false]{suffocating} while the [[lookup @name lowercase]]{monster} is attached in this way.",
+          "While attached to a target, the [[lookup @name lowercase]]{monster} can attack only the target but has Advantage on its attack rolls.",
+          "Its Speed becomes 0, it can't benefit from any bonus to its Speed, and it moves with the target.",
+          "A creature can take an action to try to detach the [[lookup @name lowercase]]{monster} from itself, doing so with a successful [[/check format=long]].",
+          "On its turn, the [[lookup @name lowercase]]{monster} can detach itself by using 5 feet of movement."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "crush",
       "uses_per_day": null
@@ -355,6 +369,7 @@
   "description": "",
   "hp": 22,
   "hp_dice": "5d6 + 5",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

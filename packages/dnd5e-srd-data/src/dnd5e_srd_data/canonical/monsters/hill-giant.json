@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -188,8 +188,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -234,6 +234,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Tree Club",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "tree-club",
       "uses_per_day": null
@@ -258,7 +279,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "ranged"
             }
           },
           "consumption": {
@@ -321,10 +342,11 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "240",
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -369,6 +391,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Trash Lob",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "target_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "trash-lob",
       "uses_per_day": null
@@ -385,6 +428,7 @@
   "description": "",
   "hp": 105,
   "hp_dice": "10d12 + 40",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Giant"

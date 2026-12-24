@@ -1,0 +1,20 @@
+{
+  "chapter": "Social Interaction",
+  "description": "Ability checks can be key in determining the outcome of a social interaction. Your roleplaying efforts can alter an NPC\u2019s attitude, but there might still be an element of chance if the GM wants dice to play a role in determining an NPC\u2019s response to you. In such situations, the GM will typically ask you to take the Influence action.\n\nPay attention to your skill proficiencies when thinking of how you will interact with an NPC; use an approach that relies on your group\u2019s skill proficiencies. For example, if the group needs to trick a guard into letting them into a castle, the Rogue who is proficient in Deception should lead the discussion.",
+  "name": "Ability Checks",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/social-interaction.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "social-interaction-ability-checks"
+}

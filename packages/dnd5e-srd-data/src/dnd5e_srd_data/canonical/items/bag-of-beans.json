@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Upon discovering the bag.",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -37,7 +37,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "3d4 dry beans found in bag."
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -69,7 +69,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "Held Bag of Beans",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -314,7 +314,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 2000.0,
-  "description": "Wondrous Item, Rare\n\nThis heavy cloth bag contains 3d4 dry beans when found. The bag weighs half a pound regardless of how many beans it contains and becomes a nonmagical item when it no longer contains any beans.\n\nIf you dump one or more beans out of the bag, they explode in a 10-foot-radius Sphere centered on them. All the dumped beans are destroyed in the explosion, and each creature in the Sphere, including you, makes a DC 15 Dexterity saving throw, taking 5d4 Force damage on a failed save or half as much damage on a successful one.\n\nIf you remove a bean from the bag, plant it in dirt or sand, and then water it, the bean disappears as it produces an effect 1 minute later from the ground where it was planted. The GM can choose an effect from the following table or determine it randomly. Bag of Beans Effect (click to expand) @Embed[Compendium.dnd5e.tables24.RollTable.dmgBagOfBeansEff rollable caption=false]\n\nFoundry Note\n\nUpon obtaining this item, the Count Beans activity can be used to determine the number of dry beans contained within and set this item's number of uses accordingly.",
+  "description": "Wondrous Item, Rare\n\nThis heavy cloth bag contains 3d4 dry beans when found. The bag weighs half a pound regardless of how many beans it contains and becomes a nonmagical item when it no longer contains any beans.\n\nIf you dump one or more beans out of the bag, they explode in a 10-foot-radius Sphere centered on them. All the dumped beans are destroyed in the explosion, and each creature in the Sphere, including you, makes a DC 15 Dexterity saving throw, taking 5d4 Force damage on a failed save or half as much damage on a successful one.\n\nIf you remove a bean from the bag, plant it in dirt or sand, and then water it, the bean disappears as it produces an effect 1 minute later from the ground where it was planted. The GM can choose an effect from the following table or determine it randomly.\n\n@Embed[Compendium.dnd5e.tables24.RollTable.dmgBagOfBeansEff rollable caption=false]",
   "item_kind": "magic_item",
   "name": "Bag of Beans",
   "passive_effects": [],

@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -66,7 +66,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "On Hit: Target's STR score decreases"
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -357,11 +357,22 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]], and the target's Strength score decreases by [[/r 1d4]]. The target dies if this reduces that score to 0. If a Humanoid is slain by this attack, a Shadow rises from the corpse [[/r 1d4]] hours later.\n\nFoundry Note\n\nThis feature also provides an Active Effect (AE) to modify the target's Strength Score. When the target roll's their d4 to determine the loss, you can apply the respective AE to the target's sheet.",
+      "description": "[[/attack extended]]. [[/damage average extended]], and the target's Strength score decreases by [[/r 1d4]]. The target dies if this reduces that score to 0. If a Humanoid is slain by this attack, a Shadow rises from the corpse [[/r 1d4]] hours later.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Draining Swipe",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target's Strength score decreases by [[/r 1d4]].",
+          "The target dies if this reduces that score to 0.",
+          "If a Humanoid is slain by this attack, a Shadow rises from the corpse [[/r 1d4]] hours later."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "draining-swipe",
       "uses_per_day": null
@@ -503,6 +514,7 @@
   "description": "",
   "hp": 27,
   "hp_dice": "5d8 + 5",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

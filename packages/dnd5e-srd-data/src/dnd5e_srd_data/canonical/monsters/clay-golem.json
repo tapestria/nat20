@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -241,6 +241,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Slam",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target's Hit Point maximum decreases by an amount equal to the Acid damage taken."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "slam",
       "uses_per_day": null
@@ -376,6 +385,7 @@
   "description": "",
   "hp": 123,
   "hp_dice": "13d10 + 52",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -551,7 +561,7 @@
           }
         }
       ],
-      "description": "Whenever the [[lookup @name lowercase]]{monster} starts its turn &amp;Reference[Bloodied], roll [[/r 1d6]]. On a 6, the [[lookup @name lowercase]]{monster} goes berserk. On each of its turns while berserk, the [[lookup @name lowercase]]{monster} attacks the nearest creature it can see. If no creature is near enough to move to and attack, the [[lookup @name lowercase]]{monster} attacks an object. Once the [[lookup @name lowercase]]{monster} goes berserk, it remains so until it is destroyed or it is no longer Bloodied.",
+      "description": "Whenever the [[lookup @name lowercase]]{monster} starts its turn &amp;Reference[Bloodied], roll [[/r 1d6]]. On a 6, the [[lookup @name lowercase]]{monster} goes berserk. On each of its turns while berserk, the [[lookup @name lowercase]]{monster} attacks the nearest creature it can see. If no creature is near enough to move to and attack, the [[lookup @name lowercase]]{monster} attacks an object. Once the [[lookup @name lowercase]]{monster} goes berserk, it continues to be berserk until it is destroyed or it is no longer Bloodied.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

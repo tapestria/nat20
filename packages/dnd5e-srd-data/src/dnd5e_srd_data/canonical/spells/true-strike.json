@@ -316,6 +316,12 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S"

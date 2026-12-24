@@ -98,6 +98,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "S",
     "V"

@@ -1,19 +1,40 @@
-site_name: Glitnir — D&D 5e SRD Rules Engine
-site_url: https://tapestria.github.io/nat20/
+site_name: Doomring, the 5e rules engine for Python
+site_url: https://doomring.tapestria.quest/
 site_description: >-
-  Glitnir is an open-source, pure-Python D&D 5e SRD 5.2 rules engine and dataset
-  (CC-BY-4.0). Deterministic combat, skill checks, effects, and grid movement.
-  Not affiliated with or endorsed by Wizards of the Coast.
-repo_url: https://github.com/tapestria/nat20
-repo_name: tapestria/nat20
+  Doomring, the 5e rules engine for Python: open source, compatible with fifth edition (SRD 5.2), with its
+  typed dataset. Deterministic combat, skill checks, effects and grid movement. Formerly
+  Nat20. Not affiliated with or endorsed by Wizards of the Coast.
+repo_url: https://github.com/tapestria/doomring
+repo_name: tapestria/doomring
 theme:
   name: material
+  custom_dir: overrides
+  font: false
+  favicon: assets/doomring.svg
   features:
     - navigation.sections
     - content.code.copy
     - content.code.annotate
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+extra_css:
+  - assets/brand.css
 markdown_extensions:
   - admonition
+  - attr_list
   - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.snippets:
@@ -42,7 +63,7 @@ nav:
   - Hosting:
       - Character-sheet contract: hosting/character-sheet-contract.md
   - nat20-bridge (SillyTavern): bridge.md
-  - glitnir-mcp (AI chat apps): mcp.md
+  - Glitnir (AI chat apps): mcp.md
   - Comparison: comparison.md
   - Design notes:
       - Reaction queue: dev/reaction-queue.md

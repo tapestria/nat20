@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "up to 1 square mile",
+          "special": "",
           "type": "space"
         },
         "override": false,
@@ -88,6 +88,11 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "bard",
+    "druid",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"

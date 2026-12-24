@@ -311,10 +311,11 @@ def _aim(
     enemies: set[str],
     allies: frozenset[str] = frozenset(),
     targets: tuple[str, ...] = (),
+    at_a_point: bool = False,
 ):
     """Aim ``activity`` for ``mon:me`` on a 12x12 grid; ``targets`` names the
     creatures whose cells a Sphere may centre on."""
-    template = area_template(activity)
+    template = area_template(activity, at_a_point=at_a_point)
     assert template is not None
     cells = {i: cell_id(*at) for i, at in creatures.items()}
     return best_aim(
@@ -328,6 +329,18 @@ def _aim(
         is_enemy=enemies.__contains__,
         is_ally=lambda i: i == _ME or i in allies,
     )
+
+
+def test_a_cube_within_range_is_centred_on_a_target() -> None:
+    aim = _aim(
+        _save("cube", "20"),
+        {_ME: (0, 0), "char:near": (3, 0), "char:far": (10, 0), "char:by": (11, 1)},
+        enemies={"char:near", "char:far", "char:by"},
+        targets=("char:near", "char:far", "char:by"),
+        at_a_point=True,
+    )
+    assert aim is not None
+    assert (aim.origin, aim.direction) == (cell_id(10, 0), None)
 
 
 def test_aim_directions_run_clockwise_from_north() -> None:

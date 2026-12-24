@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": null,
   "cost_gp": 1.0,
-  "description": "This cylindrical leather case can hold up to ten rolled-up sheets of paper or five rolled-up sheets of parchment.",
+  "description": "A Map or Scroll Case holds up to 10 sheets of paper or 5 sheets of parchment.",
   "item_kind": "item",
   "name": "Map or Scroll Case",
   "passive_effects": [],

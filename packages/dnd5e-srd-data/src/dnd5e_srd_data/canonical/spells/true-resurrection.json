@@ -88,6 +88,10 @@
     "unit": "hour",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid"
+  ],
   "components": [
     "M",
     "S",

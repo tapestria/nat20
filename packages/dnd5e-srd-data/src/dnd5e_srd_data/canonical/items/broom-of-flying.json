@@ -139,7 +139,7 @@
       "name": "Send Alone or Recall",
       "range": {
         "override": false,
-        "special": "a familiar destination you have named",
+        "special": "",
         "units": "mi",
         "value": "1"
       },
@@ -154,7 +154,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "the Broom of Flying",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -226,7 +226,7 @@
           "value": "0"
         }
       ],
-      "description": "<p>The broom can carry up to 400 pounds, but its Fly Speed becomes 30 feet while carrying over 200 pounds.</p>",
+      "description": "",
       "disabled": true,
       "duration": null,
       "id": "HT7JLnMCpfGKFxI2",
@@ -269,7 +269,7 @@
           "value": "0"
         }
       ],
-      "description": "<p>The broom can carry up to 400 pounds, but its Fly Speed becomes 30 feet while carrying over 200 pounds.</p>",
+      "description": "",
       "disabled": true,
       "duration": null,
       "id": "UzcvESI8ovNwhIPz",

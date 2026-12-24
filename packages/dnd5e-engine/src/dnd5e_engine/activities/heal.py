@@ -85,6 +85,7 @@ def resolve_heal(activity: HealActivity, ctx: ActivityResolutionContext) -> None
         if is_temp_hp:
             ctx.event_emitter(TempHpApplied(target_id=target.entity_id, amount=amount))
         else:
+            amount += ctx.healing_bonus
             ctx.event_emitter(HealingApplied(target_id=target.entity_id, amount=amount))
         # Heal carries effect riders too (Aid's +max-HP, Heroism's frightened-
         # immunity): apply them PER target AFTER that target's heal event, matching

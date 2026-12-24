@@ -65,11 +65,12 @@ def test_bundled_mage_and_dragon_carry_their_spellcasting_ability():
     # A non-caster (no cast activity at all) is never tagged, even though it
     # has ability scores like any other monster.
     assert loader.get_monster("tiny-animated-object").spellcasting_ability is None
-    # Known residual: Mummy Lord's spellcasting ability is stated only in
-    # trait prose (top-level "str" placeholder; every cast activity's own
-    # ability is empty) — no structured field carries it. Tracked as
-    # upstream data debt rather than guessed at.
-    assert loader.get_monster("mummy-lord").spellcasting_ability is None
+    # Upstream has the "str" placeholder for the Mummy Lord, whose trait says Wisdom.
+    assert loader.get_monster("mummy-lord").spellcasting_ability == "wis"
+    # A hag's own spells go by her own ability, though more of the spells in
+    # her stat block are her coven's, by Intelligence.
+    assert loader.get_monster("green-hag").spellcasting_ability == "wis"
+    assert loader.get_monster("sea-hag").spellcasting_ability == "con"
 
 
 # Known legacy-pack cast reference: rod-of-alertness delegates to the 2014

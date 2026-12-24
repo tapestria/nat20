@@ -13,6 +13,9 @@ action on its turn, a Legendary Action, an opportunity attack.
 
 An attack's damage counts whether or not the attack would hit: a refusal must
 not depend on the dice.
+
+``average_damage`` is the same evaluation with middling dice, for a creature the
+engine plays: what an act is worth to it, or that it can't be evaluated.
 """
 
 from __future__ import annotations
@@ -101,63 +104,82 @@ def unresolvable_formula(
     return None
 
 
-def _evaluate(activity: Any, ctx: ActivityResolutionContext, weapon: Weapon | None = None) -> None:
+class _MiddlingDice(random.Random):
+    """Every other die rounds its average up, the rest down."""
+
+    _up = False
+
+    def randint(self, a: int, b: int) -> int:
+        self._up = not self._up
+        return (a + b + self._up) // 2
+
+
+def average_damage(activity: Any, ctx: ActivityResolutionContext) -> int:
+    """The damage ``activity`` rolls in ``ctx`` with middling dice, before a hit or
+    a save is asked for. Raises the ``ValueError`` ``unresolvable_formula``
+    returns."""
+    return _evaluate(activity, dataclasses.replace(ctx, rng=_MiddlingDice()))
+
+
+def _evaluate(activity: Any, ctx: ActivityResolutionContext, weapon: Weapon | None = None) -> int:
+    damage = 0
     if isinstance(activity, CastActivity):
         delegated = delegate_cast(activity, ctx)
         if delegated is not None:
             spell, child_ctx = delegated
-            for child in cast_activities(spell):
-                _evaluate(child, child_ctx)
-        return
+            damage = sum(_evaluate(child, child_ctx) for child in cast_activities(spell))
+        return damage
     if not isinstance(activity, _EVALUATED_KINDS):
-        return
+        return damage
     if isinstance(activity, HealActivity):
         if not has_healing(activity.healing):
-            return
+            return damage
         _roll_part(activity.healing, ctx, ctx.spellcasting_ability)
     elif isinstance(activity, DamageActivity):
-        _roll_parts(activity.damage.parts, ctx, ctx.spellcasting_ability)
+        damage = _roll_parts(activity.damage.parts, ctx, ctx.spellcasting_ability)
         if activity.damage.critical.bonus:
             _damage_critical_bonus(activity.damage.critical.bonus, ctx)
     elif isinstance(activity, AttackActivity):
-        _evaluate_attack(activity, ctx, weapon)
+        damage = _evaluate_attack(activity, ctx, weapon)
     elif isinstance(activity, SaveActivity):
         _save_dc(activity, ctx)
         _resolve_save_ability(activity)
         for target in ctx.targets:
             _passive_save_bonus(ctx, target)
-        _roll_parts(activity.damage.parts, ctx, _save_damage_ability(activity, ctx))
+        damage = _roll_parts(activity.damage.parts, ctx, _save_damage_ability(activity, ctx))
     elif isinstance(activity, CheckActivity):
         _check_dc(activity, ctx)
         _resolve_skill_ability(activity)
     _evaluate_effects(activity, ctx)
+    return damage
 
 
 def _evaluate_attack(
     activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon | None
-) -> None:
+) -> int:
     ability = _attack_ability(activity, ctx, weapon)
     _attack_bonus(activity, ctx, weapon, ability)
     to_hit = _passive_to_hit_expr(activity, ctx, weapon)
-    for expr in [*([to_hit] if to_hit else []), *_passive_damage_exprs(activity, ctx, weapon)]:
-        roll_expr(expr, ctx.rng)
+    if to_hit:
+        roll_expr(to_hit, ctx.rng)
+    damage = sum(roll_expr(expr, ctx.rng) for expr in _passive_damage_exprs(activity, ctx, weapon))
     if activity.damage.include_base and weapon is not None:
         _roll_base_weapon_damage(weapon, ctx, defaultdict(RolledDice), ability, is_crit=False)
-    _roll_parts(_stat_block_damage_parts(activity, ctx, weapon), ctx, ability)
+    damage += _roll_parts(_stat_block_damage_parts(activity, ctx, weapon), ctx, ability)
     if activity.damage.critical.bonus:
         _attack_critical_bonus(activity.damage.critical.bonus, ctx, ability)
+    return damage
 
 
 def _roll_parts(
     parts: Sequence[DamagePartBlock], ctx: ActivityResolutionContext, ability: str | None
-) -> None:
-    for part in parts:
-        if part.types:  # the handlers skip an untyped part
-            _roll_part(part, ctx, ability)
+) -> int:
+    # The handlers skip an untyped part.
+    return sum(_roll_part(part, ctx, ability) for part in parts if part.types)
 
 
-def _roll_part(part: DamagePartBlock, ctx: ActivityResolutionContext, ability: str | None) -> None:
-    roll_damage_part(
+def _roll_part(part: DamagePartBlock, ctx: ActivityResolutionContext, ability: str | None) -> int:
+    return roll_damage_part(
         resolve_damage_block(part, ctx, ability=ability),
         ctx.rng,
         character_level=ctx.caster_level,

@@ -118,6 +118,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "wizard"
+  ],
   "components": [
     "V"
   ],

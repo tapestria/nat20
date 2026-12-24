@@ -13,12 +13,14 @@ from urllib.parse import urlsplit
 import uvicorn
 from mcp.server.transport_security import TransportSecuritySettings
 
+from glitnir_mcp.allowance import Allowance
+from glitnir_mcp.campaign import MAX_LIVING
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.limits import Limits
 from glitnir_mcp.search_model import SEARCH_MODEL, ModelError, check_extra, fetch, load
 from glitnir_mcp.server import create_server
 from glitnir_mcp.signin import add_sign_in, address
-from glitnir_mcp.store import Store
+from glitnir_mcp.store import MOST_CAMPAIGNS, Store
 
 if TYPE_CHECKING:
     from glitnir_mcp.meaning import Meaning
@@ -88,6 +90,32 @@ def _parser() -> argparse.ArgumentParser:
         default=30,
         help="HTTP without sign-in: new campaigns, everyone together (default: 30)",
     )
+    parser.add_argument(
+        "--campaigns-per-account",
+        type=int,
+        choices=range(1, MOST_CAMPAIGNS + 1),
+        metavar="N",
+        help=f"with sign-in: campaigns an account can keep, 1 to {MOST_CAMPAIGNS}",
+    )
+    parser.add_argument(
+        "--living-per-campaign",
+        type=int,
+        choices=range(1, MAX_LIVING + 1),
+        metavar="N",
+        help=f"with sign-in: living characters in a campaign, 1 to {MAX_LIVING}",
+    )
+    parser.add_argument(
+        "--unlimited-accounts",
+        type=Path,
+        metavar="FILE",
+        help="accounts without the two limits above, one account id a line. If the file can't "
+        "be read, nobody is limited",
+    )
+    parser.add_argument(
+        "--limits-page",
+        metavar="URL",
+        help="the page a refusal for one of the two limits above names",
+    )
     upkeep = parser.add_mutually_exclusive_group()
     upkeep.add_argument(
         "--fetch-model",
@@ -114,7 +142,7 @@ def _parser() -> argparse.ArgumentParser:
     upkeep.add_argument(
         "--delete-account",
         metavar="ID",
-        help="delete all of an account's campaigns for good, and stop",
+        help="delete all of an account's campaigns and homebrew for good, and stop",
     )
     return parser
 
@@ -130,7 +158,8 @@ def _upkeep(store: Store, args: argparse.Namespace) -> str | None:
     if args.export_account is not None:
         return store.export_account(args.export_account) + "\n"
     if args.delete_account is not None:
-        return f"Deleted {store.delete_account(args.delete_account)} campaigns.\n"
+        campaigns, homebrew = store.delete_account(args.delete_account)
+        return f"Deleted {campaigns} campaigns and {homebrew} homebrew items and monsters.\n"
     return None
 
 
@@ -160,7 +189,13 @@ def _serve(store: Store, args: argparse.Namespace, meaning: Meaning | None) -> N
         public = urlsplit(str(args.public_url))
         hosts.append(public.netloc)
         origins.append(f"{public.scheme}://{public.netloc}")
-    server = create_server(store, limits, accounts=sign_in, meaning=meaning)
+    allowance = Allowance(
+        campaigns=args.campaigns_per_account,
+        living=args.living_per_campaign,
+        unlimited=args.unlimited_accounts,
+        page=args.limits_page,
+    )
+    server = create_server(store, limits, accounts=sign_in, meaning=meaning, allowance=allowance)
     app = server.streamable_http_app(
         stateless_http=True,
         json_response=True,
@@ -185,6 +220,14 @@ def main() -> None:
         parser.error("--sign-in-issuer and --public-url go together: give both or neither")
     if args.sign_in_issuer is not None and not args.http:
         parser.error("--sign-in-issuer and --public-url need --http")
+    limited = (args.campaigns_per_account, args.living_per_campaign) != (None, None)
+    if limited and args.sign_in_issuer is None:
+        parser.error("--campaigns-per-account and --living-per-campaign need --sign-in-issuer")
+    if not limited and (args.unlimited_accounts, args.limits_page) != (None, None):
+        parser.error(
+            "--unlimited-accounts and --limits-page need --campaigns-per-account or "
+            "--living-per-campaign"
+        )
     # Standard output belongs to the protocol; the log goes to standard error.
     # Only this package's own lines: the SDK's name what a call was given, and
     # the engine repeats its notes on every replay of a fight.

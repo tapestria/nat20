@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "whenever you hit the target with an attack roll",
+        "condition": "",
         "override": true,
         "reaction_conditions": [],
         "type": "",
@@ -395,6 +395,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "warlock"
+  ],
   "components": [
     "M",
     "S",

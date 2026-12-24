@@ -205,8 +205,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -333,6 +333,17 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Rotting Fist",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature, it is cursed.",
+          "While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by [[/r 3d6#HP Max Decrease]]{10 (3d6)} every 24 hours that elapse.",
+          "A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "rotting-fist",
       "uses_per_day": null
@@ -445,6 +456,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Dreadful Glare",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "frightened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "dreadful-glare",
       "uses_per_day": null
@@ -472,6 +504,7 @@
   "description": "",
   "hp": 58,
   "hp_dice": "9d8 + 18",
+  "initiative_bonus": -1,
   "lair_actions": [],
   "languages": [
     "Common plus two other languages"

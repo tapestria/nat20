@@ -55,7 +55,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "Bonus Damage: 2d6 Radiant vs Fiend/Undead"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

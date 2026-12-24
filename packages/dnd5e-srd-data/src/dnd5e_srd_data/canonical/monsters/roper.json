@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -311,8 +311,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -444,6 +444,32 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Tentacle",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 6,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": [
+              "poisoned"
+            ]
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The tentacle can be damaged, freeing a creature it has Grappled when destroyed (AC 20, HP 10, Immunity to Poison and Psychic damage).",
+          "Damaging the tentacle deals no damage to the [[lookup @name lowercase]]{monster}, and a destroyed tentacle regrows at the start of the [[lookup @name lowercase]]{monster}'s next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "tentacle",
       "uses_per_day": null
@@ -534,7 +560,7 @@
         }
       ],
       "description": "The [[lookup @name lowercase]]{monster} pulls each creature Grappled by it up to 30 feet straight toward it.",
-      "kind": "bonus_action",
+      "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Reel",
@@ -554,6 +580,7 @@
   "description": "",
   "hp": 93,
   "hp_dice": "11d10 + 33",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

@@ -26,11 +26,13 @@ from dnd5e_srd_data.schema.monster import (
 )
 
 from dnd5e_engine import (
+    Adjudication,
     EncounterMemberSpec,
     GridScene,
     IntentRejectedError,
     PartyMemberSpec,
     PlayerIntent,
+    adjudicate,
     advance_monster_turn,
     end_combat,
     get_live,
@@ -136,7 +138,7 @@ async def _pass(handle):
 
 def test_regeneration_heals_at_own_turn_start_when_above_zero():
     """SRD 5.2 Regeneration: "regains [N] Hit Points at the start of each of its
-    turns if it has at least 1 Hit Point." Troll heal activity: flat 10."""
+    turns." The Troll's N is 15."""
 
     async def go():
         handle, live = await _start([_hero()], [_foe("troll", hp=40, hp_max=94, ac=15)], seed=2)
@@ -147,8 +149,34 @@ def test_regeneration_heals_at_own_turn_start_when_above_zero():
     live = _run(go())
     heals = [e for e in _events(live, HealingApplied) if e.target_id == "mon:foe"]
     assert heals
-    assert heals[0].amount == 10
-    assert live.tracked_hp["mon:foe"] == 50
+    assert heals[0].amount == 15
+    assert live.tracked_hp["mon:foe"] == 55
+
+
+@pytest.mark.parametrize(("kind", "healed"), [("fire", [15]), ("acid", [15]), ("cold", [15, 15])])
+def test_acid_or_fire_damage_stops_a_trolls_regeneration_for_its_next_turn(kind, healed):
+    """SRD 5.2 Troll: "If the troll takes Acid or Fire damage, this trait doesn't
+    function on the troll's next turn." """
+
+    async def go():
+        handle, live = await _start([_hero(hp=400)], [_foe("troll", hp=40, hp_max=94)], seed=2)
+        adjudicate(
+            handle,
+            Adjudication(
+                target_id="mon:foe",
+                reason="It falls into the brazier.",
+                kind="damage",
+                amount=5,
+                damage_type=kind,
+            ),
+        )
+        for _ in range(2):
+            await _pass(handle)
+            await advance_monster_turn(handle)
+        return live
+
+    heals = [e for e in _events(_run(go()), HealingApplied) if e.target_id == "mon:foe"]
+    assert [heal.amount for heal in heals] == healed
 
 
 def test_regeneration_is_capped_at_hp_max_and_silent_at_zero():
@@ -174,8 +202,8 @@ def test_recharge_roll_only_after_the_action_was_spent():
     turns; Foundry parity — an unspent part is not rolled for.
 
     C18 Task 3 note: turn 1 no longer needs a manual ``recharge_spent = True``
-    flip — ``rank_monster_actions`` now ranks the available Fire Breath ahead
-    of Claw, so the mephit spends it for real on turn 1 (see
+    flip — an available Fire Breath is worth more than
+    Claw, so the mephit spends it for real on turn 1 (see
     ``test_mephit_breathes_first_then_claw_or_breath_again_after_recharge``
     below for the full selection assertions). The tracked entry ends turn 2
     spent either way: on a successful roll, Fire Breath is available again
@@ -210,8 +238,8 @@ def test_recharge_roll_only_after_the_action_was_spent():
 
 
 def test_ranked_selection_opens_with_recharge_action_then_recharges_or_repeats():
-    """C18 Task 3 (S01): ``rank_monster_actions`` now ranks an available
-    recharge action ahead of the first-listed offensive action, so the
+    """C18 Task 3 (S01): an available recharge action is worth more than the
+    first-listed offensive action, so the
     mephit opens combat with Fire Breath instead of Claw. Turn 2 rolls to
     recharge at turn start (SRD 5.2 "at the start of each of the monster's
     turns, roll 1d6 ... if within the ... range, the monster regains the
@@ -295,26 +323,27 @@ def test_template_damage_immunities_hydrate_unconditionally():
 # C18 Task 5 — the mage's canonical "Spellcasting" action lists nine cast
 # activities in a fixed order (At Will: Detect Magic, Light, Mage Armor, Mage
 # Hand, Prestidigitation; 2/Day: Fireball, Invisibility; 1/Day: Cone of Cold,
-# Fly). Fireball is the FIRST offensive one (a buff/utility spell carries no
-# attack/save/damage activity of its own, so it's skipped regardless of
-# uses); Cone of Cold is the next offensive one after Fireball. Foundry
-# activity ids, read once from the bundled corpus while drafting this test.
+# Fly). Two are offensive (a buff/utility spell carries no attack/save/damage
+# activity of its own): Fireball and Cone of Cold, which does more damage at a
+# shorter range. Foundry activity ids, read once from the bundled corpus while
+# drafting this test.
 _MAGE_FIREBALL_ACTIVITY_ID = "OMMdgcswZDwcu4P9"
-_MAGE_INVISIBILITY_ACTIVITY_ID = "PsQU2yHchoO5kFLT"
 _MAGE_CONE_OF_COLD_ACTIVITY_ID = "cDga1NaxiuzNOPlP"
 
 
-def test_mage_opens_with_fireball_and_tracks_the_daily_use():
+def test_a_distant_mage_casts_fireball_and_tracks_the_daily_use():
     """C18-S07 (units): hero initiative 1, mage initiative 20, seed 5 — the
-    mage selects its stat-block Spellcasting action and casts Fireball (the
-    first offensive activity in list order with a use remaining), at its
+    mage selects its stat-block Spellcasting action and casts Fireball (its
+    target is beyond Cone of Cold's 60 feet), at its
     printed stat-block level (4), against its own real int/PB DC (14).
     """
 
     async def go():
-        # 30 ft apart: a Fireball centred on the hero leaves the mage outside it.
         handle, live = await _start(
-            [_hero(initiative=1)], [_foe("mage", initiative=20, hp=40, ac=12, col=6)], seed=5
+            [_hero(initiative=1)],
+            [_foe("mage", initiative=20, hp=40, ac=12, col=19)],
+            seed=5,
+            width=20,
         )
         await advance_monster_turn(handle)
         return live
@@ -335,22 +364,18 @@ def test_mage_opens_with_fireball_and_tracks_the_daily_use():
     assert "mon:foe" not in live.spell_slots_by_entity  # no slot pool for monsters
 
 
-def test_exhausted_daily_spell_falls_back_to_the_next_candidate():
-    """With Fireball and Invisibility both pre-exhausted, the mage's next
-    offensive candidate in list order is Cone of Cold (cold damage, a con
-    save) — Fly (1/Day, after it) is a self-buff and never qualifies.
-    """
+def test_a_mage_casts_its_strongest_spell_then_the_next():
+    """30 ft away both of the mage's daily spells reach: Cone of Cold (1/Day, a
+    con save) goes first, then Fireball."""
 
     async def go():
         handle, live = await _start(
-            [_hero(initiative=1)], [_foe("mage", initiative=20, hp=40, ac=12)], seed=5
+            [_hero(initiative=1, hp=300)],
+            [_foe("mage", initiative=20, hp=40, ac=12, col=6)],
+            seed=5,
         )
-        uses = live.monster_action_uses_by_entity["mon:foe"]["spellcasting"].uses_remaining
-        for key in list(uses):
-            if key.endswith(f":{_MAGE_FIREBALL_ACTIVITY_ID}") or key.endswith(
-                f":{_MAGE_INVISIBILITY_ACTIVITY_ID}"
-            ):
-                uses[key] = 0
+        await advance_monster_turn(handle)
+        await _pass(handle)
         await advance_monster_turn(handle)
         return live
 
@@ -359,9 +384,7 @@ def test_exhausted_daily_spell_falls_back_to_the_next_candidate():
     assert saves
     assert saves[0].ability == "con"
     assert [e for e in _events(live, DamageApplied) if e.damage_type == "cold"]
-    cast = _events(live, SpellCast)
-    assert cast
-    assert cast[0].spell_id == "cone-of-cold"
+    assert [e.spell_id for e in _events(live, SpellCast)] == ["cone-of-cold", "fireball"]
     uses = live.monster_action_uses_by_entity["mon:foe"]["spellcasting"].uses_remaining
     cone_key = next(k for k in uses if k.endswith(f":{_MAGE_CONE_OF_COLD_ACTIVITY_ID}"))
     assert uses[cone_key] == 0
@@ -1294,18 +1317,18 @@ def test_dead_mephit_does_not_roll_recharge_when_its_turn_comes_round():
     assert [e.intent_type for e in tail if isinstance(e, IntentSubmitted)] == ["pass"]
 
 
-# Finding 4: the Spellcasting action ranks in the limited-use tier only while
-# a limited-use cast has a use remaining, and the cast candidate prefers that
-# limited-use cast over an at-will one. SRD 5.2 Multiattack DM guidance: "have
+# Finding 4: a limited-use cast goes before an at-will one while it has a use
+# remaining. SRD 5.2 Multiattack DM guidance: "have
 # it use Multiattack on any of its turns in which it's not using one of its
 # more powerful abilities."
 
 
-def test_adult_red_dragon_breathes_casts_fireball_once_then_multiattacks():
+def test_adult_red_dragon_breathes_then_casts_fireball_once():
     """The adult red dragon's Spellcasting lists Command and Scorching Ray at
     will and Fireball 1/Day. Each main turn it takes the most powerful option
     it has: Fire Breath when charged; else its 1/Day Fireball while unused;
-    else Multiattack (Rend) — never an at-will Command over Rend."""
+    else Multiattack — three Rends, one replaced with Scorching Ray, which does
+    more; never Command, which the engine hands to the host."""
 
     async def go(seed):
         # 30 ft apart: its Fireball, centred on the hero, leaves the dragon outside.
@@ -1343,8 +1366,8 @@ def test_adult_red_dragon_breathes_casts_fireball_once_then_multiattacks():
             kinds.append("fireball")
             fireball_used = True
         else:
-            assert spells == []
-            assert attacks, "breath spent + Fireball used -> Multiattack"
+            assert spells == ["scorching-ray"]
+            assert len(attacks) == 2 + 3, "two Rends and three rays"
             kinds.append("multiattack")
     # Pinned from a live run at seed 4 (observed, not guessed).
     assert kinds.count("fireball") == 1

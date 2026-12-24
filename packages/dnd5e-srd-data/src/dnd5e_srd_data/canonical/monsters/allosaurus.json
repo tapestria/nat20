@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -154,7 +154,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -265,6 +265,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Claws",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Large or smaller creature and the [[lookup @name lowercase]]{monster} moved 30+ feet straight toward it immediately before the hit, the target has the &amp;Reference[Prone apply=false] condition, and the [[lookup @name lowercase]]{monster} can make one [[/item .mmBite0000000000]]{Bite} attack against it."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "claws",
       "uses_per_day": null
@@ -281,6 +290,7 @@
   "description": "",
   "hp": 51,
   "hp_dice": "6d10 + 18",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

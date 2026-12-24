@@ -1,0 +1,20 @@
+{
+  "chapter": "D20 Tests",
+  "description": "An ability check represents a creature using talent and training to try to overcome a challenge, such as forcing open a stuck door, picking a lock, entertaining a crowd, or deciphering a cipher. The GM and the rules often call for an ability check when a creature attempts something other than an attack that has a chance of meaningful failure. When the outcome is uncertain and narratively interesting, the dice determine the result.\n\nAbility Modifier\n\nAn ability check is named for the ability modifier it uses: a Strength check, an Intelligence check, and so on. Different ability checks are called for in different situations, depending on which ability is most relevant. See the Ability Check Examples table for examples of each check\u2019s use.\n\nAbility Check Examples\nAbility | Make a Check To \u2026\nStrength | Lift, push, pull, or break something\nDexterity | Move nimbly, quickly, or quietly\nConstitution | Push your body beyond normal limits\nIntelligence | Reason or remember\nWisdom | Notice things in the environment or in creatures\u2019 behavior\nCharisma | Influence, entertain, or deceive\n\nProficiency Bonus\n\nAdd your Proficiency Bonus to an ability check when the GM determines that a skill or tool proficiency is relevant to the check and you have that proficiency. For example, if a rule refers to a Strength (Acrobatics or Athletics) check, you can add your Proficiency Bonus to the check if you have proficiency in the Acrobatics or Athletics skill. See Proficiency later in Playing the Game for more information about skill and tool proficiencies.\n\nDifficulty Class\n\nThe Difficulty Class of an ability check represents the task\u2019s difficulty. The more difficult the task, the higher its DC. The rules provide DCs for certain checks, but the GM ultimately sets them. The Typical Difficulty Classes table presents a range of possible DCs for ability checks.\n\nTypical Difficulty Classes\nTask Difficulty | DC\nVery easy | 5\nEasy | 10\nMedium | 15\nHard | 20\nVery hard | 25\nNearly impossible | 30",
+  "name": "Ability Checks",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/d20-tests.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "d20-tests-ability-checks"
+}

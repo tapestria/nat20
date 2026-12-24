@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "When you take the Search action, you make a Wisdom check to discern something that isn\u2019t obvious. The Search table suggests which skills are applicable when you take this action, depending on what you\u2019re trying to detect.\n\nSearch\nSkill | Thing to Detect\nInsight | Creature\u2019s state of mind\nMedicine | Creature\u2019s ailment or cause of death\nPerception | Concealed creature or object\nSurvival | Tracks or food",
+  "name": "Search",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "search"
+}

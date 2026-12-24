@@ -1,12 +1,16 @@
-# Glitnir
+# Doomring, the 5e rules engine for Python
 
-> Glitnir (formerly Nat20) is an open-source, pure-Python **D&D 5e SRD 5.2 (CC-BY-4.0) rules
-> engine** and typed content dataset. It deterministically resolves combat,
-> ability/skill/saving-throw checks, ongoing effects, and 2-D grid movement.
-> The engine performs zero I/O and is host-agnostic — it returns typed events
-> and outcomes, leaving rendering, narration, transport, and persistence to
-> the host. Not affiliated with, endorsed by, or sponsored by Wizards of the
-> Coast; it uses only System Reference Document (SRD 5.2) content.
+> Doomring, the 5e rules engine for Python (formerly Nat20), is an open source rules engine compatible
+> with fifth edition (SRD 5.2, CC-BY-4.0), with a typed content dataset. It
+> deterministically resolves combat, ability, skill and saving throw checks, ongoing
+> effects and 2-D grid movement. The engine performs zero I/O and is host-agnostic: it
+> returns typed events and outcomes, leaving rendering, narration, transport and
+> persistence to the host. Not affiliated with, endorsed by, or sponsored by Wizards of
+> the Coast; it uses only System Reference Document (SRD 5.2) content.
+
+The PyPI packages are `dnd5e-engine` and `dnd5e-srd-data`. The name comes from Old Norse
+domhringr, the ring of judgment of a Norse court. Glitnir (https://glitnir.tapestria.quest/)
+is a separate name: the toolkit for AI chat apps built on Doomring.
 
 Four packages in one uv workspace. The first three are released together:
 
@@ -15,8 +19,8 @@ Four packages in one uv workspace. The first three are released together:
   Foundry-aligned dataset loaded via `BundledAssetLoader`.
 - `nat20-bridge` — a localhost HTTP sidecar that puts the engine behind a
   JSON API for non-Python clients.
-- `glitnir-mcp` — an MCP server that gives an AI chat app a 5e rules referee.
-  Not on PyPI yet; runs from a checkout.
+- `glitnir-mcp`: the server of Glitnir, an MCP rules referee for AI chat apps.
+  Used as a hosted service: https://glitnir.tapestria.quest/play/ says how to connect.
 
 Core public API (`dnd5e_engine.__all__`):
 
@@ -37,7 +41,7 @@ Core public API (`dnd5e_engine.__all__`):
 
 ## Docs
 
-- [Home / positioning](index.md): what Glitnir is and why.
+- [Home / positioning](index.md): what Doomring is and why.
 - [Quickstart](quickstart.md): install + a ~20-line grid combat, a skill
   check, and character building.
 - [Combat model](concepts/combat.md): the handle-driven turn loop.
@@ -51,5 +55,5 @@ Core public API (`dnd5e_engine.__all__`):
 
 ## Keywords
 
-python D&D 5e engine, 5e SRD rules engine, TTRPG combat engine, deterministic
+Doomring, 5e rules engine for Python, 5e SRD rules engine, TTRPG combat engine, deterministic
 5e combat library, SRD 5.2, grid combat, skill checks, character builder.

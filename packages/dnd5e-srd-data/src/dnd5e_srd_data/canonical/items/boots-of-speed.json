@@ -97,7 +97,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "Wondrous Item, Rare (Requires Attunement)\n\nWhile you wear these boots, you can take a Bonus Action to click the boots' heels together. If you do, the boots double your Speed, and any creature that makes an Opportunity Attack against you has Disadvantage on the attack roll. If you click your heels together again, you end the effect.\n\nWhen you've used the boots' property for a total of 10 minutes, the magic ceases to function for you until you finish a Long Rest.\n\nFoundry Note\n\nThis item's Limited Uses are provided to manually track the number of seconds the item has been in use.",
+  "description": "Wondrous Item, Rare (Requires Attunement)\n\nWhile you wear these boots, you can take a Bonus Action to click the boots' heels together. If you do, the boots double your Speed, and any creature that makes an Opportunity Attack against you has Disadvantage on the attack roll. If you click your heels together again, you end the effect.\n\nWhen you've used the boots' property for a total of 10 minutes, the magic ceases to function for you until you finish a Long Rest.",
   "item_kind": "magic_item",
   "name": "Boots of Speed",
   "passive_effects": [

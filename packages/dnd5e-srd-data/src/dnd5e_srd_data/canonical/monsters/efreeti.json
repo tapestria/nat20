@@ -235,7 +235,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -307,8 +307,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -447,8 +447,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "120"
           },
           "sort": 0,
           "target": {
@@ -1323,6 +1323,7 @@
   "description": "",
   "hp": 212,
   "hp_dice": "17d10 + 119",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Ignan"
@@ -1393,7 +1394,7 @@
   "special_abilities": [
     {
       "activities": [],
-      "description": "If the [[lookup @name lowercase]]{monster} [[lookup @item.requirements]], its body dissolves into dirt, and it gains a new body in [[/r 1d4#Days]] days, reviving with all its Hit Points somewhere on the Plane of Fire.",
+      "description": "If the [[lookup @name lowercase]]{monster} dies outside the Elemental Plane of Fire, its body dissolves into ash, and it gains a new body in [[/r 1d4#Days]] days, reviving with all its Hit Points somewhere on the Plane of Fire.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "restoration",

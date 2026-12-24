@@ -263,7 +263,7 @@ async def test_homebrew_is_found_by_its_own_words_and_only_in_its_campaign(
 
     boats, misspelled, lamps = await looked()
     assert listed(boats)[0] == "Tidecaller"
-    assert re.search(r"^- Tidecaller: .*\(homebrew\)$", boats, re.M)
+    assert "- Tidecaller (homebrew): wondrous, rare" in boats
     assert "Read 'tidecaler' as 'tidecaller'.\nTidecaller (tidecaller)" in misspelled
     assert listed(lamps)[0] == "Gloam Stag"
     assert "- Gloam Stag (homebrew): " in lamps
@@ -442,7 +442,7 @@ async def test_a_players_own_words_find_the_srds_thing(
     assert "create_" not in text
 
 
-@pytest.mark.parametrize("query", ["mind flayer", "alien with a ray gun", "werewolf"])
+@pytest.mark.parametrize("query", ["mind flayer", "alien with a ray gun", "beholder"])
 async def test_the_model_makes_no_match_of_what_is_not_there(seeker: Player, query: str) -> None:
     text = await seeker.play("find_monsters", query=query)
     assert "No monster fits, as far as this search can tell." in text

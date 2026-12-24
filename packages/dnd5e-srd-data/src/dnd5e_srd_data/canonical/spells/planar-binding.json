@@ -106,6 +106,13 @@
     "unit": "hour",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -130,7 +137,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>A bound creature must follow your commands to the best of its ability. If the creature is Hostile, it strives to twist your commands to achieve its own objectives.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 86400

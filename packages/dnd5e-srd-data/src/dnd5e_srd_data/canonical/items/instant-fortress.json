@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "The adamantine",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -132,7 +132,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "The tower's door",
+          "special": "",
           "type": "object"
         },
         "override": false,

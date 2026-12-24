@@ -143,12 +143,15 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "S",
     "V"
   ],
   "concentration": true,
-  "description": "You summon a giant centipede, spider, or wasp (chosen when you cast the spell). It manifests in an unoccupied space you can see within range and uses the Giant Insect stat block. The form you choose determines certain details in its stat block. The creature disappears when it drops to 0 Hit Points or when the spell ends.\n\nThe creature is an ally to you and your allies. In combat, the creature shares your Initiative count, but it takes its turn immediately after yours. It obeys your verbal commands (no action required by you). If you don't issue any, it takes the &amp;Reference[Dodge] action and uses its movement to avoid danger.\n\nUsing a Higher-Level Spell Slot.\u00a0Use the spell slot's level for the spell's level in the stat block.\n\nIn addition to the noted usage of the spell's level in the insect's Traits and Actions, the following attributes are also affected.\n\nGiant Insect\n\nAC\n\n11 + the spell's level\n\nHP\n\n30 + 10 for each spell level above 4\n\nSpeed\n\n40 ft., Climb 40 ft., Fly 40 ft. (Wasp only)\n\nPB\n\nequals your Proficiency Bonus",
+  "description": "You summon a giant centipede, spider, or wasp (chosen when you cast the spell). It manifests in an unoccupied space you can see within range and uses the Giant Insect stat block. The form you choose determines certain details in its stat block. The creature disappears when it drops to 0 Hit Points or when the spell ends.\n\nThe creature is an ally to you and your allies. In combat, the creature shares your Initiative count, but it takes its turn immediately after yours. It obeys your verbal commands (no action required by you). If you don't issue any, it takes the &amp;Reference[Dodge] action and uses its movement to avoid danger.\n\nUsing a Higher-Level Spell Slot.\u00a0Use the spell slot's level for the spell's level in the stat block.\n\nGiant Insect\n\nAC\n\n11 + the spell's level\n\nHP\n\n30 + 10 for each spell level above 4\n\nSpeed\n\n40 ft., Climb 40 ft., Fly 40 ft. (Wasp only)\n\nPB\n\nequals your Proficiency Bonus",
   "duration": {
     "units": "minute",
     "value": 10

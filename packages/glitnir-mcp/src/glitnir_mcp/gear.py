@@ -27,11 +27,31 @@ _ABILITIES: dict[str, AbilityName] = {
 _AC = "system.attributes.ac.bonus"
 _HP_PER_LEVEL = "system.attributes.hp.bonuses.level"
 # Bonuses to rolls: the engine adds them to each roll of a fight.
-_ROLLS = "system.bonuses."
-_CHECK_BUCKETS = {
-    "system.bonuses.abilities.check": "check.bonus",
-    "system.bonuses.abilities.save": "save.bonus",
+_ROLLS = ("system.bonuses.", "system.skills.")
+_CHECKS = "system.bonuses.abilities.check"
+# SRD items whose wearer always has Advantage on the checks with a skill. The data says so
+# only in words. Eyes of the Eagle and the like are not here: theirs hangs on sight.
+ADVANTAGE_ON = {
+    "awareness-ioun-stone": "prc",
+    "boots-of-elvenkind": "ste",
+    "cloak-of-elvenkind": "ste",
+    "cloak-of-the-bat": "ste",
+    "quarterstaff-of-the-acrobat": "acr",
+    "rod-of-alertness": "prc",
+    "sentinel-shield": "prc",
 }
+# The same for "Advantage on saving throws against spells".
+AGAINST_SPELLS = frozenset(
+    {
+        "holy-avenger",
+        "mantle-of-spell-resistance",
+        "ring-of-spell-turning",
+        "robe-of-the-archmagi",
+        "scarab-of-protection",
+        "spellguard-shield",
+        "staff-of-the-magi",
+    }
+)
 # SRD items whose lasting effect depends on something the data doesn't say:
 # which version it is, what it is used with or whether it is switched on.
 _BY_HAND = frozenset(
@@ -49,6 +69,19 @@ _BY_HAND = frozenset(
     }
 )
 _ONLY_UNARMORED = frozenset({"bracers-of-defense"})
+
+
+def working(build: BuildRequest) -> list[Any]:
+    """The magic items worn or carried whose magic the character has: those that need
+    attunement only with it."""
+    entries = (srd.lookup("items", slug) for slug in dict.fromkeys(build.equipment))
+    return [
+        entry
+        for entry in entries
+        if entry is not None
+        and entry.item_kind != "item"
+        and (not entry.requires_attunement or entry.slug in build.attuned_items)
+    ]
 
 
 def _worn(build: BuildRequest) -> Iterator[tuple[Any, list[PassiveEffectChange]]]:
@@ -81,7 +114,7 @@ def _lasting(entry: Any) -> list[PassiveEffectChange]:
 
 def needs_a_hand(slug: str) -> bool:
     """Whether the item has a lasting effect that isn't applied here."""
-    here = (*_ABILITIES, _AC, _HP_PER_LEVEL, _ROLLS)
+    here = (*_ABILITIES, _AC, _HP_PER_LEVEL, *_ROLLS)
     skipped = _traits(_lasting(srd.lookup("items", slug)), base_speed=30).skipped_keys
     return slug in _BY_HAND or any(not key.startswith(here) for key in skipped)
 
@@ -107,7 +140,9 @@ def _traits(changes: list[PassiveEffectChange], base_speed: int) -> DerivedPassi
 def dressed(sheet: DerivedSheet, build: BuildRequest) -> DerivedSheet:
     """The sheet with what the worn items change."""
     changes = [change for _, found in _worn(build) for change in found]
-    if not changes:
+    # SRD 5.2: Advantage on Perception checks adds 5 to Passive Perception.
+    watchful = 5 * any(ADVANTAGE_ON.get(entry.slug) == "prc" for entry in working(build))
+    if not changes and not watchful:
         return sheet
     level = sum((build.classes or {}).values())
     scores = {name: _score(name, sheet, changes) for name in _ABILITIES.values()}
@@ -140,7 +175,10 @@ def dressed(sheet: DerivedSheet, build: BuildRequest) -> DerivedSheet:
             + _total(changes, _AC),
             "hp_max": sheet.hp_max
             + level * (gained["constitution"] + _total(changes, _HP_PER_LEVEL)),
-            "passive_perception": sheet.passive_perception + gained["wisdom"],
+            "passive_perception": sheet.passive_perception
+            + gained["wisdom"]
+            + _total(changes, _CHECKS)
+            + watchful,
             "base_speed": sheet.base_speed
             + traits.walk_speed_bonus
             + armor_speed_penalty(body, sheet.ability_scores.strength)
@@ -207,20 +245,11 @@ def roll_bonuses(character_id: str, build: BuildRequest) -> list[ActiveEffect]:
     return effects
 
 
-def check_bonuses(character_id: str, build: BuildRequest) -> tuple[ActiveEffect, ...]:
-    """The same bonuses under the names a check outside a fight reads."""
-    return tuple(
-        effect.model_copy(
-            update={
-                "changes": [
-                    change.model_copy(update={"key": _CHECK_BUCKETS[change.key]})
-                    for change in effect.changes
-                    if change.key in _CHECK_BUCKETS
-                ]
-            }
-        )
-        for effect in roll_bonuses(character_id, build)
-    )
-
-
-__all__ = ["check_bonuses", "dressed", "needs_a_hand", "roll_bonuses"]
+__all__ = [
+    "ADVANTAGE_ON",
+    "AGAINST_SPELLS",
+    "dressed",
+    "needs_a_hand",
+    "roll_bonuses",
+    "working",
+]

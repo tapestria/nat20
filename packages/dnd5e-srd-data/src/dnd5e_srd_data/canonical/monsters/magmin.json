@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -130,6 +130,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Touch",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature or a flammable object that isn't being worn or carried, it starts burning."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "touch",
       "uses_per_day": null
@@ -242,6 +251,7 @@
   "description": "",
   "hp": 13,
   "hp_dice": "3d6 + 3",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Ignan"

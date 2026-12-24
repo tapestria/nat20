@@ -1,4 +1,4 @@
-"""Campaigns in SQLite, one row each.
+"""Campaigns in SQLite, one row each, and what each account made up, one row a thing.
 
 On a server without accounts a campaign's code is the only key to it, so the file holds
 the code's hash and never the code. With accounts a campaign opens only for its owner, and
@@ -15,14 +15,19 @@ import json
 import re
 import secrets
 import sqlite3
-from collections.abc import Iterator
+import time
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
+from glitnir_mcp import items, monsters
 from glitnir_mcp.campaign import Campaign
 from glitnir_mcp.errors import GameError
+from glitnir_mcp.homebrew import MOST, Library, take_in
+from glitnir_mcp.items import CustomItem
+from glitnir_mcp.monsters import CustomMonster
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (
@@ -42,10 +47,57 @@ _ADD_ACCOUNTS = (
     "CREATE INDEX campaigns_by_owner ON campaigns (owner)",
     "PRAGMA user_version = 1",
 )
+# An account's library begins with the homebrew of its campaigns. Of two with one name it
+# gets the one played last, and of more than a hundred the newest. Each campaign keeps its own.
+_ADD_LIBRARIES = (
+    """
+    CREATE TABLE homebrew (
+        owner TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        state TEXT NOT NULL,
+        PRIMARY KEY (owner, kind, slug)
+    )
+    """,
+    """
+    INSERT INTO homebrew (owner, kind, slug, state)
+    SELECT owner, kind, slug, state FROM (
+        SELECT *, row_number() OVER (PARTITION BY owner, kind ORDER BY age) AS place FROM (
+            SELECT *, row_number() OVER (PARTITION BY owner, kind, slug ORDER BY age) AS version
+            FROM (
+                SELECT owner, kinds.value AS kind, json_extract(made.value, '$.slug') AS slug,
+                    made.value AS state,
+                    row_number() OVER (
+                        ORDER BY updated_at DESC, campaigns.rowid DESC, made.key DESC
+                    ) AS age
+                FROM campaigns, json_each('["items", "monsters"]') AS kinds,
+                    json_each(campaigns.state, '$.' || kinds.value) AS made
+                WHERE owner IS NOT NULL
+            )
+        )
+        WHERE version = 1
+    )
+    WHERE place <= 100 ORDER BY place DESC
+    """,
+    "PRAGMA user_version = 2",
+)
 # No 0/o, 1/l/i: people read these codes aloud and retype them.
 _ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 _CODE_LENGTH = 16
-_MOST_CAMPAIGNS = 50
+MOST_CAMPAIGNS = 50
+
+# What an account has of a thing that a call made or removed: the same as the campaign,
+# another one with its name, or none.
+OnAccount = Literal["same", "other", "none"]
+
+
+@dataclass
+class Saved:
+    """What a save did beside the campaign."""
+
+    # The names of the homebrew it copied into the campaign from the account.
+    brought: list[str]
+    on_account: OnAccount
 
 
 @dataclass
@@ -55,6 +107,9 @@ class Row:
     key: str
     version: int
     campaign: Campaign
+    owner: str | None
+    # Empty on a server without accounts.
+    library: Library
 
 
 @dataclass
@@ -67,6 +122,14 @@ class Listed:
     fighting: bool
     # The last save, in UTC.
     played: str
+
+
+class FullError(Exception):
+    """The account keeps as many campaigns as it may."""
+
+    def __init__(self, names: list[str]) -> None:
+        super().__init__()
+        self.names = names  # the last played first
 
 
 def code_key(code: str) -> str:
@@ -90,13 +153,15 @@ class Store:
         self._path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            # Two servers may start on one file at once, and only one may add the columns.
+            _write_ahead(db)
+            # Two servers may start on one file at once, and only one may bring it up to date.
             db.execute("BEGIN IMMEDIATE")
             db.execute(_SCHEMA)
-            if db.execute("PRAGMA user_version").fetchone()[0] < 1:
-                for statement in _ADD_ACCOUNTS:
-                    db.execute(statement)
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            for number, statements in enumerate((_ADD_ACCOUNTS, _ADD_LIBRARIES), start=1):
+                if version < number:
+                    for statement in statements:
+                        db.execute(statement)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -111,15 +176,17 @@ class Store:
         finally:
             db.close()
 
-    def create(self, campaign: Campaign, owner: str | None = None) -> str:
-        """Save a new campaign and return its code."""
+    def create(
+        self, campaign: Campaign, owner: str | None = None, *, most: int | None = None
+    ) -> str:
+        """Save a new campaign and return its code. ``FullError`` when the owner has ``most``."""
         code = _new_code()
         shown = None if owner is None else code
         with self._connect() as db:
             # Two calls at once can't both take the last place or the same name.
             db.execute("BEGIN IMMEDIATE")
             if owner is not None:
-                _check_room(db, campaign.name, owner)
+                _check_room(db, campaign.name, owner, most)
             db.execute(
                 "INSERT INTO campaigns (key, version, state, owner, code) VALUES (?, 1, ?, ?, ?)",
                 (
@@ -133,11 +200,35 @@ class Store:
 
     def load(self, code: str, owner: str | None = None) -> Row:
         row = self._find(code, owner)
+        campaign = Campaign.model_validate_json(row["state"])
         return Row(
             key=row["key"],
             version=row["version"],
-            campaign=Campaign.model_validate_json(row["state"]),
+            campaign=campaign,
+            owner=row["owner"],
+            library=Library(
+                items=[
+                    CustomItem.model_validate_json(state)
+                    for state in self._homebrew(row["owner"], "items", but=campaign.items)
+                ],
+                monsters=[
+                    CustomMonster.model_validate_json(state)
+                    for state in self._homebrew(row["owner"], "monsters", but=campaign.monsters)
+                ],
+            ),
         )
+
+    def _homebrew(
+        self, owner: str | None, kind: str, *, but: Sequence[CustomItem | CustomMonster] = ()
+    ) -> list[str]:
+        """An account's things of one kind, but those with the same names."""
+        with self._connect() as db:
+            made = db.execute(
+                "SELECT slug, state FROM homebrew WHERE owner = ? AND kind = ? ORDER BY rowid",
+                (owner, kind),
+            ).fetchall()
+        here = {one.slug for one in but}
+        return [row["state"] for row in made if row["slug"] not in here]
 
     def listed(self, owner: str) -> list[Listed]:
         """An account's campaigns, the last played first."""
@@ -149,7 +240,16 @@ class Store:
 
     def export_account(self, owner: str) -> str:
         """Everything kept about an account, as JSON."""
-        return _as_json({"account": owner, "campaigns": [_kept(r) for r in self._owned(owner)]})
+        return _as_json(
+            {
+                "account": owner,
+                "campaigns": [_kept(row) for row in self._owned(owner)],
+                "homebrew": {
+                    kind: [json.loads(state) for state in self._homebrew(owner, kind)]
+                    for kind in ("items", "monsters")
+                },
+            }
+        )
 
     def delete(self, code: str, owner: str | None = None, *, name: str | None = None) -> str:
         """Remove a campaign from the file for good and return its name. A ``name`` that
@@ -161,16 +261,22 @@ class Store:
                 f"The campaign with this code is called {real_name!r}, not {name[:80]!r}, so "
                 "nothing was deleted. Ask the player which campaign they mean."
             )
-        self._erase("DELETE FROM campaigns WHERE key = ?", row["key"])
+        self._erase(row["key"], "DELETE FROM campaigns WHERE key = ?")
         return real_name
 
-    def delete_account(self, owner: str) -> int:
-        """Remove all of an account's campaigns for good and return how many there were."""
-        return self._erase("DELETE FROM campaigns WHERE owner = ?", owner)
+    def delete_account(self, owner: str) -> tuple[int, int]:
+        """Remove everything of an account for good. Returns how many campaigns there were
+        and how many homebrew items and monsters."""
+        campaigns, homebrew = self._erase(
+            owner,
+            "DELETE FROM campaigns WHERE owner = ?",
+            "DELETE FROM homebrew WHERE owner = ?",
+        )
+        return campaigns, homebrew
 
-    def _erase(self, statement: str, value: str) -> int:
+    def _erase(self, value: str, *statements: str) -> list[int]:
         with self._connect() as db:
-            erased = db.execute(statement, (value,)).rowcount
+            erased = [db.execute(statement, (value,)).rowcount for statement in statements]
         with self._connect() as db:
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return erased
@@ -207,25 +313,126 @@ class Store:
                 "FROM campaigns, json_each(campaigns.state, '$.rulings') AS note ORDER BY 1, 2"
             ).fetchall()
 
-    def save(self, row: Row) -> None:
+    def save(
+        self,
+        row: Row,
+        *,
+        made: CustomItem | CustomMonster | None = None,
+        before: CustomItem | CustomMonster | None = None,
+        removed: CustomItem | CustomMonster | None = None,
+    ) -> Saved:
+        """Save the campaign, and what the call ``made`` or ``removed`` in the library of its
+        account: both or neither. ``before`` is what the campaign had in place of ``made``."""
+        saved = Saved(take_in(row.campaign, row.library), "none")
         with self._connect() as db:
             written = db.execute(
                 "UPDATE campaigns SET version = version + 1, state = ?, "
                 "updated_at = CURRENT_TIMESTAMP WHERE key = ? AND version = ?",
                 (row.campaign.model_dump_json(), row.key, row.version),
             ).rowcount
-        if not written:
-            raise GameError(
-                "Another call changed this campaign first, so this one did nothing. "
-                "Call get_campaign to see where things stand, then try again."
-            )
+            if not written:
+                raise GameError(
+                    "Another call changed this campaign first, so this one did nothing. "
+                    "Call get_campaign to see where things stand, then try again."
+                )
+            if row.owner is not None and made is not None:
+                saved.on_account = _shelve(db, row.owner, made, before)
+            if row.owner is not None and removed is not None:
+                saved.on_account = _unshelve(db, row.owner, removed)
+        return saved
 
 
-def _check_room(db: sqlite3.Connection, name: str, owner: str) -> None:
+def _write_ahead(db: sqlite3.Connection) -> None:
+    """Turn on SQLite's write-ahead log. For this alone it doesn't wait for another writer,
+    whatever the timeout."""
+    until = time.monotonic() + 10
+    while True:
+        try:
+            db.execute("PRAGMA journal_mode=WAL")
+        except sqlite3.OperationalError as exc:
+            if exc.sqlite_errorcode != sqlite3.SQLITE_BUSY or time.monotonic() > until:
+                raise
+            time.sleep(0.05)
+        else:
+            return
+
+
+def _kind(made: CustomItem | CustomMonster) -> str:
+    return "items" if isinstance(made, CustomItem) else "monsters"
+
+
+def _shelved(
+    db: sqlite3.Connection, owner: str, like: CustomItem | CustomMonster
+) -> CustomItem | CustomMonster | None:
+    """What the account has under the name of ``like``."""
+    row = db.execute(
+        "SELECT state FROM homebrew WHERE owner = ? AND kind = ? AND slug = ?",
+        (owner, _kind(like), like.slug),
+    ).fetchone()
+    return None if row is None else type(like).model_validate_json(row["state"])
+
+
+def _unshelve(db: sqlite3.Connection, owner: str, removed: CustomItem | CustomMonster) -> OnAccount:
+    """Take a thing out of the account's library. Another one with its name may be the only
+    copy there is, so that stays."""
+    theirs = _shelved(db, owner, removed)
+    if theirs is None:
+        return "none"
+    if theirs != removed:
+        return "other"
+    db.execute(
+        "DELETE FROM homebrew WHERE owner = ? AND kind = ? AND slug = ?",
+        (owner, _kind(removed), removed.slug),
+    )
+    return "same"
+
+
+def _shelve(
+    db: sqlite3.Connection,
+    owner: str,
+    made: CustomItem | CustomMonster,
+    before: CustomItem | CustomMonster | None,
+) -> OnAccount:
+    """Put a thing in the account's library, in place of the one it corrects."""
+    kind, state = _kind(made), made.model_dump_json()
+    theirs = _shelved(db, owner, made)
+    if theirs is not None:
+        if theirs not in (before, made) and not _lost(theirs):
+            return "other"
+        db.execute(
+            "UPDATE homebrew SET state = ? WHERE owner = ? AND kind = ? AND slug = ?",
+            (state, owner, kind, made.slug),
+        )
+        return "same"
+    there = db.execute(
+        "SELECT count(*) FROM homebrew WHERE owner = ? AND kind = ?", (owner, kind)
+    ).fetchone()[0]
+    if there >= MOST:
+        if before is not None:
+            return "none"
+        raise GameError(
+            f"Nothing was made. This account has {there} homebrew {kind}, and the most is {MOST}. "
+            f"Ask the player which one to give up: find_{kind} with source homebrew lists them, "
+            f"and remove_{kind.removesuffix('s')} removes one."
+        )
+    db.execute(
+        "INSERT INTO homebrew (owner, kind, slug, state) VALUES (?, ?, ?, ?)",
+        (owner, kind, made.slug, state),
+    )
+    return "same"
+
+
+def _lost(made: CustomItem | CustomMonster) -> bool:
+    lost = items.lost(made) if isinstance(made, CustomItem) else monsters.lost(made)
+    return lost is not None
+
+
+def _check_room(db: sqlite3.Connection, name: str, owner: str, most: int | None) -> None:
     """Refuse a campaign too many, or a second one with the same name: the name is what a
     player confirms before one is deleted."""
     saved = db.execute(
-        "SELECT json_extract(state, '$.name') AS name, code FROM campaigns WHERE owner = ?",
+        "SELECT json_extract(state, '$.name') AS name, code FROM campaigns WHERE owner = ? "
+        "ORDER BY updated_at DESC, rowid DESC",
         (owner,),
     ).fetchall()
     for row in saved:
@@ -234,9 +441,11 @@ def _check_room(db: sqlite3.Connection, name: str, owner: str) -> None:
                 f"This account already has a campaign called {row['name']!r}, with the code "
                 f"{row['code']}. Continue it with get_campaign, or ask the player for another name."
             )
-    if len(saved) >= _MOST_CAMPAIGNS:
+    if most is not None and len(saved) >= most:
+        raise FullError([row["name"] for row in saved])
+    if len(saved) >= MOST_CAMPAIGNS:
         raise GameError(
-            f"This account has {_MOST_CAMPAIGNS} campaigns, the most it can keep. Ask the player "
+            f"This account has {MOST_CAMPAIGNS} campaigns, the most it can keep. Ask the player "
             "which one to delete, then call delete_campaign."
         )
 
@@ -281,4 +490,13 @@ def _as_json(kept: dict[str, Any]) -> str:
     return json.dumps(kept, indent=2, ensure_ascii=False)
 
 
-__all__ = ["Listed", "Row", "Store", "code_key"]
+__all__ = [
+    "MOST_CAMPAIGNS",
+    "FullError",
+    "Listed",
+    "OnAccount",
+    "Row",
+    "Saved",
+    "Store",
+    "code_key",
+]

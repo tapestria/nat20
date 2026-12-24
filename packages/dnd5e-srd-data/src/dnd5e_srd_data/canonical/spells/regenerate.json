@@ -109,6 +109,11 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid"
+  ],
   "components": [
     "M",
     "S",

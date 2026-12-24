@@ -359,11 +359,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage extended average]]. If the target is a [[lookup @target.affects.special activity=iBenqFiBu40bUxkH]] creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d8 average type=piercing]] damage and has the &amp;Reference[Prone apply=false] condition.",
+      "description": "[[/attack extended]]. [[/damage extended average]]. If the target is Huge or smaller and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d8 average type=piercing]] damage and has the &amp;Reference[Prone apply=false] condition.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Gore",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is Huge or smaller and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d8 average type=piercing]] damage and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "gore",
       "uses_per_day": null
@@ -380,6 +389,7 @@
   "description": "",
   "hp": 114,
   "hp_dice": "12d12 + 36",
+  "initiative_bonus": -1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

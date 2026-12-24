@@ -14,8 +14,7 @@ processes the trigger; there is no mid-resolution host round-trip.
 Per this cluster's task brief, the enemy caster in C06-S01/S02 is modeled
 as a second PC (``PartyMemberSpec``) rather than a monster — monster
 spellcasting is not constructible via the public turn-taking seam today
-(``select_typed_monster_action`` never selects a ``CastActivity``-only
-action) — by documented decision, not a substitution error.
+(the AI never casts a spell that does no harm) — by documented decision, not a substitution error.
 
 C06-S01/S02 transcribe SRD 5.2 (2024) Counterspell — an unconditional
 Constitution saving throw against the counterspeller's own spell save DC

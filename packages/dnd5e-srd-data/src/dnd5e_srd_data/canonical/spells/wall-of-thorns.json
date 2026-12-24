@@ -218,7 +218,7 @@
     },
     {
       "activation": {
-        "condition": "first time a creature enters or ends its turn in the wall",
+        "condition": "",
         "override": true,
         "reaction_conditions": [],
         "type": "",
@@ -330,6 +330,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "M",
     "S",

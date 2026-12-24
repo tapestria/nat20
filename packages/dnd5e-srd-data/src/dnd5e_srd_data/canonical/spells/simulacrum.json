@@ -88,6 +88,9 @@
     "unit": "hour",
     "value": 12
   },
+  "classes": [
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

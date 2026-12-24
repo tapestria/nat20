@@ -219,7 +219,7 @@
           }
         }
       ],
-      "description": "Melee Attack: Bonus equals your spell attack modifier, reach 10 feet. Hit: 1d6 + 4 + the spell's level Piercing damage.",
+      "description": "Melee Attack Roll: Bonus equals your spell attack modifier, reach 10 feet. Hit: 1d6 + 4 + the spell's level Piercing damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -374,6 +374,7 @@
   "description": "",
   "hp": 50,
   "hp_dice": "50",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Draconic",
@@ -505,7 +506,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "the spirit's summoner",
+              "special": "",
               "type": "ally"
             },
             "override": false,
@@ -597,7 +598,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "the spirit's summoner",
+              "special": "",
               "type": "ally"
             },
             "override": false,
@@ -689,7 +690,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "the spirit's summoner",
+              "special": "",
               "type": "ally"
             },
             "override": false,
@@ -781,7 +782,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "the spirit's summoner",
+              "special": "",
               "type": "ally"
             },
             "override": false,
@@ -873,7 +874,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "the spirit's summoner",
+              "special": "",
               "type": "ally"
             },
             "override": false,
@@ -906,7 +907,7 @@
           }
         }
       ],
-      "description": "When you summon the spirit, choose one of its Resistances. You have &amp;Reference[damageresistance]{Resistance} to the chosen damage type until the spell ends.\n\nFoundry Note\n\nActive effects and activities applying those effects on this item are provided for optional application of the chosen resistance.",
+      "description": "When you summon the spirit, choose one of its Resistances. You have &amp;Reference[damageresistance]{Resistance} to the chosen damage type until the spell ends.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

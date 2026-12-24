@@ -90,6 +90,7 @@ def apply_damage(
     is_crit: bool = False,
     knock_out: bool = False,
     rolls: Mapping[str, RolledDice] | None = None,
+    sneak_attack_type: str | None = None,
 ) -> int:
     """Apply a per-damage-type rolled amount to ``target`` and emit one
     ``DamageApplied`` per valid type.
@@ -122,6 +123,9 @@ def apply_damage(
     ``DamageApplied.roll``. ``rolled_by_type`` is what is applied: a successful
     save's halving is in it and not in ``rolls``.
 
+    ``sneak_attack_type`` — the damage type Sneak Attack's dice were added to,
+    ``None`` when none were (``DamageApplied.sneak_attack``).
+
     Returns the TOTAL final (post-modifier) amount actually dealt across every
     valid type — Vex: "hit a creature ... and deal damage to the
     creature" needs the AFTER-immunity total (a damage-immune target dealt 0
@@ -143,16 +147,19 @@ def apply_damage(
             )
             continue
         srd_type = cast(DamageType, damage_type_str)
+        # SRD 5.2 Damage Rolls: "If there's a penalty to the damage, it's possible to deal
+        # 0 damage but not negative damage."
+        rolled = max(0, amount)
         dealt.append(
             (
                 srd_type,
-                _apply_modifiers(amount, srd_type, resistances, immunities, vulnerabilities),
+                _apply_modifiers(rolled, srd_type, resistances, immunities, vulnerabilities),
             )
         )
     total_dealt = sum(amount for _, amount in dealt)
     held_on = _undead_fortitude_holds(target, dealt, ctx, is_crit=is_crit, knock_out=knock_out)
     for part, (srd_type, amount) in enumerate(dealt, start=1):
-        rolled = rolls.get(srd_type) if rolls is not None else None
+        roll = rolls.get(srd_type) if rolls is not None else None
         ctx.event_emitter(
             DamageApplied(
                 target_id=target.entity_id,
@@ -163,7 +170,8 @@ def apply_damage(
                 is_crit=is_crit,
                 knock_out=knock_out,
                 hit_continues=part < len(dealt),
-                roll=rolled.as_damage_roll() if rolled is not None else None,
+                roll=roll.as_damage_roll() if roll is not None else None,
+                sneak_attack=srd_type == sneak_attack_type,
             )
         )
     if held_on:

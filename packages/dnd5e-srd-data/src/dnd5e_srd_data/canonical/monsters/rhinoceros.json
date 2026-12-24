@@ -232,7 +232,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "Medium or smaller",
+              "special": "Large or smaller",
               "type": "creature"
             },
             "override": false,
@@ -265,11 +265,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage extended average]]. If the target is a [[lookup @target.affects.special activity=iBenqFiBu40bUxkH]] creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d8 average type=piercing]] damage and has the &amp;Reference[Prone apply=false] condition.",
+      "description": "[[/attack extended]]. [[/damage extended average]]. If target is a [[lookup @target.affects.special activity=iBenqFiBu40bUxkH]] creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d8 average type=piercing]] damage and has the &amp;Reference[Prone apply=false] condition.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Gore",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If target is a [[lookup @target.affects.special activity=iBenqFiBu40bUxkH]] creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d8 average type=piercing]] damage and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "gore",
       "uses_per_day": null
@@ -286,6 +295,7 @@
   "description": "",
   "hp": 45,
   "hp_dice": "6d10 + 12",
+  "initiative_bonus": -1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

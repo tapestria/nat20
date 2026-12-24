@@ -1,0 +1,20 @@
+{
+  "chapter": "Combat",
+  "description": "A typical combat encounter is a clash between two sides: a flurry of weapon swings, feints, parries, footwork, and spellcasting. The game organizes combat into a cycle of rounds and turns. A round represents about 6 seconds in the game world. During a round, each participant in a battle takes a turn. The order of turns is determined at the beginning of combat when everyone rolls Initiative. Once everyone has taken a turn, the fight continues to the next round if neither side is defeated.\n\nCombat Step by Step\n\nCombat unfolds in these steps:\n\n1. Establish Positions. The Game Master determines where all the characters and monsters are located. Given the adventurers\u2019 marching order or their stated positions in the room or other location, the GM figures out where the adversaries are\u2014how far away and in what direction.\n2. Roll Initiative. Everyone involved in the combat encounter rolls Initiative, determining the order of combatants\u2019 turns.\n3. Take Turns. Each participant in the battle takes a turn in Initiative order. When everyone involved in the combat has had a turn, the round ends. Repeat this step until the fighting stops.",
+  "name": "The Order of Combat",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/combat.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "combat-the-order-of-combat"
+}

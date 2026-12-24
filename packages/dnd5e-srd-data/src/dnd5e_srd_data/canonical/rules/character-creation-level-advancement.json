@@ -1,0 +1,20 @@
+{
+  "chapter": "Character Creation",
+  "description": "While going on adventures, your character gains experience, represented by Experience Points (XP). A character who reaches a specified Experience Point total advances in capability. This advancement is called gaining a level.\n\nThe Character Advancement table lists the XP you need to advance to a level and the Proficiency Bonus for a character of that level. When your XP total equals or exceeds a number in the Experience Points column, you reach the corresponding level.\n\nCharacter Advancement\nLevel | Experience Points | Proficiency Bonus\n1 | 0 | +2\n2 | 300 | +2\n3 | 900 | +2\n4 | 2,700 | +2\n5 | 6,500 | +3\n6 | 14,000 | +3\n7 | 23,000 | +3\n8 | 34,000 | +3\n9 | 48,000 | +4\n10 | 64,000 | +4\n11 | 85,000 | +4\n12 | 100,000 | +4\n13 | 120,000 | +5\n14 | 140,000 | +5\n15 | 165,000 | +5\n16 | 195,000 | +5\n17 | 225,000 | +6\n18 | 265,000 | +6\n19 | 305,000 | +6\n20 | 355,000 | +6",
+  "name": "Level Advancement",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-2/character-creation.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "character-creation-level-advancement"
+}

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from functools import lru_cache
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import Annotated, Any, Literal
 
 from dnd5e_engine.events import ConditionType
 from dnd5e_engine.rules.skills import SKILL_ABILITIES
@@ -23,14 +23,10 @@ from glitnir_mcp.errors import GameError
 from glitnir_mcp.items import abilities, damage_type
 from glitnir_mcp.prose import signed
 
-if TYPE_CHECKING:
-    from glitnir_mcp.campaign import Campaign
-
 Ability = Literal["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]
 Trait = Literal["legendary resistance", "magic resistance", "pack tactics", "undead fortitude"]
 Shape = Literal["one creature", "cone", "cube", "line", "emanation", "sphere"]
 
-MAX_MONSTERS = 100
 # With room to spare for the number and the mark a name gets in a fight.
 MAX_NAME = 60
 # About as far as the strongest SRD stat blocks go.
@@ -65,7 +61,7 @@ _BEARERS: dict[str, str] = {
     "magic resistance": "archmage",
     "pack tactics": "wolf",
     "undead fortitude": "zombie",
-    "regeneration": "troll",
+    "regeneration": "shield-guardian",
 }
 _DAMAGE_LISTS = ("damage_vulnerabilities", "damage_resistances", "damage_immunities")
 _TEMPLATES = {"one creature": "", "emanation": "radius"}
@@ -168,11 +164,8 @@ def design(**choices: Any) -> CustomMonster:
     slug = srd.key(shown).replace(" ", "-")
     if not any(map(str.isalnum, slug)):  # accents alone are no name
         raise GameError("Give the monster a name with letters in it.")
-    if srd.has("monsters", shown):
-        raise GameError(
-            f"{shown} is an SRD monster already. Use it as it is, or give yours another name."
-        )
-    base = srd.find("monsters", choices["based_on"])
+    srd.refuse_taken("monsters", shown)
+    base = srd.find("monsters", choices["based_on"], or_make=False)
     if srd.is_own("monsters", base):
         raise GameError(
             f"{base} is homebrew itself. Name the SRD monster it should start from as `based_on`."
@@ -363,6 +356,7 @@ def _built(monster_json: str) -> Monster:
         "ac": monster.armor_class or base.ac,
         "movement": _movement(monster, raw["movement"]),
         "ability_scores": scores,
+        "initiative_bonus": srd.initiative(base) + _gained(scores, base)["dex"],
         **_proficiencies(monster, base, scores),
         **_defenses(monster, base),
         "special_abilities": traits,
@@ -629,8 +623,9 @@ def sheet(monster: CustomMonster) -> str:
             *filter(None, srd.stat_block(build(monster), rating, by_hand=_by_hand)),
             *([story] if monster.description else []),
             "The rules move it at the faster of its walk and fly speed, and roll its attacks, "
-            "saving throws and damage. Apply yourself what is marked storyteller, and any "
-            "condition, push or other effect in the text of the rest.",
+            "saving throws and damage, with the conditions the SRD's own attacks give. "
+            "Apply yourself what is marked storyteller; a fight quotes the text of a hit's other "
+            "effects when they come up.",
             f"Source of the base: {srd.SOURCE.removeprefix('Source: ')}",
         ]
     )
@@ -665,44 +660,9 @@ def _offensive(activity: Any, kind: str) -> bool:
     return activity.kind in ("attack", "save") or (kind, activity.kind) == ("legendary", "damage")
 
 
-# ── keeping them ─────────────────────────────────────────────────────────────
-
-
-def add(campaign: Campaign, monster: CustomMonster) -> str:
-    """Put a made-up monster in the campaign, in place of one with its name."""
-    others = [other for other in campaign.monsters if other.slug != monster.slug]
-    replaces = len(others) < len(campaign.monsters)
-    if replaces:
-        _refuse_in_fight(campaign, monster.name, monster.slug)
-    if len(others) >= MAX_MONSTERS:
-        raise GameError(
-            f"A campaign holds {MAX_MONSTERS} monsters of its own. Remove one with remove_monster."
-        )
-    campaign.monsters = [*others, monster]
-    return "Changed" if replaces else "Made"
-
-
-def remove(campaign: Campaign, name: str) -> str:
-    """Take a made-up monster out of the campaign and return its name."""
-    slug = srd.find("monsters", name)
-    if not srd.is_own("monsters", slug):
-        raise GameError(f"{slug} is an SRD monster. Only the campaign's own can be removed.")
-    shown = srd.own_monsters()[slug].name
-    _refuse_in_fight(campaign, shown, slug)
-    campaign.monsters = [monster for monster in campaign.monsters if monster.slug != slug]
-    return shown
-
-
-def _refuse_in_fight(campaign: Campaign, name: str, slug: str) -> None:
-    foes = campaign.fight.foes if campaign.fight is not None else []
-    if any(foe.monster_template_slug == slug for foe in foes):
-        raise GameError(f"{name} is in the fight that is running. Wait until it is over.")
-
-
 __all__ = [
     "MAX_HIT_POINTS",
     "MAX_IMMUNITIES",
-    "MAX_MONSTERS",
     "MAX_NAME",
     "MAX_RESISTANCES",
     "Ability",
@@ -710,10 +670,8 @@ __all__ = [
     "CustomMonster",
     "SaveEffect",
     "Trait",
-    "add",
     "build",
     "challenge_rating",
     "design",
-    "remove",
     "sheet",
 ]

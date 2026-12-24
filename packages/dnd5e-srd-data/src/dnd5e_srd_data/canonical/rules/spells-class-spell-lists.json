@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "If a spell is on a class\u2019s spell list, the class\u2019s name appears in parentheses after the spell\u2019s school of magic. Some features add a spell to a character\u2019s spell list even if the character isn\u2019t a member of a class in the parentheses.",
+  "name": "Class Spell Lists",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-class-spell-lists"
+}

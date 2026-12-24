@@ -15,6 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from dnd5e_engine.rules.skills import SKILL_ABILITIES, SKILL_CODE_TO_SLUG
 from nat20_bridge.models import ABILITY_ALIASES
 
 _SKILL_CODES = {
@@ -37,7 +38,16 @@ _SKILL_CODES = {
     "ste": "Stealth",
     "sur": "Survival",
 }
-_REACHES = (None, "", "5", "10", "15")
+# Rules whose reference runs their words together: "&Reference[heavilyobscured]".
+_RULES = {
+    "damageresistance": "Resistance",
+    "damagevulnerability": "Vulnerability",
+    "difficultterrain": "Difficult Terrain",
+    "heavilyobscured": "Heavily Obscured",
+    "lightlyobscured": "Lightly Obscured",
+    "opportunityattacks": "Opportunity Attacks",
+    "schoolsofmagic": "Schools of Magic",
+}
 _AVERAGE_RE = re.compile(r"(\d+)d(\d+)")
 # An innermost command: one may stand inside another's label.
 _COMMAND_RE = re.compile(
@@ -57,6 +67,8 @@ class Speaker:
     modifiers: Mapping[str, int] = field(default_factory=dict)
     proficiency_bonus: int = 0
     spellcasting_ability: str | None = None
+    # The whole modifier of its Strength (Athletics) checks.
+    athletics: int = 0
     activities: Sequence[Any] = ()
 
     def modifier(self, ability: str | None) -> int:
@@ -74,10 +86,13 @@ def plain(text: str, speaker: Speaker | None = None) -> str:
     """``text`` with its markup written out."""
     who = speaker or Speaker()
     text = _NOTE_RE.sub("", html.unescape(html.unescape(text)))
+    # The Stone Giant's "reduces the damage it takes from the attack by" heals nothing.
+    text = text.replace(" by [[/healing", " by [[/healing amount")
     while _COMMAND_RE.search(text):
         text = _COMMAND_RE.sub(lambda m: _command(m[1].strip(), m[2], who), text)
     text = _REFERENCE_RE.sub(lambda m: m[2] or _reference(m[1]), text)
     text = _LINK_RE.sub(lambda m: m[1] or "", text)
+    text = re.sub(r"(\d\d|[2-9]) foot(?= of\b|\.)", r"\1 feet", text)
     text = text.replace("\u00ad", "").replace("\u2019", "'")
     text = re.sub(r"[ \t]+", " ", text).replace("ft..", "ft.")
     return re.sub(r"\n\s*\n\s*", "\n", text).strip()
@@ -93,6 +108,9 @@ def coins(copper: int) -> str:
 
 
 def _reference(body: str) -> str:
+    rule = _RULES.get(body.split()[0].lower())
+    if rule:
+        return rule
     return _WORDS_RE.sub(" ", re.sub(r"\s+\w+=\S+", "", body)).strip().title()
 
 
@@ -100,6 +118,8 @@ def _command(body: str, label: str | None, who: Speaker) -> str:
     verb, _, rest = body.partition(" ")
     if verb == "lookup":
         return _lookup(rest, label, who)
+    if verb.startswith(("floor(", "ceil(")):
+        return ""  # A button for the number of attacks, which the sentence before it has in words.
     if label and verb != "/attack":
         return label
     write = _COMMANDS.get(verb)
@@ -122,18 +142,19 @@ def _options(rest: str) -> tuple[list[str], dict[str, str]]:
 
 
 def _attack(rest: str, who: Speaker) -> str:
-    _, pairs = _options(rest)
+    words, pairs = _options(rest)
     activity = who.activity(pairs.get("activity"), "attack")
     if activity is None:
         return "Attack Roll"
-    style, feet = activity.attack.type.value, activity.range.value
-    thrown = not style and feet not in _REACHES
-    kind = "Melee or Ranged" if thrown else (style or "melee").title()
-    text = f"{kind} Attack Roll: {signed(to_hit(activity, who))}"
-    # Many stat blocks leave the distance out of the data: say nothing then.
-    if not feet:
-        return text
-    return f"{text}, {'reach' if kind == 'Melee' else 'range'} {feet} ft."
+    if "extended" not in words:
+        return signed(to_hit(activity, who))
+    style, feet = activity.attack.type.value, activity.range
+    kind = (style or "melee or ranged").title().replace(" Or ", " or ")
+    # The data names no reach that is the usual one.
+    reach = f"reach {(feet.value if style == 'melee' else feet.reach) or 5} ft."
+    far = f"range {feet.value}{f'/{feet.long}' if feet.long else ''} ft."
+    distance = {"melee": reach, "ranged": far}.get(style, f"{reach} or {far}")
+    return f"{kind} Attack Roll: {signed(to_hit(activity, who))}, {distance}"
 
 
 def attack_ability(activity: Any) -> str:
@@ -152,7 +173,7 @@ def to_hit(activity: Any, who: Speaker) -> int:
     return flat + who.modifier(attack_ability(activity)) + who.proficiency_bonus
 
 
-def _damage(rest: str, who: Speaker) -> str:
+def _damage(rest: str, who: Speaker, *, heals: bool = False) -> str:
     words, pairs = _options(rest)
     average, extended = "average" in words, "extended" in words
     formula = "".join(w for w in words if re.search(r"\d", w))
@@ -160,24 +181,47 @@ def _damage(rest: str, who: Speaker) -> str:
         kinds = [w for w in words if w.isalpha() and w not in ("average", "extended")]
         kind = pairs.get("type") or (kinds[0] if kinds else "")
         return _amount(formula, average) + (f" {kind.title()}" if kind else "")
-    activity = who.activity(pairs.get("activity")) or who.activity(None)
+    activity = who.activity(pairs["activity"]) if "activity" in pairs else None
+    if activity is None:
+        does = (a for a in who.activities if (a.kind == "heal" if heals else _damage_parts(a)))
+        activity = next(does, None)
     text = damage_text(activity, who, average=average) if activity is not None else ""
     return f"Hit: {text or 'no'} damage" if extended else text
 
 
-def damage_text(activity: Any, who: Speaker, *, average: bool = True) -> str:
-    """Each damage part of ``activity`` as "7 (1d8 + 3) Slashing"."""
+def _healing(rest: str, who: Speaker) -> str:
+    words = rest.split()
+    amount = _damage(re.sub(r"type=\S+|\btemp\b", "", rest), who, heals=True)
+    if "amount" in words:
+        return amount
+    return f"{amount}{' Temporary' if 'temp' in words else ''} Hit Points"
+
+
+def _damage_parts(activity: Any) -> list[Any]:
+    """The damage parts of ``activity`` that have something in them."""
     damage = getattr(activity, "damage", None)
-    parts = list(damage.parts) if damage is not None else []
-    adds = activity.kind == "attack" and not any("@mod" in p.bonus for p in parts)
-    return " plus ".join(
+    return [p for p in damage.parts if p.number or p.bonus or p.custom.enabled] if damage else []
+
+
+def damage_text(activity: Any, who: Speaker, *, average: bool = True) -> str:
+    """Each damage part of ``activity`` as "7 (1d8 + 3) Slashing", or what it heals."""
+    parts = [activity.healing] if activity.kind == "heal" else _damage_parts(activity)
+    adds = (
+        activity.kind == "attack"
+        and activity.damage.include_base
+        and attack_ability(activity) in who.modifiers
+        # A stat block writes the modifier into a first part that rolls dice.
+        and activity.damage.parts[:1] == parts[:1]
+        and not any("@mod" in p.bonus for p in parts)
+    )
+    return " damage plus ".join(
         _part(part, activity, who, average=average, adds_modifier=adds and i == 0)
         for i, part in enumerate(parts)
     )
 
 
 def _part(part: Any, activity: Any, who: Speaker, *, average: bool, adds_modifier: bool) -> str:
-    kinds = " or ".join(kind.title() for kind in part.types if kind != "healing")
+    kinds = " or ".join(kind.title() for kind in part.types if kind not in ("healing", "temphp"))
     if part.custom is not None and part.custom.enabled:
         return f"{_numbers(part.custom.formula, activity, who)} {kinds}".strip()
     dice = f"{part.number}d{part.denomination}" if part.number else ""
@@ -241,33 +285,50 @@ def _amount(formula: str, average: bool) -> str:
 
 
 def _check(rest: str, who: Speaker) -> str:
+    return _asked(rest, who, "check") + (" check" if "format=long" in rest else "")
+
+
+def _save(rest: str, who: Speaker) -> str:
+    return _asked(rest, who, "save") + (" saving throw" if "format=long" in rest else "")
+
+
+def _asked(rest: str, who: Speaker, kind: str) -> str:
+    """ "DC 13 Strength (Athletics)", from the command's own words or else from
+    the activity of this ``kind`` it points at."""
     words, pairs = _options(rest)
     skill = pairs.get("skill") or next((w for w in words if w in _SKILL_CODES), "")
     ability = pairs.get("ability") or next((w for w in words if w in ABILITY_ALIASES), "")
     dc = pairs.get("dc") or next((w for w in words if w.isdigit()), "")
-    if dc == "@attributes.spell.dc":
-        dc = str(_spell_dc(who)) if who.modifiers else ""
+    if dc.startswith("@"):
+        dc = _sheet_value(dc.removeprefix("@"), who)
+    activity = who.activity(pairs.get("activity"), kind)
+    if activity is not None and not skill and not ability:
+        asked = getattr(activity, kind)
+        ability = asked.ability if kind == "check" else next(iter(asked.ability), "")
+        skill = next(iter(asked.associated), "") if kind == "check" else ""
+        stated = save_dc(activity, who)
+        dc = dc or ("" if stated is None else str(stated))
+    if skill in SKILL_CODE_TO_SLUG and not ability:
+        ability = SKILL_ABILITIES[SKILL_CODE_TO_SLUG[skill]][:3]
     names = [ABILITY_ALIASES.get(ability, "").title(), _SKILL_CODES.get(skill, "")]
     named = f"{names[0]} ({names[1]})" if all(names) else "".join(names)
     return " ".join(filter(None, [f"DC {dc}" if dc.isdigit() else "", named]))
-
-
-def _save(rest: str, who: Speaker) -> str:
-    text = _check(rest, who)
-    return f"{text} saving throw" if "format=long" in rest else text
 
 
 # ── lookups ──────────────────────────────────────────────────────────────────
 
 
 def save_dc(activity: Any, who: Speaker) -> int | None:
-    """The DC a save activity states, when this speaker's numbers give it."""
-    dc = activity.save.dc
+    """The DC a save or check activity states, when this speaker's numbers give it."""
+    dc = (activity.check if activity.kind == "check" else activity.save).dc
     if dc.calculation == "spellcasting":
         return _spell_dc(who) if who.modifiers else None
     if dc.calculation in ABILITY_ALIASES:
         return 8 + who.proficiency_bonus + who.modifier(dc.calculation) if who.modifiers else None
-    return _sum(_numbers(dc.formula, activity, who))
+    formula = _numbers(dc.formula, activity, who)
+    if "@skills.ath.passive" in formula:
+        formula = _sheet_value("skills.ath.passive", who)
+    return _sum(formula) if formula else None
 
 
 def _spell_dc(who: Speaker) -> int:
@@ -281,8 +342,8 @@ def _sheet_value(path: str, who: Speaker) -> str:
     if path == "attributes.spell.dc":
         return str(_spell_dc(who))
     if path == "skills.ath.passive":
-        # The escape DC of a grapple: 8 + Strength modifier + Proficiency Bonus.
-        return str(8 + who.proficiency_bonus + who.modifier("str"))
+        # The escape DC of an attack that grapples.
+        return str(10 + who.athletics)
     match = re.fullmatch(r"abilities\.(\w{3})\.(dc|mod)", path)
     if match is None:
         return ""
@@ -312,6 +373,8 @@ def _area(activity: Any) -> str:
 
 _ACTIVITY_VALUES: dict[str, Callable[[Any, Speaker], object]] = {
     "save.dc.value": save_dc,
+    "save.dc.formula": save_dc,
+    "check.dc.value": save_dc,
     "target.affects.type": lambda a, _: a.target.affects.type or "creature",
     "target.affects.special": lambda a, _: a.target.affects.special,
     "target.affects.labels.statblock": lambda a, _: _affects(a),
@@ -353,7 +416,7 @@ def _lookup(rest: str, label: str | None, who: Speaker) -> str:
 _COMMANDS: dict[str, Callable[[str, Speaker], str]] = {
     "/attack": _attack,
     "/damage": _damage,
-    "/healing": lambda rest, who: _damage(re.sub(r"type=\S+", "", rest), who),
+    "/healing": _healing,
     "/check": _check,
     "/skill": _check,
     "/save": _save,

@@ -85,7 +85,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 15.0,
-  "description": "Set of clothes designed specifically to be expensive and show it.",
+  "description": "Fine Clothes are made of expensive fabrics and adorned with expertly crafted details. Some events and locations admit only people wearing these clothes.",
   "item_kind": "item",
   "name": "Fine Clothes",
   "passive_effects": [],

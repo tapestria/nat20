@@ -1,0 +1,20 @@
+{
+  "chapter": "Gameplay Toolbox",
+  "description": "A group of characters can travel overland at a Normal, Fast, or Slow pace, as described in Playing the Game. During any journey stage, the predominant terrain determines the characters\u2019 maximum travel pace, as shown in the Maximum Pace column of the Travel Terrain table. Certain factors can affect a group\u2019s travel pace.\n\nGood Roads. The presence of a good road increases the group\u2019s maximum pace by one step (from Slow to Normal or from Normal to Fast).\n\nSlower Travelers. The group must move at a Slow pace if any group member\u2019s Speed is reduced to half or less of normal.\n\nExtended Travel. Characters can push themselves to travel for more than 8 hours per day, at the risk of tiring. At the end of each additional hour of travel beyond 8 hours, each character must succeed on a Constitution saving throw or gain 1 Exhaustion level. The DC is 10 plus 1 for each hour past 8 hours.\n\nSpecial Movement. If a party can travel at a high Speed for an extended time, as with a spell such as Wind Walk or a magic item such as a Carpet of Flying, translate the party\u2019s Speed into travel rates using these rules:\n\nMiles per hour = Speed \u00f7 10\n\nMiles per day (Normal pace) = Miles per hour\n\u00d7 number of hours traveled (typically 8)\n\nFast pace = Miles per day \u00d7 1\u2153 (round down)\n\nSlow pace = Miles per day \u00d7 2/3 (round down)\n\nIf the characters are flying or their special movement allows them to ignore Difficult Terrain, they can move at a Fast pace regardless of the terrain.\n\nVehicles. Characters traveling in a vehicle use the vehicle\u2019s speed in miles per hour (as shown in Equipment) to determine their rate of travel, and they don\u2019t choose a travel pace.\n\nTravel Terrain\nTerrain | Maximum Pace | Encounter Distance | Foraging DC | Navigation DC | Search DC\nArctic | Fast* | 6d6\u00d710 feet | 20 | 10 | 10\nCoastal | Normal | 2d10\u00d710 feet | 10 | 5 | 15\nDesert | Normal | 6d6\u00d710 feet | 20 | 10 | 10\nForest | Normal | 2d8\u00d710 feet | 10 | 15 | 15\nGrassland | Fast | 6d6\u00d710 feet | 15 | 5 | 15\nHill | Normal | 2d10\u00d710 feet | 15 | 10 | 15\nMountain | Slow | 4d10\u00d710 feet | 20 | 15 | 20\nSwamp | Slow | 2d8\u00d710 feet | 10 | 15 | 20\nUnderdark | Normal | 2d6\u00d710 feet | 20 | 10 | 20\nUrban | Normal | 2d6\u00d710 feet | 20 | 15 | 15\nWaterborne | Special\u2020 | 6d6\u00d710 feet | 15 | 10 | 15",
+  "name": "Travel Pace",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/dms-toolbox/gameplay-toolbox.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "gameplay-toolbox-travel-pace"
+}

@@ -15,7 +15,7 @@ from typing import Literal, get_args
 from dnd5e_engine.events import DamageType
 
 from glitnir_mcp import fights, srd
-from glitnir_mcp.campaign import Campaign, Character, RulingNote
+from glitnir_mcp.campaign import MAX_LIVING, Campaign, Character, RulingNote
 from glitnir_mcp.dice import roll
 from glitnir_mcp.errors import GameError
 
@@ -112,8 +112,8 @@ def _entry(name: str) -> str:
             continue
         return f"{'homebrew' if srd.is_own(category, slug) else category}/{slug}"
     raise GameError(
-        f"No SRD entry {name[:60]!r}. Name the spell, item, feature or monster whose text the "
-        "server didn't apply, or leave `rule` out when no rule covers this."
+        f"No SRD entry {name[:60]!r}. Name the spell, item, feature, monster or rule whose text "
+        "the server didn't apply, or leave `rule` out when no rule covers this."
     )
 
 
@@ -133,6 +133,11 @@ def _revive(campaign: Campaign, name: str, why: str) -> str:
     character = campaign.character(name)
     if not character.dead:
         raise GameError(f"{character.name} isn't dead.")
+    if len(campaign.living()) >= MAX_LIVING:
+        raise GameError(
+            f"A campaign holds {MAX_LIVING} living characters, and this one has that many, so "
+            f"{character.name} can't come back."
+        )
     character.dead, character.hp = False, 1
     return (
         f"RULING on {character.name}, not from the rules engine: {why}\n"

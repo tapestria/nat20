@@ -95,7 +95,7 @@
         }
       ],
       "description": "While underwater, the [[lookup @name lowercase]]{monster} moves up to its Swim Speed without provoking &amp;Reference[Opportunity Attacks].",
-      "kind": "bonus_action",
+      "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bubble Dash",
@@ -115,6 +115,7 @@
   "description": "",
   "hp": 1,
   "hp_dice": "1d4 - 1",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

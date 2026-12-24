@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -242,6 +242,18 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Luring Song",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target has the &amp;Reference[Charmed apply=false] condition until the song ends and repeats the save at the end of each of its turns.",
+          "While Charmed, the target has the &amp;Reference[Incapacitated apply=false] condition and ignores the Luring Song of other harpies.",
+          "If the target is more than 5 feet from the [[lookup @name lowercase]]{monster}, the target moves on its turn toward the [[lookup @name lowercase]]{monster} by the most direct route, trying to get within 5 feet of the [[lookup @name lowercase]]{monster}.",
+          "It doesn't avoid &amp;Reference[OpportunityAttacks]; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the [[lookup @name lowercase]]{monster}, the target repeats the save."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "luring-song",
       "uses_per_day": null
@@ -258,6 +270,7 @@
   "description": "",
   "hp": 38,
   "hp_dice": "7d8 + 7",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common"

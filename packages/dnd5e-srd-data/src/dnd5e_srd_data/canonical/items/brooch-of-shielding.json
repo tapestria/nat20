@@ -15,7 +15,7 @@
           "value": "force"
         }
       ],
-      "description": "<p>Additionally, you have Immunity to damage from the <em>@UUID[Compendium.dnd5e.spells24.Item.phbsplMagicMissi]{Magic Missile}</em> spell.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "rTeT5OPP4biUfHyX",

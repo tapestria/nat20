@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -239,6 +239,34 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": {
+          "activity_id": "zINRP55nQzeLTh4x",
+          "except_species": [],
+          "except_types": [],
+          "only_types": []
+        },
+        "text": [
+          "Failure by 5 or More: The target has the &amp;Reference[Poisoned apply=false] condition for 1 minute. While Poisoned, the target has the &amp;Reference[Unconscious apply=false] condition, which ends early if the target takes any damage."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -260,6 +288,7 @@
   "description": "",
   "hp": 4,
   "hp_dice": "1d4 + 2",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Common",

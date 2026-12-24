@@ -76,7 +76,7 @@
         "affects": {
           "choice": false,
           "count": "@item.level - 2",
-          "special": "secondary targets must be within 30 feet of initial target",
+          "special": "",
           "type": "creatureOrObject"
         },
         "override": false,
@@ -114,6 +114,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

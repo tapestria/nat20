@@ -187,7 +187,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 100000.0,
-  "description": "Wondrous Item, Legendary\n\nThis viscous, milky-white substance can form a permanent adhesive bond between any two objects. It must be stored in a jar or flask that has been coated inside with Oil of Slipperiness. When found, a container contains 1d6 + 1 ounces.\n\nOne ounce of the glue can cover a 1-foot square surface. Applying an ounce of Sovereign Glue takes a Utilize action, and the applied glue takes 1 minute to set. Once it has done so, the bond it creates can be broken only by the application of Universal Solvent or Oil of Etherealness, or with a Wish spell.\n\nFoundry Note\n\nThis item includes 7 limited uses. The Determine Ounces activity can be used to determine the number of ounces equivalent to 1d6 + 1.\n\nThe Apply Glue activity allows you to select the number of ounces you're applying.",
+  "description": "Wondrous Item, Legendary\n\nThis viscous, milky-white substance can form a permanent adhesive bond between any two objects. It must be stored in a jar or flask that has been coated inside with Oil of Slipperiness. When found, a container contains 1d6 + 1 ounces.\n\nOne ounce of the glue can cover a 1-foot square surface. Applying an ounce of Sovereign Glue takes a Utilize action, and the applied glue takes 1 minute to set. Once it has done so, the bond it creates can be broken only by the application of Universal Solvent or Oil of Etherealness, or with a Wish spell.",
   "item_kind": "magic_item",
   "name": "Sovereign Glue",
   "passive_effects": [],

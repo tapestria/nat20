@@ -117,6 +117,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "paladin"
+  ],
   "components": [
     "V"
   ],

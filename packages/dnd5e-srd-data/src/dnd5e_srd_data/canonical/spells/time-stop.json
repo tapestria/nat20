@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "all creatures but yourself",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -88,6 +88,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "V"
   ],

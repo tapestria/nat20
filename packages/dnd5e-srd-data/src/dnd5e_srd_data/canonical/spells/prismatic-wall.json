@@ -215,7 +215,7 @@
       "name": "Blinding Save",
       "range": {
         "override": true,
-        "special": "measured from nearest point on wall or globe",
+        "special": "",
         "units": "ft",
         "value": "20"
       },
@@ -403,6 +403,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"
@@ -440,7 +444,7 @@
     },
     {
       "changes": [],
-      "description": "<p>The target has the &amp;Reference[Restrained apply=false] condition and makes a [[/save ability=con dc=@attributes.spell.dc]] format=long]] at the end of each of its turns. If it successfully saves three times, the condition ends. If it fails three times, it has the &amp;Reference[Petrified] condition until it is freed by an effect like the <em>@UUID[Compendium.dnd5e.spells24.Item.phbsplGreaterRes]{Greater Restoration}</em> spell.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "CbAuJQPoOViKebWs",
@@ -452,7 +456,7 @@
     },
     {
       "changes": [],
-      "description": "<p> The target has the &amp;Reference[Blinded apply=false] condition and makes a [[/save ability=wis dc=@attributes.spell.dc format=long]] at the start of your next turn. On a successful save, the condition ends. On a failed save, the condition ends, and the creature teleports to another plane of existence (DM\u2019s choice).</p>",
+      "description": "<p> The target has the &amp;Reference[Blinded apply=false] condition and makes a [[/save ability=wis dc=@attributes.spell.dc format=long]] at the start of your next turn. On a successful save, the condition ends. On a failed save, the condition ends, and the creature teleports to another plane of existence (GM\u2019s choice).</p>",
       "disabled": false,
       "duration": {
         "rounds": 1

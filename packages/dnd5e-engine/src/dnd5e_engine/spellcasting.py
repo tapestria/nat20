@@ -236,12 +236,6 @@ _LATER_ACTIVITIES: Final = {
 #: long ... or a ringed wall"; Bestow Curse: "Choose one of the following".
 _ALTERNATIVES: Final = {
     "alter-self": ("Aquatic Adaptation", "Change Appearance", "Natural Weapons"),
-    "arcane-vigor": (
-        "Expend d6 Hit Dice",
-        "Expend d8 Hit Dice",
-        "Expend d10 Hit Dice",
-        "Expend d12 Hit Dice",
-    ),
     "bestow-curse": ("Curse Ability", "Curse Attacks", "Curse Actions", "Curse Resilience"),
     "blade-barrier": ("Blade Wall", "Blade Ring"),
     "conjure-celestial": ("Searing Light", "Healing Light"),

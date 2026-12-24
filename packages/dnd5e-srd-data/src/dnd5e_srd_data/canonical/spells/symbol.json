@@ -706,6 +706,12 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -730,7 +736,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>The target is incapable of meaningful communication and has Disadvantage on attack rolls and ability checks.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 60

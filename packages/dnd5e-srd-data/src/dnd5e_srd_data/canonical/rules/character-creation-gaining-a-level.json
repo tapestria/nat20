@@ -1,0 +1,20 @@
+{
+  "chapter": "Character Creation",
+  "description": "When you gain a level, follow these steps:\n\n1. Choose a Class. Most characters advance in the same class. However, you might decide to gain a level in another class using the rules in the Multiclassing section.\n2. Adjust Hit Points and Hit Point Dice. Each time you gain a level, you gain an additional Hit Die. Roll that die, add your Constitution modifier to the roll, and add the total (minimum of 1) to your Hit Point maximum. Instead of rolling, you can use the fixed value shown in the Fixed Hit Points by Class table.\n3. Record New Class Features. Look at your class features table in Classes, and note the features you gain at your new level in that class. Make any choices offered by a new feature.\n4. Adjust Proficiency Bonus. A character\u2019s Proficiency Bonus increases at certain levels, as shown in the Character Advancement table and your class features table in Classes. When your Proficiency Bonus increases, increase all the numbers on your character sheet that include your Proficiency Bonus.\n5. Adjust Ability Modifiers. If you choose a feat that increases one or more of your ability scores, your ability modifier also changes if the new score is an even number. When that happens, adjust all the numbers on your character sheet that use that ability modifier. When your Constitution modifier increases by 1, your Hit Point maximum increases by 1 for each level you have attained. For example, if a character reaches level 8 and increases their Constitution score from 17 to 18, the Constitution modifier increases to +4. The character\u2019s Hit Point maximum then increases by 8, in addition to the Hit Points gained for reaching level 8.\n\nFixed Hit Points by Class\nClass | Hit Points per Level\nBarbarian | 7 + Con. modifier\nFighter, Paladin, or Ranger | 6 + Con. modifier\nBard, Cleric, Druid, Monk, Rogue, or Warlock | 5 + Con. modifier\nSorcerer or Wizard | 4 + Con. modifier\n\nBonus Feats at Level 20\n\nA GM can use feats as a form of advancement after characters reach level 20 to provide greater power to characters who have no more levels to gain. With this approach, each character gains one feat of their choice for every 30,000 XP the character earns above 355,000 XP. Epic Boon feats are especially appropriate for these bonus feats, but a player can choose any feat for which their level 20 character qualifies.",
+  "name": "Gaining a Level",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-2/character-creation.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "character-creation-gaining-a-level"
+}

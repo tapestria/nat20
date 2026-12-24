@@ -86,8 +86,9 @@ feature counters, and restore it after a Long Rest with
 ## What `derive_sheet` does not apply
 
 Magic items' own passive effects (pass them as `active_effects`), languages,
-tool proficiencies, which spell list a Magic Initiate spell is on (or that an
-Acolyte's Magic Initiate uses the Cleric list and a Sage's the Wizard list),
+tool proficiencies, which spell list a spell is on (check it with the dataset's
+`Spell.classes`, or that an Acolyte's Magic Initiate uses the Cleric list and a Sage's the
+Wizard list),
 multiclass ability prerequisites, how many picks a choice allows, and penalties
 for armor worn without training (`armor_training` is reported so a host can
 apply them). Feature-choice picks other than the Fighting Styles (Eldritch

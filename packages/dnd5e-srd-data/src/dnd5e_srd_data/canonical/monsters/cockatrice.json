@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -325,18 +325,58 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a creature, it is subjected to the following effect.\n\nConstitution Saving Throw: DC [[lookup @save.dc.value activity=udF9lrpAQMvL0b9J]].\n\nFirst Failure: The target has the &amp;Reference[Restrained apply=false] condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success.\n\nSecond Failure: The target has the &amp;Reference[Petrified apply=false] condition instead of the Restrained condition.",
+      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a creature, it is subjected to the following effect.\n\nConstitution Saving Throw: DC [[lookup @save.dc.value activity=udF9lrpAQMvL0b9J]].\n\nFirst Failure: The target has the &amp;Reference[Restrained apply=false] condition. The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success.\n\nSecond Failure: The target has the &amp;Reference[Petrified apply=false] condition, instead of the Restrained condition, for 24 hours.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Petrifying Bite",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "restrained",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "petrified",
+              "ends_on_damage": false,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": 1440,
+              "repeats_save": null,
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": {
+          "activity_id": "udF9lrpAQMvL0b9J",
+          "except_species": [],
+          "except_types": [],
+          "only_types": []
+        },
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "petrifying-bite",
       "uses_per_day": null
     }
   ],
   "alignment": "Unaligned",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "petrified"
+  ],
   "cr": 0.5,
   "creature_size": "small",
   "creature_type": "monstrosity",
@@ -346,6 +386,7 @@
   "description": "",
   "hp": 22,
   "hp_dice": "5d6 + 5",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

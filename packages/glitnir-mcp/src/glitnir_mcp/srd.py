@@ -33,11 +33,17 @@ Category = Literal[
     "backgrounds",
     "feats",
     "features",
+    "rules",
 ]
 CATEGORIES: tuple[Category, ...] = get_args(Category)
-SOURCE = "Source: System Reference Document 5.2, Wizards of the Coast LLC, CC-BY-4.0."
+SOURCE = "Source: System Reference Document 5.2 and 5.2.1, Wizards of the Coast LLC, CC-BY-4.0."
 
-HOMEBREW = "Homebrew: made for this campaign, not from the SRD."
+# The same credit under a list that has homebrew in it too.
+SOURCE_OF_THE_REST = (
+    "What isn't marked homebrew is from the System Reference Document 5.2 and 5.2.1, Wizards of "
+    "the Coast LLC, CC-BY-4.0."
+)
+HOMEBREW = "Homebrew: the player's own, not from the SRD."
 
 _FRACTIONS = {0.125: "1/8", 0.25: "1/4", 0.5: "1/2"}
 _SCHOOLS = {
@@ -54,6 +60,7 @@ _SCHOOLS = {
 
 # What the SRD's starting equipment calls things that the dataset names otherwise.
 _ALSO_CALLED = {
+    "ammunition": "ammunition varies",
     "arcane focus": "arcane focus varies",
     "druidic focus": "druidic focus varies",
     "holy symbol": "holy symbol varies",
@@ -75,9 +82,11 @@ _KINDS_OF_TOOLS = {
     "musical instrument": ("flute", "lyre", "pan-flute"),
 }
 
-_MARK_RE = re.compile(r"(?:\s*\(homebrew\))+\s*$", re.IGNORECASE)
+_PLUS = re.compile(r"\+([123])\b")
 
-# The made-up items and monsters of the campaign this call is about. The engine
+_MARK_RE = re.compile(r"(?:\s*\(homebrew(?:, another campaign)?\))+\s*$", re.IGNORECASE)
+
+# The made-up items and monsters that the campaign this call is about can use. The engine
 # reads both through one loader for the whole process, and a server plays many
 # campaigns at once, each call in a context of its own.
 _OWN_ITEMS: ContextVar[Mapping[str, Item]] = ContextVar("own_items", default=MappingProxyType({}))
@@ -87,7 +96,7 @@ _OWN_MONSTERS: ContextVar[Mapping[str, Monster]] = ContextVar(
 
 
 def use_items(items: Iterable[Item]) -> None:
-    """Make these the campaign's own items for the rest of this call."""
+    """Make these the homebrew items for the rest of this call."""
     _OWN_ITEMS.set({item.slug: item for item in items})
 
 
@@ -96,7 +105,7 @@ def own_items() -> Mapping[str, Item]:
 
 
 def use_monsters(monsters: Iterable[Monster]) -> None:
-    """Make these the campaign's own monsters for the rest of this call."""
+    """Make these the homebrew monsters for the rest of this call."""
     _OWN_MONSTERS.set({monster.slug: monster for monster in monsters})
 
 
@@ -114,9 +123,15 @@ def is_own(category: Category, slug: str) -> bool:
     return slug in _own(category)
 
 
-def marked(item: str) -> str:
-    """An item's slug, with a mark on one that isn't from the SRD."""
-    return f"{item} (homebrew)" if is_own("items", item) else item
+def marked(slug: str, category: Category = "items") -> str:
+    """A slug as a reader sees it, with a mark on one that isn't from the SRD."""
+    return f"{slug} (homebrew)" if is_own(category, slug) else shown(slug)
+
+
+def shown(name: str) -> str:
+    """A slug or a title without the "varies" that the dataset puts behind a Holy Symbol, a
+    focus and Ammunition, which have several forms. ``find`` takes both."""
+    return name.removesuffix("-varies").removesuffix(" (Varies)")
 
 
 def clean_name(name: str, max_len: int = 80) -> str:
@@ -147,6 +162,7 @@ class _Library(BundledAssetLoader):
             "get_feat",
             "get_feature",
             "get_condition",
+            "get_rule",
         ):
             setattr(self, getter, lru_cache(maxsize=None)(getattr(self, getter)))
         self._srd_item = lru_cache(maxsize=None)(super().get_item)
@@ -181,6 +197,7 @@ def lookup(category: Category, slug: str) -> Any:
         "backgrounds": loader.get_background,
         "feats": loader.get_feat,
         "features": loader.get_feature,
+        "rules": loader.get_rule,
     }
     return getters[category](slug)
 
@@ -212,25 +229,31 @@ def _is_mark(char: str) -> bool:
     return unicodedata.category(char).startswith("M")
 
 
-def find(category: Category, name: str) -> str:
-    """The slug of the entry called ``name`` in ``category``, by slug or name."""
+def find(category: Category, name: str, *, or_make: bool = True) -> str:
+    """The slug of the entry called ``name`` in ``category``, by slug or name. ``or_make``:
+    where there is none, making one is another way to go on."""
     wanted = key(unmarked(name))
     if category == "items":
         wanted = _ALSO_CALLED.get(wanted, wanted)
-    entries = [
-        *((entry.slug, entry.name) for entry in _own(category).values()),
-        *((slug, title) for kind, slug, title in index() if kind == category),
-    ]
+    own = [(entry.slug, entry.name) for entry in _own(category).values()]
+    entries = [(slug, title) for kind, slug, title in index() if kind == category]
     # Two entries can share a name: the Spell Scrolls do. A slug is exact.
     for part in (0, 1):
-        for entry in entries:
+        for entry in (*own, *entries):
             if wanted == key(entry[part]):
                 return entry[0]
     if category == "items" and (item := _worded_in_a_kit(name, wanted)):
         return item
-    close = _suggestions(wanted, entries)
-    hint = f" Did you mean {', '.join(close)}?" if close else " Use search_srd to find it."
-    if category in ("items", "monsters"):
+    if alike := _written_otherwise(category, name, wanted, [*own, *entries]):
+        return alike
+    close = [
+        *_suggestions(wanted, entries),
+        *(marked(slug, category) for slug in _suggestions(wanted, own)[:4]),
+    ]
+    look = f"find_{category}" if category in ("items", "monsters") else "search_srd"
+    names = ", ".join(map(shown, close))
+    hint = f" Did you mean {names}?" if names else f" Use {look} to find it."
+    if or_make and category in ("items", "monsters"):
         kind = category.rstrip("s")
         hint += (
             f" {'An' if kind == 'item' else 'A'} {kind} of your own comes from create_{kind} first."
@@ -239,6 +262,46 @@ def find(category: Category, name: str) -> str:
         category, category.rstrip("s")
     )
     raise GameError(f"The SRD has no {singular} called {name[:80]!r}.{hint}")
+
+
+def find_all(category: Category, names: Iterable[str]) -> list[str]:
+    """The slug for each name. Refuses all the wrong ones together."""
+    found, wrong = [], []
+    for name in names:
+        try:
+            found.append(find(category, name))
+        except GameError as exc:
+            wrong.append(str(exc))
+    if wrong:
+        raise GameError("\n".join(dict.fromkeys(wrong)))
+    return found
+
+
+def _written_otherwise(
+    category: Category, name: str, wanted: str, entries: Iterable[tuple[str, str]]
+) -> str | None:
+    """The one entry with the words of ``wanted`` split, run together or in another order,
+    or with "armor" after them: "great sword", "high elf", "splint"."""
+    names = [(key(said), slug) for slug, title in entries for said in (slug, title)]
+    squeezed, words = wanted.replace(" ", ""), {*wanted.split()} - {"of", "the"}
+    for found in (
+        {slug for title, slug in names if title.replace(" ", "") == squeezed},
+        {slug for title, slug in names if {*title.split()} - {"of", "the"} == words},
+        {slug for title, slug in names if title == f"{wanted} armor"},
+    ):
+        if squeezed and len(found) == 1:
+            return found.pop()
+    if category == "species" and (kinds := {s for _, s in names if s.startswith(f"{wanted}-")}):
+        raise GameError(f"Choose which {wanted}: {', '.join(sorted(kinds))}.")
+    if category == "items" and (plus := _PLUS.search(name)):
+        plain_name = key(_PLUS.sub("", name))
+        base = next((slug for title, slug in names if title == plain_name), None)
+        if base and lookup("items", base).item_kind in ("armor", "weapon"):
+            raise GameError(
+                f"The SRD has no entry for {name[:80]!r} alone. Make it with create_item: `base` "
+                f"{base}, `bonus` {plus[1]}."
+            )
+    return None
 
 
 def _worded_in_a_kit(name: str, wanted: str) -> str | None:
@@ -264,9 +327,49 @@ def _slugs() -> frozenset[tuple[Category, str]]:
 
 
 def has(category: Category, name: str) -> bool:
-    """Whether the SRD itself has an entry called ``name``."""
+    """Whether the SRD itself has an entry called ``name``, or its starting equipment calls
+    one so."""
     wanted = key(name)
+    if category == "items" and _in_a_kit(name):
+        return True
     return any(kind == category and wanted in (key(s), key(t)) for kind, s, t in index())
+
+
+def refuse_taken(category: Literal["items", "monsters"], name: str) -> None:
+    """Homebrew can't have a name that is in use in the SRD."""
+    if not has(category, name):
+        return
+    kind = category.rstrip("s")
+    if is_own(category, key(name).replace(" ", "-")):
+        # Made before the SRD entry was in the data. It still goes first in its campaign.
+        raise GameError(
+            f"The SRD has a {name} now, so homebrew can no longer be made or changed under that "
+            f"name. To use the SRD's, call remove_{kind} for the homebrew one, if the player "
+            "agrees. To change the homebrew one, make it anew under another name."
+        )
+    raise GameError(
+        f"{name} is an SRD {kind} already. Use it as it is, or give yours another name."
+    )
+
+
+def _in_a_kit(name: str) -> bool:
+    """Whether starting equipment uses the name for an item that the index calls otherwise:
+    "Holy Symbol (Amulet)", "Javelins", "Gaming Set"."""
+    thing = key(name.partition("(")[0])
+    if thing in _ALSO_CALLED or thing.removesuffix("s") in _KINDS_OF_TOOLS:
+        return True
+    other_number = (f"{name}s", name.strip().removesuffix("s"))
+    return any(("items", key(title).replace(" ", "-")) in _slugs() for title in other_number)
+
+
+def called(name: str, slugs: Iterable[str]) -> list[str]:
+    """The slugs that ``name`` can mean: the one it spells, or else all that have its
+    words in a row, as "protector" is in divine-order-protector."""
+    wanted, keys = key(name), {slug: key(slug) for slug in slugs}
+    exact = [slug for slug, words in keys.items() if words == wanted]
+    return exact or [
+        slug for slug, words in keys.items() if wanted and f" {wanted} " in f" {words} "
+    ]
 
 
 def _suggestions(wanted: str, entries: Iterable[tuple[str, str]]) -> list[str]:
@@ -287,30 +390,90 @@ def close_names(wanted: str, slugs: Iterable[str]) -> list[str]:
 
 def entry_text(name: str, category: Category | None = None) -> str:
     """The whole entry as text. Without a category, the first that has it."""
-    kind = _category_of(name, category)
-    slug = find(kind, name)
-    return f"{full_text(kind, slug)}\n{SOURCE}"
+    try:
+        kind = _category_of(name, category)
+        slug = find(kind, name)
+    except GameError:
+        inside = features_with(name) if category in (None, "features") else []
+        if not inside:
+            raise
+        kind, slug = "features", inside[0]
+    return "\n".join([full_text(kind, slug), *_beside(kind, slug, name, category), SOURCE])
+
+
+def features_with(name: str) -> list[str]:
+    """The features whose text has a part headed ``name``: Turn Undead is one way to use
+    Channel Divinity."""
+    head = re.compile(rf"^{re.escape(name.strip())}\.", re.IGNORECASE | re.MULTILINE)
+    slugs = library().list_slugs("features") if name.strip() else []
+    return [slug for slug in slugs if head.search(lookup("features", slug).description)]
+
+
+def _beside(kind: Category, slug: str, name: str, category: Category | None) -> list[str]:
+    """What isn't in the entry itself: a class's spells, and the others of that name."""
+    others = [
+        f"{other} ({where})"
+        for where, other, title in index()
+        if (where, other) != (kind, slug)
+        and category in (None, where)
+        and key(unmarked(name)) in (key(other), key(title))
+    ]
+    also = f"Of the same name: {', '.join(others)}. Pass that name and category to read it."
+    return [
+        *(_spell_list(slug) if kind == "classes" else []),
+        *(filter(None, [without_a_base(slug)]) if kind == "items" else []),
+        *(filter(None, [_form_in_a_fight(slug)]) if kind == "monsters" else []),
+        *([also] if others else []),
+    ]
+
+
+def without_a_base(slug: str) -> str:
+    """What to do with a magic weapon whose entry is the magic alone, or ""."""
+    item = lookup("items", slug)
+    if item.item_kind != "weapon" or item.damage_parts:
+        return ""
+    return (
+        f"{shown(item.name)} has no damage dice, because its entry leaves open which weapon it "
+        "is. Choose one, make it with create_item on that `base`, and give that one."
+    )
+
+
+def _form_in_a_fight(slug: str) -> str:
+    """Which form a fight plays a shape-shifter in, or ""."""
+    names = {act.slug: act.name for act in lookup("monsters", slug).actions}
+    if "shape-shift" not in names:
+        return ""
+    if not any("Hybrid Form Only" in name for name in names.values()):
+        return "In a fight it keeps its true form: it never uses Shape-Shift."
+    return (
+        "In a fight it is always in its hybrid form, which can use every action above. It never "
+        "uses Shape-Shift, keeps the size above, and gets no Speed that is for one form only. The "
+        "reply quotes its curse when a target gets it, and what comes of it is yours to play."
+    )
 
 
 def full_text(category: Category, slug: str) -> str:
     """An entry written out: its name, its facts and its rules text."""
     entry = lookup(category, slug)
     write = _WRITERS.get(category, _write_plain)
-    return "\n".join([f"{entry.name} ({category}, {slug})", *filter(None, write(entry))])
+    return "\n".join(
+        [f"{shown(entry.name)} ({category}, {shown(slug)})", *filter(None, write(entry))]
+    )
 
 
 def _category_of(name: str, category: Category | None) -> Category:
     wanted = key(name)
     entries = [entry for entry in index() if category in (None, entry[0])]
     for kind, slug, title in entries:
-        if wanted in (key(slug), key(title)):
+        if wanted in (key(slug), key(title), key(shown(slug))):
             return kind
     close = _suggestions(wanted, ((slug, title) for _, slug, title in entries))
-    hint = f" Did you mean {', '.join(close)}?" if close else " Use search_srd to find it."
+    named = ", ".join(map(shown, close))
+    hint = f" Did you mean {named}?" if named else " Use search_srd to find it."
     where = f" in {category}" if category else ""
     raise GameError(
-        f"SRD 5.2 has no entry called {name[:80]!r}{where}.{hint} A campaign's own items and "
-        "monsters are in find_items and find_monsters."
+        f"SRD 5.2 has no entry called {name[:80]!r}{where}.{hint} Homebrew is in find_items and "
+        "find_monsters."
     )
 
 
@@ -330,9 +493,10 @@ def challenge(cr: float) -> str:
 
 
 def spell_kind(spell: Any) -> str:
-    """ "level 3, Evocation"."""
+    """ "level 3, Evocation (Sorcerer, Wizard)"."""
     level = "cantrip" if spell.level == 0 else f"level {spell.level}"
-    return f"{level}, {_SCHOOLS.get(str(spell.school), spell.school)}"
+    classes = ", ".join(lookup("classes", slug).name for slug in spell.classes)
+    return f"{level}, {_SCHOOLS.get(str(spell.school), spell.school)} ({classes})"
 
 
 def _measure(units: str, value: int | None) -> str:
@@ -364,7 +528,8 @@ def item_text(slug: str) -> str:
     """A whole item, the SRD's or the campaign's own."""
     item = lookup("items", slug)
     source = HOMEBREW if is_own("items", slug) else SOURCE
-    return "\n".join([f"{item.name} ({slug})", *filter(None, _write_item(item)), source])
+    text = [*_write_item(item), without_a_base(slug)]
+    return "\n".join([f"{shown(item.name)} ({shown(slug)})", *filter(None, text), source])
 
 
 def item_words(item: Any) -> str:
@@ -450,11 +615,14 @@ def stat_block(
         for code, modifier in modifiers.items()
     )
     size, kind = str(monster.creature_size), str(monster.creature_type)
+    first = initiative(monster)
     return [
         f"{size.capitalize()} {kind}, {monster.alignment or 'unaligned'}",
-        f"AC {monster.ac or 10}, HP {monster.hp}"
+        f"AC {monster.ac or 10}, Initiative {signed(first)} ({10 + first}), "
+        f"HP {monster.hp}"
         f"{f' ({monster.hp_dice})' if monster.hp_dice else ''}, "
-        f"Speed {_filled(monster.movement, ' ft')}",
+        f"Speed {_filled(monster.movement, ' ft')}"
+        f"{f', {monster.form_speeds}' if monster.form_speeds else ''}",
         scores,
         _labelled("Saving throws", _filled(monster.saving_throws, sign=True)),
         _labelled("Skills", _filled(monster.skills, sign=True)),
@@ -466,16 +634,21 @@ def stat_block(
         _labelled("Senses", _filled(monster.senses)),
         _labelled("Languages", ", ".join(monster.languages)),
         f"{rating}, Proficiency Bonus {signed(monster.proficiency_bonus)}",
-        *_acts("Traits", monster.special_abilities, monster, modifiers, by_hand),
-        *_acts("Actions", monster.actions, monster, modifiers, by_hand),
+        *_acts("Traits", monster.special_abilities, monster, by_hand),
+        *_acts("Actions", monster.actions, monster, by_hand),
         *_acts(
             f"Legendary actions ({monster.legendary_action_uses or 0} per round)",
             monster.legendary_actions,
             monster,
-            modifiers,
             by_hand,
         ),
     ]
+
+
+def initiative(monster: Monster) -> int:
+    """The bonus a stat block prints, which can be more than its Dexterity gives."""
+    printed = monster.initiative_bonus
+    return _modifiers(monster)["dex"] if printed is None else printed
 
 
 def _labelled(label: str, text: str) -> str:
@@ -495,20 +668,12 @@ def _acts(
     title: str,
     acts: list[Any],
     monster: Any,
-    modifiers: dict[str, int],
     by_hand: Callable[[Any], bool],
 ) -> list[str]:
     if not acts:
         return []
     lines = [f"{title}:"]
     for act in acts:
-        speaker = Speaker(
-            name=monster.name,
-            modifiers=modifiers,
-            proficiency_bonus=monster.proficiency_bonus,
-            spellcasting_ability=monster.spellcasting_ability,
-            activities=act.activities,
-        )
         notes = {
             "bonus_action": "Bonus Action",
             "reaction": "Reaction",
@@ -517,10 +682,24 @@ def _acts(
         daily = f"{act.uses_per_day}/Day" if act.uses_per_day else ""
         hand = "storyteller" if by_hand(act) else ""
         extra = ", ".join(filter(None, [notes, recharge, daily, hand]))
-        lines.append(
-            f"- {act.name}{f' ({extra})' if extra else ''}: {plain(act.description, speaker)}"
-        )
+        text = act_text(monster, act, act.description)
+        lines.append(f"- {act.name}{f' ({extra})' if extra else ''}: {text}")
     return lines
+
+
+def act_text(monster: Any, act: Any, text: str) -> str:
+    """``text``, some or all of what ``monster``'s ``act`` says, written out."""
+    modifiers = _modifiers(monster)
+    athletics = monster.skills.athletics
+    speaker = Speaker(
+        name=monster.name,
+        modifiers=modifiers,
+        proficiency_bonus=monster.proficiency_bonus,
+        spellcasting_ability=monster.spellcasting_ability,
+        athletics=modifiers["str"] if athletics is None else athletics,
+        activities=act.activities,
+    )
+    return plain(text, speaker)
 
 
 # ── character options ────────────────────────────────────────────────────────
@@ -561,6 +740,28 @@ def _write_class(entry: Any) -> list[str]:
     ]
 
 
+def _spell_list(class_slug: str) -> list[str]:
+    """The class's spells, a line for each level."""
+    title = lookup("classes", class_slug).name
+    levels: dict[int, list[str]] = {}
+    for slug in library().list_slugs("spells"):
+        spell = lookup("spells", slug)
+        if class_slug in spell.classes:
+            levels.setdefault(spell.level, []).append(slug)
+    return [
+        f"{f'Level {level} {title} spells' if level else f'{title} cantrips'}: {', '.join(names)}"
+        for level, names in sorted(levels.items())
+    ]
+
+
+def _write_condition(entry: Any) -> list[str]:
+    endings = [
+        f"- {lookup('rules', ending.rule).name} (rules, {ending.rule}): {plain(ending.text)}"
+        for ending in entry.endings
+    ]
+    return [_text(entry), *(["How it ends, by other rules:", *endings] if endings else [])]
+
+
 def _write_subclass(entry: Any) -> list[str]:
     return [
         f"Subclass of {entry.class_identifier}",
@@ -583,6 +784,7 @@ _WRITERS: dict[Category, Callable[[Any], list[str]]] = {
     "spells": _write_spell,
     "items": _write_item,
     "monsters": _write_monster,
+    "conditions": _write_condition,
     "classes": _write_class,
     "subclasses": _write_subclass,
     "backgrounds": _write_background,
@@ -595,6 +797,11 @@ def starting_equipment(category: Category, slug: str) -> str:
     return found[0] if found else "nothing"
 
 
+def name_of(category: Category, slug: str) -> str:
+    """What a sentence calls an entry."""
+    return shown(lookup(category, slug).name)
+
+
 def text_of(category: Category, slug: str) -> str:
     """An entry's rules text alone."""
     return _text(lookup(category, slug))
@@ -604,7 +811,9 @@ __all__ = [
     "CATEGORIES",
     "HOMEBREW",
     "SOURCE",
+    "SOURCE_OF_THE_REST",
     "Category",
+    "called",
     "challenge",
     "clean_name",
     "close_names",
@@ -621,8 +830,10 @@ __all__ = [
     "library",
     "lookup",
     "marked",
+    "name_of",
     "own_items",
     "own_monsters",
+    "shown",
     "spell_kind",
     "starting_equipment",
     "stat_block",

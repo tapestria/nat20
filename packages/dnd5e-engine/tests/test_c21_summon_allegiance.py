@@ -306,8 +306,8 @@ def test_zero_hp_removes_the_summon_without_a_death() -> None:
 
 def test_a_hit_that_drops_a_summon_finishes_without_error() -> None:
     # SRD 5.2 Hill Giant Multiattack: "two attacks". The first swing drops
-    # the 1-HP spirit; the second still resolves against its id, and the
-    # giant's turn ends normally.
+    # the 1-HP spirit; the second goes to its summoner, and the giant's turn
+    # ends normally.
     giant = foe(
         entity_id="mon:giant",
         name="Giant",
@@ -323,7 +323,7 @@ def test_a_hit_that_drops_a_summon_finishes_without_error() -> None:
     act(handle, SPIRIT, intent_type="pass")
     monster_turn(handle)
     swings = [e for e in events(live, AttackRolled) if e.attacker_id == "mon:giant"]
-    assert [e.target_id for e in swings] == [SPIRIT, SPIRIT]
+    assert [e.target_id for e in swings] == [SPIRIT, OWNER]
     assert events(live, CombatantLeft) == [CombatantLeft(entity_id=SPIRIT, reason="zero_hp")]
     assert not events(live, Death)
     assert roster(live) == [OWNER, "mon:giant"]

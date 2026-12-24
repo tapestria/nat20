@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -369,6 +369,39 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Petrifying Gaze",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "restrained",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "petrified",
+              "ends_on_damage": false,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": null,
+              "repeats_save": null,
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": "4-6",
       "slug": "petrifying-gaze",
       "uses_per_day": null
@@ -385,6 +418,7 @@
   "description": "",
   "hp": 52,
   "hp_dice": "8d8 + 16",
+  "initiative_bonus": -1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

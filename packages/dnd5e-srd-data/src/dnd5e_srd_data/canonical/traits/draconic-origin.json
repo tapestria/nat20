@@ -1,5 +1,5 @@
 {
-  "description": "The monster is related to a type of dragon associated with one of the following damage types (DM's choice): Acid, Cold, Fire, Lightning, or Poison. This choice affects other aspects of the stat block.\n\nFoundry Note\n\nThis feature provides an Active Effect to manage Damage Resistances in the character sheet's Effects tab. The resistances outlined will need to be manually enabled/disabled.",
+  "description": "The monster is related to a type of dragon associated with one of the following damage types (GM's choice): Acid, Cold, Fire, Lightning, or Poison. This choice affects other aspects of the stat block.",
   "mechanic": null,
   "name": "Draconic Origin",
   "provenance": {

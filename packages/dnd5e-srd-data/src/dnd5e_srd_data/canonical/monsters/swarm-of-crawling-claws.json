@@ -94,8 +94,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -217,8 +217,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -263,6 +263,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Swarm of Grasping Hands",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "swarm-of-grasping-hands",
       "uses_per_day": null
@@ -298,6 +319,7 @@
   "description": "",
   "hp": 49,
   "hp_dice": "11d8",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Common"

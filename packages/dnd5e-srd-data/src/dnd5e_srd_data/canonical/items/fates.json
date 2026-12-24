@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs upon draw or at any other time before you die",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -60,7 +60,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "One event that has occured",
+          "special": "",
           "type": "any"
         },
         "override": false,

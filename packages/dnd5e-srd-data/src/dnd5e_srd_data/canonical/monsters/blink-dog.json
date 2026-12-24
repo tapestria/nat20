@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -250,6 +250,7 @@
   "description": "",
   "hp": 22,
   "hp_dice": "4d8 + 4",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Blink Dog",

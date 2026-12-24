@@ -132,12 +132,47 @@ def test_published_legendary_action_count_matches_the_corpus(
     assert int(match.group(1)) == with_legendary
 
 
+def test_published_outcome_counts_match_the_corpus(canonical_dir: Path, matrix_text: str) -> None:
+    """What the row on hits and failed saves says of the dataset's ``outcome``."""
+    [row] = [line for line in matrix_text.splitlines() if "`MonsterAction.outcome`" in line]
+    total, carriers, limited = 0, set(), 0
+    typed: list[dict[str, Any]] = []
+    for path in (canonical_dir / "monsters").glob("*.json"):
+        monster = json.loads(path.read_text())
+        for action in [*monster["actions"], *monster["legendary_actions"]]:
+            if not {"attack", "save"} & {activity["kind"] for activity in action["activities"]}:
+                continue
+            total += 1
+            limited += "only_against" in action
+            if action.get("outcome", {}).get("conditions"):
+                typed.append(action["outcome"])
+                carriers.add(path.stem)
+
+    def with_any(*fields: str) -> int:
+        return sum(any(c[f] for c in o["conditions"] for f in fields) for o in typed)
+
+    grapples = sum(any(c["condition"] == "grappled" for c in o["conditions"]) for o in typed)
+    for published in (
+        f"Of the {total} attack and save actions",
+        f"{len(typed)}, on {len(carriers)} monsters, are applied",
+        f"{sum(o['save'] is not None for o in typed)} of these a save the hit forces",
+        f"{with_any('max_size')} spare a creature above a size",
+        f"{grapples} grapple",
+        f"{with_any('at_most')} of them for a limited number of limbs",
+        f"{with_any('lasts', 'minutes')} end by themselves",
+        f"{with_any('repeats_save') - with_any('then')} repeat the save each turn",
+        f"and {with_any('then')} once",
+        f"{limited} actions need a target in a certain state",
+    ):
+        assert published in row
+
+
 def test_legendary_actions_and_traits_are_consumed() -> None:
     """If these regress to unconsumed again, this test fails and the page must
     be updated (mirrors the intent of the probe this replaces: pin the gap by
     design so an implementation forces a docs update, just in the other
     direction now that C18 has consumed them)."""
-    import dnd5e_engine.activities.monster_actions as monster_actions_module
+    import dnd5e_engine.activities.monster_choice as monster_choice_module
     import dnd5e_engine.orchestrator as orchestrator_module
 
     orchestrator_source = Path(orchestrator_module.__file__).read_text()
@@ -145,9 +180,9 @@ def test_legendary_actions_and_traits_are_consumed() -> None:
         "legendary actions are no longer tracked by the engine — "
         "update docs/capabilities.md and BACKLOG.md, then update this test"
     )
-    monster_actions_source = Path(monster_actions_module.__file__).read_text()
-    assert "rank_monster_actions" in monster_actions_source, (
-        "recharge/limited-use ranking is no longer in monster_actions.py — "
+    monster_choice_source = Path(monster_choice_module.__file__).read_text()
+    assert "LIMITED = " in monster_choice_source, (
+        "recharge/limited-use ranking is no longer in monster_choice.py — "
         "update docs/capabilities.md and BACKLOG.md, then update this test"
     )
 
@@ -323,6 +358,10 @@ _PROBES: dict[str, tuple[Any, str]] = {
     "Forced movement (push)": (
         lambda: "CombatantMoved(" in _src("orchestrator.py"),
         "✅",
+    ),
+    "Teleporting": (
+        lambda: "_apply_teleport(live, current, intent, activities)" in _src("orchestrator.py"),
+        "⚠️ Partial",
     ),
     # C16b: the visibility predicate feeds the attack resolver.
     "Vision and light (darkness": (
@@ -635,7 +674,7 @@ _PROBES: dict[str, tuple[Any, str]] = {
         "takes a feat once unless it is repeatable",
     ),
     "Alert adds the Proficiency Bonus to an engine-rolled Initiative": (
-        lambda: "def _initiative_bonus(" in _src("orchestrator.py"),
+        lambda: "def _initiative_modifier(" in _src("orchestrator.py"),
         "Alert adds the Proficiency Bonus to an engine-rolled Initiative",
     ),
     "Savage Attacker rolls a weapon's damage dice twice": (
@@ -768,10 +807,9 @@ _PROBES: dict[str, tuple[Any, str]] = {
         lambda: not re.search(r"^    size\b", _src("types/combat.py"), re.MULTILINE),
         "❌",
     ),
-    # Every move's route is a fewest-squares BFS (``shortest_path``); only
-    # the flee planner's reachability search prices routes by cost.
-    "Threat-aware or cost-aware pathfinding": (
-        lambda: "deque([a])" in _src("spatial.py"),
+    # The route search orders paths by price and length, and nothing else.
+    "Threat-aware pathfinding": (
+        lambda: "onward = (cost + step, cells + 1, " in _src("spatial.py"),
         "❌",
     ),
     "Spell attack rolls & save DCs": (
@@ -790,21 +828,20 @@ _PROBES: dict[str, tuple[Any, str]] = {
     # C26b: the AI aims an area, and an unaimable one is no option.
     "Typed action selection + built-in AI": (
         lambda: (
-            "def rank_monster_actions(" in _src("activities/monster_actions.py")
+            "def best_act(" in _src("activities/monster_choice.py")
             and "def best_aim(" in _src("areas.py")
-            and "_monster_area_unaimable(" in _src("orchestrator.py")
+            and "_monster_aim(" in _src("orchestrator.py")
             and "def _validated_monster_target(" in _src("orchestrator.py")
             and "def _plan_closing_route(" in _src("orchestrator.py")
         ),
         "✅",
     ),
-    # C26b: a fallback repeats only an attack its clause names.
-    "| Multiattack fan-out |": (
+    "| Multiattack |": (
         lambda: (
-            "_ANY_COMBINATION_RE" in _src("activities/monster_actions.py")
-            and "def _clause_siblings(" in _src("activities/monster_actions.py")
+            "def read_multiattack(" in _src("activities/monster_actions.py")
+            and "def _read_swap(" in _src("activities/monster_actions.py")
         ),
-        "⚠️ Partial",
+        "✅",
     ),
     "| Monster spellcasting |": (
         lambda: "def _resolve_monster_cast(" in _src("orchestrator.py"),
@@ -833,13 +870,21 @@ _PROBES: dict[str, tuple[Any, str]] = {
     ),
     "| Regeneration |": (
         lambda: "MonsterTraitMechanic.REGENERATION" in _src("orchestrator.py"),
-        "✅",
+        "⚠️ Partial",
     ),
     "Dataset categories `conditions/` + `traits/`": (
         lambda: (
             hasattr(BundledAssetLoader, "get_condition")
             and hasattr(BundledAssetLoader, "get_trait")
         ),
+        "✅",
+    ),
+    "Dataset category `rules/`": (
+        lambda: "grappling" in BundledAssetLoader().list_slugs("rules"),
+        "✅",
+    ),
+    "| Class spell lists |": (
+        lambda: BundledAssetLoader().get_spell("fireball").classes == ["sorcerer", "wizard"],
         "✅",
     ),
     "Ability scores, proficiency, expertise": (
@@ -865,11 +910,15 @@ _PROBES: dict[str, tuple[Any, str]] = {
         ),
         "✅",
     ),
+    "What an attack or save does besides damage": (
+        lambda: "_apply_action_outcome(" in _src("orchestrator.py"),
+        "`ActionOutcomeText`",
+    ),
     # C26b: a monster's save action leaves a readied Shield readied.
     "Shield (incl. vs. Magic Missile)": (
         lambda: (
             "def _apply_magic_missile_shield_carveout(" in _src("orchestrator.py")
-            and "if any(isinstance(a, AttackActivity) for a in activities):"
+            and "if any(isinstance(activity, AttackActivity) for _, activity in parts):"
             in _src("orchestrator.py")
         ),
         "✅",

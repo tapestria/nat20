@@ -213,8 +213,9 @@ class PartyMemberSpec(BaseModel):
     reach_ft: int = 5
     # SRD 5.2 Opportunity Attacks: "take a Reaction to make one melee attack
     # with a weapon or an Unarmed Strike". The weapon slug this PC makes its
-    # opportunity attacks with. ``None`` (the default) picks the first melee
-    # weapon in ``equipment``, else an Unarmed Strike; ``start_combat`` raises
+    # opportunity attacks with. ``None`` (the default) picks whichever melee
+    # weapon in ``equipment``, or the Unarmed Strike, deals the most to the
+    # creature on average; ``start_combat`` raises
     # ``ValueError`` for a slug that names no melee weapon.
     opportunity_attack_weapon_id: str | None = None
     # SRD §Proficiency Bonus / §Saving Throws / §Skills — the PC's proficient
@@ -282,7 +283,9 @@ class EncounterMemberSpec(BaseModel):
     # SRD 5.2 Initiative — "every participant rolls Initiative; they make a
     # Dexterity check". A fixed int seats the combatant directly (legacy /
     # host-supplied path, zero RNG draws). ``None`` opts into an
-    # engine-rolled ``d20 + DEX modifier`` in ``start_combat`` instead.
+    # engine-rolled d20 in ``start_combat`` instead, plus what the stat block of
+    # ``monster_template_slug`` prints (``Monster.initiative_bonus``), or the DEX
+    # modifier without one or with another ``dexterity``.
     initiative: int | None
     # SRD 5.2 Surprise — "that creature is surprised, which causes it to
     # have Disadvantage on its Initiative roll." Only consulted when

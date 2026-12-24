@@ -35,15 +35,86 @@ seed can replay differently. `docs/migration/v0.9-to-v0.10.md` has a checklist.
 - `PartyMemberSpec.at_will_casts`: spells cast without a slot any number of times
   (Armor of Shadows). A spell named twice in `slotless_casts` is cast so twice
   (Favored Enemy).
+- A stat-block action does what its text says besides damage, from the dataset's new
+  `MonsterAction.outcome`: conditions with their size limit, duration, repeated save,
+  second failure and escape DC, and the save a hit forces on some creatures. A
+  Wolf's Bite never knocked anybody Prone. Sentences no field states come out as the
+  new event `ActionOutcomeText` when the hit lands. `EffectExpiryReason` gains
+  `"damage"`, for a condition that ends when its creature takes any.
+- `start_combat(choose_reaction=...)` asks the host, with a `ReactionOffer`, when Shield
+  would turn a hit into a miss, or Magic Missile or a spell to Counterspell is cast.
+  Without it only a readied Reaction fires, as before. A raging creature isn't asked: it
+  can't cast spells.
 - `can_use_mastery(combatant, weapon)` says whether a weapon's mastery property
   works for the creature that swings it.
+- `AttackRolled.weapon_id` names the weapon of an attack, or `unarmed-strike`, hit
+  or miss. It is `None` for a spell attack and for a stat block's own.
+- Teleporting: Misty Step, Dimension Door and Cloud's Jaunt, and an item that casts
+  one of them, take the actor to the cell `PlayerIntent.target_zone_id` names.
+  Range, sight and a free space are checked before anything is spent, no
+  Opportunity Attack follows, and a grapple the creature leaves behind ends.
+  Dimension Door takes along an ally within 5 feet whom `target_id` names.
+  `CombatantMoved` reports each with `forced=False`. Without a cell the spells
+  spend their slot and move nobody, as before.
+- An area can be aimed at a cell: `PlayerIntent.target_zone_id` is the point where
+  a Fireball lands, or the cell a Cone, Line or Cube from the actor should cover.
+  `preview_area` answers for it too. It counts before `target_id`; it was ignored.
+  Only that cell needs a clear path from the actor, not the creatures in the area.
+  Of Slow and Mass Cure Wounds, the creatures named must be in it. Entangle leaves
+  out its caster.
+- `PlayerIntent.willing_target_ids`: creatures that "choose to fail the save without
+  rolling" (SRD 5.2 Saving Throws), such as an ally who lets Polymorph change it.
+- An Evoker's Sculpt Spells: `excluded_target_ids` on the area of an Evocation spell
+  names whom it protects, up to 1 plus the spell's level. It was refused.
+- `DamageApplied.sneak_attack` says that Sneak Attack's dice are in the amount, and
+  `HealingApplied.regained` how many Hit Points came back of the ones rolled.
+- `AttackRolled.target_cover`: the target's cover, whose bonus to AC the roll had to beat.
+- A Life Domain Cleric's Disciple of Life and Blessed Healer add their Hit Points to a spell cast
+  with a spell slot. Supreme Healing isn't applied.
 - A build that picks Lessons of the First Ones may pick an Origin feat for it.
 - `BuildRefusedError`, a `ValueError`: `derive_sheet` and `build_party_member` raise
   it for a build the rules refuse. A host that catches it, not `ValueError`, no
   longer takes a rules data file it can't read for a mistake in the character.
 
+### Changed
+
+- The engine is now called Doomring, the 5e rules engine for Python. It was Nat20, and
+  its docs briefly said Glitnir, which is now the name of the toolkit built on it. The
+  repository is `tapestria/doomring` and the docs are at <https://doomring.tapestria.quest/>.
+  Package and import names are unchanged.
+- A monster the engine plays uses far more of its stat block. It takes the act worth most, by the
+  numbers of the block: average damage by the chance it lands; a condition its target lacks; both
+  for each standing enemy an area catches, less the allies in it; double for a recharge, X/Day or N/Day ability. Before, a fixed
+  order decided, and a Ghoul never clawed, an Adult Silver Dragon never used its Paralyzing
+  Breath and a Stone Golem never cast Slow. In fights of every SRD monster 105 of 492 attack and
+  save actions were never used, now 24 of 496. `activities/monster_choice.py` has the scale and
+  its reasons. Parties lose more: 63% of their Hit Points where it was 58%.
+- A Multiattack does what the stat block prints: exact counts, "in any combination", "or it makes",
+  "uses ... if available" and "can replace one attack with". The Tarrasque made one Bite and none
+  of its "three other attacks". For each attack the option worth most at that distance is made.
+  When its target falls, what is left goes to another standing enemy within reach, or isn't made.
+  The SRD leaves whom a monster attacks to the Game Master.
+- An engine-rolled Initiative of a monster adds what its stat block prints, 7 for the Aboleth's
+  "Initiative +7 (17)", and not its Dexterity modifier alone. Needs the dataset's new
+  `Monster.initiative_bonus`.
+- A monster chooses again where its walk ends, so it can walk up and breathe. After its
+  action it uses a harmful Bonus Action, which took the action's place before, and it never
+  uses a Reaction on its own turn.
+- `activities.monster_actions`, which `docs/api.md` does not list, lost `rank_monster_actions`,
+  `select_typed_monster_action`, `expand_action_to_parts` and `expand_action_to_activities`.
+- `nat20-bridge` narration reads the new fields and event: a save names what it is against, or that
+  it failed without rolling; healing says what came back of the dice; an Opportunity Attack names
+  itself and its weapon; "Sneak Attack included"; "teleports"; "concentrates on Polymorph"; and the
+  text that a stat block leaves to the host. A Dash is told once, and Dodge, Help, Hide, Grapple and
+  Shove are in words. A roll and its outcome are joined by a comma: "rolls 18, hits."
+
 ### Fixed
 
+- Acid or Fire damage stops a Troll's Regeneration on its next turn, as its trait says, and it
+  heals 15. The Aboleth's Tentacle takes a DC 14 to escape, which its stat block prints
+  (`ActionCondition.escape_dc`).
+- The Ancient Gold Dragon's Multiattack makes three Rend attacks. The dataset's text named
+  no attack, and it made one.
 - A cast resolves what the spell does then, and not what it does on later turns.
   Haste made its target Incapacitated at once; Acid Arrow, Searing Smite and a
   dozen others dealt the damage of a later turn with the cast; Call Lightning
@@ -92,6 +163,67 @@ seed can replay differently. `docs/migration/v0.9-to-v0.10.md` has a checklist.
   Wisdom, each to a maximum of 25, and Hit Points, Armor Class and every other
   number follow. `derive_sheet` adds them after the increases a build chose. A
   host that added the 4 to `ability_scores` itself must stop.
+- Every move takes the cheapest legal route. `GridTopology.shortest_path` looked for
+  the fewest cells, so a creature waded through Difficult Terrain it could have
+  walked round, and a `move` it had the Speed for was refused with
+  `insufficient_movement`. Monsters choose their way with it too. A route that was
+  the cheapest already is still the one taken, so on a map without
+  `difficult_terrain_cells` a stored seed walks as before. On others it can differ.
+- A monster's action no longer resolves at once what its text puts later or elsewhere.
+  The save a Ghoul's Claw forces was rolled on a miss too, a second save together with the
+  first, the damage at the start of a swallowed creature's turns with the bite,
+  and the check to escape a grapple in the moment it began.
+- A monster uses an action that needs a Grappled, Prone, Charmed or Frightened target only
+  on one: the Behir swallowed whoever stood near.
+  The Will-o'-Wisp's Consume Life needs one with 0 Hit Points, and what it regained went to the
+  target.
+- A monster's ability with X/Day is limited to that; it was at will. One that the engine can't resolve
+  is tried once a fight: the Night Hag tried Phantasmal Killer every turn.
+- A legendary action that a monster "can't take again until the start of its next turn" is taken
+  once until then: a Lich used Disrupt Life three times a round.
+- A monster's action on one creature keeps to its distance: the Aboleth's Dominate Mind reached
+  any creature on the map.
+- A grapple can spare its target another action (`ActionCondition.spared_from`): a Giant Crocodile
+  doesn't use its Tail on whom its Bite holds.
+- A failed save against the Incubus's Nightmare, the Sea Hag's Death Glare or the Solar's Slaying
+  Bow deals no damage to a target with few enough Hit Points for the other effect.
+- Dwarven Resilience, Brave and Fey Ancestry give Advantage on the saves to avoid or end the
+  Poisoned, Frightened and Charmed conditions, against stat blocks and spells alike.
+- A grapple ends when the grappler dies or leaves the fight, and when the two are farther
+  apart than its range.
+- A readied Counterspell answers a monster's cast, unless its stat block needs "no spell
+  components" for it, and a readied Shield its Magic Missile.
+  Both answered characters alone.
+- A Frightened creature's `move` is refused with `frightened` only when no route it can
+  pay for avoids every step closer to the source of its fear. Before, one such step on the
+  route the engine had picked was enough, even where another route had none. The new
+  optional argument of `GridTopology.shortest_path`, `never_nearer_to`, finds that route.
+- A Cone, a Line or a Cube aimed at a creature takes the direction that covers it.
+  Burning Hands at a creature three squares east and one south pointed diagonally
+  and missed it.
+- A Cube that appears within a range (Web, Slow, Entangle, Faerie Fire, Grease,
+  Hypnotic Pattern) is placed around the creature it is aimed at. It extended from
+  the caster's own space, whatever the range. Given a `direction` and no cell it
+  still does.
+- A penalty leaves 0 damage and not less: an Unarmed Strike with Strength 6 gave its
+  target a Hit Point.
+- Teleporting or being pushed out of a Web ends its Restrained condition, whatever item cast it.
+- A Swallow, a Reaping Scythe or a Deathly Teleport, which deal damage without an attack roll or a
+  save, report the rest of their text as `ActionOutcomeText`.
+- Nobody can Grapple or Shove themselves: `target_invalid`.
+- The point of a Sphere, Cylinder or Cube that an item or a feature creates must be
+  within its range and in a clear path, like a spell's: `out_of_range`.
+- A spell with a range in miles needs a clear path to its target too (Meteor Swarm).
+- A character makes an Opportunity Attack with the best melee weapon it carries:
+  the one, or the Unarmed Strike, that deals the most on average to the creature that
+  leaves. It was the first melee weapon listed in `equipment`, so a Wizard with
+  Strength 8 swung the Quarterstaff with the Dagger at hand.
+  It never picks a Two-Handed weapon beside a Shield.
+  `PartyMemberSpec.opportunity_attack_weapon_id` still decides when it is set.
+- Stinking Cloud and Silence no longer land on their caster when the cast names no
+  creature. The host tells what happens in the cloud.
+- Web restrains a creature that fails its save, and deals no Fire damage (the
+  dataset's fix).
 
 ## [0.9.0]
 

@@ -170,13 +170,18 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
     "V"
   ],
   "concentration": true,
-  "description": "You take control of the weather within 5 miles of you for the duration. You must be outdoors to cast this spell, and it ends early if you go indoors.\n\nWhen you cast the spell, you change the current weather conditions, which are determined by the DM. You can change precipitation, temperature, and wind. It takes 1d4 \u00d7 10 minutes for the new conditions to take effect. Once they do so, you can change the conditions again. When the spell ends, the weather gradually returns to normal.\n\nWhen you change the weather conditions, find a current condition on the following tables and change its stage by one, up or down. When changing the wind, you can change its direction. Precipitation\n\nStage\n\nCondition\n\n1\n\nClear\n\n2\n\nLight clouds\n\n3\n\nOvercast or ground fog\n\n4\n\nRain, hail, or snow\n\n5\n\nTorrential rain, driving hail, or blizzard\n\nTemperature\n\nStage\n\nCondition\n\n1\n\nHeat wave\n\n2\n\nHot\n\n3\n\nWarm\n\n4\n\nCool\n\n5\n\nCold\n\n6\n\nFreezing\n\nWind\n\nStage\n\nCondition\n\n1\n\nCalm\n\n2\n\nModerate wind\n\n3\n\nStrong wind\n\n4\n\nGale\n\n5\n\nStorm",
+  "description": "You take control of the weather within 5 miles of you for the duration. You must be outdoors to cast this spell, and it ends early if you go indoors.\n\nWhen you cast the spell, you change the current weather conditions, which are determined by the GM. You can change precipitation, temperature, and wind. It takes 1d4 \u00d7 10 minutes for the new conditions to take effect. Once they do so, you can change the conditions again. When the spell ends, the weather gradually returns to normal.\n\nWhen you change the weather conditions, find a current condition on the following tables and change its stage by one, up or down. When changing the wind, you can change its direction.\n\nPrecipitation\n\nStage\n\nCondition\n\n1\n\nClear\n\n2\n\nLight clouds\n\n3\n\nOvercast or ground fog\n\n4\n\nRain, hail, or snow\n\n5\n\nTorrential rain, driving hail, or blizzard\n\nTemperature\n\nStage\n\nCondition\n\n1\n\nHeat wave\n\n2\n\nHot\n\n3\n\nWarm\n\n4\n\nCool\n\n5\n\nCold\n\n6\n\nFreezing\n\nWind\n\nStage\n\nCondition\n\n1\n\nCalm\n\n2\n\nModerate wind\n\n3\n\nStrong wind\n\n4\n\nGale\n\n5\n\nStorm",
   "duration": {
     "units": "hour",
     "value": 8

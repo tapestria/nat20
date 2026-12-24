@@ -126,6 +126,13 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "paladin",
+    "wizard"
+  ],
   "components": [
     "V"
   ],

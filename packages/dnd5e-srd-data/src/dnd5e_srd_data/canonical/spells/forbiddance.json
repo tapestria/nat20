@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "40,000 square feet to a height of 30 feet",
+          "special": "",
           "type": "space"
         },
         "override": false,
@@ -190,6 +190,9 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "M",
     "S",

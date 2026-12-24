@@ -2,11 +2,11 @@
   "activities": [
     {
       "activation": {
-        "condition": "Hit by an attack roll with a Ranged or Thrown weapon",
+        "condition": "",
         "override": false,
         "reaction_conditions": [
           {
-            "condition_text": "Hit by an attack roll with a Ranged or Thrown weapon",
+            "condition_text": "",
             "kind": "hit_by_attack",
             "max_range_ft": null,
             "target_spell_slug": null

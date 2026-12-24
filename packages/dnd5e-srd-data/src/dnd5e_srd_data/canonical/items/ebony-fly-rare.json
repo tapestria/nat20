@@ -132,7 +132,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See Figurine of Wondrous Power\n\nThis ebony statuette, carved in the likeness of a horsefly, can become a Giant Fly for up to 12 hours and can be ridden as a mount. Once it has been used, it can't be used again until 2 days have passed.\n\nFoundry Note\n\nThis item's limited uses represent the 2 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis ebony statuette, carved in the likeness of a horsefly, can become a Giant Fly for up to 12 hours and can be ridden as a mount. Once it has been used, it can't be used again until 2 days have passed.",
   "item_kind": "magic_item",
   "name": "Ebony Fly",
   "passive_effects": [],

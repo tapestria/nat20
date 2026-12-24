@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's chosen effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -94,7 +94,7 @@
     },
     {
       "activation": {
-        "condition": "Card's chosen effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -120,7 +120,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "You draw two additional cards"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

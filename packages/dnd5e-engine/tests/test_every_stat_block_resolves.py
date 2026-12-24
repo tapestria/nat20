@@ -19,6 +19,7 @@ from dnd5e_engine.events import AttackRolled, CastFailed
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
+from dnd5e_engine.specs import GridScene
 from dnd5e_engine.testing import rng_factory
 from tests.c21_support import act, events, foe, monster_turn, pc, start
 
@@ -27,8 +28,13 @@ SLUGS = sorted(LOADER.list_slugs("monsters"))
 HERO = "char:hero"
 
 #: ``(monster, action, spell)`` refused on the monster's own turn. SRD 5.2
-#: Phantasmal Killer is a Wisdom save its record leaves unnamed.
-KNOWN_REFUSALS = {("night-hag", "spellcasting", "phantasmal-killer")}
+#: Phantasmal Killer is a Wisdom save its record leaves unnamed; the other two make
+#: their target save against the DC of the spell that conjures them, which none did.
+KNOWN_REFUSALS = {
+    ("night-hag", "spellcasting", "phantasmal-killer"),
+    ("fiend-steed", "fell-glare", ""),
+    ("giant-insect", "venomous-spew", ""),
+}
 
 #: Stat blocks with no melee attack to make an opportunity attack with.
 NO_OPPORTUNITY_ATTACK = {"avatar-of-death", "giant-fly", "seahorse", "shrieker-fungus"}
@@ -59,7 +65,9 @@ def _refusals(live: _LiveCombat, slug: str) -> set[tuple[str, str | None, str]]:
 def test_a_stat_blocks_turns_and_opportunity_attack_resolve(slug: str) -> None:
     refused: set[tuple[str, str | None, str]] = set()
     for dice in (_High, _Low):
-        hero = pc(hp_current=5000, hp_max=5000)
+        # A Speed that takes it out of the longest reach, the Balor's 30 feet.
+        hero = pc(hp_current=5000, hp_max=5000, base_speed=60)
+        scene = GridScene(width=20, height=10)
         with rng_factory(dice):
             handle, live = start([hero], seed=1, encounter=[foe(monster_template_slug=slug)])
         for _ in range(2):
@@ -68,8 +76,10 @@ def test_a_stat_blocks_turns_and_opportunity_attack_resolve(slug: str) -> None:
         refused |= _refusals(live, slug)
 
         with rng_factory(dice):
-            handle, live = start([hero], seed=1, encounter=[foe(monster_template_slug=slug)])
-        act(handle, HERO, intent_type="move", target_zone_id=cell_id(0, 6))
+            handle, live = start(
+                [hero], seed=1, encounter=[foe(monster_template_slug=slug)], grid_scene=scene
+            )
+        act(handle, HERO, intent_type="move", target_zone_id=cell_id(12, 0))
         assert _refusals(live, slug) == set()
         provoked = any(e.is_opportunity_attack for e in events(live, AttackRolled))
         assert provoked == (slug not in NO_OPPORTUNITY_ATTACK)

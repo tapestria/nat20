@@ -261,7 +261,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See Figurine of Wondrous Power\n\nThese gold statuettes of lions are always created in pairs. You can use one figurine or both simultaneously. Each can become a Lion for up to 1 hour. Once a lion has been used, it can't be used again until 7 days have passed.\n\nFoundry Note\n\nEach Use Lion activity has limited uses which represent the 7 days required before that particular paired figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThese gold statuettes of lions are always created in pairs. You can use one figurine or both simultaneously. Each can become a Lion for up to 1 hour. Once a lion has been used, it can't be used again until 7 days have passed.",
   "item_kind": "magic_item",
   "name": "Golden Lions",
   "passive_effects": [],

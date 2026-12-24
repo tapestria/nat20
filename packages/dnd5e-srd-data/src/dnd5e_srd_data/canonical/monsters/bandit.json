@@ -207,6 +207,7 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "320",
             "override": false,
             "special": "",
             "units": "ft",
@@ -250,7 +251,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]].&gt;",
+      "description": "[[/attack extended]]. [[/damage average extended]].",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -271,6 +272,7 @@
   "description": "",
   "hp": 11,
   "hp_dice": "2d8 + 2",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common",

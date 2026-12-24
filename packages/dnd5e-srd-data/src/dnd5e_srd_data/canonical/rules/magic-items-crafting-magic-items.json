@@ -1,0 +1,20 @@
+{
+  "chapter": "Magic Items",
+  "description": "Equipment contains rules on brewing Potions of Healing and scribing Spell Scrolls. To create other magic items, follow the rules below. In these rules, \u201cyou\u201d refers to the character crafting the magic item.\n\nArcana Proficiency\n\nTo craft a magic item, you and any assistants must have proficiency in the Arcana skill.\n\nTools\n\nThe Magic Item Tools table lists which tool is required to make a magic item of each category. You must use the required tool to make an item and have proficiency with that tool. Any assistants must also have proficiency with it. For more information on the tools, see Equipment.\n\nMagic Item Tools\nItem Category | Required Tool\nArmor | Leatherworker\u2019s Tools, Smith\u2019s Tools, or Weaver\u2019s Tools depending on the kind of armor as noted in the tools\u2019 descriptions\nPotion | Alchemist\u2019s Supplies or Herbalism Kit\nRing | Jeweler\u2019s Tools\nRod | Woodcarver\u2019s Tools\nScroll | Calligrapher\u2019s Supplies\nStaff | Woodcarver\u2019s Tools\nWand | Woodcarver\u2019s Tools\nWeapon | Leatherworker\u2019s Tools, Smith\u2019s Tools, or Woodcarver\u2019s Tools depending on the kind of weapon as noted in the tools\u2019 descriptions\nWondrous Item | Tinker\u2019s Tools or the tool required to make the nonmagical item on which the magic item is based\n\nSpells\n\nIf a magic item allows its user to cast any spells from it, you must have all those spells prepared every day you spend crafting the item.\n\nTime and Cost\n\nCrafting a magic item takes an amount of time and money based on the item\u2019s rarity as shown in the Magic Item Crafting Time and Cost table.\n\nWork per Day. For each day of crafting, you must work for 8 hours. If an item requires multiple days, those days needn\u2019t be consecutive.\n\nAssistants. Characters can combine their efforts to shorten the crafting time. Divide the time needed to create an item by the number of characters working on it. Normally, only one other character can assist you, but the GM might allow more assistants.\n\nRaw Materials. The cost in the table represents the raw materials needed to make a magic item. The GM determines whether appropriate raw materials are available. In a city, there is a 75 percent chance that the materials are available, and in any other settlement, that chance is 25 percent. If materials aren\u2019t available, you must wait at least 7 days before checking on the availability again.\n\nIf a magic item incorporates an item that has a purchase cost (such as a weapon or a suit of armor), you must also pay that entire cost or craft that item using the rules in Equipment. For example, to make +1 Armor (Plate Armor), you must pay 3,500 GP or pay 2,000 GP and craft the armor.\n\nMagic Item Crafting Time and Cost\nItem Rarity | Time* | Cost*\nCommon | 5 days | 50 GP\nUncommon | 10 days | 200 GP\nRare | 50 days | 2,000 GP\nVery Rare | 125 days | 20,000 GP\nLegendary | 250 days | 100,000 GP\n\n*The time and cost are halved for a consumable item other than a Spell Scroll, whose crafting time and cost are given in Equipment.",
+  "name": "Crafting Magic Items",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/magic-items/magic-items.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "magic-items-crafting-magic-items"
+}

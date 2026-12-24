@@ -189,7 +189,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "creatures under the cloud",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -297,7 +297,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "creatures under the cloud",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -398,7 +398,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "creatures under the cloud",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -499,7 +499,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "creatures under the cloud",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -537,6 +537,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "S",
     "V"

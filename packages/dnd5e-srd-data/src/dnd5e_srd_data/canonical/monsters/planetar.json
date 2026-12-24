@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -872,7 +872,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC [[lookup @attributes.spell.dc]]):\n\nAt Will: Detect Evil and Good\n\n1/Day Each: Commune, Control Weather, Dispel Evil and Good, Raise Dead",
+      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, requiring no Material components and using Charisma as spellcasting ability (spell save DC [[lookup @attributes.spell.dc]]):\n\nAt Will: Detect Evil and Good\n\n1/Day Each: Commune, Control Weather, Dispel Evil and Good, Raise Dead",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1672,7 +1672,11 @@
     }
   ],
   "alignment": "Lawful Good",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened"
+  ],
   "cr": 16.0,
   "creature_size": "large",
   "creature_type": "celestial",
@@ -1684,6 +1688,7 @@
   "description": "",
   "hp": 262,
   "hp_dice": "21d10 + 147",
+  "initiative_bonus": 10,
   "lair_actions": [],
   "languages": [
     "standard",

@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes one [[/item .mmVineLash000000]]{Vine Lash} or [[/item .mmThornBurst0000]]{Thorn Burst} attack, and it can use Spellcasting to cast [[/item .mmSpellcasting00.Activity.bAmZSyK4cn33HwwI]].",
+      "description": "The [[lookup @name lowercase]]{monster} makes one [[/item .mmVineLash000000]]{Vine Lash} or [[/item .mmThornBurst0000]]{Thorn Burst} attack, and it can use Spellcasting to cast Charm Monster.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -178,8 +178,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -303,8 +303,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -922,7 +922,7 @@
           }
         }
       ],
-      "description": "If within [[lookup @range.value activity=8av8Lh1jNLCrOJny]] feet of a [[lookup @range.special activity=8av8Lh1jNLCrOJny]], the [[lookup @name lowercase]]{monster} teleports to an unoccupied space within [[lookup @range.value activity=8av8Lh1jNLCrOJny]] feet of a second [[lookup @target.affects.special activity=8av8Lh1jNLCrOJny]] that is within 60 feet of the previous tree.",
+      "description": "If within [[lookup @range.value activity=8av8Lh1jNLCrOJny]] feet of a [[lookup @range.special activity=8av8Lh1jNLCrOJny]], the [[lookup @name lowercase]]{monster} teleports to an unoccupied space within [[lookup @range.value activity=8av8Lh1jNLCrOJny]] feet of a second Large or bigger tree that is within 60 feet of the previous tree.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -943,6 +943,7 @@
   "description": "",
   "hp": 22,
   "hp_dice": "5d8",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Elvish",

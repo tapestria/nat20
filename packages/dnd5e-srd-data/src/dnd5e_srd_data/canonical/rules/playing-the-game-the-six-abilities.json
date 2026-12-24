@@ -1,0 +1,20 @@
+{
+  "chapter": "Playing the Game",
+  "description": "All creatures\u2014characters and monsters\u2014have six abilities that measure physical and mental characteristics, as shown on the Ability Descriptions table.\n\nAbility Descriptions\nAbility | Score Measures \u2026\nStrength | Physical might\nDexterity | Agility, reflexes, and balance\nConstitution | Health and stamina\nIntelligence | Reasoning and memory\nWisdom | Perceptiveness and mental fortitude\nCharisma | Confidence, poise, and charm\n\nAbility Scores\n\nEach ability has a score from 1 to 20, although some monsters have a score as high as 30. The score represents the magnitude of an ability. The Ability Scores table summarizes what the scores mean.\n\nAbility Scores\nScore | Meaning\n1 | This is the lowest a score can normally go. If an effect reduces a score to 0, that effect explains what happens.\n2\u20139 | This represents a weak capability.\n10\u201311 | This represents the human average.\n12\u201319 | This represents a strong capability.\n20 | This is the highest an adventurer\u2019s score can go unless a feature says otherwise.\n21\u201329 | This represents an extraordinary capability.\n30 | This is the highest a score can go.\n\nAbility Modifiers\n\nEach ability has a modifier that you apply whenever you make a D20 Test with that ability. An ability modifier is derived from its score, as shown in the Ability Modifiers table.\n\nRound Down\n\nWhenever you divide or multiply a number in the game, round down if you end up with a fraction, even if the fraction is one-half or greater. Some rules make an exception and tell you to round up.\n\nAbility Modifiers\nScore | Modifier\n1 | \u22125\n2\u20133 | \u22124\n4\u20135 | \u22123\n6\u20137 | \u22122\n8\u20139 | \u22121\n10\u201311 | +0\n12\u201313 | +1\n14\u201315 | +2\n16\u201317 | +3\n18\u201319 | +4\n20\u201321 | +5\n22\u201323 | +6\n24\u201325 | +7\n26\u201327 | +8\n28\u201329 | +9\n30 | +10",
+  "name": "The Six Abilities",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/playing-the-game.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "playing-the-game-the-six-abilities"
+}

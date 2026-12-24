@@ -123,9 +123,8 @@ class SpellPreparation(BaseModel, frozen=True):
 class Spell(BaseModel):
     """One canonical spell entry. Slug matches the Foundry filename stem.
 
-    The class list (which classes can cast the spell) is derived by the
-    consumer from class advancement entries; the spell document itself doesn't
-    ship that list in Foundry's 2014 pack.
+    ``classes`` comes from the SRD's class spell lists, which upstream keeps in a
+    journal and not on the spell.
     """
 
     slug: str
@@ -136,6 +135,8 @@ class Spell(BaseModel):
     description: str
     level: NonNegativeInt  # 0 = cantrip
     school: SpellSchool
+    classes: list[str] = Field(default_factory=list)
+    """Slugs of the classes whose spell list has the spell, in alphabetical order."""
     components: frozenset[SpellComponent] = Field(default_factory=frozenset)
     ritual: bool = False
     concentration: bool = False

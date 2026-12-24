@@ -5,8 +5,8 @@ of the dnd5e-engine extraction: the prior `effect_id` /
 shape is replaced by the Foundry-aligned model. `EffectModifier` and
 `EffectRef` retire.
 
-Reference: /tmp/foundry-dnd5e/module/documents/active-effect.mjs and
-/tmp/foundry-dnd5e/module/data/active-effect/. Foundry's structural
+Reference: module/documents/active-effect.mjs and module/data/active-effect/ in
+Foundry VTT's dnd5e repository. Foundry's structural
 choices (statuses-set replaces bridge-conditions, structured duration,
 changes[] with mode/value/priority, origin UUID) carry over verbatim
 where applicable. The `changes[].key` vocabulary uses a host's flat

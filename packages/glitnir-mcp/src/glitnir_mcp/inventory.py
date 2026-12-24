@@ -5,9 +5,8 @@ from __future__ import annotations
 from dnd5e_engine.rest import ITEM_USE_COUNTER_PREFIX
 
 from glitnir_mcp import gear, srd
-from glitnir_mcp.campaign import Campaign, Character
+from glitnir_mcp.campaign import Character
 from glitnir_mcp.errors import GameError
-from glitnir_mcp.items import MAX_ITEMS, CustomItem, use
 from glitnir_mcp.prose import coins
 from glitnir_mcp.roster import counted, refusal, sheet_of
 
@@ -62,10 +61,10 @@ def _commit(
     character.build = character.build.model_copy(
         update={"equipment": tuple(worn), "attuned_items": tuple(attuned)}
     )
-    _recheck(character, refused_before=refused_before)
+    recheck(character, refused_before=refused_before)
 
 
-def _recheck(character: Character, *, refused_before: bool = False) -> None:
+def recheck(character: Character, *, refused_before: bool = False) -> None:
     """Refuse what the rules don't allow the character to wear or attune to.
     Hit Points never stand above the new maximum."""
     try:
@@ -80,7 +79,9 @@ def _lose(character: Character, worn: list[str], stowed: list[str], slug: str, c
     owned = worn.count(slug) + stowed.count(slug)
     if owned < count:
         have = counted([*worn, *stowed]) or "nothing"
-        raise GameError(f"{character.name} has {owned or 'no'} {slug}. They have: {have}.")
+        raise GameError(
+            f"{character.name} has {owned or 'no'} {srd.shown(slug)}. They have: {have}."
+        )
     for _ in range(count):
         (stowed if slug in stowed else worn).remove(slug)
     if owned == count:
@@ -98,7 +99,9 @@ def _gain(worn: list[str], stowed: list[str], slug: str, count: int) -> str:
         worn += [slug] * count
     if entry.requires_attunement:
         note += " (its magic needs attunement: a Short Rest, then attuned_items)"
-    if gear.needs_a_hand(slug):
+    if why := srd.without_a_base(slug):
+        note += f" (no attack with it: {why.rstrip('.')})"
+    elif gear.needs_a_hand(slug):
         note += (
             " (not all of it is applied for you: read its text, or make the exact version "
             "you want with create_item)"
@@ -124,9 +127,11 @@ def _take_off(character: Character, worn: list[str], stowed: list[str], slug: st
 
 def _wear(character: Character, worn: list[str], stowed: list[str], slug: str) -> str:
     if slug in worn:
-        raise GameError(f"{character.name} already has {slug} on or at hand.")
+        raise GameError(f"{character.name} already has {srd.shown(slug)} on or at hand.")
     if slug not in stowed:
-        raise GameError(f"{character.name} doesn't have {slug}. Add it with `gain` first.")
+        raise GameError(
+            f"{character.name} doesn't have {srd.shown(slug)}. Add it with `gain` first."
+        )
     note = f"puts on {srd.marked(slug)}"
     for other in [other for other in worn if _slot(other) == _slot(slug)]:
         worn.remove(other)
@@ -149,21 +154,4 @@ def _pay(character: Character, gold: float) -> str:
     return f"{'gains' if copper > 0 else 'pays'} {coins(abs(copper))}"
 
 
-def add_item(campaign: Campaign, item: CustomItem) -> str:
-    """Put a made-up item in the campaign, in place of one with its name."""
-    others = [other for other in campaign.items if other.slug != item.slug]
-    replaces = len(others) < len(campaign.items)
-    if replaces and campaign.fight is not None:
-        raise GameError(f"{item.name} can't change during a fight. Wait until it is over.")
-    if len(others) >= MAX_ITEMS:
-        raise GameError(f"A campaign holds {MAX_ITEMS} items of its own. Reuse one of them.")
-    # One the rules refuse already must not keep the item from everyone else.
-    owners = [c for c in campaign.characters if replaces and refusal(c) is None]
-    campaign.items = [*others, item]
-    use(campaign.items)
-    for character in owners:
-        _recheck(character)
-    return "Changed" if replaces else "Made"
-
-
-__all__ = ["add_item", "change"]
+__all__ = ["change", "recheck"]

@@ -1,7 +1,7 @@
 {
   "activities": [],
   "advancement": [],
-  "description": "Trained for battle, you gain proficiency with Martial weapons and training with Medium armor.\n\nFoundry Note\n\nThis feature includes an Active Effect which automates the addition of your Martial weapons proficiency and Medium armor training.",
+  "description": "Trained for battle, you gain proficiency with Martial weapons and training with Medium armor.",
   "entry_kind": "feature",
   "feature_type": "class_feature",
   "foundry_id": "phbPrimalOrderWa",

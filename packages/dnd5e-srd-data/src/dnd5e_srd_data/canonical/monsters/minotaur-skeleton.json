@@ -270,6 +270,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Gore",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a [[lookup @target.affects.special activity=iBenqFiBu40bUxkH]] creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight towardit immediately before the hit, the target takes an extra [[/damage 2d8 piercing average]] damage and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "gore",
       "uses_per_day": null
@@ -294,7 +303,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -418,6 +427,7 @@
   "description": "",
   "hp": 45,
   "hp_dice": "6d10 + 12",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Understands Abyssal but can\u2019t speak"

@@ -62,7 +62,7 @@
         "affects": {
           "choice": false,
           "count": "11",
-          "special": "you and up to ten other creatures",
+          "special": "",
           "type": "willing"
         },
         "override": false,
@@ -100,6 +100,9 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "M",
     "S",

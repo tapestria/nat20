@@ -621,7 +621,7 @@
         "grants": [],
         "mode": "mastery"
       },
-      "hint": "Your training with weapons allows you to use the mastery properties of additional weapons.",
+      "hint": "",
       "id": "UJdrH9cjLqpQrLCz",
       "level": 1,
       "title": "Weapon Mastery",
@@ -645,7 +645,7 @@
         "grants": [],
         "mode": "mastery"
       },
-      "hint": "Your training with weapons allows you to use the mastery properties of additional weapons.",
+      "hint": "",
       "id": "WYkWGiSyjLN4WC4x",
       "level": 4,
       "title": "Weapon Mastery",
@@ -669,7 +669,7 @@
         "grants": [],
         "mode": "mastery"
       },
-      "hint": "Your training with weapons allows you to use the mastery properties of additional weapons.",
+      "hint": "",
       "id": "EUfvF7zVF9ooQGUg",
       "level": 10,
       "title": "Weapon Mastery",
@@ -736,7 +736,7 @@
       "value": {}
     }
   ],
-  "description": "Core Barbarian Traits\n\nPrimary Ability\n\nStrength\n\nHit Point Die\n\nD12 per Barbarian level\n\nSaving Throw Proficiencies\n\nStrength and Constitution\n\nSkill Proficiencies\n\nChoose 2: Animal Handling, Athletics, Intimidation, Nature, Perception, or Survival\n\nWeapon Proficiencies\n\nSimple and Martial\u00a0weapons\n\nArmor Training\n\nLight and Medium armor and Shields\n\nStarting Equipment\n\nChoose A or B: (A) Greataxe, 4 Handaxes, Explorer's Pack, and [[/award 15GP]]; or (B) [[/award 75GP]]\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixClass.JournalEntryPage.phbbrbBarbarian0 inline classes=\"free-rules-embed\"]\n\nBecoming a Barbarian \u2026\n\nAs a Level 1 Character\n\nGain all the traits in the Core Barbarian Traits table.\n\nGain the Barbarian's level 1 features, which are listed in the Barbarian Features table.\n\nAs a Multiclass Character\n\nGain the following traits from the Core Barbarian Traits table: Hit Point Die, proficiency with Martial weapons, and training with Shields.\n\nGain the Barbarian's level 1 features, which are listed in the Barbarian Features table.",
+  "description": "Core Barbarian Traits\n\nPrimary Ability\n\nStrength\n\nHit Point Die\n\nD12 per Barbarian level\n\nSaving Throw Proficiencies\n\nStrength and Constitution\n\nSkill Proficiencies\n\nChoose 2: Animal Handling, Athletics, Intimidation, Nature, Perception, or Survival\n\nWeapon Proficiencies\n\nSimple and Martial\u00a0weapons\n\nArmor Training\n\nLight and Medium armor and Shields\n\nStarting Equipment\n\nChoose A or B: (A) Greataxe, 4 Handaxes, Explorer's Pack, and [[/award 15GP]]; or (B) [[/award 75GP]]\n\nBecoming a Barbarian \u2026\n\nAs a Level 1 Character\n\nGain all the traits in the Core Barbarian Traits table.\n\nGain the Barbarian's level 1 features, which are listed in the Barbarian Features table.\n\nAs a Multiclass Character\n\nGain the following traits from the Core Barbarian Traits table: Hit Point Die, proficiency with Martial weapons, and training with Shields.\n\nGain the Barbarian's level 1 features, which are listed in the Barbarian Features table.",
   "entry_kind": "class",
   "feature_choices": [],
   "granted_features": [

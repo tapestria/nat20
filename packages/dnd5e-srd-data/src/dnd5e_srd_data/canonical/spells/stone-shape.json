@@ -88,6 +88,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

@@ -99,6 +99,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid"
+  ],
   "components": [
     "S",
     "V"

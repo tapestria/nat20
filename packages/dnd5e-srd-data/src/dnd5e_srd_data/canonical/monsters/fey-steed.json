@@ -233,7 +233,7 @@
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
-      "name": "Fey Step",
+      "name": "Fey Step (Fey Only; Recharges after a Long Rest)",
       "recharge": null,
       "slug": "fey-step",
       "uses_per_day": null
@@ -250,6 +250,7 @@
   "description": "",
   "hp": 5,
   "hp_dice": "0d10 + 5",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Telepathy 1 mile (works only with you)"

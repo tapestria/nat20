@@ -196,11 +196,11 @@ def test_the_beast_shapes_table_matches_the_features_corpus_profiles() -> None:
     ]
 
 
-def test_the_beast_shapes_rows_admit_41_48_and_70_corpus_beasts() -> None:
-    """The corpus has 92 Beasts; Giant Insect is never a form. The sweep below
+def test_the_beast_shapes_rows_admit_42_49_and_72_corpus_beasts() -> None:
+    """The corpus has 94 Beasts; Giant Insect is never a form. The sweep below
     is only as good as ``_legal``, so this pins what it admits."""
     counts = {level: sum(_legal(_form(slug), level) for slug in _BEASTS) for level in _ROWS}
-    assert (len(_BEASTS), counts) == (92, {2: 41, 4: 48, 8: 70})
+    assert (len(_BEASTS), counts) == (94, {2: 42, 4: 49, 8: 72})
 
 
 @pytest.mark.parametrize("level", sorted(_ROWS))
