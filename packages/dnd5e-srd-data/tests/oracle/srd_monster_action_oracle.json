@@ -13,7 +13,12 @@
     "tentacle": {
       "to_hit": 9,
       "dice": "2d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "adult-black-dragon": {
@@ -30,7 +35,12 @@
     "rend": {
       "to_hit": 11,
       "dice": "2d6",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "adult-blue-dragon": {
@@ -42,7 +52,12 @@
     "rend": {
       "to_hit": 12,
       "dice": "2d8",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "adult-brass-dragon": {
@@ -54,7 +69,12 @@
     "rend": {
       "to_hit": 11,
       "dice": "2d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "scorching-sands": {
       "save_dcs": [
@@ -76,7 +96,12 @@
     "rend": {
       "to_hit": 12,
       "dice": "2d8",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "repulsion-breath": {
       "save_dcs": [
@@ -103,7 +128,12 @@
     "rend": {
       "to_hit": 11,
       "dice": "2d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "slowing-breath": {
       "save_dcs": [
@@ -125,7 +155,12 @@
     "rend": {
       "to_hit": 14,
       "dice": "2d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "weakening-breath": {
       "save_dcs": [
@@ -147,7 +182,12 @@
     "rend": {
       "to_hit": 11,
       "dice": "2d8",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "adult-red-dragon": {
@@ -159,7 +199,12 @@
     "rend": {
       "to_hit": 14,
       "dice": "1d10",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "adult-silver-dragon": {
@@ -181,7 +226,12 @@
     "rend": {
       "to_hit": 13,
       "dice": "2d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "adult-white-dragon": {
@@ -198,14 +248,24 @@
     "rend": {
       "to_hit": 11,
       "dice": "2d6",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "air-elemental": {
     "thunderous-slam": {
       "to_hit": 8,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "whirlwind": {
       "save_dcs": [
@@ -217,12 +277,22 @@
     "bite": {
       "to_hit": 6,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claws": {
       "to_hit": 6,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ancient-black-dragon": {
@@ -239,7 +309,12 @@
     "rend": {
       "to_hit": 15,
       "dice": "2d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "ancient-blue-dragon": {
@@ -251,7 +326,12 @@
     "rend": {
       "to_hit": 16,
       "dice": "2d8",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "ancient-brass-dragon": {
@@ -263,7 +343,12 @@
     "rend": {
       "to_hit": 14,
       "dice": "2d10",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "scorching-sands": {
       "save_dcs": [
@@ -285,7 +370,12 @@
     "rend": {
       "to_hit": 16,
       "dice": "2d8",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "repulsion-breath": {
       "save_dcs": [
@@ -312,7 +402,12 @@
     "rend": {
       "to_hit": 15,
       "dice": "2d10",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "slowing-breath": {
       "save_dcs": [
@@ -334,7 +429,12 @@
     "rend": {
       "to_hit": 17,
       "dice": "2d8",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "weakening-breath": {
       "save_dcs": [
@@ -356,7 +456,12 @@
     "rend": {
       "to_hit": 15,
       "dice": "2d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "ancient-red-dragon": {
@@ -368,7 +473,12 @@
     "rend": {
       "to_hit": 17,
       "dice": "2d8",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "ancient-silver-dragon": {
@@ -390,7 +500,12 @@
     "rend": {
       "to_hit": 17,
       "dice": "2d8",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "ancient-white-dragon": {
@@ -407,28 +522,48 @@
     "rend": {
       "to_hit": 14,
       "dice": "2d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "animated-armor": {
     "slam": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "animated-flying-sword": {
     "slash": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "animated-rug-of-smothering": {
     "smother": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ankheg": {
@@ -447,45 +582,80 @@
     "tail": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "ape": {
     "fist": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "rock": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        null,
+        25,
+        50
+      ]
     }
   },
   "archelon": {
     "bite": {
       "to_hit": 6,
       "dice": "3d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "archmage": {
     "arcane-burst": {
       "to_hit": 9,
       "dice": "4d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        150,
+        null
+      ]
     }
   },
   "assassin": {
     "light-crossbow": {
       "to_hit": 7,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        null,
+        80,
+        320
+      ]
     },
     "shortsword": {
       "to_hit": 7,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "awakened-shrub": {
@@ -499,28 +669,48 @@
     "slam": {
       "to_hit": 6,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "axe-beak": {
     "beak": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "azer-sentinel": {
     "burning-hammer": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "baboon": {
     "bite": {
       "to_hit": 1,
       "dice": "1d4",
-      "damage_bonus": -1
+      "damage_bonus": -1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "badger": {
@@ -534,60 +724,110 @@
     "flame-whip": {
       "to_hit": 14,
       "dice": "3d6",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        30,
+        null,
+        null
+      ]
     },
     "lightning-blade": {
       "to_hit": 14,
       "dice": "3d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "bandit": {
     "light-crossbow": {
       "to_hit": 3,
       "dice": "1d8",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        null,
+        80,
+        320
+      ]
     },
     "scimitar": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "bandit-captain": {
     "pistol": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        null,
+        30,
+        90
+      ]
     },
     "scimitar": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "barbed-devil": {
     "claws": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "hurl-flame": {
       "to_hit": 5,
       "dice": "5d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        150,
+        null
+      ]
     },
     "tail": {
       "to_hit": 6,
       "dice": "2d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "basilisk": {
     "bite": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "petrifying-gaze": {
       "save_dcs": [
@@ -606,7 +846,12 @@
     "beard": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "infernal-glaive": {
       "to_hit": 5,
@@ -614,6 +859,11 @@
       "damage_bonus": 3,
       "save_dcs": [
         12
+      ],
+      "feet": [
+        10,
+        null,
+        null
       ]
     }
   },
@@ -621,7 +871,12 @@
     "bite": {
       "to_hit": 10,
       "dice": "2d12",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "constrict": {
       "save_dcs": [
@@ -645,14 +900,24 @@
     "greataxe": {
       "to_hit": 5,
       "dice": "1d12",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "black-bear": {
     "rend": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "black-dragon-wyrmling": {
@@ -664,28 +929,48 @@
     "rend": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "black-pudding": {
     "dissolving-pseudopod": {
       "to_hit": 5,
       "dice": "4d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "blink-dog": {
     "bite": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "blood-hawk": {
     "beak": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "blue-dragon-wyrmling": {
@@ -697,26 +982,46 @@
     "rend": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "boar": {
     "gore": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "bone-devil": {
     "claw": {
       "to_hit": 8,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "infernal-sting": {
       "to_hit": 8,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "brass-dragon-wyrmling": {
@@ -728,7 +1033,12 @@
     "rend": {
       "to_hit": 4,
       "dice": "1d10",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "sleep-breath": {
       "save_dcs": [
@@ -745,7 +1055,12 @@
     "rend": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "repulsion-breath": {
       "save_dcs": [
@@ -757,19 +1072,34 @@
     "bite": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "bugbear-stalker": {
     "javelin": {
       "to_hit": 5,
       "dice": "3d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        10,
+        30,
+        120
+      ]
     },
     "morningstar": {
       "to_hit": 5,
@@ -786,7 +1116,12 @@
     "grab": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "light-hammer": {
       "to_hit": 4,
@@ -798,7 +1133,12 @@
     "bite": {
       "to_hit": 7,
       "dice": "2d12",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "deadly-leap": {
       "save_dcs": [
@@ -810,7 +1150,12 @@
     "bite": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "cat": {
@@ -824,12 +1169,22 @@
     "longbow": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "pike": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "trampling-charge": {
       "save_dcs": [
@@ -841,7 +1196,12 @@
     "chain": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "conjure-infernal-chain": {
       "save_dcs": [
@@ -853,12 +1213,22 @@
     "bite": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 7,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "fire-breath": {
       "save_dcs": [
@@ -868,7 +1238,12 @@
     "ram": {
       "to_hit": 7,
       "dice": "1d12",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "chuul": {
@@ -880,21 +1255,36 @@
     "pincer": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "clay-golem": {
     "slam": {
       "to_hit": 9,
       "dice": "1d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "cloaker": {
     "attach": {
       "to_hit": 6,
       "dice": "3d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "moan": {
       "save_dcs": [
@@ -904,19 +1294,34 @@
     "tail": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "cloud-giant": {
     "thundercloud": {
       "to_hit": 12,
       "dice": "3d6",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        null,
+        240,
+        null
+      ]
     },
     "thunderous-mace": {
       "to_hit": 12,
       "dice": "3d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "cockatrice": {
@@ -926,6 +1331,11 @@
       "damage_bonus": 1,
       "save_dcs": [
         11
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     }
   },
@@ -933,14 +1343,24 @@
     "club": {
       "to_hit": 2,
       "dice": "1d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "constrictor-snake": {
     "bite": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "constrict": {
       "save_dcs": [
@@ -957,7 +1377,12 @@
     "rend": {
       "to_hit": 4,
       "dice": "1d10",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "slowing-breath": {
       "save_dcs": [
@@ -969,7 +1394,12 @@
     "bite": {
       "to_hit": 7,
       "dice": "1d12",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "constrict": {
       "save_dcs": [
@@ -989,28 +1419,48 @@
     "bite": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "cultist": {
     "ritual-sickle": {
       "to_hit": 3,
       "dice": "1d4",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "cultist-fanatic": {
     "pact-blade": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "darkmantle": {
     "crush": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "death-dog": {
@@ -1020,6 +1470,11 @@
       "damage_bonus": 2,
       "save_dcs": [
         12
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     }
   },
@@ -1027,21 +1482,36 @@
     "ram": {
       "to_hit": 2,
       "dice": "1d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "deva": {
     "holy-mace": {
       "to_hit": 8,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "dire-wolf": {
     "bite": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "djinni": {
@@ -1077,14 +1547,24 @@
     "hooves": {
       "to_hit": 6,
       "dice": "1d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "dragon-turtle": {
     "bite": {
       "to_hit": 13,
       "dice": "3d10",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "steam-breath": {
       "save_dcs": [
@@ -1094,7 +1574,12 @@
     "tail": {
       "to_hit": 13,
       "dice": "2d10",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "dretch": {
@@ -1106,43 +1591,78 @@
     "rend": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "drider": {
     "foreleg": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "poison-burst": {
       "to_hit": 6,
       "dice": "3d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        null,
+        120,
+        null
+      ]
     }
   },
   "druid": {
     "verdant-wisp": {
       "to_hit": 5,
       "dice": "3d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        90,
+        null
+      ]
     },
     "vine-staff": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "dryad": {
     "thorn-burst": {
       "to_hit": 6,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     },
     "vine-lash": {
       "to_hit": 6,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "dust-mephit": {
@@ -1154,7 +1674,12 @@
     "claw": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "eagle": {
@@ -1168,31 +1693,56 @@
     "rock-launch": {
       "to_hit": 8,
       "dice": "1d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     },
     "slam": {
       "to_hit": 8,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "efreeti": {
     "heated-blade": {
       "to_hit": 10,
       "dice": "2d6",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "hurl-flame": {
       "to_hit": 8,
       "dice": "7d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        120,
+        null
+      ]
     }
   },
   "elephant": {
     "gore": {
       "to_hit": 8,
       "dice": "2d8",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "trample": {
       "save_dcs": [
@@ -1204,7 +1754,12 @@
     "ram": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "erinyes": {
@@ -1216,19 +1771,34 @@
     "withering-sword": {
       "to_hit": 8,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ettercap": {
     "bite": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 4,
       "dice": "2d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "web-strand": {
       "save_dcs": [
@@ -1240,38 +1810,68 @@
     "battleaxe": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "morningstar": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "fire-elemental": {
     "burn": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "fire-giant": {
     "flame-sword": {
       "to_hit": 11,
       "dice": "4d6",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "hammer-throw": {
       "to_hit": 11,
       "dice": "3d10",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        null,
+        60,
+        240
+      ]
     }
   },
   "flesh-golem": {
     "slam": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "flying-snake": {
@@ -1292,19 +1892,34 @@
     "frost-axe": {
       "to_hit": 9,
       "dice": "2d12",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "great-bow": {
       "to_hit": 9,
       "dice": "2d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     }
   },
   "gargoyle": {
     "claw": {
       "to_hit": 4,
       "dice": "2d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "gelatinous-cube": {
@@ -1316,14 +1931,24 @@
     "pseudopod": {
       "to_hit": 4,
       "dice": "3d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ghast": {
     "bite": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 5,
@@ -1331,6 +1956,11 @@
       "damage_bonus": 3,
       "save_dcs": [
         10
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     }
   },
@@ -1348,14 +1978,24 @@
     "withering-touch": {
       "to_hit": 5,
       "dice": "3d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ghoul": {
     "bite": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 4,
@@ -1363,6 +2003,11 @@
       "damage_bonus": 2,
       "save_dcs": [
         10
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     }
   },
@@ -1375,42 +2020,72 @@
     "fist": {
       "to_hit": 9,
       "dice": "3d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "giant-badger": {
     "bite": {
       "to_hit": 3,
       "dice": "2d4",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-bat": {
     "bite": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-boar": {
     "gore": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-centipede": {
     "bite": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-constrictor-snake": {
     "bite": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "constrict": {
       "save_dcs": [
@@ -1422,33 +2097,58 @@
     "claw": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-crocodile": {
     "bite": {
       "to_hit": 8,
       "dice": "3d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "tail": {
       "to_hit": 8,
       "dice": "3d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "giant-eagle": {
     "rend": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-elk": {
     "ram": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "giant-fire-beetle": {
@@ -1462,42 +2162,72 @@
     "bite": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-goat": {
     "ram": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-hyena": {
     "bite": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-lizard": {
     "bite": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-octopus": {
     "tentacles": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "giant-owl": {
     "talons": {
       "to_hit": 4,
       "dice": "1d10",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-rat": {
@@ -1511,19 +2241,34 @@
     "claw": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "sting": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-seahorse": {
     "ram": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-shark": {
@@ -1537,7 +2282,12 @@
     "bite": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "web": {
       "save_dcs": [
@@ -1549,49 +2299,84 @@
     "bite": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-venomous-snake": {
     "bite": {
       "to_hit": 6,
       "dice": "1d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "giant-vulture": {
     "gouge": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-wasp": {
     "sting": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-weasel": {
     "bite": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "giant-wolf-spider": {
     "bite": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "gibbering-mouther": {
     "bite": {
       "to_hit": 2,
       "dice": "2d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "blinding-spittle": {
       "save_dcs": [
@@ -1603,7 +2388,12 @@
     "pincer": {
       "to_hit": 9,
       "dice": "2d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "pummel": {
       "save_dcs": [
@@ -1620,19 +2410,34 @@
     "spear": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "gnoll-warrior": {
     "bone-bow": {
       "to_hit": 3,
       "dice": "1d10",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "rend": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "goat": {
@@ -1646,31 +2451,56 @@
     "scimitar": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "shortbow": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        80,
+        320
+      ]
     }
   },
   "goblin-minion": {
     "dagger": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "goblin-warrior": {
     "scimitar": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "shortbow": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        80,
+        320
+      ]
     }
   },
   "gold-dragon-wyrmling": {
@@ -1682,7 +2512,12 @@
     "rend": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "weakening-breath": {
       "save_dcs": [
@@ -1694,7 +2529,12 @@
     "gore": {
       "to_hit": 8,
       "dice": "2d12",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "petrifying-breath": {
       "save_dcs": [
@@ -1711,7 +2551,12 @@
     "pseudopod": {
       "to_hit": 3,
       "dice": "2d8",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "green-dragon-wyrmling": {
@@ -1723,66 +2568,116 @@
     "rend": {
       "to_hit": 4,
       "dice": "1d10",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "green-hag": {
     "claw": {
       "to_hit": 6,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "grick": {
     "beak": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "tentacles": {
       "to_hit": 4,
       "dice": "1d10",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "griffon": {
     "rend": {
       "to_hit": 6,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "grimlock": {
     "bone-cudgel": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "guard": {
     "spear": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "guard-captain": {
     "javelin": {
       "to_hit": 6,
       "dice": "3d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        30,
+        120
+      ]
     },
     "longsword": {
       "to_hit": 6,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "guardian-naga": {
     "bite": {
       "to_hit": 8,
       "dice": "2d12",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "poisonous-spittle": {
       "save_dcs": [
@@ -1794,7 +2689,12 @@
     "claw": {
       "to_hit": 7,
       "dice": "1d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "dragons-breath": {
       "save_dcs": [
@@ -1806,7 +2706,12 @@
     "claw": {
       "to_hit": 3,
       "dice": "2d4",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "luring-song": {
       "save_dcs": [
@@ -1825,7 +2730,12 @@
     "bite": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "fire-breath": {
       "save_dcs": [
@@ -1837,57 +2747,102 @@
     "rend": {
       "to_hit": 7,
       "dice": "1d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "hill-giant": {
     "trash-lob": {
       "to_hit": 8,
       "dice": "2d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        null,
+        60,
+        240
+      ]
     },
     "tree-club": {
       "to_hit": 8,
       "dice": "3d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "hippogriff": {
     "rend": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "hippopotamus": {
     "bite": {
       "to_hit": 7,
       "dice": "2d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "hobgoblin-captain": {
     "greatsword": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "longbow": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     }
   },
   "hobgoblin-warrior": {
     "longbow": {
       "to_hit": 3,
       "dice": "1d8",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "longsword": {
       "to_hit": 3,
       "dice": "2d10",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "homunculus": {
@@ -1904,7 +2859,12 @@
     "hurl-flame": {
       "to_hit": 8,
       "dice": "5d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        null,
+        150,
+        null
+      ]
     },
     "infernal-tail": {
       "save_dcs": [
@@ -1914,7 +2874,12 @@
     "searing-fork": {
       "to_hit": 10,
       "dice": "2d8",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "hunter-shark": {
@@ -1928,33 +2893,58 @@
     "bite": {
       "to_hit": 8,
       "dice": "1d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "hyena": {
     "bite": {
       "to_hit": 2,
       "dice": "1d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ice-devil": {
     "ice-spear": {
       "to_hit": 10,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        30,
+        120
+      ]
     },
     "tail": {
       "to_hit": 10,
       "dice": "3d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "ice-mephit": {
     "claw": {
       "to_hit": 3,
       "dice": "1d4",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "frost-breath": {
       "save_dcs": [
@@ -1966,7 +2956,12 @@
     "sting": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "incubus": {
@@ -1978,7 +2973,12 @@
     "restless-touch": {
       "to_hit": 7,
       "dice": "3d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "invisible-stalker": {
@@ -1991,19 +2991,34 @@
     "wind-swipe": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "iron-golem": {
     "bladed-arm": {
       "to_hit": 12,
       "dice": "3d8",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "fiery-bolt": {
       "to_hit": 10,
       "dice": "8d8",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        120,
+        null
+      ]
     },
     "poison-breath": {
       "save_dcs": [
@@ -2015,33 +3030,58 @@
     "bite": {
       "to_hit": 1,
       "dice": "1d4",
-      "damage_bonus": -1
+      "damage_bonus": -1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "killer-whale": {
     "bite": {
       "to_hit": 6,
       "dice": "5d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "knight": {
     "greatsword": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "heavy-crossbow": {
       "to_hit": 2,
       "dice": "2d10",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        100,
+        400
+      ]
     }
   },
   "kobold-warrior": {
     "dagger": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "kraken": {
@@ -2063,7 +3103,12 @@
     "tentacle": {
       "to_hit": 17,
       "dice": "4d6",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        30,
+        null,
+        null
+      ]
     },
     "toxic-ink": {
       "save_dcs": [
@@ -2075,7 +3120,12 @@
     "claw": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "corrupting-touch": {
       "save_dcs": [
@@ -2087,7 +3137,12 @@
     "vile-slime": {
       "to_hit": 2,
       "dice": "1d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "lich": {
@@ -2099,19 +3154,34 @@
     "eldritch-burst": {
       "to_hit": 12,
       "dice": "4d12",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        120,
+        null
+      ]
     },
     "paralyzing-touch": {
       "to_hit": 12,
       "dice": "3d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "lion": {
     "rend": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "roar": {
       "save_dcs": [
@@ -2130,14 +3200,24 @@
     "arcane-burst": {
       "to_hit": 6,
       "dice": "3d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        120,
+        null
+      ]
     }
   },
   "magma-mephit": {
     "claw": {
       "to_hit": 3,
       "dice": "1d4",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "fire-breath": {
       "save_dcs": [
@@ -2149,14 +3229,24 @@
     "touch": {
       "to_hit": 4,
       "dice": "2d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "mammoth": {
     "gore": {
       "to_hit": 10,
       "dice": "2d10",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "trample": {
       "save_dcs": [
@@ -2168,12 +3258,22 @@
     "rend": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "tail-spike": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        null,
+        100,
+        200
+      ]
     }
   },
   "marilith": {
@@ -2186,21 +3286,36 @@
     "pact-blade": {
       "to_hit": 10,
       "dice": "1d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "mastiff": {
     "bite": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "medusa": {
     "claw": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "petrifying-gaze": {
       "save_dcs": [
@@ -2210,36 +3325,66 @@
     "poison-ray": {
       "to_hit": 5,
       "dice": "2d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        null
+      ]
     },
     "snake-hair": {
       "to_hit": 6,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "merfolk-skirmisher": {
     "ocean-spear": {
       "to_hit": 2,
       "dice": "1d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "merrow": {
     "bite": {
       "to_hit": 6,
       "dice": "1d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 6,
       "dice": "2d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "harpoon": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "mimic": {
@@ -2251,38 +3396,68 @@
     "pseudopod": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "minotaur-of-baphomet": {
     "abyssal-glaive": {
       "to_hit": 6,
       "dice": "1d12",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "gore": {
       "to_hit": 6,
       "dice": "4d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "minotaur-skeleton": {
     "gore": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "slam": {
       "to_hit": 6,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "mule": {
     "hooves": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "mummy": {
@@ -2294,14 +3469,24 @@
     "rotting-fist": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "mummy-lord": {
     "channel-negative-energy": {
       "to_hit": 9,
       "dice": "6d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     },
     "dreadful-glare": {
       "save_dcs": [
@@ -2311,7 +3496,12 @@
     "rotting-fist": {
       "to_hit": 9,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "nalfeshnee": {
@@ -2323,73 +3513,128 @@
     "rend": {
       "to_hit": 10,
       "dice": "2d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "night-hag": {
     "claw": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "nightmare": {
     "hooves": {
       "to_hit": 6,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "noble": {
     "rapier": {
       "to_hit": 3,
       "dice": "1d8",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ochre-jelly": {
     "pseudopod": {
       "to_hit": 4,
       "dice": "3d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "octopus": {
     "tentacles": {
       "to_hit": 4,
       "dice": null,
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "ogre": {
     "greatclub": {
       "to_hit": 6,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "javelin": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        30,
+        120
+      ]
     }
   },
   "ogre-zombie": {
     "slam": {
       "to_hit": 6,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "oni": {
     "claw": {
       "to_hit": 7,
       "dice": "1d12",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "nightmare-ray": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     }
   },
   "otyugh": {
@@ -2399,12 +3644,22 @@
       "damage_bonus": 3,
       "save_dcs": [
         15
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     },
     "tentacle": {
       "to_hit": 6,
       "dice": "2d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "tentacle-slam": {
       "save_dcs": [
@@ -2423,28 +3678,48 @@
     "rend": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "panther": {
     "rend": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "pegasus": {
     "hooves": {
       "to_hit": 6,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "phase-spider": {
     "bite": {
       "to_hit": 5,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "piranha": {
@@ -2458,7 +3733,12 @@
     "dagger": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     },
     "enthralling-panache": {
       "save_dcs": [
@@ -2475,12 +3755,22 @@
     "pistol": {
       "to_hit": 7,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        null,
+        30,
+        90
+      ]
     },
     "rapier": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "pit-fiend": {
@@ -2490,17 +3780,32 @@
       "damage_bonus": 8,
       "save_dcs": [
         21
+      ],
+      "feet": [
+        10,
+        null,
+        null
       ]
     },
     "devilish-claw": {
       "to_hit": 14,
       "dice": "4d8",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "fiery-mace": {
       "to_hit": 14,
       "dice": "4d6",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "planetar": {
@@ -2512,59 +3817,104 @@
     "radiant-sword": {
       "to_hit": 12,
       "dice": "2d6",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "plesiosaurus": {
     "bite": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "polar-bear": {
     "rend": {
       "to_hit": 7,
       "dice": "1d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "pony": {
     "hooves": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "priest": {
     "mace": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "radiant-flame": {
       "to_hit": 5,
       "dice": "2d10",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     }
   },
   "priest-acolyte": {
     "mace": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "radiant-flame": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     }
   },
   "pseudodragon": {
     "bite": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "sting": {
       "save_dcs": [
@@ -2576,14 +3926,24 @@
     "bite": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "purple-worm": {
     "bite": {
       "to_hit": 14,
       "dice": "3d8",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "swallow": {
       "save_dcs": [
@@ -2594,14 +3954,24 @@
     "tail-stinger": {
       "to_hit": 14,
       "dice": "2d6",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "quasit": {
     "rend": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "scare": {
       "save_dcs": [
@@ -2618,7 +3988,12 @@
     "cursed-touch": {
       "to_hit": 10,
       "dice": "2d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "rat": {
@@ -2644,21 +4019,36 @@
     "rend": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "reef-shark": {
     "bite": {
       "to_hit": 4,
       "dice": "2d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "remorhaz": {
     "bite": {
       "to_hit": 11,
       "dice": "2d10",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "swallow": {
       "save_dcs": [
@@ -2671,33 +4061,58 @@
     "gore": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "riding-horse": {
     "hooves": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "roc": {
     "beak": {
       "to_hit": 13,
       "dice": "3d12",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "talons": {
       "to_hit": 13,
       "dice": "4d6",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "roper": {
     "bite": {
       "to_hit": 7,
       "dice": "3d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "tentacle": {
       "to_hit": 7
@@ -2712,21 +4127,36 @@
     "bite": {
       "to_hit": 3,
       "dice": "1d8",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "saber-toothed-tiger": {
     "rend": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "sahuagin-warrior": {
     "claw": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "salamander": {
@@ -2739,14 +4169,24 @@
     "flame-spear": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "satyr": {
     "hooves": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "mockery": {
       "save_dcs": [
@@ -2765,19 +4205,34 @@
     "longbow": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "shortsword": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "sea-hag": {
     "claw": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "death-glare": {
       "save_dcs": [
@@ -2789,14 +4244,24 @@
     "draining-swipe": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "shambling-mound": {
     "charged-tendril": {
       "to_hit": 7,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "engulf": {
       "save_dcs": [
@@ -2809,7 +4274,12 @@
     "fist": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "silver-dragon-wyrmling": {
@@ -2826,19 +4296,34 @@
     "rend": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "skeleton": {
     "shortbow": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        null,
+        80,
+        320
+      ]
     },
     "shortsword": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "solar": {
@@ -2850,7 +4335,12 @@
     "flying-sword": {
       "to_hit": 15,
       "dice": "4d6",
-      "damage_bonus": 8
+      "damage_bonus": 8,
+      "feet": [
+        10,
+        120,
+        null
+      ]
     },
     "radiant-teleport": {
       "save_dcs": [
@@ -2867,14 +4357,24 @@
     "life-drain": {
       "to_hit": 4,
       "dice": "2d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "sphinx-of-lore": {
     "claw": {
       "to_hit": 8,
       "dice": "3d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "mind-rending-roar": {
       "save_dcs": [
@@ -2891,7 +4391,12 @@
     "claw": {
       "to_hit": 12,
       "dice": "4d6",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "roar": {
       "save_dcs": [
@@ -2908,7 +4413,12 @@
     "rend": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "spider": {
@@ -2922,12 +4432,22 @@
     "bite": {
       "to_hit": 7,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "necrotic-ray": {
       "to_hit": 6,
       "dice": "6d6",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        60,
+        null
+      ]
     }
   },
   "sprite": {
@@ -2944,26 +4464,46 @@
     "needle-sword": {
       "to_hit": 6,
       "dice": "1d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "spy": {
     "hand-crossbow": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        30,
+        120
+      ]
     },
     "shortsword": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "steam-mephit": {
     "claw": {
       "to_hit": 2,
       "dice": "1d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "steam-breath": {
       "save_dcs": [
@@ -2975,31 +4515,56 @@
     "proboscis": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "stone-giant": {
     "boulder": {
       "to_hit": 9,
       "dice": "2d8",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        null,
+        60,
+        240
+      ]
     },
     "stone-club": {
       "to_hit": 9,
       "dice": "3d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "stone-golem": {
     "force-bolt": {
       "to_hit": 9,
       "dice": "4d10",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        null,
+        120,
+        null
+      ]
     },
     "slam": {
       "to_hit": 10,
       "dice": "2d8",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "storm-giant": {
@@ -3011,12 +4576,22 @@
     "storm-sword": {
       "to_hit": 14,
       "dice": "4d6",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "thunderbolt": {
       "to_hit": 14,
       "dice": "2d12",
-      "damage_bonus": 9
+      "damage_bonus": 9,
+      "feet": [
+        null,
+        500,
+        null
+      ]
     }
   },
   "succubus": {
@@ -3028,28 +4603,48 @@
     "fiendish-touch": {
       "to_hit": 7,
       "dice": "2d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "swarm-of-bats": {
     "bites": {
       "to_hit": 4,
       "dice": "2d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "swarm-of-crawling-claws": {
     "swarm-of-grasping-hands": {
       "to_hit": 4,
       "dice": "4d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "swarm-of-insects": {
     "bites": {
       "to_hit": 3,
       "dice": "2d4",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "swarm-of-piranhas": {
@@ -3063,14 +4658,24 @@
     "bites": {
       "to_hit": 2,
       "dice": "2d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "swarm-of-ravens": {
     "beaks": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "cacophony": {
       "save_dcs": [
@@ -3082,19 +4687,34 @@
     "bites": {
       "to_hit": 6,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "tarrasque": {
     "bite": {
       "to_hit": 19,
       "dice": "4d12",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 19,
       "dice": "4d8",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     },
     "swallow": {
       "save_dcs": [
@@ -3105,7 +4725,12 @@
     "tail": {
       "to_hit": 19,
       "dice": "3d8",
-      "damage_bonus": 10
+      "damage_bonus": 10,
+      "feet": [
+        30,
+        null,
+        null
+      ]
     },
     "thunderous-bellow": {
       "save_dcs": [
@@ -3117,88 +4742,158 @@
     "rend": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "tough": {
     "heavy-crossbow": {
       "to_hit": 3,
       "dice": "1d10",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        null,
+        100,
+        400
+      ]
     },
     "mace": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "tough-boss": {
     "heavy-crossbow": {
       "to_hit": 4,
       "dice": "2d10",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        100,
+        400
+      ]
     },
     "warhammer": {
       "to_hit": 5,
       "dice": "2d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "treant": {
     "hail-of-bark": {
       "to_hit": 10,
       "dice": "4d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        null,
+        180,
+        null
+      ]
     },
     "slam": {
       "to_hit": 10,
       "dice": "3d6",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "triceratops": {
     "gore": {
       "to_hit": 9,
       "dice": "2d12",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "troll": {
     "rend": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "troll-limb": {
     "rend": {
       "to_hit": 6,
       "dice": "2d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "tyrannosaurus-rex": {
     "bite": {
       "to_hit": 10,
       "dice": "4d12",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "tail": {
       "to_hit": 10,
       "dice": "4d8",
-      "damage_bonus": 7
+      "damage_bonus": 7,
+      "feet": [
+        15,
+        null,
+        null
+      ]
     }
   },
   "unicorn": {
     "hooves": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "radiant-horn": {
       "to_hit": 7,
       "dice": "1d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "vampire": {
@@ -3210,14 +4905,24 @@
     "grave-strike": {
       "to_hit": 9,
       "dice": "1d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "vampire-familiar": {
     "umbral-dagger": {
       "to_hit": 5,
       "dice": "1d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "vampire-spawn": {
@@ -3229,28 +4934,48 @@
     "claw": {
       "to_hit": 6,
       "dice": "2d4",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "venomous-snake": {
     "bite": {
       "to_hit": 4,
       "dice": "1d4",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "violet-fungus": {
     "rotting-touch": {
       "to_hit": 2,
       "dice": "1d8",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "vrock": {
     "shred": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "spores": {
       "save_dcs": [
@@ -3267,47 +4992,82 @@
     "beak": {
       "to_hit": 2,
       "dice": "1d4",
-      "damage_bonus": 0
+      "damage_bonus": 0,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "warhorse": {
     "hooves": {
       "to_hit": 6,
       "dice": "2d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "warhorse-skeleton": {
     "hooves": {
       "to_hit": 6,
       "dice": "1d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "warrior-infantry": {
     "spear": {
       "to_hit": 3,
       "dice": "1d6",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     }
   },
   "warrior-veteran": {
     "greatsword": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "heavy-crossbow": {
       "to_hit": 3,
       "dice": "2d10",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        null,
+        100,
+        400
+      ]
     }
   },
   "water-elemental": {
     "slam": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "whelm": {
       "save_dcs": [
@@ -3330,17 +5090,32 @@
       "damage_bonus": 4,
       "save_dcs": [
         14
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     },
     "handaxe": {
       "to_hit": 7,
       "dice": "3d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        20,
+        60
+      ]
     },
     "rend": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "wereboar": {
@@ -3350,17 +5125,32 @@
       "damage_bonus": 3,
       "save_dcs": [
         12
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     },
     "javelin": {
       "to_hit": 5,
       "dice": "3d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        30,
+        120
+      ]
     },
     "tusk": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "wererat": {
@@ -3370,17 +5160,32 @@
       "damage_bonus": 3,
       "save_dcs": [
         11
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     },
     "hand-crossbow": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        null,
+        30,
+        120
+      ]
     },
     "scratch": {
       "to_hit": 5,
       "dice": "1d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "weretiger": {
@@ -3390,17 +5195,32 @@
       "damage_bonus": 3,
       "save_dcs": [
         13
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     },
     "longbow": {
       "to_hit": 4,
       "dice": "2d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "scratch": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "werewolf": {
@@ -3410,17 +5230,32 @@
       "damage_bonus": 3,
       "save_dcs": [
         12
+      ],
+      "feet": [
+        5,
+        null,
+        null
       ]
     },
     "longbow": {
       "to_hit": 4,
       "dice": "2d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "scratch": {
       "to_hit": 5,
       "dice": "2d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "white-dragon-wyrmling": {
@@ -3432,7 +5267,12 @@
     "rend": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "wight": {
@@ -3444,12 +5284,22 @@
     "necrotic-bow": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        null,
+        150,
+        600
+      ]
     },
     "necrotic-sword": {
       "to_hit": 4,
       "dice": "1d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "will-o-wisp": {
@@ -3461,14 +5311,24 @@
     "shock": {
       "to_hit": 4,
       "dice": "2d8",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "winter-wolf": {
     "bite": {
       "to_hit": 6,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "cold-breath": {
       "save_dcs": [
@@ -3480,45 +5340,80 @@
     "bite": {
       "to_hit": 4,
       "dice": "1d6",
-      "damage_bonus": 2
+      "damage_bonus": 2,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "worg": {
     "bite": {
       "to_hit": 5,
       "dice": "1d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "wraith": {
     "life-drain": {
       "to_hit": 6,
       "dice": "4d8",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "wyvern": {
     "bite": {
       "to_hit": 7,
       "dice": "2d8",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "sting": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "xorn": {
     "bite": {
       "to_hit": 6,
       "dice": "4d6",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     },
     "claw": {
       "to_hit": 6,
       "dice": "1d10",
-      "damage_bonus": 3
+      "damage_bonus": 3,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   },
   "young-black-dragon": {
@@ -3530,7 +5425,12 @@
     "rend": {
       "to_hit": 7,
       "dice": "2d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "young-blue-dragon": {
@@ -3542,7 +5442,12 @@
     "rend": {
       "to_hit": 9,
       "dice": "2d6",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "young-brass-dragon": {
@@ -3554,7 +5459,12 @@
     "rend": {
       "to_hit": 7,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "sleep-breath": {
       "save_dcs": [
@@ -3571,7 +5481,12 @@
     "rend": {
       "to_hit": 8,
       "dice": "2d10",
-      "damage_bonus": 5
+      "damage_bonus": 5,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "repulsion-breath": {
       "save_dcs": [
@@ -3588,7 +5503,12 @@
     "rend": {
       "to_hit": 7,
       "dice": "2d10",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "slowing-breath": {
       "save_dcs": [
@@ -3605,7 +5525,12 @@
     "rend": {
       "to_hit": 10,
       "dice": "2d10",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     },
     "weakening-breath": {
       "save_dcs": [
@@ -3622,7 +5547,12 @@
     "rend": {
       "to_hit": 7,
       "dice": "2d6",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "young-red-dragon": {
@@ -3634,7 +5564,12 @@
     "rend": {
       "to_hit": 10,
       "dice": "2d6",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "young-silver-dragon": {
@@ -3651,7 +5586,12 @@
     "rend": {
       "to_hit": 10,
       "dice": "2d8",
-      "damage_bonus": 6
+      "damage_bonus": 6,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "young-white-dragon": {
@@ -3663,14 +5603,24 @@
     "rend": {
       "to_hit": 7,
       "dice": "2d4",
-      "damage_bonus": 4
+      "damage_bonus": 4,
+      "feet": [
+        10,
+        null,
+        null
+      ]
     }
   },
   "zombie": {
     "slam": {
       "to_hit": 3,
       "dice": "1d8",
-      "damage_bonus": 1
+      "damage_bonus": 1,
+      "feet": [
+        5,
+        null,
+        null
+      ]
     }
   }
 }

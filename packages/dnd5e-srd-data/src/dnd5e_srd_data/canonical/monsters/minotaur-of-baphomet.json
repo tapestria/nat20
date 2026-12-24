@@ -101,8 +101,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -432,7 +432,16 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Gore",
-      "recharge": "6",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a [[lookup @target.affects.special activity=iBenqFiBu40bUxkH]] creature and the [[lookup @name lowercase]]{monster} [[lookup @activation.condition activity=iBenqFiBu40bUxkH]] straight toward it immediately before the hit, the target takes an extra [[/damage 3d6 type=piercing average]] damage and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
+      "recharge": "5-6",
       "slug": "gore",
       "uses_per_day": null
     }
@@ -448,6 +457,7 @@
   "description": "",
   "hp": 85,
   "hp_dice": "10d10 + 30",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Abyssal"

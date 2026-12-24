@@ -1,7 +1,7 @@
 [project]
 name = "nat20-workspace"
 version = "0"
-description = "Glitnir — D&D 5e SRD 5.2 rules engine + dataset (workspace root; not a published package)"
+description = "Doomring, the 5e rules engine for Python, and its SRD 5.2 dataset (workspace root; not a published package)"
 requires-python = ">=3.12"
 
 [tool.uv]

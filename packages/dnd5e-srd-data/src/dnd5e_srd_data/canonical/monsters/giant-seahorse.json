@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -172,7 +172,9 @@
                   "mode": "",
                   "number": 1
                 },
-                "types": []
+                "types": [
+                  "bludgeoning"
+                ]
               }
             ]
           },
@@ -195,8 +197,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -351,6 +353,7 @@
   "description": "",
   "hp": 16,
   "hp_dice": "3d10",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

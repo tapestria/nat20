@@ -19,6 +19,7 @@ populated correctly; marking it strict-xfail would XPASS immediately.
 
 from __future__ import annotations
 
+import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader
 
 from dnd5e_engine import ActiveEffect, PlayerIntent
@@ -360,14 +361,14 @@ def test_c22_s05_chain_mail_strength_min_and_stealth_disadvantage():
     assert armor.stealth_disadvantage is True
 
 
-def test_c22_s06_bandit_captain_multiattack_resolves_scimitar_and_pistol():
+@pytest.mark.parametrize(("column", "damage_type"), [(1, "slashing"), (5, "piercing")])
+def test_c22_s06_bandit_captain_multiattack_uses_scimitar_or_pistol(column, damage_type):
     """C22-S06: SRD 5.2 Bandit Captain stat block, Multiattack — "makes
     two attacks, using its Scimitar and Pistol in any combination."
-    C22: the translator now labels every bare ``[[/item .<id>]]`` id
-    token with a resolved ``{Label}`` corpus-wide, so the join succeeds
-    and ``monster_actions.py`` distributes the "in any combination"
-    multiattack range-aware instead of falling back to a homogeneous
-    repeat; this scenario passes end-to-end.
+    C22: the translator labels every bare ``[[/item .<id>]]`` id token with a
+    resolved ``{Label}`` corpus-wide, so the join succeeds. Beside its target
+    the captain strikes twice with the Scimitar (a Pistol has Disadvantage
+    there); 25 feet away it fires twice.
     """
     loader = BundledAssetLoader()
     bandit_captain = loader.get_monster("bandit-captain")
@@ -386,7 +387,7 @@ def test_c22_s06_bandit_captain_multiattack_resolves_scimitar_and_pistol():
                     hp_current=200,
                     hp_max=200,
                     ac=1,
-                    zone_id=cell(1, 0),
+                    zone_id=cell(column, 0),
                 )
             ],
             encounter=[
@@ -413,13 +414,8 @@ def test_c22_s06_bandit_captain_multiattack_resolves_scimitar_and_pistol():
     swings = [e for e in events_of(live, AttackRolled) if e.attacker_id == "mon:bandit-captain"]
     assert len(swings) == 2
 
-    # API delta (C22/C15): no weapon/action attribution exists on the event
-    # surface today (DamageApplied.source_id per C15-S04), so "one Scimitar
-    # swing + one Pistol swing" cannot be told apart from a homogeneous
-    # repeat without it.
     dmg = [e for e in events_of(live, DamageApplied) if e.target_id == "char:dummy"]
-    damage_types = {e.damage_type for e in dmg}
-    assert damage_types == {"slashing", "piercing"}
+    assert {e.damage_type for e in dmg} == {damage_type}
 
 
 def test_c22_s07_shield_reaction_trigger_is_typed_not_free_text():

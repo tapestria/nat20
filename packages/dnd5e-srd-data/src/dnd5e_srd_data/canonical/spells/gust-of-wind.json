@@ -96,6 +96,12 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "ranger",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

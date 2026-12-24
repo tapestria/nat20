@@ -1,0 +1,20 @@
+{
+  "chapter": "Gameplay Toolbox",
+  "description": "A character\u2019s background represents what the character did prior to becoming an adventurer. Creating a unique background or customizing an existing one can reflect the particular theme of your campaign or elements of your world. You can also create a background to help a player craft the story they have in mind for their character.\n\nThis section describes, step by step, how you can create backgrounds tailored for your world and the heroes in it.\n\n1: Choose Abilities\n\nChoose three abilities that seem appropriate for the background:\n\nStrength or Dexterity. These abilities are ideal for a background involving physical exertion.\n\nConstitution. This ability is ideal for a background that involves endurance or long hours of activity.\n\nIntelligence or Wisdom. One or both abilities are ideal for a background that focuses on cerebral or spiritual matters.\n\nCharisma. This ability is ideal for a background that involves performance or social interaction.\n\n2: Choose a Feat\n\nChoose one feat from the Origin category. See \u201cOrigin Feats\u201d for examples of Origin feats.\n\n3: Choose Skill Proficiencies\n\nChoose two skills appropriate for the background. There needn\u2019t be a relationship between the skill proficiencies a background grants and the ability scores it increases.\n\n4: Choose a Tool Proficiency\n\nChoose one tool used in the practice of the background or often associated with it.\n\n5: Choose Equipment\n\nAssemble a package of equipment worth 50 GP (including unspent gold). Don\u2019t include Martial weapons or armor, as characters get them from their class choices.",
+  "name": "Creating a Background",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/dms-toolbox/gameplay-toolbox.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "gameplay-toolbox-creating-a-background"
+}

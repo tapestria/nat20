@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -130,6 +130,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the next attack roll made against the target before the start of the [[lookup @name lowercase]]{monster}'s next turn has Advantage."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -146,6 +155,7 @@
   "description": "",
   "hp": 26,
   "hp_dice": "4d10 + 4",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Goblin",

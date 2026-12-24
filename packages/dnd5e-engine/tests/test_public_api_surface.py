@@ -35,6 +35,7 @@ TOP_LEVEL = {
     "PartyMemberSpec",
     "CastOption",
     "PlayerIntent",
+    "ReactionOffer",
     "RecoveryPeriod",
     "RestOutcome",
     "RitualCast",

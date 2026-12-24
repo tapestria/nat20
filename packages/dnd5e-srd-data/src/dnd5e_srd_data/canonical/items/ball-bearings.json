@@ -205,7 +205,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 1.0,
-  "description": "As a Utilize action, you can spill Ball Bearings from their pouch. They spread to cover a level, 10-foot-square area within 10 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the &amp;Reference[Prone] condition. It takes 10 minutes to recover the Ball Bearings.\n\nFoundry Note\n\nThe Recover Ball Bearings activity grants another use of this item.",
+  "description": "As a Utilize action, you can spill Ball Bearings from their pouch. They spread to cover a level, 10-foot-square area within 10 feet of yourself. A creature that enters this area for the first time on a turn must succeed on a DC 10 Dexterity saving throw or have the &amp;Reference[Prone] condition. It takes 10 minutes to recover the Ball Bearings.",
   "item_kind": "item",
   "name": "Ball Bearings",
   "passive_effects": [

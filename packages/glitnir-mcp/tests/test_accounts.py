@@ -53,6 +53,7 @@ _LOCKED: dict[str, dict[str, Any]] = {
     "change_inventory": {"character": "Brom", "gold": 5},
     "find_items": {},
     "create_item": {"name": "Bell", "description": "It rings.", "kind": "gear", "rarity": "common"},
+    "remove_item": {"name": "Bell"},
     "find_monsters": {},
     "create_monster": {"name": "Frost Wolf", "description": "White.", "based_on": "wolf"},
     "remove_monster": {"name": "Frost Wolf"},
@@ -223,7 +224,7 @@ def _takes_a_code(tool: Any) -> bool:
 async def test_only_rules_and_dice_are_open(glitnir: Glitnir, newest: bool) -> None:
     async with Client(glitnir.url) as client:
         tools = {tool.name for tool in (await client.list_tools()).tools}
-    assert len(tools) == 23
+    assert len(tools) == 24
     answers = {tool: await glitnir.post(tool, newest=newest) for tool in tools | {"no_such_tool"}}
     assert {tool for tool, answer in answers.items() if answer.status_code != 401} == _OPEN
     host = glitnir.url.removesuffix("/mcp")
@@ -636,7 +637,7 @@ async def test_a_campaign_is_deleted_by_its_exact_name(glitnir: Glitnir) -> None
             assert "is called 'The Sunken Keep'" in text
         assert "Zanzibar" in await player.play("get_campaign")
         text = await player.play("delete_campaign", name="The Sunken Keep")
-        assert text == "Campaign 'The Sunken Keep' is deleted."
+        assert text.startswith("Campaign 'The Sunken Keep' is deleted.")
         await _shut_out(player, "get_campaign")
         await player.begin()
     on_disk = b"".join(file.read_bytes() for file in glitnir.data.glob("campaigns.db*"))
@@ -686,7 +687,7 @@ async def test_the_words_fit_a_server_with_accounts(glitnir: Glitnir, player: Pl
             assert ("only way back" in instructions) != with_accounts
             tools = {t.name: t for t in (await app.client.list_tools()).tools}
             assert ({"list_campaigns", "delete_campaign"} <= tools.keys()) == with_accounts
-            assert ("ask them to keep it" in tools["start_campaign"].description) != with_accounts
+            assert ("needs to keep it" in tools["start_campaign"].description) != with_accounts
             begun = await app.call("start_campaign", name="Words")
             assert ("anyone who has it can play" in begun) != with_accounts
         assert tools.keys().isdisjoint({"list_campaigns", "delete_campaign"})
@@ -709,6 +710,9 @@ async def test_the_log_names_no_account_token_or_code(tmp_path: Path) -> None:
         code = code_in((await glitnir.post("start_campaign", good, name="Hush")).text)
         await glitnir.post("get_campaign", good, campaign=code)
         await glitnir.post("get_campaign", good, campaign=code, extra=code)
+        whisper = _LOCKED["create_item"] | {"name": "Whisperbell", "campaign": code}
+        await glitnir.post("create_item", good, **whisper)
+        await glitnir.post("remove_item", good, campaign=code, name="Whisperbells")
         await glitnir.post("get_campaign", campaign=code)
         await glitnir.post("get_campaign", service.token("user_nosy"), campaign=code)
         await glitnir.post("start_campaign", good, name="Hush")
@@ -721,7 +725,7 @@ async def test_the_log_names_no_account_token_or_code(tmp_path: Path) -> None:
     lines = log.read_text()
     for expected in ("outcome=ok", "outcome=refused", "crashed: ", "token refused"):
         assert expected in lines
-    secrets = [code, code.replace("-", ""), "user_secret", "user_nosy"]
+    secrets = [code, code.replace("-", ""), "user_secret", "user_nosy", "hisperbell"]
     # A token's three parts, so that a piece of one is found too.
     secrets += [part for token in (good, expired, unknown) for part in token.split(".")]
     assert [secret for secret in secrets if secret in lines] == []
@@ -732,11 +736,16 @@ async def test_an_account_is_exported_and_deleted_whole(glitnir: Glitnir) -> Non
         await stays.begin(MIRA)
         await leaves.begin(BROM | {"name": "Quillon"})
         second = code_in(await leaves.call("start_campaign", name="Second"))
+        for player in (leaves, stays):
+            await player.play("create_item", **_LOCKED["create_item"] | {"name": "Quillbell"})
+        await leaves.play("create_monster", **_LOCKED["create_monster"] | {"name": "Quill Wolf"})
 
         kept = json.loads(_cli(glitnir.data, "--export-account", "user_leaves").stdout)
         assert kept["account"] == "user_leaves"
         assert {c["code"] for c in kept["campaigns"]} == {leaves.code, second}
         assert "Quillon" in json.dumps(kept)
+        assert [item["name"] for item in kept["homebrew"]["items"]] == ["Quillbell"]
+        assert [monster["name"] for monster in kept["homebrew"]["monsters"]] == ["Quill Wolf"]
         assert "Mira" not in json.dumps(kept)
 
         for flag in ("--export", "--delete"):
@@ -746,12 +755,17 @@ async def test_an_account_is_exported_and_deleted_whole(glitnir: Glitnir) -> Non
             assert not refused.stdout
 
         gone = _cli(glitnir.data, "--delete-account", "user_leaves")
-        assert gone.stdout == "Deleted 2 campaigns.\n"
+        assert gone.stdout == "Deleted 2 campaigns and 2 homebrew items and monsters.\n"
         assert "no campaigns" in await leaves.call("list_campaigns")
         assert "Mira" in await stays.play("get_campaign")
-    assert _cli(glitnir.data, "--delete-account", "user_leaves").stdout == "Deleted 0 campaigns.\n"
+        assert "It rings" in await stays.play("find_items", query="quillbell")
+        await leaves.begin()
+        assert "No item fits" in await leaves.play("find_items", source="homebrew")
+    again = _cli(glitnir.data, "--delete-account", "user_leaves").stdout
+    assert again == "Deleted 1 campaigns and 0 homebrew items and monsters.\n"
     on_disk = b"".join(file.read_bytes() for file in glitnir.data.glob("campaigns.db*"))
     assert b"Quillon" not in on_disk
+    assert b"Quill Wolf" not in on_disk
 
 
 async def test_a_file_from_before_accounts_still_opens(player: Player, database: Path) -> None:

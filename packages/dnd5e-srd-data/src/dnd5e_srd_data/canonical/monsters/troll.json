@@ -180,7 +180,7 @@
           }
         }
       ],
-      "description": "If the [[lookup @name lowercase]]{monster} ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the [[lookup @name lowercase]]{monster}l's limbs is severed, falls into the [[lookup @name lowercase]]{monster}'s space, and becomes a Troll Limb. The limb acts immediately after the [[lookup @name lowercase]]{monster}'s turn. The [[lookup @name lowercase]]{monster} has 1 &amp;Reference[Exhaustion apply=false] level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.\n\nFoundry Note\n\nThis feature provides an Active Effect condition in the character sheet's Effects tab to enable each level of Exhaustion. Since the condition can be applied multiple times, the GM must manually manage the level of Exhaustion. There is an active effect available for each level of exhaustion.",
+      "description": "If the [[lookup @name lowercase]]{monster} ends any turn Bloodied and took 15+ Slashing damage during that turn, one of the [[lookup @name lowercase]]{monster}'s limbs is severed, falls into the [[lookup @name lowercase]]{monster}'s space, and becomes a Troll Limb. The limb acts immediately after the [[lookup @name lowercase]]{monster}'s turn. The [[lookup @name lowercase]]{monster} has 1 &amp;Reference[Exhaustion apply=false] level for each missing limb, and it grows replacement limbs the next time it regains Hit Points.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -303,7 +303,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -358,8 +358,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -514,6 +514,7 @@
   "description": "",
   "hp": 94,
   "hp_dice": "9d10 + 45",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Giant"
@@ -586,7 +587,7 @@
       "activities": [
         {
           "activation": {
-            "condition": "starts its turn with at least 1 Hit Point",
+            "condition": "",
             "override": false,
             "reaction_conditions": [],
             "type": "special",
@@ -614,7 +615,7 @@
           "effects": [],
           "flags": {},
           "healing": {
-            "bonus": "10",
+            "bonus": "15",
             "custom": {
               "enabled": false,
               "formula": ""
@@ -678,7 +679,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} regains [[lookup @healing.formula activity=5cGvjZJIJVicjJ3d]] Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
+      "description": "The [[lookup @name lowercase]]{monster} regains [[lookup @healing.formula activity=5cGvjZJIJVicjJ3d]] Hit Points at the start of each of its turns. If the [[lookup @name lowercase]]{monster} takes Acid or Fire damage, this trait doesn't function on the [[lookup @name lowercase]]{monster}'s next turn. The [[lookup @name lowercase]]{monster} dies only if it starts its turn with 0 Hit Points and doesn't regenerate.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "regeneration",

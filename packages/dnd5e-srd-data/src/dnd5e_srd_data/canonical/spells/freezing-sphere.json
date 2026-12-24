@@ -168,7 +168,7 @@
         "affects": {
           "choice": false,
           "count": "",
-          "special": "creatures swimming on the surface",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -359,7 +359,7 @@
       "name": "Throw Held Globe",
       "range": {
         "override": true,
-        "special": "if hurled with a sling, use sling's normal range",
+        "special": "",
         "units": "ft",
         "value": "40"
       },
@@ -416,6 +416,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

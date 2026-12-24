@@ -222,6 +222,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"

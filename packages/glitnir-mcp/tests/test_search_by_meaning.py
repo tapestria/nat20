@@ -128,9 +128,9 @@ async def test_one_line_of_an_entry_is_enough(database: Path) -> None:
 async def test_a_name_comes_before_what_is_near_in_meaning(hag_seeker: Player) -> None:
     for category, slug, name in srd.index()[::5]:
         text = await hag_seeker.call("search_srd", query=name, category=category)
-        same = [s for c, s, n in srd.index() if (c, n) == (category, name)]
+        same = [srd.shown(s) for c, s, n in srd.index() if (c, n) == (category, name)]
         assert found(text)[0] in same, f"{name}: {text}"
-        assert slug in found(text)
+        assert srd.shown(slug) in found(text)
         assert GUESS not in text
 
 
@@ -269,7 +269,7 @@ async def test_an_entry_that_only_means_the_same_is_marked(hag_seeker: Player) -
         ("old witch who lives in a swamp", "green-hag"),
         ("make people fall asleep", "sleep"),
         ("fix a broken vase", "mending"),
-        ("three headed monster", "hydra"),
+        ("how far can we walk in a day", "exploration-travel-pace"),
     ],
 )
 async def test_plain_words_find_what_the_rules_call_otherwise(
@@ -278,6 +278,11 @@ async def test_plain_words_find_what_the_rules_call_otherwise(
     text = await seeker.call("search_srd", query=query)
     assert right in found(text)[:5], text
     assert right not in found(await player.call("search_srd", query=query))[:5]
+
+
+async def test_the_escape_from_a_grapple_is_found(seeker: Player) -> None:
+    text = await seeker.call("search_srd", query="escape grapple")
+    assert found(text)[:2] == ["grappled", "grappling"], text
 
 
 @pytest.mark.parametrize(

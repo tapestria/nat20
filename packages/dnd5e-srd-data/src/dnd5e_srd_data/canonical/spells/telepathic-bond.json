@@ -98,6 +98,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -121,14 +125,7 @@
   "name": "Telepathic Bond",
   "passive_effects": [
     {
-      "changes": [
-        {
-          "key": "system.traits.languages.custom",
-          "mode": 2,
-          "priority": null,
-          "value": ";Bonded telepathy"
-        }
-      ],
+      "changes": [],
       "description": "",
       "disabled": false,
       "duration": {

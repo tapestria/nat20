@@ -229,6 +229,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Reaping Scythe",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "Melee Attack Roll: Automatic hit, reach 5 ft. Hit: 7 ( 1d8 + 3 ) Slashing damage plus 4 (1d8) Necrotic damage."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "reaping-scythe",
       "uses_per_day": null
@@ -256,6 +265,7 @@
   "description": "",
   "hp": 1,
   "hp_dice": "",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "All languages known to its summoner"
@@ -328,7 +338,7 @@
       "activities": [
         {
           "activation": {
-            "condition": "the Avatarends its turn inside an object.",
+            "condition": "",
             "override": false,
             "reaction_conditions": [],
             "type": "",

@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -205,8 +205,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -338,6 +338,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Grave Strike (Vampire Form Only)",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 2,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "grave-strike",
       "uses_per_day": null
@@ -588,6 +609,25 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite (Bat or Vampire Form Only)",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": false,
+        "has_any": [
+          "grappled",
+          "incapacitated",
+          "restrained"
+        ]
+      },
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target's Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the [[lookup @name lowercase]]{monster} regains Hit Points equal to that amount.",
+          "A Humanoid reduced to 0 Hit Points by this damage and then buried rises the following sunset as a Vampire Spawn under the [[lookup @name lowercase]]{monster}'s control."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -695,7 +735,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts phbsplCharmPerso, requiring no spell components and using Charisma as the spellcasting ability (spell save DC [[lookup @abilities.cha.dc]]), and the duration is [[lookup @duration.value activity=fcRXSTOlFJShCl52]] hours. The &amp;Reference[Charmed apply=false] target is a willing recipient of the [[lookup @name lowercase]]{monster}'s [[/item .mmBite0000000000]]{Bite}, the damage of which doesn't end the spell. When the spell ends, the target is unaware it was Charmed by the [[lookup @name lowercase]]{monster}.",
+      "description": "The [[lookup @name lowercase]]{monster} casts Charm Person, requiring no spell components and using Charisma as the spellcasting ability (spell save DC [[lookup @abilities.cha.dc]]), and the duration is [[lookup @duration.value activity=fcRXSTOlFJShCl52]] hours. The &amp;Reference[Charmed apply=false] target is a willing recipient of the [[lookup @name lowercase]]{monster}'s [[/item .mmBite0000000000]]{Bite}, the damage of which doesn't end the spell. When the spell ends, the target is unaware it was Charmed by the [[lookup @name lowercase]]{monster}.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -843,6 +883,7 @@
   "description": "",
   "hp": 195,
   "hp_dice": "23d8 + 92",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Common plus two other languages"
@@ -942,7 +983,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts phbsplCommand000, requiring no spell components and using Charisma as the spellcasting ability (spell save DC [[lookup @abilities.cha.dc]]). The [[lookup @name lowercase]]{monster} can't take this action again until the start of its next turn.",
+      "description": "The [[lookup @name lowercase]]{monster} casts Command, requiring no spell components and using Charisma as the spellcasting ability (spell save DC [[lookup @abilities.cha.dc]]). The [[lookup @name lowercase]]{monster} can't take this action again until the start of its next turn.",
       "kind": "legendary",
       "legendary_cost": 1,
       "mechanic": null,
@@ -1372,7 +1413,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "Damage from Running Water"
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -1473,7 +1514,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "Damage from Sunligvht"
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -1624,7 +1665,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} has these weaknesses:\n\nForbiddance. The [[lookup @name lowercase]]{monster} can't enter a residence without an invitation from an occupant.\n\nRunning Water. The [[lookup @name lowercase]]{monster} takes 20 Acid damage if it ends its turn in running water.\n\nStake to the Heart. The [[lookup @name lowercase]]{monster} is destroyed if a weapon that deals Piercing damage is driven into the [[lookup @name lowercase]]{monster}'s heart while the [[lookup @name lowercase]]{monster} has the Incapacitated condition.\n\nSunlight. The [[lookup @name lowercase]]{monster} takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
+      "description": "The [[lookup @name lowercase]]{monster} has these weaknesses:\n\nForbiddance. The [[lookup @name lowercase]]{monster} can't enter a residence without an invitation from an occupant.\n\nRunning Water. The [[lookup @name lowercase]]{monster} takes 20 Acid damage if it ends its turn in running water.\n\nStake to the Heart. If a weapon that deals Piercing damage is driven into the [[lookup @name lowercase]]{monster}'s heart while the [[lookup @name lowercase]]{monster} has the Incapacitated condition in its resting place, the [[lookup @name lowercase]]{monster} has the Paralyzed condition until the weapon is removed.\n\nSunlight. The [[lookup @name lowercase]]{monster} takes 20 Radiant damage if it starts its turn in sunlight. While in sunlight, it has Disadvantage on attack rolls and ability checks.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

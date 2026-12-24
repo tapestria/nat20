@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -320,8 +320,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "150"
           },
           "sort": 0,
           "target": {
@@ -366,6 +366,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Hurl Flame",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a flammable object that isn't being worn or carried, it starts burning."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "hurl-flame",
       "uses_per_day": null
@@ -393,7 +402,7 @@
             "on_save": "none",
             "parts": [
               {
-                "bonus": "@mod",
+                "bonus": "6",
                 "custom": {
                   "enabled": false,
                   "formula": ""
@@ -671,6 +680,17 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Infernal Tail",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target receives an infernal wound if it doesn't have one.",
+          "While wounded, the target loses [[/damage average activity=zZfCQ0IeJZCjPLzE]] Hit Points at the start of each of its turns.",
+          "The wound closes after [[lookup @duration.value activity=tJYeyUk3iPYJq9xM]] [[lookup @duration.units activity=tJYeyUk3iPYJq9xM]], after a spell restores Hit Points to the target, or after the target or a creature within 5 feet of it takes an action to stanch the wound, doing so by succeeding on a [[/check dc=17 ability=wis skill=med format=long]]."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "infernal-tail",
       "uses_per_day": null
@@ -694,6 +714,7 @@
   "description": "",
   "hp": 199,
   "hp_dice": "19d10 + 95",
+  "initiative_bonus": 7,
   "lair_actions": [],
   "languages": [
     "Infernal",

@@ -1,0 +1,20 @@
+{
+  "chapter": "Lifestyle Expenses",
+  "description": "Most settlements contain individuals who are willing to cast spells in exchange for payment. If a spell has expensive components, add the cost of those components to the cost listed in the Spellcasting Services table. The higher the level of a desired spell, the harder it is to find someone to cast it.\n\nSpellcasting Services\nSpell Level | Availability | Cost\nCantrip | Village, town, or city | 30 GP\n1 | Village, town, or city | 50 GP\n2 | Village, town, or city | 200 GP\n3 | Town or city only | 300 GP\n4\u20135 | Town or city only | 2,000 GP\n6\u20138 | City only | 20,000 GP\n9 | City only | 100,000 GP",
+  "name": "Spellcasting",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/lifestyle-expenses.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "lifestyle-expenses-spellcasting"
+}

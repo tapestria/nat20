@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -219,7 +219,7 @@
           }
         }
       ],
-      "description": "[[/attack]] ([[lookup @activation.condition activity=mEQjWdqU7zGv6Ott]]), reach [[lookup @range.value activity=mEQjWdqU7zGv6Ott]] [[lookup @range.units activity=mEQjWdqU7zGv6Ott]]. [[/damage average extended]].",
+      "description": "Melee Attack Roll: [[/attack]] ([[lookup @activation.condition activity=mEQjWdqU7zGv6Ott]]), reach [[lookup @range.value activity=mEQjWdqU7zGv6Ott]] [[lookup @range.units activity=mEQjWdqU7zGv6Ott]]. [[/damage average extended]].",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -448,6 +448,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Unsettling Visage",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "frightened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": 1,
+            "repeats_save": "each_turn",
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": "6",
       "slug": "unsettling-visage",
       "uses_per_day": null
@@ -537,7 +558,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} shape-shifts into a [[lookup @target.affects.special activity=EU2q25V5hIaM1ZlR]], or it returns to its true form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
+      "description": "The [[lookup @name lowercase]]{monster} shape-shifts into a Medium or Small Humanoid, or it returns to its true form. Its game statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -560,6 +581,7 @@
   "description": "",
   "hp": 52,
   "hp_dice": "8d8 + 16",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [
     "Common plus three other languages"

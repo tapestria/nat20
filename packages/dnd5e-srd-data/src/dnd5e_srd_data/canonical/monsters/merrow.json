@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -234,6 +234,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -258,7 +279,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -420,7 +441,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "On Hit: Target pulled 15 feet straight toward itself."
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -436,10 +457,12 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "60",
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "20"
           },
           "sort": 0,
           "target": {
@@ -479,11 +502,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Large or smaller creature, the [[lookup @name lowercase]]{monster} pulls the target up to 15 feet straight toward itself.",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 20/60 ft. [[/damage average extended]]. If the target is a Large or smaller creature, the [[lookup @name lowercase]]{monster} pulls the target up to 15 feet straight toward itself.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Harpoon",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Large or smaller creature, the [[lookup @name lowercase]]{monster} pulls the target up to 15 feet straight toward itself."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "harpoon",
       "uses_per_day": null
@@ -500,6 +532,7 @@
   "description": "",
   "hp": 45,
   "hp_dice": "6d10 + 12",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Abyssal",

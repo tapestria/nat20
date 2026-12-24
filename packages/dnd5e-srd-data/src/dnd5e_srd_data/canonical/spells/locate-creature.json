@@ -88,6 +88,14 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "paladin",
+    "ranger",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

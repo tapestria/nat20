@@ -101,6 +101,9 @@ EffectExpiryReason = Literal[
     # SRD 5.2 Polymorph: "The spell ends early on the target if it has no
     # Temporary Hit Points left." (C21)
     "temp_hp_depleted",
+    # SRD 5.2 brass dragons, Sleep Breath: "This effect ends for the target if
+    # it takes damage".
+    "damage",
 ]
 
 CastFailedReason = Literal[
@@ -310,6 +313,13 @@ class AttackRolled(BaseModel):
     # reactor's Reaction (interrupting the mover's MOVE intent) rather than
     # the attacker's own Action.
     is_opportunity_attack: bool = False
+    # The target's cover, whose bonus (``cover_bonus``) the roll had to beat on top
+    # of its AC. "none" too on an event stored before the engine reported it.
+    target_cover: Literal["none", "half", "three_quarters", "total"] = "none"
+    # The slug of the weapon (or ``unarmed-strike``) the attack is made with; ``None``
+    # for a spell attack and a stat block's own. The engine picks the weapon of a
+    # character's opportunity attack, so the roll says which.
+    weapon_id: str | None = None
     # F2 — optional D20 Test provenance (``activities.d20.D20Result``).
     # Additive: unset by pre-F2 callers (e.g. the opportunity-attack path);
     # populated by ``activities/attack.py::resolve_attack`` since F2b.
@@ -476,6 +486,9 @@ class DamageApplied(BaseModel):
     # shared by several targets or darts is repeated on each one's event.
     # ``None`` on an event stored before the engine reported it.
     roll: DamageRoll | None = None
+    # SRD 5.2 Sneak Attack: whether its dice are among this damage's. The engine
+    # adds them by itself, once a turn, to a hit that qualifies.
+    sneak_attack: bool = False
 
 
 class Adjudicated(BaseModel):
@@ -491,6 +504,10 @@ class HealingApplied(BaseModel):
     type: Literal["healing_applied"] = "healing_applied"
     target_id: str
     amount: int
+    # How much of ``amount`` the creature regained: less at its Hit Point
+    # maximum, 0 for a dead one. ``None`` on an event stored before the engine
+    # reported it.
+    regained: int | None = None
 
 
 class TempHpApplied(BaseModel):
@@ -553,6 +570,21 @@ class ConditionRemoved(BaseModel):
     type: Literal["condition_removed"] = "condition_removed"
     target_id: str
     condition: ConditionType
+
+
+class ActionOutcomeText(BaseModel):
+    """What a stat-block action that hit, or whose save was failed, also does
+    and the engine doesn't resolve: the sentences of
+    ``MonsterAction.outcome.text``, or ``then_text`` at a second failure, in the
+    dataset's own markup. Damage and the conditions in ``outcome.conditions`` are
+    resolved already, also where a sentence names them again; the host applies the
+    rest (``adjudicate``)."""
+
+    type: Literal["action_outcome_text"] = "action_outcome_text"
+    actor_id: str
+    action_slug: str
+    target_ids: list[str]
+    text: list[str]
 
 
 # ── concentration ───────────────────────────────────────────────────────────
@@ -683,14 +715,12 @@ class ActorMoved(BaseModel):
 
 
 class CombatantMoved(BaseModel):
-    """Emitted when the ENGINE relocates a combatant outside a MOVE intent —
-    forced movement (Thunderwave's "pushed 10 feet away from you", the Push
-    weapon mastery, Shove). ``forced=True`` for every emitter today; the flag
-    exists so a future non-forced engine relocation (teleport riders) can reuse
-    the event without a new type. Intent-driven moves stay ``ActorMoved``.
-    Forced movement consumes no movement budget and provokes no opportunity
-    attack (SRD 5.2 §Opportunity Attacks: "You also don't provoke an
-    Opportunity Attack when … something moves you without using your movement").
+    """Emitted when a combatant changes place outside a MOVE intent: forced
+    movement (Thunderwave's "pushed 10 feet away from you", the Push weapon
+    mastery, Shove) with ``forced=True``, a teleport (Misty Step) with
+    ``forced=False``. Intent-driven moves stay ``ActorMoved``.
+    Neither consumes movement or provokes an opportunity attack (SRD 5.2
+    Teleportation: "teleportation never provokes Opportunity Attacks").
     """
 
     type: Literal["combatant_moved"] = "combatant_moved"
@@ -1009,6 +1039,7 @@ CombatEvent = Annotated[
     | CombatEnded
     | RechargeRolled
     | LegendaryActionUsed
+    | ActionOutcomeText
     | Adjudicated
     | LegendaryResistanceUsed,
     Field(discriminator="type"),
@@ -1058,6 +1089,7 @@ ALL_COMBAT_EVENT_TYPES: tuple[type[BaseModel], ...] = (
     CombatEnded,
     RechargeRolled,
     LegendaryActionUsed,
+    ActionOutcomeText,
     Adjudicated,
     LegendaryResistanceUsed,
 )
@@ -1066,6 +1098,7 @@ ALL_COMBAT_EVENT_TYPES: tuple[type[BaseModel], ...] = (
 __all__ = [
     "ALL_COMBAT_EVENT_TYPES",
     "Ability",
+    "ActionOutcomeText",
     "ActorMoved",
     "Adjudicated",
     "AdvantageMode",

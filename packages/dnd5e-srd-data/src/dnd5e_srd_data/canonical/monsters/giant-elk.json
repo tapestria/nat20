@@ -101,8 +101,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -258,8 +258,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -299,11 +299,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Huge or smaller creature and the elk moved 20+ feet straight it immediately before the hit, the target takes an extra [[/damage average activity=i9cI4yuGrjw1or1q]] and has the &amp;Reference[Prone apply=false] condition.",
+      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Huge or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d4 average type=bludgeoning]] damage and has the &amp;Reference[Prone apply=false] condition.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Ram",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Huge or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra [[/damage 2d4 average type=bludgeoning]] damage and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "ram",
       "uses_per_day": null
@@ -315,11 +324,15 @@
   "creature_size": "huge",
   "creature_type": "celestial",
   "damage_immunities": [],
-  "damage_resistances": [],
+  "damage_resistances": [
+    "necrotic",
+    "radiant"
+  ],
   "damage_vulnerabilities": [],
   "description": "",
   "hp": 42,
   "hp_dice": "5d12 + 10",
+  "initiative_bonus": 6,
   "lair_actions": [],
   "languages": [
     "Common",

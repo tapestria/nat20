@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": null,
   "cost_gp": 400.0,
-  "description": "Wondrous Item, Uncommon (Requires Attunement)\n\nWhile wearing these bracers, you have proficiency with the Longbow and Shortbow, and you gain a +2 bonus to damage rolls made with such weapons.\n\nFoundry Note\n\nThe Bonus Damage: Bows passive effect applies the damage bonus to all ranged weapon damage rolls and should be disabled before rolling damage for weapons other than a Longbow or Shortbow.",
+  "description": "Wondrous Item, Uncommon (Requires Attunement)\n\nWhile wearing these bracers, you have proficiency with the Longbow and Shortbow, and you gain a +2 bonus to damage rolls made with such weapons.",
   "item_kind": "magic_item",
   "name": "Bracers of Archery",
   "passive_effects": [
@@ -38,7 +38,7 @@
           "value": "2"
         }
       ],
-      "description": "<p>you gain a +2 bonus to damage rolls on ranged attacks made with a Longbow or Shortbow</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "PSGGfFEy4CjBVzyX",

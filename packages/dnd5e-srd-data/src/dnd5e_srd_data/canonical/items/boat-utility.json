@@ -92,7 +92,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "folded boat",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -175,7 +175,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "unfolded Rowboat or Keelboat",
+          "special": "",
           "type": "object"
         },
         "override": false,

@@ -1,0 +1,20 @@
+{
+  "chapter": "Combat",
+  "description": "Walls, trees, creatures, and other obstacles can provide cover, making a target more difficult to harm. As detailed in the Cover table, there are three degrees of cover, each of which gives a different benefit to a target.\n\nA target can benefit from cover only when an attack or other effect originates on the opposite side of the cover. If a target is behind multiple sources of cover, only the most protective degree of cover applies; the degrees aren\u2019t added together. For example, if a target is behind a creature that gives Half Cover and a tree trunk that gives Three-Quarters Cover, the target has Three-Quarters Cover.\n\nUnseen Attackers and Targets\n\nWhen you make an attack roll against a target you can\u2019t see, you have Disadvantage on the roll. This is true whether you\u2019re guessing the target\u2019s location or targeting a creature you can hear but not see. If the target isn\u2019t in the location you targeted, you miss.\n\nWhen a creature can\u2019t see you, you have Advantage on attack rolls against it.\n\nIf you are hidden when you make an attack roll, you give away your location when the attack hits or misses.\n\nCover\nDegree | Benefit to Target | Offered By \u2026\nHalf | +2 bonus to AC and Dexterity saving throws | Another creature or an object that covers at least half of the target\nThree-Quarters | +5 bonus to AC and Dexterity saving throws | An object that covers at least three-quarters of the target\nTotal | Can\u2019t be targeted directly | An object that covers the whole target",
+  "name": "Cover",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/combat.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "combat-cover"
+}

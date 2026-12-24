@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "\u201cYou.\u201d The game\u2019s rules\u2014in this glossary and elsewhere\u2014often talk about something happening to you in the game world. That \u201cyou\u201d refers to the creature or object that the rule applies to in a particular moment of play. For example, the \u201cyou\u201d in the Prone condition is a creature that currently has that condition.\n\nNo Obsolete Terms. The glossary contains definitions of current rules terms only. If you\u2019re looking for a term from an earlier version of the fifth edition rules, consult the index.\n\nAbbreviations. The abbreviations listed below appear in this glossary and elsewhere in the rules.\n\nAbbreviation | Meaning\nAC | Armor Class\nC | Concentration\nCE | Chaotic Evil\nCG | Chaotic Good\nCha. | Charisma\nCN | Chaotic Neutral\nCon. | Constitution\nCP | Copper Piece(s)\nCR | Challenge Rating\nDC | Difficulty Class\nDex. | Dexterity\nGM | Game Master\nEP | Electrum Piece(s)\nGP | Gold Piece(s)\nHP | Hit Point(s)\nInt. | Intelligence\nLE | Lawful Evil\nLG | Lawful Good\nLN | Lawful Neutral\nM | Material component\nN | Neutral\nNE | Neutral Evil\nNG | Neutral Good\nNPC | Nonplayer character\nPB | Proficiency Bonus\nPP | Platinum Piece(s)\nR | Ritual\nS | Somatic component\nSP | Silver Piece(s)\nStr. | Strength\nV | Verbal component\nWis. | Wisdom\nXP | Experience Point(s)",
+  "name": "Glossary Conventions",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "glossary-conventions"
+}

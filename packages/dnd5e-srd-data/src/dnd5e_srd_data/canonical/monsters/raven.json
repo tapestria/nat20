@@ -27,7 +27,7 @@
             ],
             "dc": {
               "calculation": "",
-              "formula": "14"
+              "formula": "10"
             }
           },
           "consumption": {
@@ -127,7 +127,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -244,6 +244,7 @@
   "description": "",
   "hp": 2,
   "hp_dice": "1d4",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

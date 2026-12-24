@@ -98,6 +98,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "ranger",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

@@ -31,6 +31,7 @@ what event to emit.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
@@ -99,6 +100,7 @@ def roll_save(
     *,
     target_index: int = 0,
     ignore_cover: bool = False,
+    avoids: Collection[str] = (),
 ) -> SaveRoll:
     """Roll ``target``'s ``ability`` save vs ``dc``; return the ``SaveRoll`` envelope.
 
@@ -108,6 +110,7 @@ def roll_save(
       (Paralyzed / Stunned / Petrified / Unconscious auto-fail STR + DEX), the
       save short-circuits to a failed ``SaveRoll`` with NO d20 draw, so the
       deterministic rng stream is not perturbed (matches ``conditions.py``).
+    * ``ctx.willing_ids`` — a creature that chose to fail does so with no draw.
     * ``ctx.passive_save_adv[id]`` / ``ctx.passive_save_dis[id]`` — advantage /
       disadvantage on the d20, fed to the shared ``roll_d20_test`` primitive
       (F2c); an ability present in both cancels to normal (SRD 5.2 §Advantage
@@ -123,6 +126,8 @@ def roll_save(
       (+5) cover adds directly to a **Dexterity** save's total (a bonus to
       the covered creature's OWN roll, not a DC adjustment — "a bonus to AC
       AND Dexterity saving throws"). Inert for any other ability.
+    * ``ctx.save_adv_against[id]`` — Advantage when one of the conditions the save
+      ``avoids`` is listed (SRD 5.2 Dwarven Resilience, Brave, Fey Ancestry).
     * ``ignore_cover`` — SRD 5.2 Sacred Flame: the Half/Three-Quarters bonus is
       skipped (data field ``SaveBlock.ignore_cover``, C22).
 
@@ -132,12 +137,13 @@ def roll_save(
     ``SaveRolled`` (the event field set differs per call site). Empty
     sidecars reproduce the prior single-d20 + per-ability-mod behavior exactly.
     """
+    unrolled = SaveRoll(
+        total=0, succeeded=False, natural=None, modifier=0, mode="normal", sources=()
+    )
+    if target.entity_id in ctx.willing_ids:
+        return unrolled
     if _is_auto_fail(ctx, target, ability):
-        return _convert_if_legendary_resistance_armed(
-            ctx,
-            target,
-            SaveRoll(total=0, succeeded=False, natural=None, modifier=0, mode="normal", sources=()),
-        )
+        return _convert_if_legendary_resistance_armed(ctx, target, unrolled)
     modifier = _target_save_modifier(ctx, target, ability)
     # SRD 5.2 Exhaustion — flat ``-2 x level`` on every D20 Test.
     modifier += ctx.d20_test_penalty.get(target.entity_id, 0)
@@ -146,7 +152,7 @@ def roll_save(
     # Draw ORDER matters for determinism: the d20 first, the Bless/Bane bonus
     # dice after (folding those dice into the primitive's flat modifier would
     # mean rolling them BEFORE the d20 and would shift the seeded stream).
-    roll = _roll_save_d20(ctx, target, ability, modifier, target_index=target_index)
+    roll = _roll_save_d20(ctx, target, ability, modifier, target_index=target_index, avoids=avoids)
     total = roll.total + _passive_save_bonus(ctx, target)
     return _convert_if_legendary_resistance_armed(
         ctx,
@@ -220,6 +226,7 @@ def _roll_save_d20(
     modifier: int,
     *,
     target_index: int,
+    avoids: Collection[str],
 ) -> D20Result:
     """The save's D20 Test, honoring ``variables["force_save_d20"]`` + adv/dis.
 
@@ -265,6 +272,8 @@ def _roll_save_d20(
         ctx.base_spell_level is not None
         and MonsterTraitMechanic.MAGIC_RESISTANCE in target.trait_mechanics
     ):
+        advantage = (*advantage, "trait")
+    if not set(avoids).isdisjoint(ctx.save_adv_against.get(target.entity_id, ())):
         advantage = (*advantage, "trait")
     sources = AdvantageSources(
         advantage=advantage,

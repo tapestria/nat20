@@ -37,15 +37,16 @@ def _pc(entity_id: str, at: str, *, hp: int = 30) -> PartyMemberSpec:
     )
 
 
-def _goblin(
+def _foe(
     entity_id: str,
     at: str,
     *,
     initiative: int = 2,
-    slug: str = "goblin-warrior",
+    slug: str = "grimlock",
     **fields: Any,
 ) -> EncounterMemberSpec:
-    """A real corpus monster; the walker acts first (initiative 20)."""
+    """A real corpus monster with nothing but a melee attack (reach 5 feet) and a
+    Speed of 30 feet; the walker acts first (initiative 20)."""
     base: dict[str, Any] = {
         "entity_id": entity_id,
         "entity_type": "Monster",
@@ -60,8 +61,8 @@ def _goblin(
     return EncounterMemberSpec(**(base | fields))
 
 
-def _walker(at: str, slug: str = "goblin-warrior", **fields: Any) -> EncounterMemberSpec:
-    return _goblin("mon:walker", at, initiative=20, slug=slug, **fields)
+def _walker(at: str, slug: str = "grimlock", **fields: Any) -> EncounterMemberSpec:
+    return _foe("mon:walker", at, initiative=20, slug=slug, **fields)
 
 
 class _MaxRandom(random.Random):
@@ -130,7 +131,7 @@ def _no_shared_cell(live: _LiveCombat) -> bool:
 def test_a_foe_behind_its_ally_ends_on_a_free_cell_in_reach_and_attacks() -> None:
     live = _turn(
         [_pc("char:hero", cell_id(5, 0))],
-        [_walker(cell_id(1, 0)), _goblin("mon:ally", cell_id(4, 0))],
+        [_walker(cell_id(1, 0)), _foe("mon:ally", cell_id(4, 0))],
         GridScene(width=8, height=2),
     )
 
@@ -145,8 +146,8 @@ def test_a_foe_may_pass_through_an_ally_but_not_end_on_one() -> None:
         [_pc("char:hero", cell_id(4, 0))],
         [
             _walker(cell_id(0, 0)),
-            _goblin("mon:passed", cell_id(1, 0)),
-            _goblin("mon:beside", cell_id(3, 0)),
+            _foe("mon:passed", cell_id(1, 0)),
+            _foe("mon:beside", cell_id(3, 0)),
         ],
         GridScene(width=8, height=2),
     )
@@ -162,7 +163,7 @@ def test_a_foe_may_pass_through_an_ally_but_not_end_on_one() -> None:
 
 def test_a_ringed_target_leaves_the_foe_on_the_nearest_free_cell() -> None:
     ring = [
-        _goblin(f"mon:ring{i}", cell_id(5 + dc, 5 + dr))
+        _foe(f"mon:ring{i}", cell_id(5 + dc, 5 + dr))
         for i, (dc, dr) in enumerate(
             (dc, dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1) if (dc, dr) != (0, 0)
         )
@@ -208,7 +209,7 @@ def test_a_ranged_foe_whose_first_sight_line_cell_is_taken_finds_another() -> No
     scene = GridScene(width=10, height=10, wall_segments=[WallSegment(x1=3, y1=0, x2=3, y2=3)])
     live = _turn(
         [_pc("char:hero", cell_id(0, 0))],
-        [_walker(cell_id(5, 0), slug="scout"), _goblin("mon:ally", cell_id(2, 3))],
+        [_walker(cell_id(5, 0), slug="scout"), _foe("mon:ally", cell_id(2, 3))],
         scene,
     )
 
@@ -228,8 +229,8 @@ def test_a_free_cell_only_a_dash_reaches_takes_the_dash() -> None:
         [_pc("char:hero", cell_id(8, 0))],
         [
             _walker(cell_id(1, 0)),
-            _goblin("mon:ally", cell_id(7, 0)),
-            _goblin("mon:other", cell_id(7, 1)),
+            _foe("mon:ally", cell_id(7, 0)),
+            _foe("mon:other", cell_id(7, 1)),
         ],
         GridScene(width=10, height=2),
     )
@@ -293,8 +294,8 @@ def test_a_walk_that_needs_a_dash_to_reach_takes_it() -> None:
 
 
 def test_a_cheaper_free_cell_beats_an_expensive_route_through_difficult_terrain() -> None:
-    # Row 0 is difficult terrain from column 1: the fewest-cells route costs
-    # 60 ft to reach the target's side, the row below costs 30 ft.
+    # Row 0 is difficult terrain from column 1: straight on it costs 60 ft to
+    # reach the target's side, the row below costs 30 ft.
     scene = GridScene(
         width=12,
         height=2,
@@ -306,6 +307,19 @@ def test_a_cheaper_free_cell_beats_an_expensive_route_through_difficult_terrain(
     assert sum(ft for _from, _to, ft in _steps(live)) == 30
     assert not [e for e in live.event_log if isinstance(e, DashTaken)]
     assert _intent(live) == "attack"
+
+
+def test_a_walker_too_far_away_to_attack_comes_closer_round_difficult_terrain() -> None:
+    # Not even a Dash gets there. Through row 0 its 30 ft would end at (3,0).
+    scene = GridScene(
+        width=30,
+        height=2,
+        difficult_terrain_cells=[cell_id(c, 0) for c in range(1, 29)],
+    )
+    live = _turn([_pc("char:hero", cell_id(29, 0))], [_walker(cell_id(0, 0))], scene)
+
+    assert live.actor_zone["mon:walker"] == cell_id(6, 1)
+    assert sum(ft for _from, _to, ft in _steps(live)) == 30
 
 
 def test_with_its_action_spent_a_walker_cannot_dash_to_a_free_cell() -> None:
@@ -320,8 +334,8 @@ def test_with_its_action_spent_a_walker_cannot_dash_to_a_free_cell() -> None:
         [_pc("char:hero", cell_id(8, 0))],
         [
             _walker(cell_id(1, 0)),
-            _goblin("mon:ally", cell_id(7, 0)),
-            _goblin("mon:other", cell_id(7, 1)),
+            _foe("mon:ally", cell_id(7, 0)),
+            _foe("mon:other", cell_id(7, 1)),
         ],
         GridScene(width=10, height=2),
         prepare=spend_action,
@@ -368,7 +382,7 @@ def test_an_opportunity_attack_can_leave_the_walker_on_its_allys_cell() -> None:
 
     live = _turn(
         [guard, _pc("char:hero", cell_id(3, 0), hp=5)],
-        [_walker(cell_id(0, 0), base_speed=10), _goblin("mon:ally", cell_id(1, 0))],
+        [_walker(cell_id(0, 0), base_speed=10), _foe("mon:ally", cell_id(1, 0))],
         GridScene(width=4, height=2),
         prepare=natural_twenties,
     )

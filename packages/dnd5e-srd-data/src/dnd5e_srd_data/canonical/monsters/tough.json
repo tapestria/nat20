@@ -207,6 +207,7 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "400",
             "override": false,
             "special": "",
             "units": "ft",
@@ -271,6 +272,7 @@
   "description": "",
   "hp": 32,
   "hp_dice": "5d8 + 10",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common"

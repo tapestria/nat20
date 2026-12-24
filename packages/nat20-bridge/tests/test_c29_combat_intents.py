@@ -221,7 +221,7 @@ def test_c29_a_summon_narrates_by_its_name(client: TestClient) -> None:
     assert "Draconic Spirit joins the fight, summoned by Vex." in lines
     assert "Draconic Spirit's turn begins." in lines
     turn = client.post(f"/v1/combat/{cid}/advance-monster", json={}).json()
-    assert "Draconic Spirit attempts dodge." in turn["narration"].splitlines()
+    assert "Draconic Spirit takes the Dodge action." in turn["narration"].splitlines()
     assert spirit not in cast["narration"] + turn["narration"]
 
 

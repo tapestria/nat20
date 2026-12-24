@@ -244,7 +244,7 @@
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
-      "name": "Healing Touch",
+      "name": "Healing Touch (Celestial Only; Recharges after a Long Rest)",
       "recharge": null,
       "slug": "healing-touch",
       "uses_per_day": null
@@ -261,6 +261,7 @@
   "description": "",
   "hp": 5,
   "hp_dice": "0d10 + 5",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Telepathy 1 mile (works only with you)"

@@ -1,0 +1,20 @@
+{
+  "chapter": "Mounts and Vehicles",
+  "description": "A mount can help you move more quickly through the wilderness, but its primary purpose is to carry gear that would otherwise slow you down. The Mounts and Other Animals table shows each animal\u2019s carrying capacity. See Monsters for the animals\u2019 stat blocks.",
+  "name": "Mounts and Vehicles",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/mounts-and-vehicles.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "mounts-and-vehicles"
+}

@@ -230,6 +230,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "wizard"
+  ],
   "components": [
     "M",
     "S",
@@ -254,7 +257,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>On a hit, the target takes 4d4 Acid damage and [[/damage 2d4 type=acid]] (plus 1d4 per spell slot level above 2) Acid damage at the end of its next turn.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "turns": 1

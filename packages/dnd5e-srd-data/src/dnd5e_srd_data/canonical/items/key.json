@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",

@@ -97,9 +97,68 @@ def _hero_strike(**hero: Any) -> DamageApplied:
     return damage
 
 
-def test_a_character_swings_the_first_melee_weapon_it_carries() -> None:
-    damage = _hero_strike(equipment=("shortbow", "longsword"))
-    assert (damage.source_id, damage.damage_type) == ("longsword", "slashing")
+@pytest.mark.parametrize(
+    ("hero", "weapon"),
+    [
+        ({"equipment": ("shortbow", "longsword")}, "longsword"),
+        # Dexterity 16 swings a dagger (1d4 + 3); Strength 8 the staff (1d6 - 1).
+        ({"equipment": ("quarterstaff", "dagger"), "strength": 8}, "dagger"),
+        ({"equipment": ("dagger", "quarterstaff"), "strength": 18, "dexterity": 8}, "quarterstaff"),
+        ({"equipment": ("club", "greatsword"), "strength": 16}, "greatsword"),
+        # SRD 5.2 Attunement: its +2 counts for an attuned wielder only.
+        ({"equipment": ("longsword", "sun-blade"), "attuned_items": ("sun-blade",)}, "sun-blade"),
+        # SRD 5.2: "A Two-Handed weapon requires two hands when you attack with it."
+        ({"equipment": ("greatsword", "shield", "longsword")}, "longsword"),
+        ({"equipment": ("greatsword", "shield")}, "unarmed-strike"),
+        # A Monk rolls the Martial Arts die with a Monk weapon, which a Longsword isn't.
+        (
+            {"equipment": ("longsword", "dagger"), "class_slug": "monk", "character_level": 17},
+            "dagger",
+        ),
+        # Of two as good, the one listed first.
+        ({"equipment": ("shortsword", "scimitar")}, "shortsword"),
+    ],
+)
+def test_a_character_strikes_with_the_best_melee_weapon_it_carries(
+    hero: dict[str, Any], weapon: str
+) -> None:
+    assert _hero_strike(**hero).source_id == weapon
+
+
+def test_a_hard_to_hit_foe_is_struck_with_the_weapon_that_hits() -> None:
+    """A Greatsword deals more than a Mace, but without proficiency it hits AC
+    18 on a 15 (+3), where the Mace needs a 9 (+9)."""
+    handle, live = _start(
+        [
+            _hero(
+                equipment=("greatsword", "mace"),
+                strength=16,
+                weapon_proficiencies=("simple_melee",),
+                character_level=17,
+            )
+        ],
+        [_monster(ac=18)],
+    )
+    _act(handle, "mon:foe", intent_type="move", target_zone_id=cell_id(3, 0))
+    [aoo] = [e for e in live.event_log if isinstance(e, AttackRolled)]
+    assert (aoo.modifier, aoo.weapon_id) == (9, "mace")
+
+
+def test_a_heavy_weapon_too_heavy_for_its_wielder_is_not_the_best() -> None:
+    """SRD 5.2 Heavy: "You have Disadvantage on attack rolls with a Heavy weapon if
+    it's a Melee weapon and your Strength score isn't at least 13"."""
+    hero = _hero(equipment=("greatsword", "longsword"), strength=12)
+    handle, live = _start([hero], [_monster(ac=15)])
+    _act(handle, "mon:foe", intent_type="move", target_zone_id=cell_id(3, 0))
+    [aoo] = [e for e in live.event_log if isinstance(e, AttackRolled)]
+    assert aoo.weapon_id == "longsword"
+
+
+def test_an_opportunity_attack_names_its_weapon_hit_or_miss() -> None:
+    handle, live = _start([_hero(equipment=("dagger",))], [_monster(ac=40)])
+    _act(handle, "mon:foe", intent_type="move", target_zone_id=cell_id(3, 0))
+    [aoo] = [e for e in live.event_log if isinstance(e, AttackRolled)]
+    assert (aoo.is_hit, aoo.weapon_id) == (False, "dagger")
 
 
 def test_the_opportunity_attack_weapon_wins_over_equipment() -> None:

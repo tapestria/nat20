@@ -114,31 +114,13 @@
             "uuid": "Compendium.dnd5e.feats24.Item.phbfstArchery000"
           },
           {
-            "uuid": "Compendium.dnd5e.feats24.Item.phbfstBlindFight"
-          },
-          {
             "uuid": "Compendium.dnd5e.feats24.Item.phbfstDefense000"
-          },
-          {
-            "uuid": "Compendium.dnd5e.feats24.Item.phbfstDueling000"
           },
           {
             "uuid": "Compendium.dnd5e.feats24.Item.phbfstGreatWeapo"
           },
           {
-            "uuid": "Compendium.dnd5e.feats24.Item.phbfstIntercepti"
-          },
-          {
-            "uuid": "Compendium.dnd5e.feats24.Item.phbfstProtection"
-          },
-          {
-            "uuid": "Compendium.dnd5e.feats24.Item.phbfstThrownWeap"
-          },
-          {
             "uuid": "Compendium.dnd5e.feats24.Item.phbfstTwoWeaponF"
-          },
-          {
-            "uuid": "Compendium.dnd5e.feats24.Item.phbfstUnarmedFig"
           }
         ],
         "restriction": {

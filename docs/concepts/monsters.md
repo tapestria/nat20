@@ -62,10 +62,11 @@ The built-in AI is deliberately simple and predictable:
    [party-side ally](combat.md#sides) or a party-side summon, never a
    [knocked-out](combat.md#knocking-a-creature-out) creature — unless the host
    names one with `target_id`.
-2. **Prefer Multiattack** when the creature has it — it is the full-action play.
-3. **Otherwise** pick an action whose own range covers the target, closing the
-   distance first if needed (and Dashing when that helps).
-4. **Flee** when badly hurt, unless the creature is `DEFENSIVE`.
+2. **Flee** when badly hurt, unless the creature is `DEFENSIVE`.
+3. **Take the act worth most** among those it can use this turn, walking into
+   reach first if needed: its Multiattack, another action or a spell. See
+   [Monster action economy](#monster-action-economy).
+4. **Dash** when nothing reaches this turn.
 
 An area of effect — a breath, a spell, a legendary action — the AI places
 itself. From the cell the monster stands in, it takes the placement that
@@ -74,8 +75,9 @@ Emanation from that cell; a Cone, Cube or Line in one of eight directions; a
 Sphere or Cylinder centred on a foe it can see within the action's or spell's
 range. Whom it affects follows the stat block ("each creature", "each enemy").
 An area that would affect no enemy is not an option that turn: the monster
-takes its next action, spell or legendary action, and a charged breath stays
-charged. It never moves first to bring a breath into reach. Each placed area
+takes another action, spell or legendary action, and a charged breath stays
+charged. It never walks in order to aim one, but it chooses again where its walk
+ends, so it can walk up and breathe. Each placed area
 emits `AreaTargeted`, whose `source_id` names the action (`"fire-breath"`) or
 the spell (`"fireball"`); `IntentSubmitted.target_id` still names the creature
 the AI targets.
@@ -108,36 +110,34 @@ monsters, drive them yourself and use the engine as the resolver.
 
 An action whose formulas the engine can't evaluate is refused rather than
 resolved wrong: the monster emits a `CastFailed` naming it in `action_slug`,
-spends nothing on it and takes its next choice. See
+spends nothing on it, takes its next choice and doesn't try it again in that
+fight. See
 [When a creature's own act is refused](combat.md#when-a-creatures-own-act-is-refused).
 In the bundled data that is one spell, the Night Hag's *Phantasmal Killer*.
 
 ## Multiattack
 
-A multiattack names its sub-attacks only in prose, so the engine parses the
-description to fan it out — "makes two Claw attacks and uses Roar" becomes two
-claws and one roar.
+A Multiattack names its attacks only in prose, so the engine reads the sentence:
+"makes two Claw attacks and uses Roar" becomes two Claws and one Roar.
 
-**128 of the 180 multiattacks in the corpus resolve to the exact SRD attack
-mix.** Of the remaining 52, 51 fall back to repeating one attack N times —
-one the description names, when it names any: "three attacks, using Storm
-Blade or Storm Bolt in any combination" repeats Storm Blade or Storm Bolt,
-whichever reaches — and the Avatar of Death's, with no attack to repeat,
-resolves nothing; each logs `multiattack_join_unresolved` at WARNING, so the
-loss is always visible in your logs rather than silent. For homogeneous
-multiattacks ("three Rend attacks")
-the fallback is correct; for a heterogeneous one it repeats one of the attacks
-named. An action a multiattack uses "if available" (the Doppelganger's
-Unsettling Visage) sits out while its Recharge is spent, and an area it uses
-(the Sphinx of Valor's Roar) is aimed like any other. See the
-[capability matrix](../capabilities.md) for the specifics.
+All 181 Multiattacks in the corpus are read as printed: exact counts, "in any
+combination", "or it makes", what is used besides the attacks, and what "can
+replace one attack". For each attack the monster takes the option worth most at
+that distance, so it is the Longsword beside its target and the Longbow from
+afar. An action used "if available" sits out while its Recharge is spent, and an
+area (the Sphinx of Valor's Roar) is aimed like any other. A sentence of your own
+that names no action of its stat block means any of its unlimited attacks, as many
+as it says, and logs `multiattack_names_no_action` at WARNING.
 
 ## Monster action economy
 
-A monster's turn picks the most powerful option it has: a charged Recharge
-action first, then a Spellcasting action whose N/Day offensive spell still has
-a use left, then Multiattack, then its other attacks and at-will spells in
-stat-block order — skipping any whose area would affect no enemy. At the start
+A monster takes the act worth most, by the numbers of its stat block and never
+by its name: average damage by the chance it lands, for everyone an area catches,
+and what a condition takes from a target that lacks it. An ability with a Recharge
+or a number of uses counts double, so it comes first unless it would do next to
+nothing. A harmful Bonus Action follows the action, and a Reaction is never used on
+the monster's own turn. The scale and its reasons are in
+`activities/monster_choice.py`. At the start
 of a living monster's own turn the engine rolls
 Recharge for each spent recharge action, applies Regeneration and refills its
 legendary-action pool. Legendary actions are host-driven:
@@ -146,16 +146,34 @@ ends. Legendary Resistance is armed ahead of a save with
 `resolve_legendary_resistance`. The capability matrix lists the traits the
 engine consumes.
 
+## What a hit does besides damage
+
+`MonsterAction.outcome` is what the dataset reads out of an action's own text, and the engine applies
+its `conditions` on each hit and failed save with the limits they carry: a largest size, an
+escape DC, a duration, a repeated save, a second failure, a number of limbs. Nothing goes by a
+monster's name, so a host's own stat block gets the same by filling `outcome`.
+
+A sentence about a hit or a failed save that no field states is not dropped. The engine emits them as an `ActionOutcomeText`
+right after the hit, with the creatures it concerns and the text in the dataset's markup, so
+that a host can show the rule and apply it: a Boar's charge, a Behir's Swallow, a Giant
+Spider's web. An action that needs a target with a condition, or with 0 Hit Points, says so in `only_against`, and the AI
+uses it on no other. A quoted sentence is whole, so it can name a condition again that was applied;
+where it stands in for the damage (`hp_at_most`), the damage isn't dealt. The [capability matrix](../capabilities.md#monsters) has the counts.
+
 ## What is not modelled
 
 - **Lair actions** — the corpus ships none.
+- **Changing its form.** The engine never picks a Shape-Shift. The Werebear, the Wereboar, the
+  Wererat, the Weretiger and the Werewolf fight in their hybrid form, which can use every action of
+  the block; others, such as the Imp and the Vampire, in their true form. The size stays as in the
+  data. A Speed that is for one form only, such as the Werewolf's 40 feet, is text in
+  `Monster.form_speeds`, and the fight uses `movement`. A lycanthrope's curse comes out as
+  `ActionOutcomeText`.
 - Some `special_abilities` (Flyby, Nimble Escape) and the ability-check half of
   Sunlight Sensitivity.
-- Real stat-block numbers for a template monster that is not transformed, and
-  commanding a stat block's save actions (a Breath Weapon).
-- Moving into reach and then using an area: a monster chooses an area only
-  from where its turn starts (an area its Multiattack uses is placed after
-  the Multiattack's walk).
+- Commanding a stat block's save actions (a Breath Weapon).
+- Walking to the place from where an area would catch most.
+- What only heals, protects or moves: the engine never chooses it.
 
 All are tracked in `BACKLOG.md`. If you need them, resolve them host-side and
 apply the results through the engine's normal paths.

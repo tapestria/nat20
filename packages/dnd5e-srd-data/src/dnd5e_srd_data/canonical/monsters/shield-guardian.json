@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -370,6 +370,7 @@
   "description": "",
   "hp": 142,
   "hp_dice": "15d10 + 60",
+  "initiative_bonus": -1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,
@@ -451,7 +452,7 @@
       "activities": [
         {
           "activation": {
-            "condition": "starts its turn with at least 1 Hit Point",
+            "condition": "",
             "override": false,
             "reaction_conditions": [],
             "type": "special",

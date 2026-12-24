@@ -109,10 +109,12 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "60",
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "20"
           },
           "sort": 0,
           "target": {
@@ -152,11 +154,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a creature, its Speed decreases by 10 feet until the end of its next turn. Hit or Miss: The spear magically returns to the [[lookup @name lowercase]]{monster}'s hand immediately after a ranged attack.",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 20/60 ft. [[/damage average extended]]. If the target is a creature, its Speed decreases by 10 feet until the end of its next turn. Hit or Miss: The spear magically returns to the [[lookup @name lowercase]]{monster}'s hand immediately after a ranged attack.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Ocean Spear",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature, its Speed decreases by 10 feet until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "ocean-spear",
       "uses_per_day": null
@@ -173,6 +184,7 @@
   "description": "",
   "hp": 11,
   "hp_dice": "2d8 + 2",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common",

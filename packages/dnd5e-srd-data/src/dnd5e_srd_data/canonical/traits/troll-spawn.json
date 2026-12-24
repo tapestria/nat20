@@ -1,5 +1,5 @@
 {
-  "description": "The limb uncannily has the same senses as a whole monster. If the limb isn't destroyed within 24 hours, roll [[/r 1d12#On a 12, the limb turns into a troll]]{roll 1d12}. On a 12, the limb turns into a Troll. Otherwise, the limb withers away.",
+  "description": "The limb uncannily has the same senses as a whole monster. If the limb isn't destroyed within 24 hours, [[/r 1d12#On a 12, the limb turns into a troll]]{roll 1d12}. On a 12, the limb turns into a Troll. Otherwise, the limb withers away.",
   "mechanic": null,
   "name": "Troll Spawn",
   "provenance": {

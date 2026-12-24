@@ -1,0 +1,445 @@
+{
+ "different": {
+  "spells/augury": [
+   "the omens table [], the SRD: [omens]"
+  ],
+  "spells/confusion": [
+   "the table below [], the SRD: [1d10]",
+   "for the turn [], the SRD: [d10 behavior for the turn 1 the target doesn t (+76 words)]"
+  ],
+  "spells/creation": [
+   "spell to fail [], the SRD: [materials]"
+  ],
+  "spells/divine-word": [
+   "a wish spell [], the SRD: [divine word effects]",
+   "spell hit points [divine word], the SRD: []"
+  ],
+  "spells/find-steed": [
+   "the stat block [otherworldly steed ac 10 1 per spell level hp 5 (+33 words)], the SRD: []"
+  ],
+  "spells/freedom-of-movement": [
+   " [level 4 abjuration bard cleric druid ranger casting time 1 (+10 words)], the SRD: [kj]"
+  ],
+  "spells/giant-insect": [
+   "the stat block [giant insect ac 11 the spells level hp 30 10 (+22 words)], the SRD: []"
+  ],
+  "spells/hunters-mark": [
+   "wisdom perception or [wisdom], the SRD: []"
+  ],
+  "spells/prismatic-spray": [
+   "table prismatic rays [], the SRD: [1d8 ray 1 red failed save 12d6 fire damage successful (+194 words)]"
+  ],
+  "spells/prismatic-wall": [
+   "the violet layer [], the SRD: [prismatic layers order effects 1 red failed save 12d6 fire (+314 words)]"
+  ],
+  "spells/reincarnate": [
+   "enter that body [], the SRD: [roll 1d10 and consult the table below to determine the (+32 words)]"
+  ],
+  "spells/spike-growth": [
+   "wisdom perception or [wisdom], the SRD: []"
+  ],
+  "spells/telekinesis": [
+   "a simple tool [opening a door or a container stowing or retrieving an (+12 words)], the SRD: []"
+  ],
+  "monsters/adult-copper-dragon/Acid Breath": [
+   "each creature in [a], the SRD: [an]"
+  ],
+  "monsters/ancient-copper-dragon/Acid Breath": [
+   "each creature in [a], the SRD: [an]"
+  ],
+  "monsters/celestial-steed/Otherworldly Slam": [
+   "level of radiant [], the SRD: [name psychic fey or necrotic fiend]"
+  ],
+  "monsters/fey-steed/Otherworldly Slam": [
+   "spells level of [], the SRD: [radiant celestial]",
+   "level of psychic [], the SRD: [name or necrotic fiend]"
+  ],
+  "monsters/fiend-steed/Otherworldly Slam": [
+   "spells level of [], the SRD: [radiant celestial psychic fey or]",
+   "level of necrotic [], the SRD: [name]"
+  ],
+  "monsters/giant-frog/Bite": [
+   "reach 5 feet [4], the SRD: [5]",
+   "feet 4 1d6 [1], the SRD: [2]"
+  ],
+  "monsters/huge-animated-object/Slam": [
+   "damage equal to [], the SRD: [1d4 3 medium or smaller 2d6 3 your spellcasting ability (+3 words)]",
+   "spellcasting ability modifier [], the SRD: [name]"
+  ],
+  "monsters/imp/Invisibility": [
+   "the spellcasting ability [], the SRD: [at will invisibility]"
+  ],
+  "monsters/large-animated-object/Slam": [
+   "damage equal to [], the SRD: [1d4 3 medium or smaller]",
+   "spellcasting ability modifier [], the SRD: [name or 2d12 3 your spellcasting ability modifier huge]"
+  ],
+  "monsters/medium-animated-object/Slam": [
+   "to 1d4 3 [], the SRD: [name or smaller 2d6 3 your spellcasting ability modifier large (+8 words)]"
+  ],
+  "monsters/night-hag/Nightmare Haunting (Requires Soul Bag)": [
+   "soul is released [], the SRD: [1 day each dream protection from evil and good magic circle]"
+  ],
+  "monsters/small-animated-object/Slam": [
+   "to 1d4 3 [], the SRD: [medium or smaller 2d6 3 your spellcasting ability modifier large (+8 words)]"
+  ],
+  "monsters/storm-giant/Spellcasting": [
+   "light 1 day [], the SRD: [each]"
+  ],
+  "monsters/swarm-of-ravens/Cacophony": [
+   "creature in the [name], the SRD: [swarms]",
+   "start of the [name], the SRD: [swarms]"
+  ],
+  "monsters/tiny-animated-object/Slam": [
+   "to 1d4 3 [], the SRD: [medium or smaller 2d6 3 your spellcasting ability modifier large (+8 words)]"
+  ],
+  "items/ammunition-of-slaying": [
+   "ammunition becomes nonmagical [], the SRD: [1d100 creature type 01 10 aberrations 11 15 beasts 16 (+35 words)]"
+  ],
+  "items/ammunition-varies": [
+   "be bought separately [], the SRD: [adventuring gear item weight cost acid 1 lb 25 gp (+414 words)]"
+  ],
+  "items/amulet-of-the-planes": [
+   "the following table [], the SRD: [1d100 destination 01 60 random location on the plane you (+152 words)]"
+  ],
+  "items/anchor-feather-token": [
+   " [], the SRD: [this object looks like a feather different types of feather (+35 words)]",
+   "uncommon [200 gp wondrous item uncommon see feather token], the SRD: []",
+   "the token disappears [], the SRD: [bird rare you can take a magic action to toss (+498 words)]"
+  ],
+  "items/apparatus-of-the-crab": [
+   "and psychic damage [], the SRD: [to be used as a vehicle the apparatus requires one (+336 words)]"
+  ],
+  "items/armor-of-resistance": [
+   "the following table [], the SRD: [1d10 damage type 1 acid 2 cold 3 fire 4 (+13 words)]"
+  ],
+  "items/bag-of-beans": [
+   "determine it randomly [], the SRD: [1d100 effect 01 5d4 toadstools sprout if a creature eats (+418 words)]"
+  ],
+  "items/belt-of-giant-strength": [
+   "strength changes to [29], the SRD: [a score granted by the belt]",
+   "or greater than [], the SRD: [the belts score belt str rarity belt of giant strength (+33 words)]",
+   "greater than 29 [], the SRD: [legendary]"
+  ],
+  "items/bird-feather-token": [
+   " [], the SRD: [this object looks like a feather different types of feather (+83 words)]",
+   "rare [2 000 gp wondrous item rare see feather token], the SRD: []",
+   "a magic action [], the SRD: [fan uncommon if you are on a boat or ship (+380 words)]"
+  ],
+  "items/blue-elemental-gem": [
+   "the gem an [air], the SRD: []",
+   "a bonus action [], the SRD: [the type of gem determines the elemental as shown in (+21 words)]"
+  ],
+  "items/bottle-glass": [
+   "up to 1 [], the SRD: [1 2]"
+  ],
+  "items/candle-of-invocation": [
+   "the following table [], the SRD: [1d100 outer plane 01 05 abyss 06 10 acheron 11 (+43 words)]"
+  ],
+  "items/carpet-of-flying": [
+   "its normal capacity [], the SRD: [1d100 size capacity fly speed 01 20 3 feet 5 (+35 words)]"
+  ],
+  "items/cloud-potion-of-giant-strength": [
+   "for 1 hour [to 27], the SRD: []",
+   "a giants fingernail [], the SRD: [potion str rarity potion of giant strength hill 21 uncommon (+31 words)]"
+  ],
+  "items/collapsing-roof": [
+   "a trip wire [duration instantaneous], the SRD: []"
+  ],
+  "items/deck-of-illusions": [
+   "be used again [], the SRD: [deck of illusions 1d100 illusion 01 03 adult red dragon (+124 words)]"
+  ],
+  "items/dragon-orb": [
+   " [artifact requires attunement wondrous item artifact requires attunement], the SRD: [an orb is an etched crystal globe about 10 inches (+17 words)]",
+   "the gm decides [destroying an orb a dragon orb has ac 20 and (+46 words)], the SRD: []",
+   "for 1 hour [], the SRD: [destroying an orb a dragon orb has ac 20 and (+19 words)]"
+  ],
+  "items/dragon-scale-mail": [
+   "resistance black acid [gold fire], the SRD: []",
+   "fire blue lightning [green poison], the SRD: []",
+   "green poison brass [fire red], the SRD: []",
+   "fire bronze lightning [], the SRD: [copper acid gold fire green poison red fire]",
+   "lightning silver cold [copper acid], the SRD: []"
+  ],
+  "items/efreeti-bottle": [
+   "feet of you [], the SRD: [the first time the bottle is opened the gm rolls (+126 words)]"
+  ],
+  "items/emerald-elemental-gem": [
+   "break the gem [a water], the SRD: [an]",
+   "a bonus action [], the SRD: [the type of gem determines the elemental as shown in (+21 words)]"
+  ],
+  "items/falling-net": [
+   "a trip wire [duration instantaneous], the SRD: []"
+  ],
+  "items/fan-feather-token": [
+   " [], the SRD: [this object looks like a feather different types of feather (+35 words)]",
+   "uncommon [200 gp wondrous item], the SRD: [you can take a magic action to touch the token (+155 words)]",
+   "wondrous item uncommon [see feather token], the SRD: []",
+   "a magic action [], the SRD: [swan boat rare you can take a magic action to (+305 words)]"
+  ],
+  "items/feather-token": [
+   "determines its rarity [], the SRD: [anchor uncommon you can take a magic action to touch (+546 words)]"
+  ],
+  "items/figurine-of-wondrous-power": [
+   "bronze griffon rare [], the SRD: [this bronze statuette is of a griffon rampant it can (+24 words)]",
+   "ebony fly rare [golden lions rare ivory goats rare marble elephant rare obsidian (+12 words)], the SRD: [this ebony statuette carved in the likeness of a horsefly (+33 words)]"
+  ],
+  "items/fire-casting-statue": [
+   "a pressure plate [duration instantaneous and the trap resets at the start of (+3 words)], the SRD: []"
+  ],
+  "items/fire-potion-of-giant-strength": [
+   "for 1 hour [to 25], the SRD: []",
+   "a giants fingernail [], the SRD: [potion str rarity potion of giant strength hill 21 uncommon (+31 words)]"
+  ],
+  "items/folding-boat": [
+   "action to use [], the SRD: [first command word the box unfolds into a rowboat second (+107 words)]"
+  ],
+  "items/frost-potion-of-giant-strength": [
+   "for 1 hour [to 23], the SRD: []",
+   "a giants fingernail [], the SRD: [potion str rarity potion of giant strength hill 21 uncommon (+31 words)]"
+  ],
+  "items/greater-potion-of-healing": [
+   " [uncommon 0], the SRD: [this potion is a magic item as a bonus action (+11 words)]",
+   "uncommon 0 5 [lb 200 gp potion uncommon you regain 4d4 4], the SRD: [feet of yourself the creature that drinks the magical red (+7 words)]",
+   "4 hit points [when you drink this potion whatever its potency the potions (+5 words)], the SRD: []"
+  ],
+  "items/hat-of-many-spells": [
+   "spell attack bonus [], the SRD: [1d100 effect 01 50 you cast a random spell determined (+402 words)]"
+  ],
+  "items/hidden-pit": [
+   "the pits lid [duration instantaneous], the SRD: []"
+  ],
+  "items/hil-belt-of-giant-strength": [
+   "strength changes to [21], the SRD: [a score granted by the belt]",
+   "or greater than [], the SRD: [the belts score belt str rarity belt of giant strength hill]",
+   "greater than 21 [], the SRD: [rare belt of giant strength frost or stone 23 very (+23 words)]"
+  ],
+  "items/hill-potion-of-giant-strength": [
+   "for 1 hour [to 21], the SRD: []",
+   "a giants fingernail [], the SRD: [potion str rarity potion of giant strength hill 21 uncommon (+31 words)]"
+  ],
+  "items/horn-of-valhalla": [
+   "follow your commands [], the SRD: [1d100 horn type spirits requirement 01 40 silver 2 none (+27 words)]"
+  ],
+  "items/ivory-goats": [
+   "are as follows [goat of terror this figurine can become a giant goat (+276 words)], the SRD: []"
+  ],
+  "items/manual-of-golems": [
+   "obeys your commands [], the SRD: [1d20 golem time cost 1 5 clay golem 30 days (+29 words)]"
+  ],
+  "items/mysterious-deck": [
+   "comes up again [], the SRD: [mysterious deck 1d100 13 card deck 1d100 22 card deck (+1048 words)]"
+  ],
+  "items/necklace-of-prayer-beads": [
+   "the next dawn [], the SRD: [1d20 bead spell 1 6 bead of blessing bless 7 (+37 words)]"
+  ],
+  "items/poisoned-darts": [
+   "a pressure plate [duration instantaneous and the trap resets at the start of (+11 words)], the SRD: []"
+  ],
+  "items/poisoned-needle": [
+   "disarm the trap [duration instantaneous], the SRD: []"
+  ],
+  "items/potion-of-healing": [
+   " [common 0], the SRD: [this potion is a magic item as a bonus action (+11 words)]",
+   "common 0 5 [lb 50 gp potion common you regain], the SRD: [feet of yourself the creature that drinks the magical red (+5 words)]",
+   "2 hit points [when you drink this potion whatever its potency the potions (+5 words)], the SRD: []"
+  ],
+  "items/potion-of-resistance": [
+   "the following table [], the SRD: [1d10 damage type 1 acid 2 cold 3 fire 4 (+13 words)]"
+  ],
+  "items/potters-tools": [
+   "gp ability intelligence [weight 3 lb], the SRD: []"
+  ],
+  "items/red-elemental-gem": [
+   "break the gem [a fire], the SRD: [an]",
+   "a bonus action [], the SRD: [the type of gem determines the elemental as shown in (+21 words)]"
+  ],
+  "items/ring-of-resistance": [
+   "the following table [], the SRD: [1d10 damage type gemstone 1 acid pearl 2 cold tourmaline (+24 words)]"
+  ],
+  "items/ring-of-shooting-stars": [
+   "spheres lightning damage [], the SRD: [number of spheres lightning damage]",
+   "damage 1 4d12 [lightning], the SRD: []",
+   "lightning 3 2d6 [lightning], the SRD: []",
+   "lightning 2 5d4 [lightning], the SRD: []",
+   "lightning 4 2d4 [lightning], the SRD: []"
+  ],
+  "items/robe-of-useful-items": [
+   "the following table [], the SRD: [1d100 patch 01 08 bag of 100 gp 09 15 (+156 words)]"
+  ],
+  "items/rolling-stone": [
+   "a pressure plate [duration until the stone stops rolling], the SRD: []"
+  ],
+  "items/sphere-of-annihilation": [
+   "the following table [], the SRD: [1d100 result 01 50 the sphere is destroyed 51 85 (+36 words)]"
+  ],
+  "items/spiked-pit": [
+   "the pits lid [duration instantaneous], the SRD: []"
+  ],
+  "items/staff-of-frost": [
+   "of cold 5 [], the SRD: [fog cloud 1]",
+   "ice storm 4 [fog cloud 1], the SRD: []"
+  ],
+  "items/stone-potion-of-giant-strength": [
+   "for 1 hour [to 23], the SRD: []",
+   "a giants fingernail [], the SRD: [potion str rarity potion of giant strength hill 21 uncommon (+31 words)]"
+  ],
+  "items/storm-potion-of-giant-strength": [
+   "for 1 hour [to 29], the SRD: []",
+   "a giants fingernail [], the SRD: [potion str rarity potion of giant strength hill 21 uncommon (+31 words)]"
+  ],
+  "items/superior-potion-of-healing": [
+   " [rare 0], the SRD: [this potion is a magic item as a bonus action (+11 words)]",
+   "rare 0 5 [lb], the SRD: [feet of yourself the creature that drinks the magical red (+6 words)]",
+   "5 lb 2 [000 gp potion rare you regain 8d4 8], the SRD: []",
+   "8 hit points [when you drink this potion whatever its potency the potions (+5 words)], the SRD: []"
+  ],
+  "items/supreme-potion-of-healing": [
+   " [very rare 0], the SRD: [this potion is a magic item as a bonus action (+11 words)]",
+   "rare 0 5 [lb 20 000 gp potion very rare you regain 10d4 20], the SRD: [feet of yourself the creature that drinks the magical red (+7 words)]",
+   "20 hit points [when you drink this potion whatever its potency the potions (+5 words)], the SRD: []"
+  ],
+  "items/swan-boat-feather-token": [
+   " [], the SRD: [this object looks like a feather different types of feather (+83 words)]",
+   "rare [2], the SRD: [you can take a magic action to toss the token (+72 words)]",
+   "rare 2 000 [gp wondrous item], the SRD: [pounds at half that speed the bird disappears after flying (+100 words)]",
+   "wondrous item rare [see feather token], the SRD: []",
+   "a magic action [], the SRD: [tree uncommon you must be outdoors to use this token (+206 words)]"
+  ],
+  "items/tree-feather-token": [
+   " [], the SRD: [this object looks like a feather different types of feather (+35 words)]",
+   "uncommon [200 gp wondrous item], the SRD: [you can take a magic action to touch the token (+155 words)]",
+   "wondrous item uncommon [see feather], the SRD: [if you are on a boat or ship you can (+7 words)]",
+   "see feather token [], the SRD: [up to 10 feet in the air the token disappears (+146 words)]",
+   "20 foot radius [], the SRD: [whip rare you can take a magic action to throw (+140 words)]"
+  ],
+  "items/wand-of-wonder": [
+   "and is destroyed [], the SRD: [wand of wonder effects 1d100 effect 01 20 you cast (+756 words)]"
+  ],
+  "items/water-pint": [
+   "lb if you [don t drink sufficient water], the SRD: [know aquan]",
+   "sufficient water you [risk dehydration], the SRD: [gain a swim speed of 60 feet and you can breathe underwater]"
+  ],
+  "items/whip-feather-token": [
+   " [], the SRD: [this object looks like a feather different types of feather (+83 words)]",
+   "rare [2], the SRD: [you can take a magic action to toss the token (+72 words)]",
+   "rare 2 000 [gp wondrous item], the SRD: [pounds at half that speed the bird disappears after flying (+100 words)]",
+   "wondrous item rare [see feather], the SRD: [you can take a magic action to touch the]",
+   "see feather token [], the SRD: [to a body of water at least 60 feet in (+144 words)]",
+   "the incapacitated condition [], the SRD: [feather tokens 1d100 token rarity 01 20 anchor uncommon 21 (+20 words)]"
+  ],
+  "items/yellow-elemental-gem": [
+   "the gem an [earth], the SRD: []",
+   "a bonus action [], the SRD: [the type of gem determines the elemental as shown in (+21 words)]"
+  ],
+  "features/eldritch-invocations": [
+   "invocation options section [], the SRD: [later in this classs description]"
+  ],
+  "features/fighting-style": [
+   "the option below [], the SRD: [druidic warrior you learn two druid cantrips of your choice (+40 words)]"
+  ],
+  "features/giant-ancestry": [
+   "a long rest [clouds jaunt cloud giant as a bonus action you magically (+171 words)], the SRD: []"
+  ],
+  "features/mystic-arcanum": [
+   "this way again [], the SRD: [as shown in the warlock features table]"
+  ],
+  "features/natures-ward": [
+   "land type resistance [], the SRD: [land type resistance]",
+   "resistance arid fire [], the SRD: [temperate lightning]",
+   "fire polar cold [temperate lightning], the SRD: []"
+  ],
+  "features/otherworldly-presence": [
+   "fiendish legacy trait [], the SRD: [fiendish legacies legacy level 1 level 3 level 5 abyssal (+54 words)]"
+  ],
+  "features/pact-magic": [
+   "warlock spell list [], the SRD: [later in the classs description]"
+  ],
+  "features/primal-knowledge": [
+   "bearing and senses [], the SRD: [level 4 ability score improvement you gain the ability score (+602 words)]"
+  ],
+  "features/spellcasting": [
+   "wizard spell list [], the SRD: [later in the classs description]"
+  ]
+ },
+ "missing": [],
+ "without a passage of their own": [
+  "spells/thunderwave",
+  "monsters/black-pudding/Split",
+  "items/absorption-ioun-stone",
+  "items/agility-ioun-stone",
+  "items/amulet",
+  "items/arrows",
+  "items/awareness-ioun-stone",
+  "items/bag-of-tricks",
+  "items/bagpipes",
+  "items/boat-utility",
+  "items/bolts",
+  "items/brass-horn-of-valhalla",
+  "items/bronze-horn-of-valhalla",
+  "items/bullets-firearm",
+  "items/bullets-sling",
+  "items/bullseye-lantern",
+  "items/clawed-gauntlet",
+  "items/crystal",
+  "items/dice",
+  "items/dragonchess",
+  "items/drum",
+  "items/dulcimer",
+  "items/emblem",
+  "items/fine-clothes",
+  "items/flute",
+  "items/fortitude-ioun-stone",
+  "items/greater-absorption-ioun-stone",
+  "items/hooded-lantern",
+  "items/horn",
+  "items/insight-ioun-stone",
+  "items/intellect-ioun-stone",
+  "items/iron-horn-of-valhalla",
+  "items/leadership-ioun-stone",
+  "items/lute",
+  "items/lyre",
+  "items/map-or-scroll-case",
+  "items/mastery-ioun-stone",
+  "items/needles",
+  "items/orb",
+  "items/pan-flute",
+  "items/playing-cards",
+  "items/protection-ioun-stone",
+  "items/regeneration-ioun-stone",
+  "items/reliquary",
+  "items/reserve-ioun-stone",
+  "items/ring-of-elemental-command",
+  "items/rod",
+  "items/shawm",
+  "items/silver-horn-of-valhalla",
+  "items/spell-scroll",
+  "items/spell-scroll-cantrip",
+  "items/spell-scroll-level-1",
+  "items/sprig-of-mistletoe",
+  "items/staff",
+  "items/strength-ioun-stone",
+  "items/sustenance-ioun-stone",
+  "items/three-dragon-ante",
+  "items/viol",
+  "items/wand",
+  "items/water-fresh-pint",
+  "items/wooden-staff",
+  "items/yew-wand",
+  "features/blessed-strikes-divine-strike",
+  "features/blessed-strikes-potent-spellcasting",
+  "features/divine-order-protector",
+  "features/divine-order-thaumaturge",
+  "features/elemental-fury-potent-spellcasting",
+  "features/elemental-fury-primal-strike",
+  "features/elven-lineage-drow",
+  "features/elven-lineage-high-elf",
+  "features/elven-lineage-wood-elf",
+  "features/fiendish-legacy-abyssal",
+  "features/fiendish-legacy-chthonic",
+  "features/fiendish-legacy-infernal",
+  "features/gnomish-lineage-forest",
+  "features/gnomish-lineage-rock",
+  "features/primal-order-magician",
+  "features/primal-order-warden"
+ ]
+}

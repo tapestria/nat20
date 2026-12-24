@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import random
+import re
 from collections.abc import Collection
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from dnd5e_engine import BuildRefusedError
 from dnd5e_engine.rules.character import (
@@ -18,16 +19,16 @@ from dnd5e_engine.rules.character import (
 from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import ABILITY_ALIASES, AbilityScoresModel, BuildRequest, slugify
 
-from glitnir_mcp import picks, rulings, srd
-from glitnir_mcp.campaign import Campaign, Character, ScoreMethod
+from glitnir_mcp import rulings, srd
+from glitnir_mcp.campaign import MAX_LIVING, Campaign, Character, ScoreMethod
 from glitnir_mcp.errors import GameError
+from glitnir_mcp.inventory import MAX_CARRIED
 from glitnir_mcp.levels import MAX_LEVEL, casting_clash, multiclass_gap
 from glitnir_mcp.owed import audit, no_room
-from glitnir_mcp.rooms import prepared_spells, top_spell_level
+from glitnir_mcp.rooms import spelled_out, top_spell_level
 from glitnir_mcp.roster import derive, settled
 from glitnir_mcp.sheets import full_sheet
 
-MAX_LIVING = 6
 MAX_CHARACTERS = 20
 
 # Before increases. The highest is the most that increases can reach, too.
@@ -38,6 +39,41 @@ _CHECKED: dict[ScoreMethod, AbilityScoreMethod] = {
 }
 # SRD 5.2 rolls each score as the highest three of 4d6.
 _HIGHEST_ROLL = 18
+
+
+class Place(NamedTuple):
+    """Where a new character goes: its name as it will show, the character it replaces, and
+    the campaign's others."""
+
+    name: str
+    old: Character | None
+    others: list[Character]
+
+
+def find_place(campaign: Campaign, name: str, replaces: str | None, full: str | None) -> Place:
+    """``full`` is why the account can't add a character here, if it can't."""
+    if campaign.fight is not None:
+        raise GameError("A fight is running. Finish it, or close it with end_fight, first.")
+    shown = sanitize_name(name)
+    if not slugify(shown):
+        raise GameError("Give the character a name with letters in it.")
+    old = campaign.character(replaces) if replaces else None
+    others = [c for c in campaign.characters if c is not old]
+    if any(c.name.casefold() == shown.casefold() for c in others):
+        raise GameError(
+            f"{shown} is already in this campaign. To correct that character, call "
+            "add_character again with `replaces`."
+        )
+    # Before the account's own limit: what holds for every account is no reason to look at plans.
+    if len([c for c in others if not c.dead]) >= MAX_LIVING or len(others) >= MAX_CHARACTERS:
+        raise GameError(
+            f"Nothing was saved. A campaign holds {MAX_LIVING} living characters and "
+            f"{MAX_CHARACTERS} in all, the dead included. Tell the player this. Put the new one "
+            "in the place of another, with `replaces`, only if the player asks."
+        )
+    if full and old is None:
+        raise GameError(full)
+    return Place(shown, old, others)
 
 
 def resolve_build(
@@ -58,22 +94,43 @@ def resolve_build(
         raise GameError("class_levels names a class twice. Give each class once.")
     if sum(classes.values()) > MAX_LEVEL:
         raise GameError(f"A character has {MAX_LEVEL} levels at most, all classes together.")
-    return BuildRequest(
+    build = BuildRequest(
         species_slug=srd.find("species", species),
         classes=classes,
         subclass_slug=srd.find("subclasses", subclass) if subclass else None,
         ability_scores=ability_scores,
         background_slug=srd.find("backgrounds", background) if background else None,
-        equipment=tuple(srd.find("items", item) for item in equipment),
-        attuned_items=tuple(srd.find("items", item) for item in attuned_items),
-        selected_choices=tuple(choices),
+        equipment=tuple(_belongings(equipment)),
+        attuned_items=tuple(srd.find_all("items", attuned_items)),
     )
+    return build.model_copy(update={"selected_choices": tuple(spelled_out(choices, build))})
+
+
+# One entry of these is a bundle, and shots aren't counted.
+_BUNDLES = frozenset({"arrows", "bolts", "bullets-firearm", "bullets-sling", "needles"})
+
+
+def _belongings(entries: list[str]) -> list[str]:
+    """The items named, also as the starting equipment words them: "8 Javelins"."""
+    counts, names = [], []
+    for entry in entries:
+        number = re.match(r"\s*(\d{1,3})\s*x?\s+(?=\S)", entry)
+        counts.append(int(number[1]) if number else 1)
+        names.append(entry[number.end() :] if number else entry)
+    slugs = [
+        slug
+        for slug, count in zip(srd.find_all("items", names), counts, strict=True)
+        for _ in range(1 if slug in _BUNDLES else count)
+    ]
+    if len(slugs) > MAX_CARRIED:
+        raise GameError(f"A character carries up to {MAX_CARRIED} things.")
+    return slugs
 
 
 def add(
     campaign: Campaign,
+    place: Place,
     *,
-    name: str,
     build: BuildRequest,
     score_method: ScoreMethod,
     spells: list[str],
@@ -82,13 +139,12 @@ def add(
     gold: float | None,
     hit_points: Literal["fixed", "rolled"],
     house_rule: str | None,
-    replaces: str | None,
     rng: random.Random,
 ) -> str:
     """Put a new character in the campaign, at full strength, and write it out."""
-    shown, old, others = _place(campaign, name, replaces)
-    known = [srd.find("spells", spell) for spell in spells]
-    written = [srd.find("spells", spell) for spell in book]
+    shown, old, others = place
+    known = srd.find_all("spells", spells)
+    written = srd.find_all("spells", book)
     if written and "wizard" not in (build.classes or {}):
         raise GameError("Only a Wizard has a spellbook. Leave it out.")
     if old is not None and not build.equipment:
@@ -128,11 +184,6 @@ def add(
         # What was allowed before went with the old version.
         campaign.rulings = [note for note in campaign.rulings if note.allows != old.id]
     notes = _settle_house_rule(campaign, character, house_rule, broken)
-    if _picks_spells(character):
-        notes.append(
-            "This server doesn't know which class's list a spell is on, so nothing checked that. "
-            "Offer and accept only spells that are on the character's list."
-        )
     if clash := casting_clash(list(build.classes or {})):
         notes.append(f"{clash} Tell the player.")
     if gone := _without_subclass(build):
@@ -161,40 +212,6 @@ def _without_subclass(build: BuildRequest) -> str:
         f"{' and '.join(others)} brings a subclass too, and the rules engine keeps one for each "
         f"character. It plays {held.name} and nothing of the other."
     )
-
-
-def _picks_spells(character: Character) -> bool:
-    build = character.build
-    return bool(
-        character.spells
-        or picks.spells(character.picks)
-        or any(choice.startswith("magic-initiate:") for choice in build.selected_choices)
-        or any(prepared_spells(slug, at) for slug, at in (build.classes or {}).items())
-    )
-
-
-def _place(
-    campaign: Campaign, name: str, replaces: str | None
-) -> tuple[str, Character | None, list[Character]]:
-    """The name as it will show, the character to replace, and the others."""
-    if campaign.fight is not None:
-        raise GameError("A fight is running. Finish it, or close it with end_fight, first.")
-    shown = sanitize_name(name)
-    if not slugify(shown):
-        raise GameError("Give the character a name with letters in it.")
-    old = campaign.character(replaces) if replaces else None
-    others = [c for c in campaign.characters if c is not old]
-    if any(c.name.casefold() == shown.casefold() for c in others):
-        raise GameError(
-            f"{shown} is already in this campaign. To correct that character, call "
-            "add_character again with `replaces`."
-        )
-    if len([c for c in others if not c.dead]) >= MAX_LIVING or len(others) >= MAX_CHARACTERS:
-        raise GameError(
-            f"A campaign holds {MAX_LIVING} living characters and {MAX_CHARACTERS} in all. "
-            "Use `replaces` to change one."
-        )
-    return shown, old, others
 
 
 def _free_id(name: str, others: list[Character]) -> str:
@@ -257,7 +274,7 @@ def _broken(
     left = audit(character).left
     if old is not None and "spellbook" in left:
         # SRD 5.2 lets a Wizard copy the spells they find into the book.
-        left["spellbook"] = _too_high(left["spellbook"], classes["wizard"])
+        left["spellbook"] = _not_to_copy(left["spellbook"], classes["wizard"])
     left = {kind: names for kind, names in left.items() if names}
     if left:
         fact, room = no_room(character, left)
@@ -265,9 +282,10 @@ def _broken(
     return found
 
 
-def _too_high(spells: Collection[str], reached: int) -> list[str]:
+def _not_to_copy(spells: Collection[str], reached: int) -> list[str]:
     top = top_spell_level("wizard", reached)
-    return [spell for spell in spells if not 1 <= srd.lookup("spells", spell).level <= top]
+    docs = [srd.lookup("spells", spell) for spell in spells]
+    return [doc.slug for doc in docs if not 1 <= doc.level <= top or "wizard" not in doc.classes]
 
 
 def _settle_house_rule(
@@ -320,4 +338,4 @@ def _with_hit_points(
     return build.model_copy(update={"hp_mode": "rolled", "hp_rolls": rolls})
 
 
-__all__ = ["MAX_CHARACTERS", "MAX_LIVING", "add", "resolve_build"]
+__all__ = ["MAX_CHARACTERS", "MAX_LIVING", "Place", "add", "find_place", "resolve_build"]

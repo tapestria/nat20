@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "A spell\u2019s range indicates how far from the spellcaster the spell\u2019s effect can originate, and the spell\u2019s description specifies which part of the effect is limited by the range.\n\nA range usually takes one of the following forms:\n\nDistance. The range is expressed in feet.\n\nTouch. The spell\u2019s effect originates on something, as defined by the spell, that the spellcaster must touch within their reach.\n\nSelf. The spell is cast on the spellcaster or emanates from them, as specified in the spell.\n\nIf a spell has movable effects, they aren\u2019t restricted by its range unless the spell\u2019s description says otherwise.",
+  "name": "Range",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-range"
+}

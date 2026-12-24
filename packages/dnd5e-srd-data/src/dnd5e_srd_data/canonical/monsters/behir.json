@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -458,6 +458,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Constrict",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": [
+              "restrained"
+            ]
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "constrict",
       "uses_per_day": null
@@ -633,7 +656,7 @@
             "affects": {
               "choice": false,
               "count": "",
-              "special": "Swallowed by the behir",
+              "special": "",
               "type": "creature"
             },
             "override": false,
@@ -771,6 +794,25 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Swallow",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": true,
+        "has_any": [
+          "grappled"
+        ]
+      },
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The [[lookup @name lowercase]]{monster} swallows the target, which is no longer &amp;Reference[Grappled apply=false].",
+          "While swallowed, a creature has the &amp;Reference[Blinded apply=false] and &amp;Reference[Restrained apply=false] conditions, has Total Cover against attacks and other effects outside the [[lookup @name lowercase]]{monster}, and takes [[/damage average activity=zrWNjO9mkbN28spL]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns.",
+          "If the [[lookup @name lowercase]]{monster} takes 30 damage or more on a single turn from the swallowed creature, the [[lookup @name lowercase]]{monster} must succeed on a [[/save format=long activity=rGeGukkm2t2fXsoy]] at the end of that turn or regurgitate the creature, which falls in a space within [[lookup @range.value activity=rGeGukkm2t2fXsoy]] [[lookup @range.units activity=rGeGukkm2t2fXsoy]]. of the [[lookup @name lowercase]]{monster} and has the &amp;Reference[Prone apply=false] condition.",
+          "If the [[lookup @name lowercase]]{monster} dies, a swallowed creature is no longer Restrained and can escape from the corpse by using 15 feet of movement, exiting Prone."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "swallow",
       "uses_per_day": null
@@ -813,7 +855,7 @@
                   "enabled": false,
                   "formula": ""
                 },
-                "denomination": 6,
+                "denomination": 10,
                 "number": 12,
                 "scaling": {
                   "formula": "",
@@ -919,6 +961,7 @@
   "description": "",
   "hp": 168,
   "hp_dice": "16d12 + 64",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Draconic"

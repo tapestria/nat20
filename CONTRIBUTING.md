@@ -1,18 +1,21 @@
-# Contributing to Glitnir
+# Contributing to Doomring
 
-Thanks for your interest in improving Glitnir, the pure-Python D&D 5e SRD 5.2
-rules engine. This guide covers the workspace layout, dev setup, the CI gates
-you must pass, and the licensing ground rules for contributions.
+Thanks for your interest in improving Doomring, the 5e rules engine for Python. This guide covers
+the workspace layout, dev setup, the CI gates you must pass, and the licensing ground rules
+for contributions.
 
 ## Workspace layout
 
-Glitnir is a single [`uv`](https://docs.astral.sh/uv/) workspace:
+Doomring is a single [`uv`](https://docs.astral.sh/uv/) workspace:
 
 ```
-nat20/
+doomring/
 ├── packages/
 │   ├── dnd5e-engine/     # the rules engine (MIT, code)
-│   └── dnd5e-srd-data/   # the bundled SRD 5.2 dataset (CC-BY-4.0, data)
+│   ├── dnd5e-srd-data/   # the bundled SRD 5.2 dataset (CC-BY-4.0, data)
+│   ├── nat20-bridge/     # the engine behind a local JSON API, with a SillyTavern extension
+│   └── glitnir-mcp/      # Glitnir, the MCP server for AI chat apps
+├── apps/demo/            # the playable web demo
 ├── examples/             # verified-runnable usage examples
 ├── docs/                 # MkDocs sources
 ├── mkdocs.yml
@@ -95,7 +98,7 @@ uv run --group docs mkdocs serve             # live-preview at http://127.0.0.1:
 
 ## Trademark & licensing ground rules
 
-Glitnir is split-licensed: **engine code is MIT, the SRD dataset is CC-BY-4.0**.
+Doomring is split-licensed: **engine code is MIT, the SRD dataset is CC-BY-4.0**.
 By contributing, you agree your contribution is offered under the license of the
 package you are touching.
 
@@ -105,7 +108,7 @@ package you are touching.
   and 5.2 by Wizards of the Coast LLC). Do not add rules content that is not
   traceable to a CC-BY-4.0 or compatibly-licensed source. Do **not** copy text
   from non-SRD D&D books or other proprietary sources.
-- **Trademark safety**: Glitnir is an independent, unofficial project. It is
+- **Trademark safety**: Doomring is an independent, unofficial project. It is
   **not affiliated with or endorsed by Wizards of the Coast**. In identity and
   positioning copy, prefer "5e" / "SRD" framing over "Dungeons & Dragons".
   "Dungeons & Dragons" and "D&D" are trademarks of Wizards of the Coast LLC;

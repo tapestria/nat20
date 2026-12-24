@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "Unocuppied space",
+          "special": "",
           "type": "space"
         },
         "override": false,

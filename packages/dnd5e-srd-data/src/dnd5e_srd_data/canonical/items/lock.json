@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": null,
   "cost_gp": 10.0,
-  "description": "A Lock comes with a key. Without the key, a creature can use Thieves' Tools to pick this Lock with a successful [[/tool thief dex 15]] check.",
+  "description": "A Lock comes with a key. Without the key, a creature can use Thieves' Tools to pick this Lock with a successful DC 15 Dexterity (Sleight of Hand) check.",
   "item_kind": "item",
   "name": "Lock",
   "passive_effects": [],

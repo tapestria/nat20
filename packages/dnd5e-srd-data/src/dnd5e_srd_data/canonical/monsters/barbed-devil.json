@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -154,7 +154,7 @@
                   "number": 1
                 },
                 "types": [
-                  "slashing"
+                  "piercing"
                 ]
               }
             ]
@@ -321,6 +321,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Claws",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 1,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "claws",
       "uses_per_day": null
@@ -345,7 +366,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -376,7 +397,7 @@
                   "number": 1
                 },
                 "types": [
-                  "bludgeoning"
+                  "slashing"
                 ]
               }
             ]
@@ -400,8 +421,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -540,8 +561,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "150"
           },
           "sort": 0,
           "target": {
@@ -586,6 +607,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Hurl Flame",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a flammable object that isn't being worn or carried, it starts burning."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "hurl-flame",
       "uses_per_day": null
@@ -609,6 +639,7 @@
   "description": "",
   "hp": 110,
   "hp_dice": "13d8 + 52",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Infernal",

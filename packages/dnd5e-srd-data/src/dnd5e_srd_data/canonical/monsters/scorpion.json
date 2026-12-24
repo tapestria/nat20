@@ -53,7 +53,7 @@
                   "formula": ""
                 },
                 "denomination": 0,
-                "number": 1,
+                "number": null,
                 "scaling": {
                   "formula": "",
                   "mode": "",
@@ -163,6 +163,7 @@
   "description": "",
   "hp": 1,
   "hp_dice": "1d4 - 1",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

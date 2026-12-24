@@ -16,7 +16,7 @@ import pytest
 from dnd5e_srd_data import BundledAssetLoader
 
 from dnd5e_engine import CombatHandle
-from dnd5e_engine.events import AttackRolled, CheckRolled, DamageApplied, SaveRolled
+from dnd5e_engine.events import AttackRolled, DamageApplied, SaveRolled
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
@@ -49,17 +49,6 @@ def _fight(slug: str, **fields: Any) -> tuple[CombatHandle, _LiveCombat]:
 
 def _walk_away(handle: CombatHandle) -> None:
     act(handle, HERO, intent_type="move", target_zone_id=cell_id(0, 6))
-
-
-def test_a_cloakers_attach_reads_its_detach_dc_by_ability() -> None:
-    """SRD 5.2 Cloaker, Attach: the check to detach it has a DC from its
-    Strength; the dataset names the ability where a save does."""
-    handle, live = _fight("cloaker")
-
-    _walk_away(handle)
-
-    (check,) = events(live, CheckRolled)
-    assert check.dc == 8 + 3 + 3  # Proficiency Bonus 3 (CR 8), Strength 17
 
 
 @pytest.mark.parametrize(

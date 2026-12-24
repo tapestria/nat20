@@ -1,6 +1,6 @@
 # Activities
 
-Glitnir resolves combat against a **typed activity corpus**, not hard-coded
+Doomring, the 5e rules engine for Python, resolves combat against a **typed activity corpus**, not hard-coded
 rule branches. Weapons, spells, monster actions, and class features each
 carry a list of *activities* — Foundry-aligned, Pydantic-typed descriptions
 of what happens when the thing is used (an attack roll, a save-for-damage, an
@@ -33,7 +33,7 @@ consumes whatever typed content it is handed. Adding a new weapon, spell, or
 monster is a data change to the SRD corpus, not an engine change. Because the
 shapes mirror the Foundry VTT dnd5e schema, content can be sourced and
 validated against an existing, battle-tested model rather than a bespoke
-Glitnir-only one.
+Doomring-only one.
 
 The activity layer is where attack rolls, damage expressions, area-of-effect
 targeting, and effect application are uniformly described — so combat

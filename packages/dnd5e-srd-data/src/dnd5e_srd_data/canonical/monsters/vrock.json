@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -426,7 +426,7 @@
             "affects": {
               "choice": false,
               "count": "1",
-              "special": "The target that is poisoned",
+              "special": "",
               "type": "creature"
             },
             "override": false,
@@ -459,11 +459,35 @@
           }
         }
       ],
-      "description": "Constitution Saving Throw: DC [[lookup @save.dc.value activity=voqQeTnihpy3BTFf]], each creature in a [[lookup @target.template.size activity=voqQeTnihpy3BTFf]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: The target has the &amp;Reference[Poisoned apply=false] condition and repeats the save at the end of each of its turns, ending the effect on itself on a success. While Poisoned, the target takes [[/damage average activity=ukZveNVmvvtwbDj0]] at the start of each of its turns. Emptying a flask of Holy Water on the target ends the effect early.",
+      "description": "Constitution Saving Throw: DC [[lookup @save.dc.value activity=voqQeTnihpy3BTFf]], each creature in a [[lookup @target.template.size activity=voqQeTnihpy3BTFf]]-foot Emanation originating from the [[lookup @name lowercase]]{monster}.\n\nFailure: The target has the &amp;Reference[Poisoned apply=false] condition and repeats the save at the end of each of its turns, ending the effect on itself on a success. While Poisoned, the target takes [[/damage average]] damage at the start of each of its turns. Emptying a flask of Holy Water on the target ends the effect early.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Spores",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "each_turn",
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "While Poisoned, the target takes [[/damage average]] damage at the start of each of its turns.",
+          "Emptying a flask of Holy Water on the target ends the effect early."
+        ],
+        "then_text": []
+      },
       "recharge": "6",
       "slug": "spores",
       "uses_per_day": null
@@ -604,6 +628,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Stunning Screech",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "stunned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "stunning-screech",
       "uses_per_day": 1
@@ -628,6 +673,7 @@
   "description": "",
   "hp": 152,
   "hp_dice": "16d10 + 64",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Abyssal",

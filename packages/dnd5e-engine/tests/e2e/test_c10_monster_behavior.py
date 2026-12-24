@@ -76,30 +76,9 @@ def test_c10_s01_fleeing_monster_never_actually_retreats():
     assert live.actor_zone["mon:goblin"] == cell(9, 0)
 
 
-def test_c10_s02_ranged_profile_multiattack_fallback_ignores_own_longbow():
-    """C10-S02: A RANGED-profile monster's multiattack fallback always
-    picks the first-listed (melee) sibling by dict order, ignoring its own
-    longbow and the target's actual distance.
-
-    The SRD-grounded fact this scenario pins is the Scout's own stat
-    block: packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/monsters/scout.json
-    (`actions`: `shortsword` — melee, `range.value="5"`; `longbow` —
-    ranged, `range.value="150"`; `multiattack` — description carries no
-    rendered `[[/item]]{label}` tokens); engine:
-    packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py
-    (`select_typed_monster_action` — always returns `multiattack` first
-    when present, with zero profile/range awareness;
-    `expand_action_to_activities` — falls to the documented fallback:
-    "repeat the first attack sibling's first offensive activity `count`
-    times" — `_attack_siblings` preserves `Monster.actions` list order, so
-    `siblings[0]` is `shortsword` regardless of range, profile, or
-    tactical fit) versus
-    packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py
-    (`_monster_attack_range_ft` keys off the FIRST resolved activity — here,
-    `shortsword`'s `range.value="5"` — so the movement gate treats the
-    WHOLE multiattack as melee-range, even though the monster's own
-    (ignored) longbow is already in range and needs no movement at all).
-    """
+def test_c10_s02_a_scout_shoots_from_afar():
+    """C10-S02: SRD 5.2 Scout: "The scout makes two attacks, using Shortsword and
+    Longbow in any combination." At 100 feet that is the Longbow twice."""
 
     async def _run():
         start = await start_combat(

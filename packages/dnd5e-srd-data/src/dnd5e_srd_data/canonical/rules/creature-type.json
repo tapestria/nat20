@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "Every creature, including every player character, has a tag in the rules that identifies the type of creature it is. Most player characters are of the Humanoid type. These are the game\u2019s creature types:\n\n- Aberration\n- Beast\n- Celestial\n- Construct\n- Dragon\n- Elemental\n- Fey\n- Fiend\n- Giant\n- Humanoid\n- Monstrosity\n- Ooze\n- Plant\n- Undead\n\nThe types don\u2019t have rules themselves, but some rules in the game affect creatures of certain types in different ways.",
+  "name": "Creature Type",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "creature-type"
+}

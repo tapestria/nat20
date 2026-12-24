@@ -114,6 +114,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard"
+  ],
   "components": [
     "V"
   ],

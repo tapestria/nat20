@@ -208,6 +208,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "ranger"
+  ],
   "components": [
     "S",
     "V"

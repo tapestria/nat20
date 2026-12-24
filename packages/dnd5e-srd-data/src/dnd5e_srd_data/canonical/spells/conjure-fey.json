@@ -163,7 +163,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "within range of spirit",
+          "special": "",
           "type": "space"
         },
         "override": true,
@@ -201,6 +201,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "S",
     "V"

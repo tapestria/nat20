@@ -19,16 +19,16 @@ from dnd5e_engine.spatial import GridTopology, SpatialTopology, parse_cell
 #: The shapes ``GridTopology.cells_in_template`` rasterises.
 GridShape = Literal["sphere", "cone", "line", "cube", "cylinder"]
 
-#: Where a template's point of origin sits: the named target's cell, or the
-#: acting creature's own.
+#: Where a template's point of origin sits: the cell or creature the area is
+#: aimed at, or the acting creature's own cell.
 OriginAnchor = Literal["target", "actor"]
 
 # Foundry ``target.template.type`` -> (SRD shape, grid shape, origin anchor,
 # origin inside the area). SRD 5.2: a Sphere's or a Cylinder's point of origin
 # is in its area; a Cone's, a Cube's, an Emanation's and a Line's "isn't
-# included in the area of effect unless its creator decides otherwise", and the
-# engine never decides otherwise. ``wall`` has no single point of origin, so it
-# is absent: the engine can't place it.
+# included in the area of effect unless its creator decides otherwise", which the
+# engine decides only for a Cube within range (``area_template``). ``wall`` has no
+# single point of origin, so it is absent: the engine can't place it.
 _TEMPLATE_TYPES: Final[dict[str, tuple[AreaShape, GridShape, OriginAnchor, bool]]] = {
     "sphere": ("sphere", "sphere", "target", True),
     "circle": ("sphere", "sphere", "target", True),
@@ -82,8 +82,9 @@ class AreaTemplate:
 
     @property
     def directional(self) -> bool:
-        """True for a Cone, a Cube or a Line, which need an aim."""
-        return self.grid_shape in _DIRECTIONAL
+        """True for a Cone, a Cube or a Line that starts at the actor, which need
+        an aim."""
+        return self.anchor == "actor" and self.grid_shape in _DIRECTIONAL
 
 
 @dataclass(frozen=True)
@@ -112,10 +113,15 @@ def area_activity(activities: Sequence[Any]) -> Any | None:
     )
 
 
-def area_template(activity: Any) -> AreaTemplate | None:
+def area_template(activity: Any, *, at_a_point: bool = False) -> AreaTemplate | None:
     """The activity's template on the grid, or ``None`` when the engine can't
     place it: a ``wall``, or a size that isn't a positive number of feet
-    (Confusion's ``@item.level`` formula)."""
+    (Confusion's ``@item.level`` formula).
+
+    ``at_a_point``: the area is one that appears within a range (Web: "at a point
+    within range"), so a Cube is placed there, around its point of origin, and not
+    in front of the actor. SRD 5.2: that point is "located anywhere on a face of the
+    Cube", its underside here, and in the area as "its creator decides"."""
     template = activity.target.template
     mapped = _TEMPLATE_TYPES.get(template.type)
     try:
@@ -125,6 +131,8 @@ def area_template(activity: Any) -> AreaTemplate | None:
     if mapped is None or size_ft <= 0:
         return None
     shape, grid_shape, anchor, includes_origin = mapped
+    if at_a_point and grid_shape == "cube":
+        anchor, includes_origin = "target", True
     return AreaTemplate(shape, grid_shape, size_ft, anchor, includes_origin)
 
 
@@ -223,6 +231,31 @@ def select_affected(
     )
 
 
+def aim_through(
+    topology: GridTopology, template: AreaTemplate, origin: str, cell: str
+) -> tuple[int, int] | None:
+    """The direction in which a Cone, a Cube or a Line from ``origin`` covers
+    ``cell``: of ``AIM_DIRECTIONS`` the one nearest to it that does, or just the
+    nearest when none does (it is too far away, or off a Line's eight directions).
+    ``None`` for ``origin`` itself."""
+    if cell == origin:
+        return None
+    col, row = parse_cell(cell)
+    origin_col, origin_row = parse_cell(origin)
+    d_col, d_row = col - origin_col, row - origin_row
+
+    def nearness(direction: tuple[int, int]) -> int:
+        """The cosine of the angle between them, squared with its sign kept and
+        scaled to a whole number."""
+        step_col, step_row = direction
+        along = d_col * step_col + d_row * step_row
+        return along * abs(along) * (1 if step_col and step_row else 2)
+
+    nearest = sorted(AIM_DIRECTIONS, key=nearness, reverse=True)
+    covering = (d for d in nearest if cell in area_cells(topology, template, origin, d))
+    return next(covering, nearest[0])
+
+
 def best_aim(
     topology: GridTopology,
     activity: Any,
@@ -242,11 +275,11 @@ def best_aim(
 
     The candidates, tried in a fixed order: an Emanation from ``actor_cell``;
     a Cone, Cube or Line from ``actor_cell`` in each of ``AIM_DIRECTIONS``; a
-    Sphere or Cylinder centred on each of ``target_cells``, the cells of the
-    enemies the creature can see within range, which the caller picks. A tie
-    goes to the aim that affects fewer allies, then to the one whose enemies
-    sit nearest its axis (a Cone, Cube or Line) or its point of origin (any
-    other shape), then to the earlier candidate.
+    Sphere, Cylinder or Cube within range centred on each of ``target_cells``,
+    the cells of the enemies the creature can see within range, which the caller
+    picks. A tie goes to the aim that affects fewer allies, then to the one whose
+    enemies sit nearest its axis (a Cone, Line or Cube with a direction) or its
+    point of origin (any other area), then to the earlier candidate.
 
     ``creatures`` are the ``(id, cell)`` pairs of every creature an area can
     affect, in a stable order; whom an aim affects follows ``select_affected``
@@ -307,6 +340,7 @@ __all__ = [
     "AreaTemplate",
     "GridShape",
     "OriginAnchor",
+    "aim_through",
     "area_activity",
     "area_cells",
     "area_template",

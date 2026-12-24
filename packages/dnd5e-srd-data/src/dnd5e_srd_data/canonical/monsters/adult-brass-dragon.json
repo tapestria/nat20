@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -545,7 +545,7 @@
             "affects": {
               "choice": false,
               "count": "",
-              "special": "Creatures who failed the first save",
+              "special": "",
               "type": "creature"
             },
             "override": false,
@@ -583,6 +583,41 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Sleep Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "incapacitated",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "unconscious",
+              "ends_on_damage": true,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": 10,
+              "repeats_save": null,
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": [
+          "This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it."
+        ]
+      },
       "recharge": null,
       "slug": "sleep-breath",
       "uses_per_day": null
@@ -1174,6 +1209,7 @@
   "description": "",
   "hp": 172,
   "hp_dice": "15d12 + 75",
+  "initiative_bonus": 10,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1505,6 +1541,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Scorching Sands",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target's Speed is halved until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "scorching-sands",
       "uses_per_day": null

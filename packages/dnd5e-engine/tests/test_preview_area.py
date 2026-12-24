@@ -403,8 +403,9 @@ def test_asking_first_does_not_change_the_dice() -> None:
 
 # Refused for a formula the engine can't evaluate; a count of one, whose named
 # target is the creature it affects ("a creature you can see"); Symbol's glyph,
-# whose harm waits for whoever triggers it.
-PLACES_NONE = {"delayed-blast-fireball", "phantasmal-force", "symbol"}
+# whose harm waits for whoever triggers it; Ice Knife, whose attack has one target and
+# whose explosion the engine leaves to the host (``later_activities``).
+PLACES_NONE = {"delayed-blast-fireball", "ice-knife", "phantasmal-force", "symbol"}
 
 
 def _area_spells() -> list[str]:

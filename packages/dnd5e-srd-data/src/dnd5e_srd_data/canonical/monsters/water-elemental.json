@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -224,6 +224,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Slam",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "slam",
       "uses_per_day": null
@@ -307,7 +328,7 @@
           "name": "Save",
           "range": {
             "override": false,
-            "special": "Inside the creature's space",
+            "special": "",
             "units": "self",
             "value": "10"
           },
@@ -552,6 +573,33 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Whelm",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": [
+              "restrained"
+            ]
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "Until the grapple ends, the target has the &amp;Reference[Restrained apply=false] condition, is &amp;Reference[suffocating]{suffocating} unless it can breathe water, and takes [[/damage average activity=khxVwH3AB0sx1qRG]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns.",
+          "The [[lookup @name lowercase]]{monster} can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm.",
+          "As an action, a creature within 5 feet of the [[lookup @name lowercase]]{monster} can pull a creature out of it by succeeding on a [[/check ath dc=@skills.ath.passive format=long]]."
+        ],
+        "then_text": []
+      },
       "recharge": "4-6",
       "slug": "whelm",
       "uses_per_day": null
@@ -582,6 +630,7 @@
   "description": "",
   "hp": 114,
   "hp_dice": "12d10 + 48",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Aquan"

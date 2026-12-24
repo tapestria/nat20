@@ -105,7 +105,12 @@
     }
   ],
   "alignment": "Unaligned",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "frightened"
+  ],
   "cr": 0.0,
   "creature_size": "medium",
   "creature_type": "plant",
@@ -115,6 +120,7 @@
   "description": "",
   "hp": 13,
   "hp_dice": "3d8",
+  "initiative_bonus": -5,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

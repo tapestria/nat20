@@ -25,8 +25,6 @@ Kind = Literal[
 ]
 Rarity = Literal["common", "uncommon", "rare", "very_rare", "legendary", "artifact"]
 
-MAX_ITEMS = 100
-
 _DICE = re.compile(r"(\d{1,2})d(4|6|8|10|12)(?:\+(\d{1,2}))?")
 _DAMAGE = re.compile(rf"({_DICE.pattern})[\s:]+([a-z]+)")
 # SRD 5.2 Magic Item Rarities and Values. A potion or scroll is worth half.
@@ -83,10 +81,7 @@ def design(**choices: Any) -> CustomItem:
     slug = srd.key(shown).replace(" ", "-")
     if not any(map(str.isalnum, slug)):  # accents alone are no name
         raise GameError("Give the item a name with letters in it.")
-    if srd.has("items", shown):
-        raise GameError(
-            f"{shown} is an SRD item already. Use it as it is, or give yours another name."
-        )
+    srd.refuse_taken("items", shown)
     kind, base = choices["kind"], choices.pop("base")
     item = CustomItem(
         **choices
@@ -135,7 +130,7 @@ def _base(kind: Kind, name: str | None) -> str | None:
             f"Name the ordinary {kind} it is based on as `base`, such as "
             f"{'longsword' if kind == 'weapon' else 'chain mail or shield'}."
         )
-    slug = srd.find("items", name)
+    slug = srd.find("items", name, or_make=False)
     entry = srd.lookup("items", slug)
     # The SRD's "+1, +2, or +3" weapon is common and free: a template, not a thing.
     if entry.item_kind != kind or entry.magical or not entry.cost_gp:
@@ -204,7 +199,7 @@ def _built(item_json: str) -> Item:
         "cost_gp": _price(item, raw.get("cost_gp") or 0),
         "rarity": item.rarity,
         "requires_attunement": item.requires_attunement,
-        "uses": _uses(item),
+        "uses": None if lost(item) else _uses(item),
         "activities": [*raw.get("activities", []), *_activities(item)],
         "passive_effects": _passives(item),
         "provenance": {
@@ -226,20 +221,27 @@ def build(item: CustomItem) -> Item:
 
 
 def lost(item: CustomItem) -> str | None:
-    """What the item is made from and the SRD no longer has: it can't be built."""
-    if item.base is not None:
-        base = srd.lookup("items", item.base)
-        if base is None or base.item_kind != item.kind:
-            return item.base
+    """What the item is made from or casts and the SRD no longer has."""
+    if not buildable(item):
+        return item.base
     if item.casts is not None and srd.lookup("spells", item.casts) is None:
         return item.casts
     return None
 
 
+def buildable(item: CustomItem) -> bool:
+    """Whether the SRD has what the item is made from. One without its spell only casts
+    nothing: whoever has it still plays."""
+    if item.base is None:
+        return True
+    base = srd.lookup("items", item.base)
+    return base is not None and base.item_kind == item.kind
+
+
 def use(items: Iterable[CustomItem]) -> None:
-    """Make these the campaign's own items for the rest of this call. A lost one is
-    left out, as an item the SRD never had."""
-    srd.use_items(build(item) for item in items if lost(item) is None)
+    """Make these the campaign's own items for the rest of this call. One that can't be
+    built is left out, as an item the SRD never had."""
+    srd.use_items(build(item) for item in items if buildable(item))
 
 
 def _price(item: CustomItem, base: float) -> float | None:
@@ -277,8 +279,7 @@ def _activities(item: CustomItem) -> list[dict[str, Any]]:
             heal["activation"]["type"] = "action"
             heal["range"]["units"] = "touch"
         return [heal]
-    if item.casts:
-        spell = srd.lookup("spells", item.casts)
+    if item.casts and (spell := srd.lookup("spells", item.casts)):
         dc, attack = _spell_numbers(spell.level)
         cast = _template("wand-of-fireballs") | {"id": "custom-cast", "name": spell.name}
         cast["consumption"]["scaling"] = {"allowed": False, "max": ""}
@@ -331,10 +332,15 @@ def _description(item: CustomItem) -> str:
     uses = ""
     if item.heals:
         uses = f"Regain {item.heals} Hit Points."
-    elif item.casts:
-        dc, attack = _spell_numbers(srd.lookup("spells", item.casts).level)
+    elif item.casts and (spell := srd.lookup("spells", item.casts)):
+        dc, attack = _spell_numbers(spell.level)
         uses = f"Casts {item.casts} (save DC {dc}, +{attack} to hit)."
-    if item.charges and not item.single_use:
+    if gone := lost(item):
+        uses = (
+            f"Casts nothing: {gone} isn't in the SRD 5.2. Make it anew with create_item, "
+            "with another spell."
+        )
+    elif item.charges and not item.single_use:
         uses += f" {item.charges} charge{'s' if item.charges > 1 else ''}, back each dawn."
     elif item.single_use:
         uses += " Used up after one use."
@@ -361,7 +367,6 @@ def kind_of(entry: Any) -> Kind:
 
 
 __all__ = [
-    "MAX_ITEMS",
     "CustomItem",
     "Kind",
     "Rarity",

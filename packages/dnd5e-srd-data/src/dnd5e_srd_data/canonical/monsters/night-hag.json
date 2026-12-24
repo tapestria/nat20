@@ -759,7 +759,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -1545,7 +1545,7 @@
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
-      "name": "Nightmare Haunting",
+      "name": "Nightmare Haunting (Requires Soul Bag)",
       "recharge": null,
       "slug": "nightmare-haunting",
       "uses_per_day": 1
@@ -1567,6 +1567,7 @@
   "description": "",
   "hp": 112,
   "hp_dice": "15d8 + 45",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [
     "Abyssal",

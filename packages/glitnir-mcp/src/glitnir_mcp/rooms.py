@@ -24,6 +24,7 @@ from nat20_bridge.models import BuildRequest
 
 from glitnir_mcp import feats, grants, picks, roster, srd
 from glitnir_mcp.campaign import Character
+from glitnir_mcp.errors import GameError
 
 # Features that teach cantrips, with the class they come from and how many.
 _EXTRA_CANTRIPS = {
@@ -32,13 +33,18 @@ _EXTRA_CANTRIPS = {
     "blessed-warrior": ("paladin", 2),
     "druidic-warrior": ("ranger", 2),
 }
-_CANTRIP_LISTS = {"paladin": "Cleric", "ranger": "Druid"}
+_CANTRIP_LISTS = {"paladin": "cleric", "ranger": "druid"}
+# SRD 5.2: the class spell lists that a Bard's features take from.
+_MAGICAL_SECRETS = ("bard", "cleric", "druid", "wizard")
+MAGICAL_DISCOVERIES = ("cleric", "druid", "wizard")
 # SRD 5.2 Mystic Arcanum: Warlock level -> the level of the spell it gives.
 _ARCANA = {11: 6, 13: 7, 15: 8, 17: 9}
 
 # Where a kind of choice is written, when it isn't ``<kind>:<name>`` in ``choices``.
 IMPROVEMENT, BY_NAME, MASTERY = "improvement", "", "mastery"
 LESSONS = "lessons-of-the-first-ones"
+# The longest list of options that is written out.
+SHOWN = 12
 
 
 @dataclass(frozen=True)
@@ -58,9 +64,53 @@ class Room:
     grows: bool = False
     # Whether the character is whole without it.
     optional: bool = False
+    # The classes whose spell lists it takes from, and what only those keep out.
+    lists: tuple[str, ...] = ()
+    off_list: tuple[str, ...] = ()
 
     def fits(self, choice: str) -> bool:
+        if self.kind == "magic-initiate":
+            return not self.why_off_list(choice)
         return self.options is None or choice in self.options
+
+    def why_off_list(self, choice: str) -> str:
+        """Why the choice would fit but for the spell lists, or ""."""
+        if self.kind == "magic-initiate":
+            name = choice.partition(":")[0]
+            if self.lists and name not in self.lists:
+                return (
+                    f"The background gives Magic Initiate for the {self.lists[0].title()} list, "
+                    f"not the {name.title()}'s."
+                )
+            return _initiate_off_list(choice)
+        return off_list(choice, self.lists) if choice in self.off_list else ""
+
+
+def off_list(spell: str, lists: Sequence[str]) -> str:
+    """ "fireball is on the Sorcerer and Wizard spell lists, not the Cleric's." """
+    of = _class_names(srd.lookup("spells", spell).classes)
+    names = [f"{name}'s" for name in _class_names(lists)]
+    return (
+        f"{spell} is on the {_joined(of, 'and')} spell list{'s' if len(of) > 1 else ''}, not the "
+        f"{_joined(names, 'or')}."
+    )
+
+
+def _class_names(slugs: Iterable[str]) -> list[str]:
+    return [srd.lookup("classes", slug).name for slug in slugs]
+
+
+def _joined(names: Sequence[str], word: str) -> str:
+    return f" {word} ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+
+
+def _initiate_off_list(choice: str) -> str:
+    """Which spells of ``<class>:<ability>:<cantrip>,<cantrip>:<spell>`` aren't the class's.
+    The engine has checked the rest of it."""
+    name, _, cantrips, spell = choice.split(":")
+    chosen = [*cantrips.split(","), spell]
+    wrong = [slug for slug in chosen if name not in srd.lookup("spells", slug).classes]
+    return " ".join(off_list(slug, (name,)) for slug in wrong)
 
 
 @dataclass(frozen=True)
@@ -85,15 +135,7 @@ def rooms(who: Character, raised: Character, level: Level | None = None) -> Iter
     build = raised.build
     was, sheet = roster.derive(who.build), roster.derive(build)
     classes = build.classes or {}
-    sources: list[tuple[Any, int, str | None]] = [
-        (srd.lookup("classes", slug), reached, "secondary" if place else "primary")
-        for place, (slug, reached) in enumerate(classes.items())
-    ]
-    if build.subclass_slug:
-        subclass = srd.lookup("subclasses", build.subclass_slug)
-        sources.append((subclass, classes[subclass.class_identifier], None))
-    sources.append((srd.lookup("species", build.species_slug), sum(classes.values()), None))
-    for source, reached, role in sources:
+    for source, reached, role in _sources(build):
         yield from _trait_rooms(who, was, sheet, source, reached, role)
         yield from _pool_rooms(who, was, build, source, reached)
     yield from _background_rooms(build)
@@ -112,6 +154,97 @@ def rooms(who: Character, raised: Character, level: Level | None = None) -> Iter
         yield Room("land", "land", what, 1, picks.LANDS, held)
 
 
+def why_off_list(found: Iterable[Room], left: Mapping[str, Sequence[str]]) -> str:
+    """What of the choices left over is on another class's list, or not in the book."""
+    places = list(found)
+    from_the_book = any(room.kind == "spells" and room.lists == ("wizard",) for room in places)
+    reasons = [
+        f"A Wizard prepares {name} from the book: put it in `spellbook` too."
+        if kind == "spells" and from_the_book and _in_a_book(name)
+        else next(
+            filter(None, (room.why_off_list(name) for room in places if room.kind == kind)), ""
+        )
+        for kind, names in left.items()
+        for name in names
+    ]
+    return " ".join(filter(None, dict.fromkeys(reasons)))
+
+
+def _sources(build: BuildRequest) -> list[tuple[Any, int, str | None]]:
+    """What offers choices: each class with the level reached in it and its place among
+    them, the subclass and the species."""
+    classes = build.classes or {}
+    sources: list[tuple[Any, int, str | None]] = [
+        (srd.lookup("classes", slug), reached, "secondary" if place else "primary")
+        for place, (slug, reached) in enumerate(classes.items())
+    ]
+    if build.subclass_slug:
+        subclass = srd.lookup("subclasses", build.subclass_slug)
+        sources.append((subclass, classes.get(subclass.class_identifier, 0), None))
+    sources.append((srd.lookup("species", build.species_slug), sum(classes.values()), None))
+    return sources
+
+
+def spelled_out(choices: Collection[str], build: BuildRequest) -> list[str]:
+    """The choices with every option that goes by its name alone in full: "protector"
+    is Divine Order: Protector for a Cleric. ``build`` holds what was chosen before.
+    Refuses a name that fits no option the build has, or several, and says which
+    there are."""
+    pools = {
+        pool_name(choice.restriction_subtype, slugs) or source.name: slugs
+        for source, reached, _ in _sources(build)
+        for choice in source.feature_choices
+        if any(step.count and step.level <= reached for step in choice.schedule)
+        and (slugs := [option.slug for option in choice.pool])
+    }
+    if LESSONS in build.selected_choices or any(
+        ":" not in choice and _options_called(choice, pools, build) == [LESSONS]
+        for choice in choices
+    ):
+        pools["Origin feat"] = feats.origin()
+    full = []
+    for choice in choices:
+        found = [choice] if ":" in choice else _options_called(choice, pools, build)
+        if len(found) > 1:
+            raise GameError(
+                f"{choice!r} could be {' or '.join(found)}. Write the whole name. Nothing was "
+                "changed."
+            )
+        if not found:
+            raise GameError(_no_such_option(choice, pools))
+        if ":" not in choice and found[0] in full:
+            raise GameError(f"`choices` names {found[0]} twice. Name it once. Nothing was changed.")
+        full += found
+    return full
+
+
+def _options_called(name: str, pools: Mapping[str, list[str]], build: BuildRequest) -> list[str]:
+    """The options a name can mean. Of several, the ones already chosen, and the ones the
+    build doesn't qualify for, are not meant."""
+    found = srd.called(name, dict.fromkeys(slug for pool in pools.values() for slug in pool))
+    likely = [s for s in found if s not in build.selected_choices and not unmet(s, build)]
+    return likely if len(found) > 1 and likely else found
+
+
+def _no_such_option(name: str, pools: Mapping[str, list[str]]) -> str:
+    skill = srd.key(name).replace(" ", "_")
+    if skill in SKILL_ABILITIES:
+        return f"A skill is written `skill:{skill}` or `expertise:{skill}`. Nothing was changed."
+    every = list(dict.fromkeys(slug for pool in pools.values() for slug in pool))
+    close = srd.close_names(srd.key(name), every)[:3]
+    short = [slug for pool in pools.values() if len(pool) <= SHOWN for slug in pool]
+    long = [title for title, pool in pools.items() if len(pool) > SHOWN]
+    return " ".join(
+        [
+            f"No option this character can choose now is called {name[:80]!r}.",
+            *([f"Did you mean {', '.join(close)}?"] if close else []),
+            *([f"Options now: {', '.join(dict.fromkeys(short))}."] if short else []),
+            *([f"get_srd_entry on the class lists the {' and '.join(long)}s."] if long else []),
+            "Other picks are written `<kind>:<name>`. Nothing was changed.",
+        ]
+    )
+
+
 def by_kind(choices: Iterable[str], spells: Iterable[str], book: Iterable[str]) -> dict[str, Any]:
     """The names chosen for each kind of room. A feat goes by its class and level."""
     given = {"spells": list(spells), "spellbook": list(book)}
@@ -127,11 +260,17 @@ def by_kind(choices: Iterable[str], spells: Iterable[str], book: Iterable[str]) 
     return given
 
 
+def _in_a_book(spell: str) -> bool:
+    entry = srd.lookup("spells", spell)
+    return entry.level > 0 and "wizard" in entry.classes
+
+
 def fill(
     places: Sequence[tuple[Room, int]], given: Mapping[str, Sequence[str]]
 ) -> tuple[list[int], dict[str, list[str]]]:
     """Give the choices a place, as many as there can be, the first rooms first.
-    Returns how many each room took, and the choices left over by kind."""
+    Returns how many each room took, and the choices left over by kind. A spell of another
+    class's list takes a place that is still free, and is left over all the same."""
     names = [(kind, name) for kind, chosen in given.items() for name in chosen]
     fitting = [
         [n for n, (kind, name) in enumerate(names) if kind == room.kind and room.fits(name)]
@@ -152,12 +291,28 @@ def fill(
 
     for seat in range(len(seats)):
         take(seat, set())
-    taken = [seats[seat] for seat in seat_of.values()]
     left: dict[str, list[str]] = {}
     for n, (kind, name) in enumerate(names):
         if n not in seat_of:
             left.setdefault(kind, []).append(name)
+    taken = [seats[seat] for seat in seat_of.values()]
+    free = [place for seat, place in enumerate(seats) if seat not in seat_of.values()]
+    taken += _taken_off_list(free, places, left)
     return [taken.count(place) for place in range(len(places))], left
+
+
+def _taken_off_list(
+    free: list[int], places: Sequence[tuple[Room, int]], left: Mapping[str, Sequence[str]]
+) -> list[int]:
+    """Which of the ``free`` places the spells of other classes' lists take."""
+    taken = []
+    for kind, name in ((kind, name) for kind, names in left.items() for name in names):
+        rooms_left = ((place, places[place][0]) for place in free)
+        fitting = (p for p, room in rooms_left if room.kind == kind and room.why_off_list(name))
+        if (place := next(fitting, None)) is not None:
+            free.remove(place)
+            taken.append(place)
+    return taken
 
 
 def where(room: Room) -> str:
@@ -172,8 +327,9 @@ def where(room: Room) -> str:
         slot = (room.options or ("<class>:<level>",))[0]
         return f"in `choices`, as `asi:{slot}:<ability>+2` or `feat:{slot}:<feat>`"
     if room.kind == "magic-initiate":
+        spell_list = "".join(room.lists) or "<cleric, druid or wizard>"
         return (
-            "in `choices`, as `magic-initiate:<cleric, druid or wizard>:<int, wis or cha>:"
+            f"in `choices`, as `magic-initiate:{spell_list}:<int, wis or cha>:"
             "<cantrip>,<cantrip>:<level 1 spell>`"
         )
     return f"in `choices`, as `{room.kind}:<name>`"
@@ -364,20 +520,30 @@ def _feat_rooms(who: Character, was: DerivedSheet, sheet: DerivedSheet) -> Itera
     yield Room(
         "skilled", "skill", "skill proficiency (Skilled; tools aren't kept here)", skilled, free
     )
-    yield Room(
-        "magic-initiate",
-        "magic-initiate",
-        "set of Magic Initiate spells",
-        sheet.feats.count("magic-initiate"),
-        None,
-        sum(choice.startswith("magic-initiate:") for choice in who.build.selected_choices),
-    )
+    sets = sheet.feats.count("magic-initiate")
+    chosen = sum(choice.startswith("magic-initiate:") for choice in who.build.selected_choices)
+    kind, what = "magic-initiate", "set of Magic Initiate spells"
+    if spell_list := _initiate_of(who.build.background_slug):
+        of_background = f"{what} (from the background)"
+        yield Room(
+            f"{kind}-background", kind, of_background, 1, None, min(1, chosen), lists=spell_list
+        )
+        sets, chosen = sets - 1, max(0, chosen - 1)
+    yield Room(kind, kind, what, sets, None, chosen)
     if LESSONS in sheet.features:
         held = {*was.feats}
         origin = tuple(slug for slug in feats.origin() if slug not in held or _repeats_feat(slug))
         # A Human's Origin feat reads the same, so which of the two was picked isn't known.
         what = "Origin feat (Lessons of the First Ones)"
         yield Room(LESSONS, BY_NAME, what, 1, origin)
+
+
+def _initiate_of(background: str | None) -> tuple[str, ...]:
+    """The class whose spells the background's Magic Initiate is for. Only its text says so:
+    "Feat: Magic Initiate (Wizard)"."""
+    entry = srd.lookup("backgrounds", background) if background else None
+    found = entry and re.search(r"Magic Initiate \((\w+)\)", entry.description)
+    return (found[1].lower(),) if found else ()
 
 
 def _lineage_rooms(who: Character, sheet: DerivedSheet) -> Iterator[Room]:
@@ -388,10 +554,11 @@ def _lineage_rooms(who: Character, sheet: DerivedSheet) -> Iterator[Room]:
         options = tuple(picks.SPELL_ABILITIES)
         yield Room("lineage-ability", "lineage-ability", what, 1, options, held)
     if "elven-lineage-high-elf" in sheet.features:
-        free = SpellList(frozenset(roster.castable(who))).of(0)
+        free = SpellList(frozenset(roster.castable(who)))
         held = len(picks.named(who.picks, "lineage"))
         what = "Wizard cantrip in place of Prestidigitation (High Elf)"
-        yield Room("lineage", "lineage", what, 1, free, held, optional=True)
+        room = Room("lineage", "lineage", what, 1, None, held, optional=True)
+        yield free.offered(room, ("wizard",), 0)
 
 
 def _scale(doc: Any, title: str, reached: int) -> int:
@@ -429,6 +596,14 @@ class SpellList:
         return tuple(
             slug for wanted in levels for slug in _spells_of(wanted) if slug not in self.known
         )
+
+    def offered(self, room: Room, lists: tuple[str, ...], *levels: int) -> Room:
+        """The room with the spells of these lists as its options."""
+        on: list[str] = []
+        off: list[str] = []
+        for slug in self.of(*levels):
+            (on if {*lists} & {*srd.lookup("spells", slug).classes} else off).append(slug)
+        return replace(room, options=tuple(on), lists=lists, off_list=tuple(off))
 
 
 @cache  # a sheet asks for each level many times, and the SRD doesn't change
@@ -470,23 +645,16 @@ def _spell_rooms(
     arcana = picks.named(who.picks, "arcanum")
     for at, size in _ARCANA.items():
         if classes.get("warlock", 0) >= at:
-            yield Room(
-                f"arcanum:{size}",
-                "arcanum",
-                f"level {size} Warlock spell for Mystic Arcanum",
-                1,
-                free.of(size),
-                len(_of_level(arcana, size)),
-            )
+            what = f"level {size} Warlock spell for Mystic Arcanum"
+            held = len(_of_level(arcana, size))
+            room = Room(f"arcanum:{size}", "arcanum", what, 1, None, held)
+            yield free.offered(room, ("warlock",), size)
     if "magical-discoveries" in sheet.features:
-        yield Room(
-            "discovery",
-            "discovery",
-            "Cleric, Druid or Wizard cantrip or spell for Magical Discoveries",
-            2,
-            free.of(*range(top_spell_level("bard", classes["bard"]) + 1)),
-            len(picks.named(who.picks, "discovery")),
-        )
+        what = "Cleric, Druid or Wizard cantrip or spell for Magical Discoveries"
+        held = len(picks.named(who.picks, "discovery"))
+        room = Room("discovery", "discovery", what, 2, None, held)
+        sizes = range(top_spell_level("bard", classes["bard"]) + 1)
+        yield free.offered(room, MAGICAL_DISCOVERIES, *sizes)
     if "pact-of-the-tome" in sheet.features:
         yield from _tome_rooms(who, free)
 
@@ -501,31 +669,41 @@ def _class_spell_rooms(
     top = top_spell_level(slug, reached)
     teaches = slug in _CANTRIP_LISTS or _cantrips(slug, reached, sheet)
     chosen = roster.leveled(who.spells)
-    yield Room(
+    owner = cantrip_list(slug)
+    room = Room(
         "cantrips",
         "spells",
-        f"{_CANTRIP_LISTS.get(slug, level.name)} cantrip",
+        f"{srd.lookup('classes', owner).name} cantrip",
         sum(_cantrips(one, at, sheet) for one, at in counted.items()),
-        unprepared.of(0) if teaches else (),
+        (),
         len(who.spells) - len(chosen),
     )
-    options = unprepared.of(*range(1, top + 1))
-    what = f"{level.name} spell to prepare"
+    yield unprepared.offered(room, (owner,), 0) if teaches else room
+    total = sum(prepared_spells(one, at) for one, at in counted.items())
     if slug == "wizard":
         book = {*roster.spellbook(who), *raised.spellbook}
-        options = tuple(spell for spell in options if spell in book)
         what = "spell to prepare from the spellbook, or from those added to it now"
-    elif slug == "bard" and "magical-secrets" in sheet.features:
-        what = "Bard, Cleric, Druid or Wizard spell to prepare"
-    yield Room(
-        "prepared",
-        "spells",
-        what,
-        sum(prepared_spells(one, at) for one, at in counted.items()),
-        options,
-        len(chosen),
-        grows=slug == "wizard",
-    )
+        room = Room("prepared", "spells", what, total, None, len(chosen), grows=True)
+        room = unprepared.offered(room, ("wizard",), *range(1, top + 1))
+        # The book may hold a spell of another list by a house rule.
+        inside = tuple(spell for spell in unprepared.of(*range(1, top + 1)) if spell in book)
+        yield replace(room, options=inside)
+        return
+    lists = prepared_lists(slug, sheet)
+    what = f"{_joined(_class_names(lists), 'or')} spell to prepare"
+    room = Room("prepared", "spells", what, total, None, len(chosen))
+    yield unprepared.offered(room, lists, *range(1, top + 1))
+
+
+def cantrip_list(class_slug: str) -> str:
+    """The class whose cantrips this class learns."""
+    return _CANTRIP_LISTS.get(class_slug, class_slug)
+
+
+def prepared_lists(class_slug: str, sheet: DerivedSheet) -> tuple[str, ...]:
+    """The classes whose spells this class prepares."""
+    secrets = class_slug == "bard" and "magical-secrets" in sheet.features
+    return _MAGICAL_SECRETS if secrets else (class_slug,)
 
 
 def _tome_rooms(who: Character, free: SpellList) -> Iterator[Room]:
@@ -542,25 +720,21 @@ def _tome_rooms(who: Character, free: SpellList) -> Iterator[Room]:
 def _book_rooms(who: Character, raised: Character, reached: int) -> Iterator[Room]:
     top = top_spell_level("wizard", reached)
     held = roster.spellbook(who)
-    unwritten = SpellList(frozenset(held)).of(*range(1, top + 1))
     # Evocation Savant: two spells at level 3, when level 2 slots are the highest,
     # and one more with each new level of slots.
     savant = top if raised.build.subclass_slug == "evoker" else 0
+    what = "Wizard spell for the spellbook"
+    counted = max(0, len(held) - savant)
+    room = Room("book", "spellbook", what, 6 + 2 * (reached - 1), None, counted)
+    room = SpellList(frozenset(held)).offered(room, ("wizard",), *range(1, top + 1))
     yield Room(
         "savant",
         "spellbook",
         "Wizard spell from the Evocation school for the spellbook (Evocation Savant)",
         savant,
-        tuple(spell for spell in unwritten if srd.lookup("spells", spell).school == "evo"),
+        tuple(s for s in room.options or () if srd.lookup("spells", s).school == "evo"),
     )
-    yield Room(
-        "book",
-        "spellbook",
-        "Wizard spell for the spellbook",
-        6 + 2 * (reached - 1),
-        unwritten,
-        max(0, len(held) - savant),
-    )
+    yield room
     book = roster.spellbook(raised)
     if reached >= 18:
         quick = [s for s in book if srd.lookup("spells", s).casting_time.unit == "action"]
@@ -618,18 +792,25 @@ __all__ = [
     "BY_NAME",
     "IMPROVEMENT",
     "LESSONS",
+    "MAGICAL_DISCOVERIES",
     "MASTERY",
+    "SHOWN",
     "Level",
     "Room",
     "SpellList",
     "by_kind",
+    "cantrip_list",
     "fill",
+    "off_list",
     "pool_name",
+    "prepared_lists",
     "prepared_spells",
     "rooms",
+    "spelled_out",
     "top_spell_level",
     "traits",
     "unmet",
     "where",
     "why_no_form",
+    "why_off_list",
 ]

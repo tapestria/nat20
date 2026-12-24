@@ -37,6 +37,7 @@ if TYPE_CHECKING:
         StatBlockMagnitudes,
         SummonRollData,
     )
+    from dnd5e_engine.spatial import CoverDegree
     from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 
 _ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
@@ -235,7 +236,7 @@ def build_activity_context(
     passive_damage_modifiers: dict[str, dict[str, list[str]]],
     save_modifiers: dict[str, dict[str, Any]],
     check_modifiers: dict[str, dict[str, Any]] | None = None,
-    target_cover: dict[str, str] | None = None,
+    target_cover: dict[str, CoverDegree] | None = None,
     target_distance_ft: dict[str, int] | None = None,
     attacker_grappler_id: str | None = None,
     d20_test_penalty: dict[str, int] | None = None,
@@ -477,6 +478,7 @@ def build_activity_context(
     passive_save_adv: dict[str, list[str]] = {}
     passive_save_dis: dict[str, list[str]] = {}
     passive_save_auto_fail: dict[str, list[str]] = {}
+    save_adv_against: dict[str, list[str]] = {}
     # Per-target flat AC bonus (Shield's +5). The orchestrator fold lands it on
     # ``save_modifiers[id]["passive_ac_bonus"]`` as a signed numeric/dice
     # STRING (mirroring the other passive_* sidecar keys on this same wide
@@ -499,6 +501,7 @@ def build_activity_context(
             ("passive_save_adv", passive_save_adv),
             ("passive_save_dis", passive_save_dis),
             ("passive_save_auto_fail", passive_save_auto_fail),
+            ("save_adv_against", save_adv_against),
         ):
             codes = entry.get(src_key)
             if isinstance(codes, list) and codes:
@@ -578,6 +581,7 @@ def build_activity_context(
         passive_save_adv=passive_save_adv,
         passive_save_dis=passive_save_dis,
         passive_save_auto_fail=passive_save_auto_fail,
+        save_adv_against=save_adv_against,
         passive_ac_bonus=passive_ac_bonus,
         target_cover=target_cover or {},
         # C16b — SRD 5.2 "Unseen Attackers and Targets": the two PRE-RESOLVED

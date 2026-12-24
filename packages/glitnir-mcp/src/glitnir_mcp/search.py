@@ -34,6 +34,9 @@ _REPEATS, _LENGTH = 1.2, 0.75
 _PART = 0.5
 # An entry this far below the best match shares only stray words with the query.
 _WORTH_SHOWING = 0.2
+# What a rule counts for, against the spell, monster or item it speaks of: the rules mention
+# everything. Measured on searches with known answers.
+_RULE = 0.95
 # What the entry nearest in meaning counts for, against the best match by words, and how
 # many of the nearest count at all. Measured on searches with known answers.
 _MEANING, _NEAREST = 2.0, 100
@@ -155,6 +158,14 @@ def telling(text: str) -> list[str]:
     return [word for word in words if word not in _IGNORED] or words
 
 
+# What nearly every stat block has. Its numbers would answer "CR 5".
+_IN_EVERY_BLOCK = re.compile(r"\bInitiative [+-]\d+ \(\d+\)|\breach 5 ft\b")
+
+
+def _telling_text(text: str) -> str:
+    return _IN_EVERY_BLOCK.sub("", text)
+
+
 def _stems(text: str) -> list[str]:
     return [stem_of(word) for word in srd.key(text).split() if word not in _IGNORED]
 
@@ -230,7 +241,7 @@ def _index() -> _Index:
 def _built() -> _Index:
     entries = srd.index()
     full = [
-        f"{srd.full_text(category, slug)}\n{handling(category, slug)}"
+        _telling_text(f"{srd.full_text(category, slug)}\n{handling(category, slug)}")
         for category, slug, _ in entries
     ]
     texts = [_stems(text) for text in full]
@@ -309,7 +320,7 @@ class _Words:
 @lru_cache(maxsize=1024)
 def _words_of(entry: Homebrew) -> _Words:
     heading = _stems(f"{entry.name} {entry.category} {entry.kind}")
-    text = f"{entry.name}\n{entry.text}\n{entry.handling}"
+    text = _telling_text(f"{entry.name}\n{entry.text}\n{entry.handling}")
     return _Words(
         _weights(heading, _stems(text), _index().average),
         {word: stem_of(word) for word in srd.key(text).split()},
@@ -325,6 +336,8 @@ def _summary(category: Category, slug: str) -> str:
         return srd.spell_kind(entry)
     if category == "items":
         return f"{kind_of(entry)}, {str(entry.rarity).replace('_', ' ')}"
+    if category == "rules":
+        return str(entry.chapter)
     return ""
 
 
@@ -413,7 +426,10 @@ def _apart(words: list[_Word], allowed: list[int]) -> str:
     if not together:
         return "No entry has all of these words. The SRD may not have what was asked for."
     asked = {stem_of(word.asked) for word in words}
-    if asked <= index.in_names and not any(asked <= set(index.names[n]) for n in together):
+    # The rules' names are everyday words, such as fire damage. They ask for nothing by name.
+    kinds = zip(index.entries, index.names, strict=True)
+    of_things = {stem for entry, name in kinds if entry[0] != "rules" for stem in name}
+    if asked <= of_things and not any(asked <= set(index.names[n]) for n in together):
         return "No entry has all of these words in its name."
     return ""
 
@@ -426,6 +442,7 @@ def _found(
     scores, named = _ranked(words, allowed, index)
     if nearness is None or not allowed:
         return scores, list(scores)
+    nearness = [near * _worth(number, index) for number, near in enumerate(nearness)]
     nearest = sorted(allowed, key=lambda number: -nearness[number])[:_NEAREST]
     if any(word.known for word in words):
         return scores, _mixed(scores, named, nearness, nearest, allowed)
@@ -486,8 +503,8 @@ def _listed(found: list[int], near: set[int]) -> list[str]:
         kind, slug, name = srd.index()[number]
         points = f"{srd.lookup(kind, slug).hp} HP" if kind == "monsters" else ""
         why = _BY_MEANING if number in near else ""
-        facts = filter(None, [slug, _summary(kind, slug), points, why])
-        lines.append(f"- {name} ({kind}): {', '.join(facts)}")
+        facts = filter(None, [srd.shown(slug), _summary(kind, slug), points, why])
+        lines.append(f"- {srd.shown(name)} ({kind}): {', '.join(facts)}")
     return lines
 
 
@@ -524,15 +541,34 @@ def _ranked(
             scores[number] += rarity * weight
             held[number] += rarity
     # One rare word is a weaker match than most of what was asked.
-    ranked = {number: scores[number] * held[number] for number in allowed if number in scores}
+    ranked = {
+        number: scores[number] * held[number] * _worth(number, index)
+        for number in allowed
+        if number in scores
+    }
     asked = list(dict.fromkeys(stem_of(word.read) for word in words))
     named = {number for number in ranked if index.names[number] == asked}
     enough = _WORTH_SHOWING * max(ranked.values(), default=0)
-    order = sorted(
-        (number for number, score in ranked.items() if score >= enough or number in named),
-        key=lambda number: (number not in named, -ranked[number], index.entries[number][2]),
-    )
+    written = [word.asked for word in words]
+
+    def place(number: int) -> tuple[bool, bool, bool, float, str]:
+        kind, _, name = index.entries[number]
+        exact = number in named
+        # Action comes before Actions, and the spell Darkvision before the rule of that name.
+        return (
+            not exact,
+            exact and telling(name) != written,
+            exact and kind == "rules",
+            -ranked[number],
+            name,
+        )
+
+    order = sorted((n for n, score in ranked.items() if score >= enough or n in named), key=place)
     return {number: ranked[number] for number in order}, named
+
+
+def _worth(number: int, index: _Index) -> float:
+    return _RULE if index.entries[number][0] == "rules" else 1.0
 
 
 def _rarity(word: _Word, index: _Index) -> float:

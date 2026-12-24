@@ -182,15 +182,15 @@ def test_a_refused_legendary_action_gives_way_to_the_next() -> None:
 
 
 def test_no_legendary_action_left_is_rejected_and_no_use_is_spent() -> None:
-    """Scorching Sands is the Adult Brass Dragon's one offensive entry."""
-    handle, live = _versus("adult-brass-dragon", "scorching-sands")
+    """Of the Unicorn's two, one makes a Radiant Horn attack and one heals."""
+    handle, live = _versus("unicorn", "radiant-horn")
     act(handle, HERO, intent_type="pass")
     left = combatant(live, FOE).legendary_actions_remaining
 
     with pytest.raises(IntentRejectedError, match="no usable legendary action"):
         asyncio.run(advance_monster_turn(handle, legendary=True))
 
-    assert events(live, CastFailed) == [_refusal("scorching-sands")]
+    assert events(live, CastFailed) == [_refusal("radiant-horn")]
     assert events(live, LegendaryActionUsed) == []
     assert combatant(live, FOE).legendary_actions_remaining == left
 

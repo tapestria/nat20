@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sqlite3
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -57,14 +59,14 @@ async def test_a_made_monster_fights_with_its_own_numbers(player: Player, dice: 
         attacks=[BITE | {"times": 2}, {"name": "Tail", "damage": ["1d8 bludgeoning"]}],
     )
     assert made.startswith("Made: Frost Wolf")
-    assert "Homebrew: made for this campaign, not from the SRD." in made
+    assert "Homebrew: the player's own, not from the SRD." in made
     assert "Based on the SRD's Wolf, CR 1/4." in made
     assert "Medium monstrosity" in made
-    assert "AC 25, HP 90, Speed walk 40 ft" in made
+    assert "AC 25, Initiative +2 (12), HP 90, Speed walk 40 ft" in made
     assert "makes two Frost Bite attacks and one Tail attack" in made
     # Strength 5 and Proficiency Bonus 2.
     assert "Frost Bite: Melee Attack Roll: +7, reach 5 ft." in made
-    assert "Hit: 12 (2d6 + 5) Piercing plus 3 (1d6) Cold" in made
+    assert "Hit: 12 (2d6 + 5) Piercing damage plus 3 (1d6) Cold damage" in made
     assert "\n- Bite:" not in made  # the wolf's own is gone
 
     text = await player.play("start_fight", monsters=["frost wolf", "wolf"], distance_ft=60)
@@ -77,7 +79,7 @@ async def test_a_made_monster_fights_with_its_own_numbers(player: Player, dice: 
     text = await player.play(
         "fight_action", action="attack", targets=["Frost Wolf 1"], weapon="longsword"
     )
-    assert re.search(r"Brom attacks Frost Wolf 1: rolls (1[4-9]|2[0-4]) — misses", text)  # AC 25
+    assert re.search(r"Brom attacks Frost Wolf 1: rolls (1[4-9]|2[0-4]), misses", text)  # AC 25
 
 
 async def test_a_breath_weapon_rolls_the_save_and_recharges(player: Player, dice: Dice) -> None:
@@ -115,7 +117,7 @@ async def test_every_shape_reaches_the_hero(
 ) -> None:
     dice(1)
     await player.begin(BROM)
-    effect = {"name": "Howl", "save": "wisdom", "damage": ["1d4 thunder"], "half_on_save": False}
+    effect = {"name": "Howl", "save": "wisdom", "damage": ["8d4 thunder"], "half_on_save": False}
     await player.play("create_monster", **FROST_WOLF, save_effects=[effect | reach])
     text = await player.play("start_fight", monsters=["frost wolf"], distance_ft=20)
     text += await rounds(player, 2)
@@ -159,6 +161,8 @@ async def test_speed_defenses_and_traits_work_in_a_fight(player: Player, dice: D
         regeneration=7,
     )
     assert "Speed walk 10 ft, fly 90 ft" in made
+    # The Wolf's +2 rests on its Dexterity of 15.
+    assert "Initiative -5 (5)" in made
     assert "Saving throws: dex -3" in made
     assert "Resistant to: cold" in made
     assert "regains 7 Hit Points" in made
@@ -193,7 +197,7 @@ async def test_magic_resistance_rolls_twice(player: Player, dice: Dice) -> None:
             )
             seen.append(int(re.search(r"rolls a dex save: (\d+)", text)[1]))  # type: ignore[index]
             if "The fight is over" not in text:
-                await player.play("end_fight", outcome="foes_fled")
+                await player.play("end_fight")
             await player.play("take_rest", kind="long")
     pairs = list(zip(rolls["frost wolf"], rolls["rune wolf"], strict=True))
     assert all(once <= twice for once, twice in pairs)
@@ -349,7 +353,7 @@ async def test_a_monster_is_corrected_and_removed_between_fights(player: Player)
     assert "in the fight" in await player.denied("create_monster", **FROST_WOLF)
     assert "in the fight" in await player.denied("remove_monster", name="frost wolf")
     assert "Removed Spare Wolf" in await player.play("remove_monster", name="spare wolf")
-    await player.play("end_fight", outcome="foes_fled")
+    await player.play("end_fight")
 
     assert "Removed Frost Wolf" in await player.play("remove_monster", name="Frost Wolf")
     assert "Homebrew" not in await player.play("get_campaign")
@@ -375,8 +379,8 @@ async def test_homebrew_items_are_marked_wherever_they_show(player: Player, dice
     )
     assert "red-tonic (homebrew) x2" in gained
     assert "red-tonic (homebrew)" in await player.play("get_campaign")
-    assert "Red Tonic: " in (shown := await player.play("find_items", kind="potion"))
-    assert "(homebrew)" in shown.splitlines()[0]
+    shown = await player.play("find_items", kind="potion")
+    assert shown.startswith("- Red Tonic (homebrew): potion, common")
     await player.play("start_fight", monsters=["ogre"], distance_ft=60, surprised="foes")
     text = await player.play("fight_action", action="use_item", item="red tonic", targets=["Brom"])
     assert "Brom uses Red Tonic (homebrew)." in text
@@ -512,7 +516,7 @@ async def test_names_in_any_language(player: Player, dice: Dice, name: str) -> N
         "fight_action", action="attack", targets=[f"{name} 1"], weapon="longsword"
     )
     assert f"Brom attacks {name} 1" in text
-    await player.play("end_fight", outcome="foes_fled")
+    await player.play("end_fight")
     assert f"Removed {name}" in await player.play("remove_monster", name=name)
 
 
@@ -548,6 +552,37 @@ async def test_the_sheet_tells_an_emanation_from_a_sphere(player: Player) -> Non
     made = await player.play("create_monster", **FROST_WOLF, save_effects=[burst, ball])
     assert "DC 11, each creature in a 10-foot Emanation originating from it." in made
     assert "DC 11, each creature in a 10-foot-radius Sphere within 30 feet." in made
+
+
+async def test_a_name_that_the_srd_has_since_got_can_be_given_up(
+    player: Player, database: Path, dice: Dice
+) -> None:
+    dice(1)
+    await player.begin(BROM)
+    await player.play("create_monster", **FROST_WOLF, hit_points=44)
+    with closing(sqlite3.connect(database, autocommit=True)) as db:
+        # As a version whose SRD had no Werewolf saved it.
+        db.execute(
+            "UPDATE campaigns SET state = "
+            "replace(replace(state, 'Frost Wolf', 'Werewolf'), 'frost-wolf', 'werewolf')"
+        )
+    for looked in ({"source": "homebrew"}, {"query": "werewolf"}):
+        assert "HP 44" in await player.play("find_monsters", **looked)
+    listed = await player.play("find_monsters", source="srd", creature_type="monstrosity", max_cr=3)
+    assert "Werewolf" not in listed
+    reason = await player.denied("create_monster", **FROST_WOLF | {"name": "Werewolf"})
+    assert "The SRD has a Werewolf now" in reason
+    assert "remove_monster" in reason
+    await player.play("remove_monster", name="Werewolf")
+    assert "Initiative +4 (14), HP 71" in await player.play("find_monsters", query="werewolf")
+    reason = await player.denied("remove_monster", name="werewolf")
+    assert reason.endswith("Werewolf is an SRD monster. Only homebrew can be removed.")
+
+
+async def test_an_unknown_base_is_not_sent_back_to_create_monster(player: Player) -> None:
+    await player.begin()
+    reason = await player.denied("create_monster", **FROST_WOLF | {"based_on": "snow beast"})
+    assert "comes from create_monster" not in reason
 
 
 @pytest.mark.parametrize(

@@ -28,7 +28,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "GM rolls on the Efreeti Bottle table and user activates corresponding activity"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -366,7 +366,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "A Hostile @UUID[Compendium.dnd5e.actors24.Actor.LTomFUTBrkRi0Pj5]{Efreeti} appears"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

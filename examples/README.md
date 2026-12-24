@@ -1,6 +1,6 @@
 # Examples
 
-Self-contained, runnable scripts that use only the public `dnd5e_engine` API.
+Self-contained, runnable scripts for Doomring, the 5e rules engine for Python. They use only the public `dnd5e_engine` API.
 Each is short and heavily commented so it doubles as a docs snippet.
 
 | Script | Shows |
@@ -24,4 +24,4 @@ For a full playable application built on this same public API, see
 
 ---
 
-Glitnir implements the D&D 5e SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by Wizards of the Coast.
+Doomring implements the SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by Wizards of the Coast.

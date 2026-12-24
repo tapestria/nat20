@@ -187,7 +187,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 100000.0,
-  "description": "Wondrous Item, Legendary\n\nThis tube holds milky liquid with a strong alcohol smell. When found, a tube contains 1d6 + 1 ounces.\n\nYou can take a Utilize action to pour 1 or more ounces of solvent from the tube onto a surface within reach. Each ounce instantly dissolves up to 1 square foot of adhesive it touches, including Sovereign Glue.\n\nFoundry Note\n\nThis item includes 7 limited uses. The Determine Ounces activity can be used to determine the number of ounces equivalent to 1d6 + 1.\n\nThe Apply Solvent activity allows you to select the number of ounces you're applying.",
+  "description": "Wondrous Item, Legendary\n\nThis tube holds milky liquid with a strong alcohol smell. When found, a tube contains 1d6 + 1 ounces.\n\nYou can take a Utilize action to pour 1 or more ounces of solvent from the tube onto a surface within reach. Each ounce instantly dissolves up to 1 square foot of adhesive it touches, including Sovereign Glue.",
   "item_kind": "magic_item",
   "name": "Universal Solvent",
   "passive_effects": [],

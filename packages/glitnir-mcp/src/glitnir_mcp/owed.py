@@ -13,6 +13,7 @@ from glitnir_mcp.rooms import (
     BY_NAME,
     IMPROVEMENT,
     MASTERY,
+    SHOWN,
     Room,
     by_kind,
     fill,
@@ -20,11 +21,11 @@ from glitnir_mcp.rooms import (
     unmet,
     where,
     why_no_form,
+    why_off_list,
 )
 
 # Choices that the engine counts itself, and that decide what else there is to choose.
 _COUNTED_BY_THE_ENGINE = ("asi:", "feat:", "background:")
-_SHOWN = 12
 
 
 @dataclass(frozen=True)
@@ -95,10 +96,13 @@ def _options(room: Room) -> str:
     """The options, where they are few, or what limits them."""
     if not room.options or room.kind == IMPROVEMENT:
         return ""
-    if room.kind in ("spells", "spellbook"):
+    if room.lists or room.kind == "spellbook":
         top = max(srd.lookup("spells", spell).level for spell in room.options)
-        return f" (up to level {top})" if top else ""
-    if len(room.options) <= _SHOWN:
+        limits = [f"up to level {top}"] if top and room.kind in ("spells", "spellbook") else []
+        if room.lists and not room.grows:
+            limits.append("get_srd_entry on the class lists them")
+        return f" ({'; '.join(limits)})"
+    if len(room.options) <= SHOWN:
         return f": {', '.join(room.options)}"
     return ": get_srd_entry on the class lists them" if room.kind == BY_NAME else ""
 
@@ -149,10 +153,13 @@ def no_room(character: Character, left: dict[str, list[str]]) -> tuple[str, str]
             for name in left.get("form", ())
         ),
     ]
+    found = [room for room, _ in audit(character).rooms]
     why = "".join(f"{name}: {reason}. " for name, reason in reasons if reason)
+    if other := why_off_list(found, left):
+        why += f"{other} "
     given = [
         line(room, room.total)
-        for room, _ in audit(character).rooms
+        for room in found
         if room.kind in left or (room.kind in picks.TITLES and left.keys() & picks.TITLES.keys())
     ]
     return (

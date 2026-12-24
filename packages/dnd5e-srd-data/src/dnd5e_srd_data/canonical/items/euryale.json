@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -30,7 +30,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "Card's effect occurs immediately upon draw"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

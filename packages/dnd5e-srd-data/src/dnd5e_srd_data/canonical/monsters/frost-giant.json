@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -153,7 +153,9 @@
                   "mode": "",
                   "number": 1
                 },
-                "types": []
+                "types": [
+                  "slashing"
+                ]
               },
               {
                 "bonus": "",
@@ -193,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -343,10 +345,11 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "600",
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "150"
           },
           "sort": 0,
           "target": {
@@ -391,6 +394,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Great Bow",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target's Speed decreases by 10 feet until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "great-bow",
       "uses_per_day": null
@@ -534,6 +546,7 @@
   "description": "",
   "hp": 149,
   "hp_dice": "13d12 + 65",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Giant"

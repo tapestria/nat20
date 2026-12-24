@@ -130,6 +130,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Life Drain",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "life-drain",
       "uses_per_day": null
@@ -168,6 +177,7 @@
   "description": "",
   "hp": 22,
   "hp_dice": "5d8",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Understands Common plus one other language but can\u2019t speak"

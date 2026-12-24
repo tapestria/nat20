@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -466,6 +466,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Repulsion Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target is pushed up to 30 feet straight away from the [[lookup @name lowercase]]{monster} and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "repulsion-breath",
       "uses_per_day": null
@@ -484,6 +507,7 @@
   "description": "",
   "hp": 39,
   "hp_dice": "6d8 + 12",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Draconic"

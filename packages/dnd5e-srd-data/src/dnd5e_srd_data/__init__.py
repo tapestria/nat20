@@ -28,6 +28,10 @@ from dnd5e_srd_data.loader import (
 )
 from dnd5e_srd_data.schema import (
     AbilityScores,
+    ActionCondition,
+    ActionOutcome,
+    ActionSave,
+    ActionTarget,
     ActivationBlock,
     Activity,
     ActivityKind,
@@ -56,6 +60,7 @@ from dnd5e_srd_data.schema import (
     Condition,
     ConditionEffect,
     ConditionEffectKind,
+    ConditionEnding,
     ConsumptionBlock,
     ConsumptionScalingBlock,
     ConsumptionTargetEntry,
@@ -110,6 +115,7 @@ from dnd5e_srd_data.schema import (
     RecoveryRule,
     ReviewState,
     RollBlock,
+    Rule,
     SaveActivity,
     SaveBlock,
     SaveDamageBlock,
@@ -157,6 +163,10 @@ from dnd5e_srd_data.schema import (
 
 __all__ = [
     "AbilityScores",
+    "ActionCondition",
+    "ActionOutcome",
+    "ActionSave",
+    "ActionTarget",
     "ActivationBlock",
     "Activity",
     "ActivityKind",
@@ -188,6 +198,7 @@ __all__ = [
     "Condition",
     "ConditionEffect",
     "ConditionEffectKind",
+    "ConditionEnding",
     "ConsumptionBlock",
     "ConsumptionScalingBlock",
     "ConsumptionTargetEntry",
@@ -244,6 +255,7 @@ __all__ = [
     "RecoveryRule",
     "ReviewState",
     "RollBlock",
+    "Rule",
     "SaveActivity",
     "SaveBlock",
     "SaveDamageBlock",

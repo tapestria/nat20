@@ -1,0 +1,20 @@
+{
+  "chapter": "Magic Items",
+  "description": "A magic item\u2019s description specifies whether it bears a curse. Most methods of identifying items, including the Identify spell, fail to reveal such a curse.\n\nAttunement to a cursed item can\u2019t be ended voluntarily unless the curse is broken first, such as with a Remove Curse spell.",
+  "name": "Cursed Items",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/magic-items/magic-items.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "magic-items-cursed-items"
+}

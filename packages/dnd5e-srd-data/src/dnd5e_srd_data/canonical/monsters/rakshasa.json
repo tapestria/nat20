@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -205,8 +205,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -251,6 +251,16 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Cursed Touch",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature, it is cursed.",
+          "While cursed, the target gains no benefit from finishing a Short or Long Rest."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "cursed-touch",
       "uses_per_day": null
@@ -391,6 +401,40 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Baleful Command",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "frightened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          },
+          {
+            "at_most": null,
+            "condition": "incapacitated",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": "5-6",
       "slug": "baleful-command",
       "uses_per_day": null
@@ -1265,7 +1309,10 @@
     }
   ],
   "alignment": "Lawful Evil",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "charmed",
+    "frightened"
+  ],
   "cr": 13.0,
   "creature_size": "medium",
   "creature_type": "fiend",
@@ -1275,6 +1322,7 @@
   "description": "",
   "hp": 221,
   "hp_dice": "26d8 + 104",
+  "initiative_bonus": 8,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1357,7 +1405,7 @@
     },
     {
       "activities": [],
-      "description": "If the [[lookup @name lowercase]]{monster} dies outside Gehenna, its body dissolves into ichor, and it gains a new body instantly and revives with all its Hit Points in Gehenna.",
+      "description": "If the [[lookup @name lowercase]]{monster} dies outside the Nine Hells, its body turns to ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "restoration",

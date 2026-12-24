@@ -273,7 +273,7 @@
     {
       "class_restriction": "",
       "configuration": {},
-      "hint": "You gain a Warlock subclass of your choice. A subclass is a specialization that grants you features at certain Warlock levels. For the rest of your career, you gain each of your subclass\u2019s features that are of your Warlock level or lower.",
+      "hint": "",
       "id": "KTLPtUpPuGbXWiap",
       "level": 3,
       "title": "",
@@ -674,7 +674,7 @@
       "value": {}
     }
   ],
-  "description": "Core Warlock Traits\n\nPrimary Ability\n\nCharisma\n\nHit Point Die\n\nD8 per Warlock level\n\nSaving Throw Proficiencies\n\nWisdom and Charisma\n\nSkill Proficiencies\n\nChoose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, or Religion\n\nWeapon Proficiencies\n\nSimple weapons\n\nArmor Training\n\nLight armor\n\nStarting Equipment\n\nChoose A or B: (A) Leather Armor, Sickle, 2 Daggers, Arcane Focus (orb), Book (occult lore), Scholar's Pack, and [[/award 15GP]]; or (B) [[/award 100GP]]\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixClass.JournalEntryPage.phbwlkWarlock000 inline classes=\"free-rules-embed\"]\n\nBecoming a Warlock \u2026\n\nAs a Level 1 Character\n\nGain all the traits in the Core Warlock Traits table.\n\nGain the Warlock's level 1 features, which are listed in the Warlock Features table.\n\nAs a Multiclass Character\n\nGain the following traits from the Core Warlock Traits table: Hit Point Die and training with Light armor.\n\nGain the Warlock's level 1 features, which are listed in the Warlock Features table. See the multiclassing rules to determine your available spell slots.",
+  "description": "Core Warlock Traits\n\nPrimary Ability\n\nCharisma\n\nHit Point Die\n\nD8 per Warlock level\n\nSaving Throw Proficiencies\n\nWisdom and Charisma\n\nSkill Proficiencies\n\nChoose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, or Religion\n\nWeapon Proficiencies\n\nSimple weapons\n\nArmor Training\n\nLight armor\n\nStarting Equipment\n\nChoose A or B: (A) Leather Armor, Sickle, 2 Daggers, Arcane Focus (orb), Book (occult lore), Scholar's Pack, and [[/award 15GP]]; or (B) [[/award 100GP]]\n\nBecoming a Warlock \u2026\n\nAs a Level 1 Character\n\nGain all the traits in the Core Warlock Traits table.\n\nGain the Warlock's level 1 features, which are listed in the Warlock Features table.\n\nAs a Multiclass Character\n\nGain the following traits from the Core Warlock Traits table: Hit Point Die and training with Light armor.\n\nGain the Warlock's level 1 features, which are listed in the Warlock Features table. See the multiclassing rules in \"Character Creation\" to determine your available spell slots.",
   "entry_kind": "class",
   "feature_choices": [
     {

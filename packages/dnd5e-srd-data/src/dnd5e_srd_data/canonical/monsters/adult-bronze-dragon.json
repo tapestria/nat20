@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -483,6 +483,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Repulsion Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target is pushed up to 60 feet straight away from the [[lookup @name lowercase]]{monster} and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "repulsion-breath",
       "uses_per_day": null
@@ -1139,7 +1162,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC [[lookup @attributes.spell.dc]], +10 to hit with spell attacks):\n\nAt Will: Detect Magic, Guiding Bolt (level 2 version), Shapechange (Beast or Humanoid form only, no Temporary Hit Points gained from the spell, and no Concentration or Temporary Hit Points required to maintain the spell), Speak with Animals, Thaumaturgy\n\n1/Day Each: Detect Thoughts, Water Breathing",
+      "description": "The [[lookup @name lowercase]]{monster} casts one of the following spells, requiring no Material components and using Charisma as the spellcasting ability (spell save DC 17, +10 to hit with spell attacks):\n\nAt Will: Detect Magic, Guiding Bolt (level 2 version), Shapechange (Beast or Humanoid form only, no Temporary Hit Points gained from the spell, and no Concentration or Temporary Hit Points required to maintain the spell), Speak with Animals, Thaumaturgy\n\n1/Day Each: Detect Thoughts, Water Breathing",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1162,6 +1185,7 @@
   "description": "",
   "hp": 212,
   "hp_dice": "17d12 + 102",
+  "initiative_bonus": 10,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1501,6 +1525,27 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Thunderclap",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "deafened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "target_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "thunderclap",
       "uses_per_day": null

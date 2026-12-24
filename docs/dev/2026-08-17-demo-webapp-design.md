@@ -1,4 +1,4 @@
-# Nat20 demo web app — design spec
+# Demo web app: design spec
 
 **Date:** 2026-08-17
 **Status:** approved design, pre-implementation

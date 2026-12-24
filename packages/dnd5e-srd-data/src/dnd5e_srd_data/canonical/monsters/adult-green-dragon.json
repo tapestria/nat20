@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -683,6 +683,7 @@
   "description": "",
   "hp": 207,
   "hp_dice": "18d12 + 90",
+  "initiative_bonus": 11,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -918,6 +919,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Noxious Miasma",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target takes a \u22122 penalty to AC until the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "noxious-miasma",
       "uses_per_day": null

@@ -119,6 +119,12 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

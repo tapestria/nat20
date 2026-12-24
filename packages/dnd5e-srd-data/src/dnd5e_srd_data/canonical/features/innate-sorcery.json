@@ -104,7 +104,7 @@
     }
   ],
   "advancement": [],
-  "description": "An event in your past left an indelible mark on you, infusing you with simmering magic. As a Bonus Action, you can unleash that magic for 1 minute, during which you gain the following benefits:\n\nThe spell save DC of your Sorcerer spells increases by 1.\n\nYou have Advantage on the attack rolls of Sorcerer spells you cast.\n\nYou can use this feature twice, and you regain all expended uses of it when you finish a Long Rest.\n\nFoundry Note\n\nThis feature includes an Active Effect which will increase your spell save DC. The Advantage on attack rolls is not automated.",
+  "description": "An event in your past left an indelible mark on you, infusing you with simmering magic. As a Bonus Action, you can unleash that magic for 1 minute, during which you gain the following benefits:\n\nThe spell save DC of your Sorcerer spells increases by 1.\n\nYou have Advantage on the attack rolls of Sorcerer spells you cast.\n\nYou can use this feature twice, and you regain all expended uses of it when you finish a Long Rest.",
   "entry_kind": "feature",
   "feature_type": "class_feature",
   "foundry_id": "phbscrInnateSorc",
@@ -119,7 +119,7 @@
           "value": "1"
         }
       ],
-      "description": "<p>The spell save DC of your Sorcerer spells increases by 1. (Automated)</p><p>You have Advantage on the attack rolls of Sorcerer spells you cast. (Not automated)</p>",
+      "description": "",
       "disabled": true,
       "duration": {
         "seconds": 60

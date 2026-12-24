@@ -1,0 +1,20 @@
+{
+  "chapter": "Gameplay Toolbox",
+  "description": "Traps should be used sparingly, lest they lose their charm. A hidden pit can be a fun surprise, but too many traps in an adventure can lead players to become overly cautious, which slows down the game.\n\nThe best traps are fleeting distractions that skilled characters can overcome in a short amount of time or deadly puzzles that require quick thinking and teamwork to overcome. Traps that are undetectable and inescapable are rarely fun.\n\nParts of a Trap\n\nThe description of a trap includes the following parts after the trap\u2019s name:\n\nSeverity and Levels. A trap is designated as a nuisance or as deadly for characters of certain levels. A nuisance trap is unlikely to seriously harm characters of the indicated levels, whereas a deadly trap can grievously damage characters of the indicated levels.\n\nTrigger. Traps are often set to go off when a creature enters an area or touches an object. Examples of triggers include stepping on a pressure plate, crossing a trip wire, turning a doorknob, or using the wrong key in a lock.\n\nDuration. Some traps have durations expressed in rounds, minutes, or hours. Others specify that their effects last until the trap is destroyed or dispelled. If a trap\u2019s duration is instantaneous, its effect is resolved instantly. If a trap resets after activating, that fact is noted in this entry. A trap is otherwise inert after activation.\n\nUse caution when introducing a trap to characters of a level lower than the trap\u2019s level range. A trap that is a nuisance at one level range could be deadly to characters of a lower level range.\n\nExample Traps\n\nTraps are presented in alphabetical order.\n\nCollapsing Roof\n\nFalling Net\n\nFire-Casting Statue\n\nHidden Pit\n\nPoisoned Darts\n\nPoisoned Needle\n\nRolling Stone\n\nSpiked Pit",
+  "name": "Traps",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/dms-toolbox/gameplay-toolbox.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "gameplay-toolbox-traps"
+}

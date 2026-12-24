@@ -1,0 +1,20 @@
+{
+  "chapter": "Magic Items",
+  "description": "It usually takes a Magic action to activate a magic item. The item\u2019s user might also need to do something special. The description of each item category or individual item details how an item is activated. Certain items use the following rules for their activation.\n\nCommand Word\n\nA command word is a word or short phrase that must be spoken or signed for an item to work. Spoken command words must be audible and fail to work in areas where all sound is suppressed, as in the area of the Silence spell.\n\nConsumable Items\n\nSome items are consumed\u2014used up, in other words\u2014when they are activated. A Potion of Healing must be swallowed, for example, while the writing vanishes from a scroll when it is read. Once used, a consumable item loses its magic.\n\nSpells Cast from Items\n\nSome magic items allow the user to cast a spell from the item. The spell is cast at the lowest possible spell and caster level, doesn\u2019t expend any of the user\u2019s spell slots, and requires no components unless the item\u2019s description notes otherwise. The spell uses its normal casting time, range, and duration, and the user of the item must concentrate if the spell requires Concentration. Many items, such as Potions, bypass the casting of a spell and confer the spell\u2019s effects with its usual duration. Certain items make exceptions to these rules, changing the casting time, duration, or other parts of a spell.\n\nA magic item may require the user to use their own spellcasting ability when casting a spell from the item. If the user has more than one spellcasting ability, the user chooses which one to use with the item. If the user doesn\u2019t have a spellcasting ability, their spellcasting ability modifier is +0 for the item, and the user\u2019s Proficiency Bonus applies.\n\nCharges\n\nSome magic items have charges that must be expended to activate their properties. The number of charges an item has remaining is revealed when the Identify spell is cast on it. A creature attuned to an item knows how many charges the item has and how many it regains.",
+  "name": "Activating a Magic Item",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/magic-items/magic-items.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "magic-items-activating-a-magic-item"
+}

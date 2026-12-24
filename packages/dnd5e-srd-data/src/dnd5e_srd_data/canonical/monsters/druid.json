@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -320,8 +320,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "90"
           },
           "sort": 0,
           "target": {
@@ -1076,6 +1076,7 @@
   "description": "",
   "hp": 44,
   "hp_dice": "8d8 + 8",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common",

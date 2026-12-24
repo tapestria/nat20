@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "A stat block contains the game statistics of a monster. Each stat block includes the following information presented after the monster\u2019s name.\n\nSize. A monster is Tiny, Small, Medium, Large, Huge, or Gargantuan.\n\nCreature Type. This entry notes the family of beings a monster belongs to, along with any descriptive tags.\n\nAlignment. An alignment is suggested for the monster, with the GM determining its actual alignment.\n\nAC, Initiative, and HP. These entries give the monster\u2019s Armor Class, Initiative, and Hit Points, which are detailed in Playing the Game. In parentheses after the Hit Points, the monster\u2019s Hit Point Dice are provided, along with the contribution of its Constitution, if any, to its Hit Points. Following the Initiative modifier is an Initiative score. Some creatures that are created by magic lack Hit Dice and Initiative information.\n\nSpeed. Here the monster\u2019s Speed is provided, along with any special speeds.\n\nAbility Scores. A table provides the monster\u2019s ability scores, modifiers, and saving throw modifiers, all of which are detailed in Playing the Game.\n\nSkills. This entry lists the monster\u2019s skill proficiencies, if any. See also Proficiency.\n\nResistances and Vulnerabilities. These entries list the monster\u2019s Resistances and Vulnerabilities, if any. See also Resistance and Vulnerability.\n\nImmunities. This section lists the monster\u2019s damage and condition Immunities, if any. See also Immunity.\n\nGear. If the monster has any equipment that can be given away or retrieved, it\u2019s listed in this entry.\n\nSenses. This entry lists the monster\u2019s special senses, such as Darkvision, and its Passive Perception. See also Passive Perception.\n\nLanguages. This entry lists any languages the monster knows.\n\nCR. Challenge Rating summarizes the threat a monster poses and is detailed in Monsters. The Experience Points characters receive for defeating a monster and its Proficiency Bonus follow. Some creatures that are created by magic have no CR. See also Challenge Rating and Experience Points.\n\nTraits. The monster\u2019s traits, if any, are features that are active at all times or in certain situations.\n\nActions. The monster can take these actions in addition to those detailed in this glossary. See also Actions.\n\nBonus Actions. If the monster has Bonus Action options, they are listed in this section.\n\nReactions. If the monster can take special Reactions, those are listed in this section.\n\nAttack Notation. The entry for a monster\u2019s attack starts by identifying whether the attack is a melee or a ranged attack and then provides the attack roll\u2019s bonus, its reach or range, and what happens on a hit. An attack is against one target unless its entry says otherwise.\n\nSaving Throw Effect Notation. If an effect forces a saving throw, the effect\u2019s entry starts by identifying the kind of saving throw required and then provides the save\u2019s DC, a description of which creatures must make the save, and what happens on a failed or a successful save.\n\nDamage Notation. A stat block usually provides both a static number and a die expression for each instance of damage. For example, an attack might deal 4 (1d4 + 2) damage on a hit. The GM determines whether you use the static number or the die expression in parentheses; you don\u2019t use both.",
+  "name": "Stat Block",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "stat-block"
+}

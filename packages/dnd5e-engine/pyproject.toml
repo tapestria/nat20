@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "dnd5e-engine"
 version = "0.10.0"
-description = "Glitnir rules engine: deterministic D&D 5e SRD 5.2 combat, checks and effects in pure Python. Host-agnostic, zero I/O."
+description = "Doomring, the 5e rules engine for Python: deterministic SRD 5.2 combat, checks and effects, compatible with fifth edition. Host-agnostic, zero I/O."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
 authors = [{ name = "Tapestria contributors" }]
-keywords = ["glitnir", "nat20", "dnd", "dnd5e", "5e", "srd", "srd-5.2", "ttrpg", "tabletop-rpg", "rules-engine", "combat", "dice", "game-master"]
+keywords = ["doomring", "nat20", "dnd", "dnd5e", "5e", "srd", "srd-5.2", "ttrpg", "tabletop-rpg", "rules-engine", "combat", "dice", "game-master"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -33,11 +33,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/tapestria/nat20"
-Documentation = "https://tapestria.github.io/nat20/"
-Repository = "https://github.com/tapestria/nat20"
-Issues = "https://github.com/tapestria/nat20/issues"
-Changelog = "https://github.com/tapestria/nat20/releases"
+Homepage = "https://doomring.tapestria.quest/"
+Documentation = "https://doomring.tapestria.quest/"
+Repository = "https://github.com/tapestria/doomring"
+Issues = "https://github.com/tapestria/doomring/issues"
+Changelog = "https://github.com/tapestria/doomring/releases"
 
 [project.optional-dependencies]
 dev = [

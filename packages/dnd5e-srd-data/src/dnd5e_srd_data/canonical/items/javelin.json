@@ -105,7 +105,7 @@
       "dice": "1d6"
     }
   ],
-  "description": "[[/attack extended]]. [[/damage extended]].",
+  "description": "",
   "item_kind": "weapon",
   "magical": false,
   "magical_bonus": 0,

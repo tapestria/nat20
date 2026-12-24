@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": null,
   "cost_gp": 400.0,
-  "description": "Wondrous Item, Uncommon (Requires Attunement)\n\nWhile wearing these gloves, you have a Climb Speed and a Swim Speed equal to your Speed, and you gain a +5 bonus to Strength (Athletics) checks made to climb or swim.\n\nFoundry Note\n\nThe +5 bonus to checks made to climb or swim should be added as a situational bonus when applicable.",
+  "description": "Wondrous Item, Uncommon (Requires Attunement)\n\nWhile wearing these gloves, you have a Climb Speed and a Swim Speed equal to your Speed, and you gain a +5 bonus to Strength (Athletics) checks made to climb or swim.",
   "item_kind": "magic_item",
   "name": "Gloves of Swimming and Climbing",
   "passive_effects": [

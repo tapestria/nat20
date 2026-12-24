@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "once per hour if you have at least 1 Hit Point",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "special",

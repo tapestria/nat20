@@ -74,7 +74,10 @@ def found(text: str) -> list[str]:
     [
         ("undead that drains life", {"wight", "wraith", "specter"}),
         ("fire resistance ring", {"ring-of-resistance"}),
-        ("monsters vulnerable to fire", {"awakened-shrub", "awakened-tree"}),
+        (  # the rule of it, then the monsters
+            "monsters vulnerable to fire",
+            {"damage-and-healing-resistance-and-vulnerability", "awakened-shrub", "awakened-tree"},
+        ),
         ("finesse weapon", {"scimitar", "shortsword", "rapier", "dagger"}),
         ("water breathing", {"water-breathing"}),
         ("regenerating trolls", {"troll"}),
@@ -112,9 +115,9 @@ async def test_a_misspelled_name_is_put_right_and_the_search_says_so(
 
 
 async def test_a_word_the_rules_do_not_have_brings_close_names(player: Player) -> None:
-    text = await player.call("search_srd", query="werewolf")
-    assert "Nothing in SRD 5.2 matches 'werewolf'" in text
-    assert re.search(r"Close names: .*\bdire-wolf\b.*\bwereboar\b", text), text
+    text = await player.call("search_srd", query="werefox", category="monsters")
+    assert "Nothing in SRD 5.2 matches 'werefox'" in text
+    assert re.search(r"Close names: .*\bwerewolf\b.*\bwereboar\b", text), text
 
     # A guess at one word can be wrong, so the names like the whole query come too.
     text = await player.call("search_srd", query="gahst")
@@ -126,6 +129,22 @@ async def test_a_word_the_rules_do_not_have_brings_close_names(player: Player) -
     assert "No entry has the word 'xyzzy'." in text
     assert found(text)[0] == "fireball"
     assert "Close names" not in await player.call("search_srd", query="fireball")
+
+
+async def test_a_shape_shifters_entry_says_which_form_a_fight_plays(player: Player) -> None:
+    werewolf = await player.call("get_srd_entry", name="werewolf")
+    assert "Speed walk 30 ft, 40 ft. (wolf form only)" in werewolf
+    assert "In a fight it is always in its hybrid form" in werewolf
+    assert "it keeps its true form" in await player.call("get_srd_entry", name="imp")
+    # "The golem can't shape-shift."
+    assert "In a fight" not in await player.call("get_srd_entry", name="stone golem")
+
+
+async def test_a_monk_of_level_10_reads_self_restoration(player: Player) -> None:
+    monk = await player.call("get_srd_entry", name="monk")
+    assert "self-restoration" in monk
+    text = await player.call("get_srd_entry", name="self-restoration")
+    assert "at the end of each of your turns: Charmed, Frightened, or Poisoned" in text
 
 
 @pytest.mark.parametrize("category", ["monsters", "spells", "classes", "species", "conditions"])
@@ -143,7 +162,7 @@ async def test_two_swapped_letters_still_lead_to_the_name(player: Player, catego
     ("query", "category", "finds"),
     [
         ("counter", None, {"counterspell"}),
-        ("were", "monsters", {"werebear", "wereboar", "wererat", "weretiger"}),
+        ("were", "monsters", {"werebear", "wereboar", "wererat", "weretiger", "werewolf"}),
         ("telekin", None, {"telekinesis"}),
         ("necro", "spells", {"spare-the-dying"}),
         ("plate", None, {"plate-armor", "breastplate"}),
@@ -188,9 +207,9 @@ async def test_a_flying_monster_flies(player: Player) -> None:
 async def test_a_name_finds_its_own_entry_first(player: Player) -> None:
     for category, slug, name in srd.index():
         text = await player.call("search_srd", query=name, category=category)
-        same = [s for c, s, n in srd.index() if (c, n) == (category, name)]
+        same = [srd.shown(s) for c, s, n in srd.index() if (c, n) == (category, name)]
         assert found(text)[0] in same, f"{name}: {text}"
-        assert slug in found(text)
+        assert srd.shown(slug) in found(text)
 
 
 async def test_monsters_are_filtered_by_type_and_challenge_rating(player: Player) -> None:
@@ -240,7 +259,7 @@ async def test_a_homebrew_name_is_pointed_to_its_own_tools(
     await player.play("create_monster", name="Frost Wolf", description="Cold.", based_on="wolf")
     text = await player.refused("get_srd_entry", name="Frost Wolf", category=category)
     assert "Did you mean" in text
-    assert "own items and monsters are in find_items and find_monsters" in text
+    assert "Homebrew is in find_items and find_monsters" in text
 
 
 async def test_dice_add_up(player: Player) -> None:
@@ -304,3 +323,95 @@ async def test_searches_that_come_at_once_build_the_index_once(
     )
     assert {found(text)[0] for text in texts} == {"fireball"}
     assert len(read) == len(srd.index())
+
+
+# ── the rules themselves ─────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("query", "first"),
+    [
+        ("escape grapple", {"grappling", "grappled"}),  # the condition quotes the rule
+        ("falling 30 feet", {"falling"}),
+        ("three-quarters cover", {"cover", "combat-cover", "hide"}),
+        ("opportunity attack", {"opportunity-attacks"}),
+        ("travel pace", {"exploration-travel-pace", "gameplay-toolbox-travel-pace"}),
+        ("knock out a creature", {"knocking-out-a-creature"}),
+        ("death saving throw", {"death-saving-throw"}),
+        ("multiclassing prerequisites", {"character-creation-multiclassing"}),
+    ],
+)
+async def test_a_question_about_the_rules_finds_the_rule(
+    player: Player, query: str, first: set[str]
+) -> None:
+    text = await player.call("search_srd", query=query)
+    assert found(text)[0] in first, text
+    text = await player.call("search_srd", query=query, category="rules")
+    assert found(text)[0] in first - {"grappled"}, text
+    assert text.count(" (rules): ") == len(found(text))
+
+
+async def test_a_condition_says_how_it_ends(player: Player) -> None:
+    text = await player.call("get_srd_entry", name="Grappled")
+    assert text.startswith("Grappled (conditions, grappled)")
+    assert "- Grappling (rules, grappling): Ending a Grapple. A Grappled creature can use" in text
+    assert "escape DC" in text
+    text = await player.call("get_srd_entry", name="invisible")
+    assert "- Hide (rules, hide): You stop being hidden immediately after" in text
+    # Of these the SRD has no rule for it, and the server makes none up.
+    for name in ("stunned", "poisoned", "prone"):
+        assert "How it ends" not in await player.call("get_srd_entry", name=name)
+
+
+async def test_a_rule_reads_in_full(player: Player) -> None:
+    text = await player.call("get_srd_entry", name="Grappling")
+    assert text.startswith("Grappling (rules, grappling)")
+    assert "One Grapple per Hand." in text
+    assert "CC-BY-4.0" in text
+    text = await player.call("get_srd_entry", name="combat-cover")
+    assert "\nHalf | +2 bonus to AC and Dexterity saving throws | " in text
+
+
+async def test_a_rule_never_takes_the_name_of_another_entry(player: Player) -> None:
+    """The names meet: the glossary has Darkvision, Resistance and Telepathy too."""
+    names: dict[str, list[tuple[str, str]]] = {}
+    for category, slug, name in srd.index():
+        for title in {srd.key(slug), srd.key(name)}:
+            names.setdefault(title, []).append((category, slug))
+    shared = {
+        title: having
+        for title, having in names.items()
+        if {"rules"} < {category for category, _ in having}
+    }
+    assert {"darkvision", "darkness", "resistance", "expertise"} <= shared.keys()
+    for title, having in shared.items():
+        others = [slug for category, slug in having if category != "rules"]
+        text = await player.call("get_srd_entry", name=title)
+        assert "(rules, " not in text.splitlines()[0], title
+        (told,) = [line for line in text.splitlines() if line.startswith("Of the same name: ")]
+        assert " (rules)" in told
+        first = (await player.call("search_srd", query=title)).splitlines()[0]
+        assert any(slug in first for slug in others), title
+        assert "(rules)" not in first, title
+        rule = await player.call("get_srd_entry", name=title, category="rules")
+        assert "(rules, " in rule.splitlines()[0]
+        # Who names the category has chosen already.
+        assert not re.search(r"^Of the same name: .*\((?!rules\))\w+\)", rule, re.MULTILINE)
+
+
+async def test_a_name_as_it_is_written_comes_first(player: Player) -> None:
+    for name, first in [
+        ("Grappling", "Grappling (rules)"),
+        ("Action", "Action (rules)"),
+        ("Invisibility", "Invisibility (spells)"),
+        ("Jump", "Jump (spells)"),
+    ]:
+        text = await player.call("search_srd", query=name)
+        assert text.startswith(f"- {first}"), text
+
+
+async def test_everyday_words_of_the_rules_ask_for_no_name(player: Player) -> None:
+    """Rules are called Long Rest and Exhaustion, and still this is no name to miss."""
+    text = await player.call("search_srd", query="long rest exhaustion")
+    assert found(text)[0] == "long-rest"
+    assert "in its name" not in text

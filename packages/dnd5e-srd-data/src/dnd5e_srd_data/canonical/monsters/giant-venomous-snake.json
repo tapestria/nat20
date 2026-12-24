@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -101,8 +101,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -163,6 +163,7 @@
   "description": "",
   "hp": 11,
   "hp_dice": "2d8 + 2",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

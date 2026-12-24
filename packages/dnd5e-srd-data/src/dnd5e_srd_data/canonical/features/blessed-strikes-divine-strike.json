@@ -69,7 +69,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "When you a hit a creature with an attack roll using a weapon once per turn",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -170,7 +170,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "When you a hit a creature with an attack roll using a weapon once per turn",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -204,7 +204,7 @@
     }
   ],
   "advancement": [],
-  "description": "Once on each of your turns when you hit a creature with an attack roll using a weapon, you can cause the target to take an extra 1d8 Necrotic or Radiant damage (your choice).\n\nFoundry Note\n\nThis feature's damage will automatically increase when you gain Improved Blessed Strikes.",
+  "description": "Once on each of your turns when you hit a creature with an attack roll using a weapon, you can cause the target to take an extra 1d8 Necrotic or Radiant damage (your choice).",
   "entry_kind": "feature",
   "feature_type": "class_feature",
   "foundry_id": "phbDivineStrike0",

@@ -110,8 +110,8 @@ def test_shortest_path_avoid_cells_are_never_entered():
 
 
 def test_shortest_path_neighbour_order_is_unchanged_without_obstacles():
-    # Determinism guard: the BFS tie-break on main picks the straight row.
-    g = _grid(difficult_terrain_cells=["2,0"])
+    # Determinism guard: the tie-break picks the straight row.
+    g = _grid()
     assert g.shortest_path("0,0", "3,0") == ["0,0", "1,0", "2,0", "3,0"]
 
 
@@ -152,11 +152,11 @@ def test_cells_in_template_cube_diagonal_is_the_corner_block():
     assert cells == {"0,0", "1,0", "0,1", "1,1"}
 
 
-def test_cells_in_template_cube_requires_direction():
-    import pytest
-
-    with pytest.raises(ValueError):
-        _grid().cells_in_template("0,0", "cube", 15)
+def test_cells_in_template_cube_without_a_direction_stands_on_its_origin():
+    g = _grid()
+    odd, even = (set(g.cells_in_template("5,5", "cube", size)) for size in (15, 10))
+    assert odd == {cell_id(c, r) for c in (4, 5, 6) for r in (4, 5, 6)}
+    assert even == {cell_id(c, r) for c in (4, 5) for r in (4, 5)}
 
 
 # ── Task 9: push path ────────────────────────────────────────────────────

@@ -88,6 +88,12 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "bard",
+    "druid",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -205,8 +205,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -467,10 +467,12 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "120",
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "30"
           },
           "sort": 0,
           "target": {
@@ -510,11 +512,20 @@
           }
         }
       ],
-      "description": "[[/attack extended]].\n\nHit: [[/damage average]] damage. Until the end of its next turn, the target can't take a &amp;Reference[Bonus Action] or &amp;Reference[Reaction], its Speed decreases by 10 feet, and it can move or take one action on its turn, not both.\n\nHit or Miss: The spear magically returns to the [[lookup @name lowercase]]{monster}'s hand immediately after a ranged attack.",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 30/120 ft.\n\nHit: [[/damage average]] damage. Until the end of its next turn, the target can't take a &amp;Reference[Bonus Action] or &amp;Reference[Reaction], its Speed decreases by 10 feet, and it can move or take one action on its turn, not both.\n\nHit or Miss: The spear magically returns to the [[lookup @name lowercase]]{monster}'s hand immediately after a ranged attack.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Ice Spear",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "Until the end of its next turn, the target can't take a &amp;Reference[Bonus Action] or &amp;Reference[Reaction], its Speed decreases by 10 feet, and it can move or take one action on its turn, not both."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "ice-spear",
       "uses_per_day": null
@@ -537,6 +548,7 @@
   "description": "",
   "hp": 228,
   "hp_dice": "24d10 + 96",
+  "initiative_bonus": 7,
   "lair_actions": [],
   "languages": [
     "Infernal",

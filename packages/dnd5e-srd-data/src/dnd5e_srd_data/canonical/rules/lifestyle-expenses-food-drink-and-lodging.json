@@ -1,0 +1,20 @@
+{
+  "chapter": "Lifestyle Expenses",
+  "description": "The Food, Drink, and Lodging table gives prices for food and a single night\u2019s lodging. Prices for daily lodging and meals are included in your lifestyle\u2019s expenses.\n\nFood, Drink, and Lodging\nItem | Cost\nAle (mug) | 4 CP\nBread (loaf) | 2 CP\nCheese (wedge) | 1 SP\nInn Stay per Day |\nSqualid | 7 CP\nPoor | 1 SP\nModest | 5 SP\nComfortable | 8 SP\nWealthy | 2 GP\nAristocratic | 4 GP\nMeal |\nSqualid | 1 CP\nPoor | 2 CP\nModest | 1 SP\nComfortable | 2 SP\nWealthy | 3 SP\nAristocratic | 6 SP\nWine (bottle) |\nCommon | 2 SP\nFine | 10 GP",
+  "name": "Food, Drink, and Lodging",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-6/lifestyle-expenses.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "lifestyle-expenses-food-drink-and-lodging"
+}

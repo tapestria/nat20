@@ -303,3 +303,48 @@ def test_rolled_initiative_uses_the_template_dexterity() -> None:
 def test_rolled_initiative_keeps_a_host_dexterity() -> None:
     """A Dexterity the host set (anything but the 10 default) still wins."""
     assert _goblin_initiative(dexterity=18) == random.Random(3).randint(1, 20) + 4
+
+
+@pytest.mark.parametrize(
+    ("slug", "dexterity", "adds"),
+    [
+        ("lich", 16, 17),  # "Initiative +17 (27)"
+        ("lich", 10, 17),  # 10 defers to the stat block
+        ("lich", 12, 1),  # a Dexterity of the host's own
+        ("commoner", 10, 0),
+        (None, 16, 3),
+    ],
+)
+def test_a_monster_adds_what_its_stat_block_prints(
+    slug: str | None, dexterity: int, adds: int
+) -> None:
+    monster = EncounterMemberSpec(
+        entity_id="mon:foe",
+        entity_type="Monster",
+        name="Foe",
+        initiative=None,
+        dexterity=dexterity,
+        hp_current=20,
+        hp_max=20,
+        zone_id=cell_id(2, 0),
+        monster_template_slug=slug,
+    )
+    hero = PartyMemberSpec(
+        entity_id="char:hero",
+        name="Hero",
+        initiative=1,
+        hp_current=20,
+        hp_max=20,
+        zone_id=cell_id(0, 0),
+    )
+    start = asyncio.run(
+        start_combat(
+            session_id="printed-initiative",
+            party=[hero],
+            encounter=[monster],
+            grid_scene=GridScene(width=10, height=10),
+            rng_seed=5,
+        )
+    )
+    seated = next(c for c in _get_live(start.handle).initiative if c.entity_id == "mon:foe")
+    assert seated.initiative == random.Random(5).randint(1, 20) + adds

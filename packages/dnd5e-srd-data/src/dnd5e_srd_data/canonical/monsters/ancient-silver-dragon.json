@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes three [[/item .mmRend0000000000]]{Rend} attacks. It can replace one attack with a use of (A) [[/item .mmParalyzingBrea]]{Paralyzing Breath} or (B) Spellcasting to cast [[/item .mmSpellcasting00.Activity.DJGcakjcAlCCOOFg]] (level 2 version).",
+      "description": "The [[lookup @name lowercase]]{monster} makes three [[/item .mmRend0000000000]]{Rend} attacks. It can replace one attack with a use of (A) [[/item .mmParalyzingBrea]]{Paralyzing Breath} or (B) Spellcasting to cast Ice Knife (level 2 version).",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -253,7 +253,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -325,8 +325,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -492,6 +492,39 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Paralyzing Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "incapacitated",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "paralyzed",
+              "ends_on_damage": false,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": 1,
+              "repeats_save": "each_turn",
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "paralyzing-breath",
       "uses_per_day": null
@@ -1290,6 +1323,7 @@
   "description": "",
   "hp": 468,
   "hp_dice": "24d20 + 216",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1386,7 +1420,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} uses [[/item Spellcasting]] to cast [[/item .mmSpellcasting00.Activity.2CC68ooxyWo6GXU4]]. The dragon can't take this action again until the start of its next turn.",
+      "description": "The [[lookup @name lowercase]]{monster} uses [[/item Spellcasting]] to cast Hold Monster. The dragon can't take this action again until the start of its next turn.",
       "kind": "legendary",
       "legendary_cost": 1,
       "mechanic": null,
@@ -1437,7 +1471,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "On Success: The target is pushed up to 30 feet straight away from the attacking creature"
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -1511,6 +1545,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Cold Gale",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target is pushed up to 30 feet straight away from the [[lookup @name lowercase]]{monster}."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "cold-gale",
       "uses_per_day": null

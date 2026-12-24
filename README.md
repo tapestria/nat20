@@ -1,48 +1,55 @@
-# Glitnir — Pure-Python D&D 5e SRD 5.2 rules engine
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/doomring-wordmark-on-dark.svg">
+  <img src="docs/assets/doomring-wordmark-on-light.svg" alt="Doomring" width="346" height="64">
+</picture>
+
+# Doomring, the 5e rules engine for Python
 
 [![Engine: MIT](https://img.shields.io/badge/engine-MIT-blue.svg)](packages/dnd5e-engine/LICENSE)
 [![Data: CC-BY-4.0](https://img.shields.io/badge/data-CC--BY--4.0-lightgrey.svg)](packages/dnd5e-srd-data/LICENSE)
 [![Python: 3.12+](https://img.shields.io/badge/python-3.12%2B-green.svg)](https://www.python.org/)
 [![Powers: tapestria.quest](https://img.shields.io/badge/powers-tapestria.quest-8a2be2.svg)](https://tapestria.quest)
 
-**Glitnir** is an open-source, host-agnostic, zero-I/O **D&D 5e SRD 5.2 (CC-BY-4.0)**
-rules engine for Python. Deterministic combat, skill checks, saving throws, effects,
-and grid movement — driven by a typed, bundled SRD dataset. No network,
-no database, no game host required. Formerly called Nat20.
+**Doomring, the 5e rules engine for Python**, is open source and compatible with fifth edition
+(SRD 5.2, CC-BY-4.0). Deterministic combat, skill checks, saving throws, effects and grid
+movement, driven by a typed, bundled SRD dataset. No network, no database, no game host
+required. Formerly called Nat20. The new name comes from Old Norse *domhringr*, the ring of
+judgment of a Norse court.
 
-> 🎲 **Glitnir is the rules engine behind [Tapestria](https://tapestria.quest)**, an AI-run
-> tabletop RPG set in Aethernia, a persistent dark-fantasy world that every player shares.
-> The AI narrates the story; Glitnir rolls the dice and applies the rules. The game is in
-> invite-only alpha: **[join the waitlist at tapestria.quest](https://tapestria.quest)**.
+[Glitnir](https://glitnir.tapestria.quest/), the game master toolkit for AI chat apps, is built on
+Doomring. Both are free to use
+and come from [Tapestria](https://tapestria.quest), a persistent AI RPG by a solo developer.
+The game is in open alpha, with free sign-up.
 
 ## When to use it
 
-- **An LLM game master that must not invent rules.** The model narrates; Glitnir decides
+- **An LLM game master that must not invent rules.** The model narrates; Doomring decides
   hits, damage, saves and conditions, and the same seed gives the same dice.
 - **SillyTavern roleplay with real 5e mechanics**, through `nat20-bridge` and the
   [SillyTavern-nat20](https://github.com/tapestria/SillyTavern-nat20) extension.
 - **Playing 5e in an AI chat app** such as Claude, through
-  [`glitnir-mcp`](docs/mcp.md): the assistant narrates and the server rolls.
+  [Glitnir](https://glitnir.tapestria.quest/), the toolkit built on Doomring: the assistant
+  narrates and the server rolls. Its server is [`glitnir-mcp`](docs/mcp.md).
 - **A Discord bot, a virtual tabletop or a solo-play tool** that needs 5e combat and
   checks without writing them.
 - **A typed SRD 5.2 lookup** for monsters, spells, items, classes and feats.
 
-## What is Glitnir
+## What is in this repository
 
-Glitnir is a `uv` workspace of four packages:
+The repository is a `uv` workspace of four packages:
 
 | Package | What it is | License |
 |---------|-----------|---------|
 | [`dnd5e-engine`](packages/dnd5e-engine) | Pure-Python 5e SRD rules engine — combat, checks, effects, grid movement. Ships no rules data; reads the dataset at runtime. | **MIT** (code) |
 | [`dnd5e-srd-data`](packages/dnd5e-srd-data) | The typed, canonical SRD 5.2 dataset the engine consumes via `BundledAssetLoader`. | **CC-BY-4.0** (data) |
 | [`nat20-bridge`](packages/nat20-bridge) | Localhost FastAPI sidecar that exposes the engine over HTTP — rolls, checks, rests, party validation, full combat lifecycle, SRD browsing, and homebrew content. | **MIT** (code) |
-| [`glitnir-mcp`](packages/glitnir-mcp) | MCP server that gives an AI chat app a rules referee: saved characters, dice, checks, rests and full fights. Not on PyPI yet. | **MIT** (code) |
+| [`glitnir-mcp`](packages/glitnir-mcp) | The server of [Glitnir](https://glitnir.tapestria.quest/), an MCP rules referee for AI chat apps: saved characters, dice, checks, rests and full fights. [Connect](https://glitnir.tapestria.quest/play/) to the hosted service. | **MIT** (code) |
 
 The engine is edition-agnostic: it resolves whatever typed content it is handed —
-install your own loader with `set_asset_loader` to drive it from a different corpus.
+install your own loader with `configure_lib_loader` to drive it from a different corpus.
 The shipped dataset is the 2024 SRD (5.2) corpus.
 
-Glitnir implements much, but not all, of SRD 5.2. The
+Doomring implements much, but not all, of SRD 5.2. The
 **[capability matrix](https://doomring.tapestria.quest/capabilities/)** is the
 honest per-mechanic inventory of what resolves and what does not; read it before
 depending on a specific rule.
@@ -157,7 +164,7 @@ logic — the demo is a plain ASGI app any host can run.
 
 ## Documentation
 
-📖 **[doomring.tapestria.quest](https://doomring.tapestria.quest/)** — concepts, the
+📖 **[doomring.tapestria.quest](https://doomring.tapestria.quest/)**: concepts, the
 [capability matrix](https://doomring.tapestria.quest/capabilities/), the public API
 reference, and a feature comparison.
 
@@ -177,23 +184,16 @@ The published site is generated from the same sources (`mkdocs build --strict`).
   Portions derived from the [Foundry VTT dnd5e](https://github.com/foundryvtt/dnd5e)
   system (CC-BY-4.0), cross-checked against [open5e](https://open5e.com) (CC-BY-4.0)
   and the [5e-bits/5e-database](https://github.com/5e-bits/5e-database) project (MIT).
-- **Original source**: System Reference Document 5.1 and 5.2 by Wizards of the Coast
+- **Original source**: System Reference Document 5.1, 5.2 and 5.2.1 by Wizards of the Coast
   LLC, distributed under CC-BY-4.0.
 
 See [`NOTICE`](NOTICE) for the consolidated attribution.
 
 ## Disclaimer
 
-Glitnir implements rules from the **D&D 5e System Reference Document (SRD 5.2)**, which
-is published by Wizards of the Coast LLC under the Creative Commons Attribution 4.0
-International License (CC-BY-4.0). Glitnir is an independent, unofficial project. It is
+Doomring implements rules from the **System Reference Document 5.2 (SRD 5.2)**, which is
+published by Wizards of the Coast LLC under the Creative Commons Attribution 4.0
+International License (CC-BY-4.0). Doomring is an independent, unofficial project. It is
 **not affiliated with or endorsed by Wizards of the Coast**. "Dungeons & Dragons" and
 "D&D" are trademarks of Wizards of the Coast LLC; their use here is nominative, to
 identify the SRD ruleset this project implements.
-
----
-
-Built by the [Tapestria](https://github.com/tapestria) team. Glitnir is the deterministic
-rules oracle behind [Tapestria](https://tapestria.quest), an AI-run tabletop RPG where
-every player's choices change one shared, persistent world. Join the alpha waitlist at
-**[tapestria.quest](https://tapestria.quest)**.

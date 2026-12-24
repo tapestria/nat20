@@ -1,7 +1,7 @@
 {
   "activities": [],
   "advancement": [],
-  "description": "When you roll Initiative and don't use Uncanny Metabolism, you regain expended Focus Points until you have 4 if you have 3 or fewer.\n\nFoundry Note\n\nThis feature does not automatically regain the expended Focus Points.",
+  "description": "When you roll Initiative and don't use Uncanny Metabolism, you regain expended Focus Points until you have 4 if you have 3 or fewer.",
   "entry_kind": "feature",
   "feature_type": "class_feature",
   "foundry_id": "phbmnkPerfectFoc",

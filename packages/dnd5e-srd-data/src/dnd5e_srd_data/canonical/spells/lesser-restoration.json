@@ -88,6 +88,13 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "paladin",
+    "ranger"
+  ],
   "components": [
     "S",
     "V"

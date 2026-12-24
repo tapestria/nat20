@@ -1,4 +1,4 @@
-# Aggregate developer entrypoint for the nat20 workspace.
+# Aggregate developer entrypoint for the Doomring workspace.
 # CI runs each package's `make check` in its own job (.github/workflows/ci.yml);
 # this target mirrors the full gate locally. Run `uv sync --all-packages --extra dev`
 # once first so both packages' dev tools (ruff/mypy/pytest-cov/bandit) are present.

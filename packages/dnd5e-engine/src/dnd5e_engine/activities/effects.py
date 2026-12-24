@@ -232,6 +232,10 @@ def apply_activity_effects(
 
     Mirrors (does not import) ``effects/ieffect2._apply_effect``'s emit shape.
     """
+    if not ctx.source_passive_effects:
+        # A stat block's: the dataset has its activities' refs and not the effects. What
+        # its text gives is ``MonsterAction.outcome``.
+        return
     by_id: dict[str, PassiveEffect] = {pe.id: pe for pe in ctx.source_passive_effects}
 
     for ref in activity.effects:

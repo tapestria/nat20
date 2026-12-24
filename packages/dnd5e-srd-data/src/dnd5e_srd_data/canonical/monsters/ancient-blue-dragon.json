@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -961,6 +961,7 @@
   "description": "",
   "hp": 481,
   "hp_dice": "26d20 + 208",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1059,7 +1060,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} uses [[/item Spellcasting]] to cast phbsplInvisibili on itself, and it can fly up to half its Fly Speed. The dragon can't take this action again until the start of its next turn.",
+      "description": "The [[lookup @name lowercase]]{monster} uses [[/item Spellcasting]] to cast Invisibility on itself, and it can fly up to half its Fly Speed. The dragon can't take this action again until the start of its next turn.",
       "kind": "legendary",
       "legendary_cost": 1,
       "mechanic": null,

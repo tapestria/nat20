@@ -178,8 +178,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -311,10 +311,11 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "240",
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -359,6 +360,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Boulder",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "boulder",
       "uses_per_day": null
@@ -598,6 +620,7 @@
   "description": "",
   "hp": 126,
   "hp_dice": "11d12 + 55",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [
     "Giant"

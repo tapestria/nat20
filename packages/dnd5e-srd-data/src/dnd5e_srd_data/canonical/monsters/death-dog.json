@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -406,13 +406,49 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": {
+          "activity_id": "F0T3hYR3EtUEMhvs",
+          "except_species": [],
+          "except_types": [],
+          "only_types": []
+        },
+        "text": [
+          "While Poisoned, the target's Hit Point maximum doesn't return to normal when finishing a Long Rest, and it repeats the save every 24 hours that elapse, ending the effect on itself on a success.",
+          "Subsequent Failures: The Poisoned target's Hit Point maximum decreases by 5 ([[/r 1d10]])."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
     }
   ],
   "alignment": "Neutral Evil",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "blinded",
+    "charmed",
+    "deafened",
+    "frightened",
+    "stunned",
+    "unconscious"
+  ],
   "cr": 1.0,
   "creature_size": "medium",
   "creature_type": "monstrosity",
@@ -422,6 +458,7 @@
   "description": "",
   "hp": 39,
   "hp_dice": "6d8 + 12",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

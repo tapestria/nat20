@@ -98,6 +98,11 @@
     "unit": "hour",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

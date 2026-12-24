@@ -109,6 +109,10 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "cleric",
+    "paladin"
+  ],
   "components": [
     "V"
   ],
@@ -131,7 +135,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>A creature can\u2019t be affected by the @UUID[Compendium.dnd5e.spells24.Item.phbsplPrayerofHe] spell again until that creature finishes a Long Rest.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "BrBVse9ezicC6IVW",

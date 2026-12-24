@@ -249,12 +249,12 @@ async def test_a_sheet_counts_the_feature_uses_that_are_left(player: Player) -> 
 async def test_a_sheet_has_the_numbers_of_the_spells(player: Player) -> None:
     """SRD 5.2: a spell save DC is 8 plus the ability modifier and the Proficiency
     Bonus. Magic Initiate has an ability of its own."""
-    initiate = "magic-initiate:cleric:wis:guidance,sacred-flame:guiding-bolt"
+    initiate = "magic-initiate:wizard:wis:light,ray-of-frost:shield"
     await player.begin(MIRA | {"choices": [*MIRA["choices"], initiate]})
     text = await player.play("get_campaign")
     assert line(text, "Senses") == "darkvision 60 ft"
     assert line(text, "Spellcasting") == (
-        "Intelligence, spell save DC 14, spell attack +6; guidance, sacred-flame, guiding-bolt "
+        "Intelligence, spell save DC 14, spell attack +6; light, ray-of-frost, shield "
         "with Wisdom, spell save DC 12, spell attack +4"
     )
     ring = {"name": "Ring of Embers", "description": "Warm.", "kind": "ring", "rarity": "rare"}
@@ -422,12 +422,6 @@ async def test_two_spellcasting_abilities_come_with_a_warning(player: Player) ->
 # ── spells ───────────────────────────────────────────────────────────────────
 
 
-async def test_the_reply_says_that_no_class_list_is_checked(player: Player) -> None:
-    await player.begin()
-    assert "which class's list a spell is on" in await player.play("add_character", **MIRA)
-    assert "which class's list a spell is on" not in await player.play("add_character", **WHOLE)
-
-
 async def test_a_spellbook_has_its_size_and_grows_with_what_is_found(player: Player) -> None:
     """SRD 5.2: six spells at level 1, and more only by copying those one finds."""
     await player.begin()
@@ -565,3 +559,92 @@ async def test_an_old_campaign_with_too_many_picks_keeps_playing(
     )
     assert "Wizard 6" in raised
     assert "wish" in line(raised, "Spells")
+
+
+async def test_a_bard_who_discovered_a_spell_that_is_gone_keeps_playing(
+    player: Player, database: Path
+) -> None:
+    """Magical Discoveries has places of its own for its spells."""
+    bard = MIRA | {
+        "class_levels": {"bard": 6},
+        "subclass": "college-of-lore",
+        "spells": [],
+        "choices": [*MIRA["choices"], "discovery:shield", "discovery:fireball"],
+    }
+    await player.begin(bard)
+    _change(database, "discovery:shield", "discovery:arcane-vigor")
+    shown = await player.play("get_campaign")
+    assert "arcane-vigor isn't in the SRD 5.2" in line(shown, "Taken off the sheet")
+    assert "arcane-vigor" not in line(shown, "Always prepared")
+    assert "fireball" in line(shown, "Always prepared")
+    await player.play("take_rest", kind="long")
+
+
+async def test_whoever_has_an_item_with_a_spell_that_is_gone_keeps_playing(
+    player: Player, database: Path
+) -> None:
+    await player.begin(MIRA)
+    wand = {
+        "name": "Vigor Wand",
+        "description": "It hums.",
+        "kind": "wand",
+        "rarity": "rare",
+        "charges": 3,
+        "save_bonus": 1,
+    }
+    await player.play("create_item", **wand, casts="shield")
+    await player.play("change_inventory", character="Mira", gain={"vigor wand": 1})
+    _change(database, '"casts":"shield"', '"casts":"arcane-vigor"')
+
+    shown = await player.play("get_campaign")
+    assert "Vigor Wand (out of use: the SRD no longer has arcane-vigor." in shown
+    assert "vigor-wand" in shown
+    await player.play("take_rest", kind="long")
+    await player.play("change_inventory", character="Mira", gain={"rope": 1})
+    raised = {"spellbook": ["haste", "blink"], "spells": ["haste"]}
+    await player.play("level_up", character="Mira", **raised)
+    read = await player.play("find_items", query="vigor wand")
+    assert "Casts nothing: arcane-vigor isn't in the SRD 5.2. Make it anew with create_item" in read
+    used = await player.play("cast_or_use", character="Mira", item="vigor wand")
+    assert "it isn't used up" in used
+    assert "Casts nothing: arcane-vigor isn't in the SRD 5.2." in used
+
+    await player.play("create_item", **wand, casts="shield")
+    assert "out of use" not in await player.play("get_campaign")
+    used = await player.play("cast_or_use", character="Mira", item="vigor wand")
+    assert "2 left" in used
+    assert "Casts shield" in used
+
+
+def _change(database: Path, was: str, now: str) -> None:
+    """Put into the saved campaign what an older version of the dataset had."""
+    with closing(sqlite3.connect(database)) as db, db:
+        [state] = db.execute("SELECT state FROM campaigns").fetchone()
+        assert was in state
+        db.execute("UPDATE campaigns SET state = ?", (state.replace(was, now),))
+
+
+async def test_a_character_with_a_spell_that_is_gone_keeps_playing(
+    player: Player, database: Path
+) -> None:
+    """The dataset had Arcane Vigor, which the SRD 5.2 lacks, until version 0.10.0."""
+    await player.begin(MIRA)
+    _change(database, '"alarm"', '"arcane-vigor"')
+    shown = await player.play("get_campaign")
+    assert "arcane-vigor" not in line(shown, "Spells")
+    assert "arcane-vigor isn't in the SRD 5.2" in line(shown, "Taken off the sheet")
+    assert "for spell to prepare" in line(shown, "Still to choose")
+    refused = await player.denied("cast_or_use", character="Mira", spell="arcane vigor")
+    assert "arcane vigor" in refused
+    await player.play("start_fight", monsters=["ogre"])
+    await player.play("fight_action", action="cast_spell", spell="fire bolt", targets=["Ogre 1"])
+    await player.play("end_fight")
+    await player.play("take_rest", kind="long")
+    raised = await player.play(
+        "level_up", character="Mira", spellbook=["haste", "blink"], spells=["haste", "blink"]
+    )
+    assert "Wizard 6" in raised
+    assert "Taken off the sheet" not in raised
+    assert "for spell to prepare" in line(raised, "Still to choose")
+    again = MIRA | {"spells": ["fire bolt", "fireball", "alarm"], "replaces": "Mira"}
+    assert "Taken off the sheet" not in await player.play("add_character", **again)

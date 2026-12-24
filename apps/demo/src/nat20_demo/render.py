@@ -321,6 +321,11 @@ def _friendly_condition_applied(e: Any, names: dict[str, str]) -> str:
     return f"{target} is now {e.condition}"
 
 
+def _friendly_action_outcome_text(e: Any, names: dict[str, str]) -> str:
+    targets = ", ".join(names.get(i, i) for i in e.target_ids)
+    return f"also, for {targets}: {' '.join(e.text)}"
+
+
 def _friendly_concentration_check(e: Any, names: dict[str, str]) -> str:
     target = names.get(e.target_id, e.target_id)
     outcome = "success" if e.succeeded else "failure"
@@ -395,6 +400,7 @@ _FRIENDLY: dict[str, Callable[[Any, dict[str, str]], str]] = {
     "effect_applied": _friendly_effect_applied,
     "effect_expired": _friendly_effect_expired,
     "condition_applied": _friendly_condition_applied,
+    "action_outcome_text": _friendly_action_outcome_text,
     "concentration_check": _friendly_concentration_check,
     "concentration_dropped": _friendly_concentration_dropped,
     "death_save_rolled": _friendly_death_save_rolled,

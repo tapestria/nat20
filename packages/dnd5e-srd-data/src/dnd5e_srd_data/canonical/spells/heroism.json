@@ -109,6 +109,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "paladin"
+  ],
   "components": [
     "S",
     "V"

@@ -48,7 +48,7 @@ way provokes an opportunity attack, which then lands between them.
 A step is legal when it stays on the map, does not enter a `blocked_cells`
 square, does not cross a `wall_segments` entry, and — for a diagonal — does not
 cut an obstruction's corner. When the direct step to an adjacent destination is
-illegal, the move takes the shortest legal route around, priced and walked like
+illegal, the move takes the cheapest legal route around, priced and walked like
 any other route. Occupancy follows SRD 5.2 §Moving Around Other
 Creatures: **allies are passable, enemies are not**, and a move may not *end* on
 a cell another creature occupies, ally or enemy.
@@ -57,7 +57,7 @@ The monster AI's closing walk follows the same occupancy rules. It looks for a
 free cell from which its attack reaches the target with line of sight, in this
 order:
 
-1. the first such cell on the fewest-cells route toward the target (enemy
+1. the first such cell on the cheapest route toward the target (enemy
    spaces skirted), when no creature stands on it;
 2. otherwise the cheapest free cell in range, counting difficult terrain,
    ties going to the lowest column, then row.
@@ -89,11 +89,12 @@ A rejected move emits `MoveFailed` with one of:
 | `blocked_path` | the destination is adjacent, the direct step crosses a wall or cuts a blocked corner, and no route goes around |
 | `unreachable` | no legal route at all (enemy-occupied cells are impassable; allies may be passed through) |
 | `insufficient_movement` | a legal route exists but costs more than the remaining budget — atomic, nothing moves |
-| `frightened` | the route would take a Frightened mover closer to the source of its fear (SRD 5.2: "You can't willingly move closer to the source of fear"); [`condition_sources_by_entity`](combat.md#who-imposed-a-condition) names the source |
+| `frightened` | every route the mover can pay for takes it closer to the source of its fear, by at least one step (SRD 5.2: "You can't willingly move closer to the source of fear"); [`condition_sources_by_entity`](combat.md#who-imposed-a-condition) names the source |
 
-The route search minimises the number of *squares*, not their cost, so a mover
-may be routed through difficult terrain when an equally long detour would be
-cheaper. Distance for range and reach checks is measured in Chebyshev cells
+The route is the cheapest one: a mover goes round difficult terrain when that
+costs less. Between routes of one price it takes the fewest squares. A Frightened mover takes
+the cheapest route without a step closer to the source of its fear. No route tries to
+avoid opportunity attacks. Distance for range and reach checks is measured in Chebyshev cells
 scaled to feet.
 
 ### Forced movement
@@ -103,6 +104,22 @@ Movement a creature does not choose — Thunderwave's push today — goes throug
 `CombatantMoved(..., forced=True)` rather than `ActorMoved`, so a renderer can
 distinguish "is pushed 10 feet" from "moves". Forced movement provokes no
 opportunity attack and spends none of the target's budget.
+
+### Teleporting
+
+Misty Step, Dimension Door and a Goliath's Cloud's Jaunt take the actor to the cell
+`target_zone_id` names, and so does an item that casts one of them (Cape of the
+Mountebank). The cell must be free, within range and, for all but Dimension Door,
+in sight; anything else is refused before the slot, the use or the action is spent:
+`target_invalid` for a cell off the map, blocked or occupied, `out_of_range` for one
+too far away or out of sight. `CombatantMoved` with `forced=False` reports the
+teleport. It costs no movement and provokes no Opportunity Attack, and it ends a
+grapple it takes the creature out of.
+
+Dimension Door also takes along one ally within 5 feet whom `target_id` names; it
+arrives next to the actor. A cast that names no cell spends its slot and moves
+nobody. `activities/teleport.py` lists what teleports; everything else that does by
+its text is for the host to play out (`BACKLOG.md`).
 
 ## Line of sight, cover, and AoE templates
 
@@ -119,8 +136,8 @@ carrying `ignore_cover` (Sacred Flame) skips the save-side bonus.
 
 `GridTopology.cells_in_template(origin, shape, size_ft, *, direction=None)`
 returns the cell set for a `"sphere"`, `"cone"`, `"line"`, `"cube"` or
-`"cylinder"` area of effect; `"cone"`, `"line"` and `"cube"` require a
-`direction` vector.
+`"cylinder"` area of effect. A `"cone"` and a `"line"` require a `direction`
+vector; a `"cube"` extends that way too, or, without one, stands around `origin`.
 
 ### Areas of effect
 
@@ -129,14 +146,28 @@ carries a measured template resolves as an area: a Fireball or a Sleep, a
 Dragonborn's Breath Weapon, the Pipes of Haunting. (An attack roll is never an
 area: it targets one creature.) Nor is a `use_item` that resolves several of
 an item's activities at once because no `activity_id` names one and none is
-charged. The engine places the template at its SRD 5.2 point of origin — the
-named target's cell for a Sphere or Cylinder, else the
-actor's; the actor's own cell for an Emanation, Cone, Cube or Line, whose
-origin is not part of the area — expands it, and keeps the cells with line of
-effect from that origin ("To block a line, an obstruction must provide Total
-Cover"). Aim a Cone, Cube or Line with `PlayerIntent.direction`; omit it and
-the engine aims actor → named target. An area with neither is refused before
-anything is spent, with `target_invalid`.
+charged. The engine places the template at its SRD 5.2 point of origin, expands
+it, and keeps the cells with line of effect from that origin ("To block a line,
+an obstruction must provide Total Cover").
+
+**An area that appears within a range** (Fireball: "a point you choose within
+range"; Web: "at a point within range") has its point of origin in the cell
+`target_zone_id` names, else in the cell of the creature `target_id` names. The
+point must be within the range and have a clear path from the actor
+(`out_of_range`), and lie on the map and not in a blocked cell. With a cell, the
+creatures in the area need no clear path from the actor. A Sphere or Cylinder with
+neither starts at the actor. A Cube stands around its point, which is in the area.
+
+**An area that starts at the actor** has the actor's own cell as its origin, which
+is not in the area. An Emanation needs no aim. Aim a Cone, a Line or a Cube with
+`PlayerIntent.direction`, one of eight; omit it, and the engine takes the direction
+that covers the cell `target_zone_id` names, else the creature `target_id` names. If
+none does, because it is too far away or between a Line's eight directions, it takes
+the nearest one: `preview_area` tells you. A Cube within range extends from the
+actor too when an intent gives a `direction` and no cell.
+
+An area that needs an aim and has none is refused before anything is spent, with
+`target_invalid`.
 
 Who in the area is affected follows the activity's `target.affects`:
 
@@ -149,9 +180,11 @@ Who in the area is affected follows the activity's `target.affects`:
 
 `excluded_target_ids` lists the creatures an area of your choice spares, and
 replaces the default: `("char:ally",)` spares that ally and nobody else, and
-`()` spares nobody, so a caster standing in its own Sleep opts itself in. Sent
-with an intent that resolves no area of your choice — a Fireball, a sword
-swing — or naming a creature not in the combat, it refuses the intent with
+`()` spares nobody, so a caster standing in its own Sleep opts itself in. An
+Evoker's Sculpt Spells uses it too: on the area of an Evocation spell it names
+the creatures the spell leaves out, up to 1 plus the spell's level, never the
+caster. Sent with any other intent — a Wizard 3's Fireball, a sword swing — or
+naming a creature not in the combat, it refuses the intent with
 `target_invalid` before anything is spent.
 
 Each placed area emits `AreaTargeted` before anything in it rolls: the actor,
@@ -199,8 +232,8 @@ chosen (an area its Multiattack uses, from the cell the Multiattack's walk
 ends on, skipped and unspent if it then affects no enemy) and takes the
 placement that affects the most enemies minus allies,
 never itself: an Emanation from its cell; a Cone, Cube or Line in each of the
-eight directions (north first, then clockwise); a Sphere or Cylinder centred on
-each foe it can see within the action's or spell's range. The area then
+eight directions (north first, then clockwise); a Sphere, Cylinder or Cube within
+range centred on each foe it can see within the action's or spell's range. The area then
 affects every creature it catches there, a creature at 0 Hit Points included —
 only a choice or counted area spares the monster's own charmer — though the AI
 scores the placement itself only against enemies above 0 Hit Points. A tie

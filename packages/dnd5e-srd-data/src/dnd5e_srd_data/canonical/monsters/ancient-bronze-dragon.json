@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes three [[/item Rend]]. It can replace one attack with a use of (A) [[/item Repulsion Breath]] or (B) [[/item Spellcasting]] to cast Guiding Bolt (level 2 version).",
+      "description": "The [[lookup @name lowercase]]{monster} makes three [[/item Rend]] attacks. It can replace one attack with a use of (A) [[/item Repulsion Breath]] or (B) [[/item Spellcasting]] to cast Guiding Bolt (level 2 version).",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "15"
           },
           "sort": 0,
           "target": {
@@ -353,6 +353,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Repulsion Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target is pushed up to 60 feet straight away from the [[lookup @name lowercase]]{monster} and has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "repulsion-breath",
       "uses_per_day": null
@@ -1370,6 +1393,7 @@
   "description": "",
   "hp": 444,
   "hp_dice": "24d20 + 192",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1652,7 +1676,7 @@
             "override": false,
             "special": "",
             "units": "ft",
-            "value": "90"
+            "value": "120"
           },
           "save": {
             "ability": [
@@ -1707,6 +1731,27 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Thunderclap",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "deafened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "target_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "thunderclap",
       "uses_per_day": null

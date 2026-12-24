@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "A spell\u2019s components are physical requirements the spellcaster must meet to cast the spell. Each spell\u2019s description indicates whether it requires Verbal (V), Somatic (S), or Material (M) components. If the spellcaster can\u2019t provide one or more of a spell\u2019s components, the spellcaster can\u2019t cast the spell.\n\nVerbal (V)\n\nA Verbal component is the chanting of esoteric words that sound like nonsense to the uninitiated. The words must be uttered in a normal speaking voice. The words themselves aren\u2019t the source of the spell\u2019s power; rather, the particular combination of sounds, with specific pitch and resonance, sets the threads of magic in motion. Thus, a creature who is gagged or in an area of magical silence can\u2019t cast a spell with a Verbal component.\n\nSomatic (S)\n\nA Somatic component is a forceful gesticulation or an intricate set of gestures. A spellcaster must use at least one of their hands to perform these movements.\n\nMaterial (M)\n\nA Material component is a particular material used in a spell\u2019s casting, as specified in parentheses in the Components entry. These materials aren\u2019t consumed by the spell unless the spell\u2019s description states otherwise. The spellcaster must have a hand free to access them, but it can be the same hand used to perform Somatic components, if any.\n\nIf a spell doesn\u2019t consume its materials and doesn\u2019t specify a cost for them, a spellcaster can use a Component Pouch instead of providing the materials specified in the spell, or the spellcaster can substitute a Spellcasting Focus if the caster has a feature that allows that substitution. To use a Component Pouch, you must have a hand free to reach into it, and to use a Spellcasting Focus, you must hold it unless its description says otherwise (see Equipment for descriptions).",
+  "name": "Components",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-components"
+}

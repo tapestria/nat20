@@ -574,9 +574,17 @@ EXPECTED: dict[tuple[str, str], Resolves | Refuses] = {
     ("investment-of-the-chain-master", "uehA2kfgOCKRIqAs"): OUT,  # with Swimming
     ("investment-of-the-chain-master", "fHEY2QcPTBaT4lBF"): TRIGGER,  # Invest with Resistance
     # Goliath Giant Ancestry. Cloud's Jaunt: "As a Bonus Action, you magically
-    # teleport up to 30 feet"; Fire's Burn, Frost's Chill, Hill's Tumble: "When
-    # you hit"; Stone's Endurance, Storm's Thunder: "When you take damage".
-    ("clouds-jaunt", "t4npBWLqABsnPZwL"): EFFECT,
+    # teleport up to 30 feet to an unoccupied space you can see"; Fire's Burn,
+    # Frost's Chill, Hill's Tumble: "When you hit"; Stone's Endurance, Storm's
+    # Thunder: "When you take damage".
+    ("clouds-jaunt", "t4npBWLqABsnPZwL"): Resolves(
+        intent={"target_zone_id": cell_id(6, 2)},
+        check=_all(
+            lambda live: live.actor_zone[HERO] == cell_id(6, 2),
+            _paid("bonus_action"),
+            _spent("clouds-jaunt", 1),
+        ),
+    ),
     ("fires-burn", "002cv19dj8WGzSl2"): RIDES,  # Burn
     ("frosts-chill", "6goWQaWLexUqgig8"): RIDES,  # Chill
     ("hills-tumble", "I2wKOUDxhIb5hHb7"): RIDES,
@@ -1372,7 +1380,7 @@ def _uses_refused(handle: CombatHandle, live: _LiveCombat, **intent: Any) -> Non
 
 @pytest.mark.parametrize(
     ("species_slug", "pick", "feature_slug"),
-    [("goliath", "clouds-jaunt", "clouds-jaunt"), ("human", None, "armor-of-shadows")],
+    [("goliath", "fires-burn", "fires-burn"), ("human", None, "armor-of-shadows")],
 )
 def test_a_picked_feature_is_granted(
     species_slug: str, pick: str | None, feature_slug: str
@@ -1388,6 +1396,16 @@ def test_a_picked_feature_is_granted(
         handle, live = _start(_member(class_slug, 5, species_slug, choices), {})
         _invoke(handle, feature_id=feature_slug)
         assert [e.reason for e in live.event_log if isinstance(e, CastFailed)] == [reason]
+
+
+@pytest.mark.parametrize("cell", [None, cell_id(7, 0), cell_id(1, 0)])
+def test_clouds_jaunt_needs_a_free_space_within_30_feet(cell: str | None) -> None:
+    handle, live = _start(_member("fighter", 5, "goliath", ("clouds-jaunt",)), {})
+    before = _state(live)
+    _invoke(handle, feature_id="clouds-jaunt", target_zone_id=cell)
+    [failed] = [e for e in live.event_log if isinstance(e, CastFailed)]
+    assert failed.reason == ("out_of_range" if cell == cell_id(7, 0) else "target_invalid")
+    assert _state(live) == before
 
 
 @pytest.mark.parametrize(("level", "bonus"), [(1, 2), (9, 3), (16, 4)])

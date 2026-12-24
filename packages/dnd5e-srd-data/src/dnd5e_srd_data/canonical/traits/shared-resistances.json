@@ -1,5 +1,5 @@
 {
-  "description": "When you summon the spirit, choose one of its Resistances. You have &amp;Reference[damageresistance]{Resistance} to the chosen damage type until the spell ends.\n\nFoundry Note\n\nActive effects and activities applying those effects on this item are provided for optional application of the chosen resistance.",
+  "description": "When you summon the spirit, choose one of its Resistances. You have &amp;Reference[damageresistance]{Resistance} to the chosen damage type until the spell ends.",
   "mechanic": null,
   "name": "Shared Resistances",
   "provenance": {

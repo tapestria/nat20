@@ -124,6 +124,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "S"
   ],
@@ -146,7 +151,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>You always know the target\u2019s location until the spell ends, but only while the two of you are on the same plane of existence. While you have this knowledge, the target can\u2019t become hidden from you, and if it has the &amp;Reference[invisible apply=false] condition, it gains no benefit from that condition against you.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 3600

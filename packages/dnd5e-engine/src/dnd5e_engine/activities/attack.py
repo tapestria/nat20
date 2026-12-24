@@ -268,6 +268,18 @@ def resolve_attack(
                 natural, total, effective_ac, activity, auto_crit_on_hit=auto_crit
             )
 
+        if is_hit and ctx.hit_reaction is not None:
+
+            def hits(ac: int, natural: int = natural, total: int = total) -> bool:
+                return _resolve_hit_outcome(natural, total, ac, activity)[1]
+
+            if bonus := ctx.hit_reaction(target, total, effective_ac, hits):
+                ctx.passive_ac_bonus[target.entity_id] = (
+                    ctx.passive_ac_bonus.get(target.entity_id, 0) + bonus
+                )
+                is_hit = hits(effective_ac + bonus)
+                is_crit = is_crit and is_hit
+
         ctx.event_emitter(
             AttackRolled(
                 attacker_id=ctx.caster.entity_id,
@@ -277,6 +289,8 @@ def resolve_attack(
                 is_crit=is_crit,
                 is_hit=is_hit,
                 is_opportunity_attack=ctx.is_opportunity_attack,
+                target_cover=ctx.target_cover.get(target.entity_id, "none"),
+                weapon_id=weapon.slug if weapon is not None else None,
                 natural=roll.kept,
                 modifier=attack_bonus,
                 sources=list(roll.sources),
@@ -438,6 +452,8 @@ def _resolve_cleave_chain(
             is_crit=is_crit,
             is_hit=is_hit,
             is_opportunity_attack=ctx.is_opportunity_attack,
+            target_cover=ctx.target_cover.get(cid, "none"),
+            weapon_id=weapon.slug if weapon is not None else None,
             natural=roll.kept,
             modifier=attack_bonus,
             sources=list(roll.sources),
@@ -1140,6 +1156,7 @@ def _apply_on_hit_damage(
         # The once-per-turn cap gates the FOLD itself (``sneak_attack_spent``);
         # recording "spent" is an orchestrator-side concern (a per-turn
         # ``Combatant`` flag cleared at ``TurnStarted``).
+        sneak_attack_type: str | None = None
         if (
             first_type is not None
             and weapon is not None
@@ -1156,6 +1173,7 @@ def _apply_on_hit_damage(
             sneak_dice = sneak_attack_dice(ctx)
             if sneak_dice:
                 by_type[first_type] += rolled_expr(sneak_dice, ctx.rng, crit=is_crit)
+                sneak_attack_type = first_type
 
         on_hit = () if half_on_miss else ctx.on_hit_extra_damage.get(target.entity_id, ())
         for part in on_hit:
@@ -1174,6 +1192,7 @@ def _apply_on_hit_damage(
             is_crit=is_crit,
             knock_out=_pulls_blow(activity, ctx, weapon, target),
             rolls=by_type,
+            sneak_attack_type=sneak_attack_type,
         )
     finally:
         if is_crit:
@@ -1305,6 +1324,27 @@ def _average_damage(dice: str) -> float | None:
     if match is None:
         return None
     return int(match.group(1) or 1) * (int(match.group(2)) + 1) / 2
+
+
+def expected_weapon_damage(
+    activity: AttackActivity, ctx: ActivityResolutionContext, weapon: Weapon, target_ac: int
+) -> float:
+    """What one attack with ``weapon`` deals on average to a creature with
+    ``target_ac``: the chance to hit times the weapon's own dice, ability modifier
+    and magic bonus. What only some hits add (a Giant Slayer's dice against a
+    Giant) is not in it."""
+    ability = _governing_ability(activity, ctx, weapon)
+    to_hit = _attack_bonus(activity, ctx, weapon, ability) + ctx.weapon_enchantment_to_hit
+    hits = min(max(21 + to_hit - target_ac, 1), 19) / 20
+    if _weapon_heavy_disadvantage(weapon, ctx.caster):
+        hits *= hits
+    parts = weapon.damage_parts
+    if _martial_arts_applies(ctx, weapon):
+        parts = _martial_arts_parts(parts, ctx.scale_values.get("monk.die"))
+    damage = sum(_average_damage(part.dice) or 0 for part in parts) + weapon.magical_bonus
+    if ability is not None:
+        damage += ctx.ability_mod(ability)
+    return hits * max(damage, 0)
 
 
 def _martial_arts_parts(parts: list[DamagePart], die: int | str | None) -> list[DamagePart]:

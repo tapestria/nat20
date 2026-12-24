@@ -1,8 +1,15 @@
 """Monster + MonsterAction schema."""
 
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import BaseModel, Field, PositiveInt
+from pydantic import (
+    BaseModel,
+    Field,
+    PositiveInt,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from dnd5e_srd_data.schema.background import Ability
 from dnd5e_srd_data.schema.common import (
@@ -126,6 +133,82 @@ class MonsterTraitMechanic(StrEnum):
     INCORPOREAL_MOVEMENT = "incorporeal_movement"
 
 
+class ActionCondition(BaseModel, frozen=True):
+    """One condition an action's hit, or a failed save against it, gives its
+    target, as the action's text states it."""
+
+    condition: str
+    with_it: list[str] = Field(default_factory=list)
+    """What the target also has for as long as it has ``condition``: "it has the
+    Restrained condition until the grapple ends"."""
+    max_size: CreatureSize | None = None
+    """"If the target is a Large or smaller creature"."""
+    lasts: Literal["source_turn_start", "source_turn_end", "target_turn_end"] | None = None
+    """"Until the start (or end) of the monster's next turn", or "until the end
+    of its next turn", the target's."""
+    minutes: PositiveInt | None = None
+    """How long it lasts at most, or after how long the repeated save "succeeds
+    automatically"."""
+    repeats_save: Literal["once", "each_turn"] | None = None
+    """The target repeats the save at the end of its next turn, or of each of its
+    turns, and a success ends the condition."""
+    then: "ActionCondition | None" = None
+    """What failing the save repeated ``once`` gives instead: "Second Failure"."""
+    ends_on_damage: bool = False
+    at_most: PositiveInt | None = None
+    """How many creatures the action can hold Grappled at once: "from one of two
+    claws"."""
+    escape_dc: PositiveInt | None = None
+    """The printed DC to escape the grapple, where it isn't 10 plus the monster's
+    Strength (Athletics) modifier."""
+    spared_from: str | None = None
+    """The slug of the action the monster can't use on the target meanwhile:
+    "can't be targeted by the giant crocodile's Tail"."""
+
+
+class ActionSave(BaseModel, frozen=True):
+    """The save an attack's hit forces: "it is subjected to the following
+    effect". Creatures it leaves out make none."""
+
+    activity_id: str
+    only_types: list[CreatureType] = Field(default_factory=list)
+    except_types: list[CreatureType] = Field(default_factory=list)
+    except_species: list[str] = Field(default_factory=list)
+
+
+class ActionOutcome(BaseModel, frozen=True):
+    """What an action's hit, or a failed save against it, does beyond the damage
+    its activities roll, read from ``MonsterAction.description``. For an action that
+    deals its damage without either, ``text`` is the whole description.
+
+    With a ``save`` all of it follows a failure of that save. ``text`` is what no
+    other field states, in the description's own words and markup: a host has to
+    apply it. A sentence is kept whole, so it can name a condition again that is
+    in ``conditions`` too."""
+
+    conditions: list[ActionCondition] = Field(default_factory=list)
+    save: ActionSave | None = None
+    text: list[str] = Field(default_factory=list)
+    then_text: list[str] = Field(default_factory=list)
+    """The same about the second failure, ``ActionCondition.then``."""
+    hp_at_most: PositiveInt | None = None
+    """``text`` is what happens to a target with this many Hit Points or fewer,
+    and "otherwise" the target takes the action's damage."""
+
+
+class ActionTarget(BaseModel, frozen=True):
+    """Whom an action can only be used against: "one creature Grappled by the
+    behir", "one Frightened creature", "one living creature ... that has 0 Hit
+    Points"."""
+
+    has_any: list[str] = Field(default_factory=list)
+    """The target has one of these conditions."""
+    from_it: bool = False
+    """The creature using the action is what gave it the condition."""
+    at_zero_hp: bool = False
+    """"That has 0 Hit Points"."""
+
+
 class MonsterAction(BaseModel):
     slug: str
     name: str
@@ -139,6 +222,21 @@ class MonsterAction(BaseModel):
     """Typed trait mechanic for ``special_abilities`` entries the translator
     recognises (SRD 5.2 stat-block traits); ``None`` for actions and for
     prose-only traits."""
+    outcome: ActionOutcome | None = None
+    """``None``, and left out of the JSON, for an action whose attack or save only
+    deals damage."""
+    only_against: ActionTarget | None = None
+    """``None``, and left out of the JSON, for an action any target will do for."""
+
+    # No return annotation: one would replace the model's serialization JSON
+    # schema with a bare object.
+    @model_serializer(mode="wrap")
+    def _omit_absent(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        data = handler(self)
+        for name in ("outcome", "only_against"):
+            if getattr(self, name) is None:
+                data.pop(name, None)
+        return data
 
 
 class MonsterTrait(BaseModel):
@@ -168,10 +266,17 @@ class Monster(BaseModel):
 
     ability_scores: AbilityScores
     movement: Movement
+    form_speeds: str | None = None
+    """The Speeds a shape-shifter has in one form only, as the stat block prints them:
+    "40 ft. (wolf form only)". ``None``, and left out of the JSON, for every other monster."""
     senses: Senses
 
     cr: float
     proficiency_bonus: PositiveInt
+    initiative_bonus: int | None = None
+    """What the stat block adds to its Initiative roll: 12 in "Initiative +12 (22)".
+    For one that prints no Initiative, its Dexterity modifier. ``None`` in a stat
+    block of a host's own that doesn't say."""
     spellcasting_ability: Ability | None = None
     """The monster's innate spellcasting ability code (SRD save DC =
     8 + proficiency bonus + this ability's modifier), from Foundry's
@@ -199,3 +304,12 @@ class Monster(BaseModel):
 
     provenance: Provenance
     review: ReviewState
+
+    # No return annotation: one would replace the model's serialization JSON
+    # schema with a bare object.
+    @model_serializer(mode="wrap")
+    def _omit_absent(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        data = handler(self)
+        if self.form_speeds is None:
+            data.pop("form_speeds", None)
+        return data

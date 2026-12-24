@@ -1,0 +1,20 @@
+{
+  "chapter": "Damage and Healing",
+  "description": "Damage dealt via saving throws uses these rules.\n\nDamage against Multiple Targets\n\nWhen you create a damaging effect that forces two or more targets to make saving throws against it at the same time, roll the damage once for all the targets. For example, when a wizard casts Fireball, the spell\u2019s damage is rolled once for all creatures caught in the blast.\n\nHalf Damage\n\nMany saving throw effects deal half damage (round down) to a target when the target succeeds on the saving throw. The halved damage is equal to half the damage that would be dealt on a failed save.",
+  "name": "Saving Throws and Damage",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/damage-and-healing.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "damage-and-healing-saving-throws-and-damage"
+}

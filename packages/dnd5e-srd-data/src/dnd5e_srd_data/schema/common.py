@@ -31,7 +31,9 @@ from pydantic import (
     Field,
     NonNegativeInt,
     PositiveInt,
+    SerializerFunctionWrapHandler,
     field_serializer,
+    model_serializer,
 )
 
 # ---------------------------------------------------------------------------
@@ -42,11 +44,12 @@ from pydantic import (
 class Provenance(BaseModel, frozen=True):
     """Where this entry came from. One source per entry; no field-level mixing."""
 
-    source: Literal["foundry", "homebrew"]
+    source: Literal["foundry", "srd", "homebrew"]
+    """``srd`` for an entry that upstream lacks, made from a transcription of the SRD."""
     source_url: str
     ingest_date: date
     ingest_version: str
-    srd_version: frozenset[Literal["5.1", "5.2"]]
+    srd_version: frozenset[Literal["5.1", "5.2", "5.2.1"]]
     license_tag: Literal["CC-BY-4.0"] = "CC-BY-4.0"
 
     @field_serializer("srd_version")
@@ -252,6 +255,23 @@ class RangeBlock(BaseModel, frozen=True):
     units: str = "self"
     special: str = ""
     override: bool = False
+    long: str | None = None
+    """The long range of a stat block's attack, ``value`` the normal one: 320 in
+    "range 80/320 ft." ``None``, and left out of the JSON, for anything else."""
+    reach: str | None = None
+    """How far a stat block's attack that is melee or ranged strikes, ``value`` being
+    its range: 10 in "reach 10 ft. or range 30/120 ft." ``None``, and left out of the
+    JSON, for anything else, also where upstream doesn't say (5 feet, all of them)."""
+
+    # No return annotation: one would replace the model's serialization JSON
+    # schema with a bare object.
+    @model_serializer(mode="wrap")
+    def _omit_absent(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        data = handler(self)
+        for name in ("long", "reach"):
+            if getattr(self, name) is None:
+                data.pop(name, None)
+        return data
 
 
 class TargetTemplateBlock(BaseModel, frozen=True):

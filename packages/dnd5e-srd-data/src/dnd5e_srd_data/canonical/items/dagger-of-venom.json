@@ -184,7 +184,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "The Dagger of Venom",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -355,7 +355,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>The creature has the &amp;Reference[Poisoned apply=false] condition for 1 minute.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 60
@@ -374,12 +374,6 @@
           "mode": 5,
           "priority": null,
           "value": "icons/skills/melee/blade-tip-acid-poison-green.webp"
-        },
-        {
-          "key": "activities[attack].description.chatFlavor",
-          "mode": 5,
-          "priority": null,
-          "value": "{}  On Hit: Use <em>Poison Save</em> activity."
         }
       ],
       "description": "",

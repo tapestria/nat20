@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -321,6 +321,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Claw",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 2,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "claw",
       "uses_per_day": null
@@ -458,6 +479,24 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": false,
+        "has_any": [
+          "grappled",
+          "incapacitated",
+          "restrained"
+        ]
+      },
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The target's Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -570,6 +609,7 @@
   "description": "",
   "hp": 90,
   "hp_dice": "12d8 + 36",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"
@@ -694,7 +734,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "Damage from Running Water"
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -795,7 +835,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "Damage from Sunligvht"
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,

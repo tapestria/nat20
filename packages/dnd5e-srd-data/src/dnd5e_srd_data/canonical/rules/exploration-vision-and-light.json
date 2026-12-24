@@ -1,0 +1,20 @@
+{
+  "chapter": "Exploration",
+  "description": "Some adventuring tasks\u2014such as noticing danger, hitting an enemy, and targeting certain spells\u2014are affected by sight, so effects that obscure vision can hinder you, as explained below.\n\nObscured Areas\n\nAn area might be Lightly or Heavily Obscured. In a Lightly Obscured area\u2014such as an area with Dim Light, patchy fog, or moderate foliage\u2014you have Disadvantage on Wisdom (Perception) checks that rely on sight.\n\nA Heavily Obscured area\u2014such as an area with Darkness, heavy fog, or dense foliage\u2014is opaque. You have the Blinded condition when trying to see something there.\n\nLight\n\nThe presence or absence of light determines the category of illumination in an area, as defined below.\n\nBright Light. Bright Light lets most creatures see normally. Even gloomy days provide Bright Light, as do torches, lanterns, fires, and other sources of illumination within a specific radius.\n\nDim Light. Dim Light, also called shadows, creates a Lightly Obscured area. An area of Dim Light is usually a boundary between Bright Light and surrounding Darkness. The soft light of twilight and dawn also counts as Dim Light. A full moon might bathe the land in Dim Light.\n\nDarkness. Darkness creates a Heavily Obscured area. Characters face Darkness outdoors at night (even most moonlit nights), within the confines of an unlit dungeon, or in an area of magical Darkness.\n\nSpecial Senses\n\nSome creatures have special senses that help them perceive things in certain situations. Rules Glossary defines the following special senses:\n\n- Blindsight\n- Darkvision\n- Tremorsense\n- Truesight",
+  "name": "Vision and Light",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/exploration.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "exploration-vision-and-light"
+}

@@ -215,20 +215,21 @@ def test_the_one_minute_duration_expires_the_anchor() -> None:
     assert CLERIC not in live.concentration_chain
 
 
-@pytest.mark.parametrize(("seed", "anchored"), [(5, True), (1, False)])
+@pytest.mark.parametrize(("seed", "anchored"), [(11, True), (4, False)])
 def test_a_monster_cast_is_anchored_when_its_target_saves(seed: int, anchored: bool) -> None:
-    """The Dryad's first turn casts Entangle (1/day; STR save DC 14). Seed 5:
-    the hero's d20 20 saves, so nothing concentrates but the anchor. Seed 1:
-    a 5 fails, and the Restrained effect concentrates on its own. The
+    """The Dryad casts Entangle (1/Day; STR save DC 14) on three heroes. Seed 11:
+    all three save, so nothing concentrates but the anchor. Seed 4: all three
+    fail, and the Restrained effect concentrates on its own. The
     monster site keeps its uncapped duration."""
     dryad = foe(
         entity_id="mon:dryad",
         name="Dryad",
         monster_template_slug="dryad",
         initiative=25,
-        zone_id=cell_id(2, 0),
+        zone_id=cell_id(8, 0),
     )
-    handle, live = start([pc()], seed=seed, encounter=[dryad])
+    party = [pc(), *(pc(f"char:{n}", zone_id=cell_id(0, n)) for n in (1, 2))]
+    handle, live = start(party, seed=seed, encounter=[dryad])
     monster_turn(handle)
     assert [(e.actor_id, e.spell_id) for e in events(live, SpellCast)] == [
         ("mon:dryad", "entangle")

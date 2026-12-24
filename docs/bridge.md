@@ -1,10 +1,12 @@
 # nat20-bridge — the SillyTavern sidecar
 
-`nat20-bridge` is a small **localhost FastAPI sidecar** that puts `dnd5e-engine`
-and `dnd5e-srd-data` behind a plain HTTP/JSON API. It exists so a non-Python
-client — in practice, a browser-side SillyTavern extension — can drive
-deterministic 5e SRD combat, checks, and rests without embedding a Python
-interpreter or talking to the engine's typed Python API directly.
+`nat20-bridge` is a small **localhost FastAPI sidecar** that puts Doomring,
+the 5e rules engine for Python (`dnd5e-engine` and `dnd5e-srd-data`), behind a
+plain HTTP/JSON API. It keeps its name from when Doomring was called
+Nat20. It exists so a non-Python client — in practice, a browser-side
+SillyTavern extension — can drive deterministic 5e SRD combat, checks, and rests
+without embedding a Python interpreter or talking to the engine's typed Python
+API directly.
 
 The bridge is a thin routing layer: every request maps to one or two calls
 into the engine's public surface (`start_combat`, `submit_player_intent`,
@@ -110,7 +112,8 @@ where both used to accept it.
 **An intent** (`POST /v1/combat/{cid}/intent`) is `actor_id` plus the
 engine's `PlayerIntent`: an `intent_type` and any of its optional fields —
 `weapon_id`; `spell_id` with `slot_level`; `target_id` or `target_ids`;
-`target_zone_id`; `direction` and `excluded_target_ids` for an area;
+`target_zone_id`, for a move, a teleport or the point of an area; `direction` and
+`excluded_target_ids` for an area; `willing_target_ids`, who chooses to fail the save;
 `feature_id` with `activity_id`; `form_id`; `stat_block_action_id` (an attack
 from a summon's or a Wild Shape form's stat block); `use_bonus_action`; and the
 rest. The actor can be a character or a creature it summoned. An unknown key
@@ -171,12 +174,8 @@ Each response reports exactly the events its own request produced. A rejected
 intent answers 409 with the engine's reason (`not_actor_turn`,
 `no_action_economy`, …); one the engine can't resolve as sent (an activity it
 has no context for yet) answers 422, though the engine may already have spent
-the actor's Action and a feature's use, or left a PC partway through a move —
-moving away from a few foes provokes an opportunity attack their own stat
-block can't resolve (`BACKLOG.md` lists these activities and foes). Neither
-leaves events behind for the next response, and a 500 leaves none either:
-`/advance-monster` answers one on the turn of a foe whose stat block the
-engine can't resolve yet (`BACKLOG.md` lists the seven).
+the actor's Action and a feature's use (`BACKLOG.md` lists these activities).
+Neither leaves events behind for the next response, and a 500 leaves none either.
 
 At most `--max-combats` combats (16 by default) stay live. Starting one more
 ends the least recently used one — every request that names a combat counts
@@ -241,7 +240,7 @@ at `http://127.0.0.1:8020`.
 - `POST /v1/combat` seats every character in column 0 and every foe in
   column 1, so a character's first move away from the foe beside it draws that
   foe's opportunity attack, and a foe's walk away draws the character's. A
-  character strikes with the first melee weapon in its build's `equipment`,
-  else an Unarmed Strike; the bridge doesn't expose
+  character strikes with the best melee weapon in its build's `equipment`, or
+  an Unarmed Strike; the bridge doesn't expose
   `opportunity_attack_weapon_id` yet.
 - No route spends a legendary action or a Legendary Resistance.

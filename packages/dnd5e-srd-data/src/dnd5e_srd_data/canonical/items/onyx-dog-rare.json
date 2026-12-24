@@ -138,7 +138,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See Figurine of Wondrous Power\n\nThis onyx statuette of a dog can become a Mastiff for up to 6 hours. The mastiff has an Intelligence of 8 and can speak Common. It also has Blindsight with a range of 60 feet. Once it has been used, it can't be used again until 7 days have passed.\n\nFoundry Note\n\nThis item's limited uses represent the 7 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis onyx statuette of a dog can become a Mastiff for up to 6 hours. The mastiff has an Intelligence of 8 and can speak Common. It also has Blindsight with a range of 60 feet. Once it has been used, it can't be used again until 7 days have passed.",
   "item_kind": "magic_item",
   "name": "Onyx Dog",
   "passive_effects": [

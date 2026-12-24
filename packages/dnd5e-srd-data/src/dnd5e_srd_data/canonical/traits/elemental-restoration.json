@@ -1,5 +1,5 @@
 {
-  "description": "If the monster dies outside the Elemental Plane of Air, its body dissolves into dirt, and it gains a new body in [[/r 1d4#Days]] days, reviving with all its Hit Points somewhere on the Plane of Air.",
+  "description": "If the monster dies outside the Elemental Plane of Air, its body dissolves into mist, and it gains a new body in [[/r 1d4#Days]] days, reviving with all its Hit Points somewhere on the Plane of Air.",
   "mechanic": "restoration",
   "name": "Elemental Restoration",
   "provenance": {

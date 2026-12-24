@@ -120,7 +120,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "Hit Point maximum increased by healing amount"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -211,6 +211,11 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid"
+  ],
   "components": [
     "M",
     "S",

@@ -177,9 +177,10 @@
           "name": "",
           "range": {
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "150"
           },
           "sort": 0,
           "target": {
@@ -219,7 +220,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]].",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 150 ft. [[/damage average extended]].",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -327,7 +328,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts Misty Step, requiring no spell components and using the same spellcasting ability as Spellcasting.",
+      "description": "The mage casts Misty Step, using the same spellcasting ability as Spellcasting.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1854,7 +1855,9 @@
     }
   ],
   "alignment": "Neutral",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "charmed"
+  ],
   "cr": 12.0,
   "creature_size": "medium",
   "creature_type": "humanoid",
@@ -1866,6 +1869,7 @@
   "description": "",
   "hp": 170,
   "hp_dice": "31d8 + 31",
+  "initiative_bonus": 7,
   "lair_actions": [],
   "languages": [
     "Common plus five other languages"

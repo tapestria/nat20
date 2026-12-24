@@ -1,5 +1,5 @@
 {
-  "description": "The monster has proficiency in one skill of the DM's choice and has Advantage whenever it makes an ability check using that skill.",
+  "description": "The monster has proficiency in one skill of the GM's choice and has Advantage whenever it makes an ability check using that skill.",
   "mechanic": null,
   "name": "Training",
   "provenance": {

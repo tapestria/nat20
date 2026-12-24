@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "The Decanter of Endless Water",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -100,7 +100,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "5 gallon of water"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -132,7 +132,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "The Decanter of Endless Water",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -204,7 +204,7 @@
         ]
       },
       "description": {
-        "chat_flavor": "30 gallons; save vs &Reference[prone]"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -240,7 +240,7 @@
         "affects": {
           "choice": true,
           "count": "1",
-          "special": "One creature or object of your choice in the Line",
+          "special": "",
           "type": "creatureOrObject"
         },
         "override": false,

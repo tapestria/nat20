@@ -1,9 +1,9 @@
 [project]
 name = "glitnir-mcp"
-version = "0.10.0"
-description = "Glitnir: a 5e SRD 5.2 rules referee for AI chat apps, over MCP. Dice, checks, rests and full combat, with characters it remembers."
+version = "0.11.0"
+description = "Glitnir: 5e Game Master Tools. An MCP connector for AI chat apps: SRD 5.2 rules lookup, dice, characters, campaigns, items, monsters and fights."
 readme = "README.md"
-keywords = ["glitnir", "nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
+keywords = ["glitnir", "doomring", "nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: End Users/Desktop",
@@ -28,11 +28,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/tapestria/nat20"
-Documentation = "https://tapestria.github.io/nat20/"
-Repository = "https://github.com/tapestria/nat20"
-Issues = "https://github.com/tapestria/nat20/issues"
-Changelog = "https://github.com/tapestria/nat20/releases"
+Homepage = "https://glitnir.tapestria.quest/"
+Documentation = "https://doomring.tapestria.quest/mcp/"
+Repository = "https://github.com/tapestria/doomring"
+Issues = "https://github.com/tapestria/doomring/issues"
+Changelog = "https://github.com/tapestria/doomring/blob/main/packages/glitnir-mcp/CHANGELOG.md"
 
 [project.scripts]
 glitnir-mcp = "glitnir_mcp.cli:main"

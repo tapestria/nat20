@@ -28,7 +28,6 @@ from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import (
     _get_live,
     _LiveCombat,
-    _monster_cast_candidate,
     start_combat,
 )
 from dnd5e_engine.spatial import cell_id
@@ -417,29 +416,12 @@ def test_duration_expiry_removes_the_force() -> None:
     assert live.constructs == {}
 
 
-@pytest.mark.parametrize(
-    ("seed", "rolls", "damage"),
-    [
-        (1, [(5, True), (4, False)], [(8, "bludgeoning"), (4, "radiant")]),
-        (2, [(2, False), (3, False)], []),
-        (
-            9,
-            [(15, True), (5, True)],
-            [(8, "bludgeoning"), (6, "radiant"), (5, "bludgeoning"), (4, "radiant")],
-        ),
-    ],
-)
-def test_the_priest_opens_with_its_multiattack(
-    seed: int, rolls: list[tuple[int, bool]], damage: list[tuple[int, str]]
-) -> None:
-    """SRD 5.2 Priest: "The priest makes two attacks, using Mace or Radiant
-    Flame in any combination." Its bundled 1/Day Spellcasting entry points at
-    Spiritual Weapon where the SRD's says Spirit Guardians (a data slip), and
-    no monster casts a construct spell (BACKLOG), so its first turn is that
-    Multiattack, pinned roll for roll."""
+def test_the_priest_opens_with_spirit_guardians_and_then_attacks() -> None:
+    """SRD 5.2 Priest: "1/Day Each: Spirit Guardians", then "The priest makes two
+    attacks, using Mace or Radiant Flame in any combination." """
     handle, live = start(
-        [pc(initiative=1, zone_id=cell_id(1, 0))],
-        seed=seed,
+        [pc(initiative=1, zone_id=cell_id(1, 0), hp_current=200, hp_max=200)],
+        seed=1,
         encounter=[
             foe(
                 entity_id="mon:priest",
@@ -451,27 +433,30 @@ def test_the_priest_opens_with_its_multiattack(
         ],
     )
     monster_turn(handle)
-    assert events(live, SpellCast) == []
-    assert [(e.attacker_id, e.natural, e.is_hit) for e in events(live, AttackRolled)] == [
-        ("mon:priest", *roll) for roll in rolls
+    assert [(e.actor_id, e.spell_id) for e in events(live, SpellCast)] == [
+        ("mon:priest", "spirit-guardians")
     ]
-    assert [(e.amount, e.damage_type) for e in events(live, DamageApplied)] == damage
-    assert live.constructs == {}
+    assert events(live, AttackRolled) == []
+    act(handle, "char:hero", intent_type="pass")
+    monster_turn(handle)
+    assert len(events(live, SpellCast)) == 1
+    assert [e.attacker_id for e in events(live, AttackRolled)] == ["mon:priest"] * 2
 
 
 def test_the_cultist_fanatics_spiritual_weapon_is_no_monster_cast() -> None:
     """The SRD 5.2 Cultist Fanatic has "Spiritual Weapon (2/Day)", but monster
     casts of a construct spell are deferred (BACKLOG): its entry is no cast
     candidate, so the AI never picks it."""
-    _, live = start(
-        [pc()],
+    handle, live = start(
+        [pc(hp_current=500, hp_max=500)],
         seed=1,
         encounter=[foe(entity_id="mon:fanatic", monster_template_slug="cultist-fanatic")],
     )
-    monster = LOADER.get_monster("cultist-fanatic")
-    assert monster is not None
-    entry = next(a for a in monster.actions if a.slug == SW)
-    assert _monster_cast_candidate(live, combatant(live, "mon:fanatic"), entry) is None
+    for _ in range(4):
+        act(handle, "char:hero", intent_type="pass")
+        monster_turn(handle)
+    assert SW not in [e.spell_id for e in events(live, SpellCast)]
+    assert live.constructs == {}
 
 
 def test_a_readied_concentration_spell_stays_its_owners() -> None:

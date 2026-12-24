@@ -225,6 +225,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "ranger"
+  ],
   "components": [
     "V"
   ],
@@ -247,7 +250,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p><span style=\"font-family:Signika, sans-serif\">The target has the &amp;Reference[restrained apply=false] condition until the spell ends.</span></p><p><span style=\"font-family:Signika, sans-serif\">While Restrained, the target takes [[/damage 1d6 type=piercing]] (plus 1d6 per spell slot level above 1) damage at the start of each of its turns. The target or a creature within reach of it can take an action to make a [[/check ability=str skill=ath]] check against your spell save DC. On a success, the spell ends.</span></p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 60

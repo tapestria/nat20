@@ -92,6 +92,8 @@ def resolve_save(activity: SaveActivity, ctx: ActivityResolutionContext) -> None
     # save outcome (fail → full, success → on_save policy), never a reroll.
     shared_parts = _roll_shared_damage(activity, ctx)
 
+    avoids = _conditions_given(activity, ctx)
+
     for index, target in enumerate(ctx.targets):
         roll = roll_save(
             ctx,
@@ -103,6 +105,7 @@ def resolve_save(activity: SaveActivity, ctx: ActivityResolutionContext) -> None
             # Cover or Three-Quarters Cover for this save." ``SaveBlock.
             # ignore_cover`` is a shipped schema field (C22) — read directly.
             ignore_cover=bool(activity.save.ignore_cover),
+            avoids=avoids,
         )
         succeeded = roll.succeeded
 
@@ -131,10 +134,19 @@ def resolve_save(activity: SaveActivity, ctx: ActivityResolutionContext) -> None
                 )
             )
 
-        _apply_save_damage(activity, ctx, target, shared_parts, succeeded=succeeded)
+        if succeeded or target.entity_id not in ctx.spared_failure_damage:
+            _apply_save_damage(activity, ctx, target, shared_parts, succeeded=succeeded)
         apply_activity_effects(
             activity, ctx, target, save_succeeded=succeeded, cast_level=cast_level
         )
+
+
+def _conditions_given(activity: SaveActivity, ctx: ActivityResolutionContext) -> frozenset[str]:
+    """What a failed save gives and a successful one avoids."""
+    on_failure = {ref.id for ref in activity.effects if not ref.on_save}
+    return ctx.save_conditions.union(
+        *(effect.statuses for effect in ctx.source_passive_effects if effect.id in on_failure)
+    )
 
 
 # ── DC + ability resolution ──────────────────────────────────────────────────

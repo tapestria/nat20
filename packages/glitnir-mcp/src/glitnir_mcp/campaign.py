@@ -16,6 +16,9 @@ from glitnir_mcp.monsters import CustomMonster
 
 # How a character's ability scores were made, before increases.
 ScoreMethod = Literal["standard array", "point buy", "rolled", "house rule"]
+MAX_LIVING = 6
+# What dnd5e-srd-data had before 0.10.0 by a slip of its source.
+_NOT_IN_THE_SRD = frozenset({"arcane-vigor"})
 
 
 class Character(BaseModel):
@@ -47,6 +50,8 @@ class Character(BaseModel):
     kit_due: bool = False
     # Nothing in campaigns from before the server asked for it.
     score_method: ScoreMethod | None = None
+    # Spells the character had until the dataset lost them.
+    taken_off: list[str] = Field(default_factory=list)
     # The table's own rule that lets the character break those of the SRD, or "".
     house_rule: str = ""
 
@@ -65,6 +70,16 @@ class Character(BaseModel):
             choices = dict.fromkeys([*self.build.selected_choices, *kinds])
             self.build = self.build.model_copy(update={"selected_choices": tuple(choices)})
             self.picks = [pick for pick in self.picks if pick not in named]
+        return self
+
+    @model_validator(mode="after")
+    def _without_what_the_srd_lacks(self) -> Self:
+        chosen = (*self.spells, *self.spellbook, *(p.rpartition(":")[2] for p in self.picks))
+        if gone := _NOT_IN_THE_SRD.intersection(chosen):
+            self.spells = [spell for spell in self.spells if spell not in gone]
+            self.spellbook = [spell for spell in self.spellbook if spell not in gone]
+            self.picks = [pick for pick in self.picks if pick.rpartition(":")[2] not in gone]
+            self.taken_off = sorted({*self.taken_off, *gone})
         return self
 
 
@@ -89,6 +104,9 @@ class Fight(BaseModel):
     # What the characters' magic items add to their rolls.
     effects: list[ActiveEffect] = Field(default_factory=list)
     commands: list[Command | Adjudication] = Field(default_factory=list)
+    # Whether each Reaction the fight asked about was taken, in order. The last
+    # question may still be open: the replay stops there.
+    reactions: list[bool] = Field(default_factory=list)
 
     @field_serializer("party")
     def _only_what_was_set(self, party: list[PartyMemberSpec]) -> list[dict[str, Any]]:
@@ -123,16 +141,27 @@ class Campaign(BaseModel):
     rulings: list[RulingNote] = Field(default_factory=list)
 
     def character(self, wanted: str) -> Character:
-        """The character with this id or name."""
+        """The character with this id or name, or the only one with this first name."""
         key = wanted.strip().casefold()
         for character in self.characters:
             if key in (character.id.casefold(), character.name.casefold()):
                 return character
-        known = ", ".join(c.id for c in self.characters) or "none yet"
+        first = [c for c in self.characters if key and key == c.name.casefold().split()[0]]
+        if len(first) == 1:
+            return first[0]
+        known = ", ".join(c.name for c in self.characters) or "none yet"
         raise GameError(f"No character {wanted[:80]!r} in this campaign. Characters: {known}.")
 
     def living(self) -> list[Character]:
         return [c for c in self.characters if not c.dead]
 
 
-__all__ = ["Campaign", "Character", "Command", "Fight", "RulingNote", "ScoreMethod"]
+__all__ = [
+    "MAX_LIVING",
+    "Campaign",
+    "Character",
+    "Command",
+    "Fight",
+    "RulingNote",
+    "ScoreMethod",
+]

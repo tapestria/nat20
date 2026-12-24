@@ -107,7 +107,7 @@
   "attunement_constraint": null,
   "base_ac": 10,
   "cost_gp": 400.0,
-  "description": "Armor (Any Medium or Heavy, Except Hide Armor), Uncommon\n\nThis suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any &amp;Reference[CriticalHits] against you becomes a normal hit.\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.dmgFoundryRefere.JournalEntryPage.Ok4iCgD25ENgoRxE cite=false caption=false classes=\"hide-in-embed\"]",
+  "description": "Armor (Any Medium or Heavy, Except Hide Armor), Uncommon\n\nThis suit of armor is reinforced with adamantine, one of the hardest substances in existence. While you're wearing it, any &amp;Reference[CriticalHits]{Critical Hit} against you becomes a normal hit.",
   "dex_bonus_max": null,
   "item_kind": "armor",
   "magical": true,

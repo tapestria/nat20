@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import secrets
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
+from contextlib import asynccontextmanager
 from itertools import takewhile
 from string import ascii_lowercase, ascii_uppercase
 from typing import Any, Literal
@@ -13,18 +15,28 @@ from dnd5e_engine import (
     CombatEvent,
     IntentRejectedError,
     PlayerIntent,
+    ReactionOffer,
     can_use_mastery,
     later_activities,
     open_bonus_attacks,
+    preview_area,
     unread_changes,
 )
-from dnd5e_engine.activities.conjuration import CONSTRUCTS
+from dnd5e_engine.activities.conjuration import CONSTRUCTS, SUMMONS
+from dnd5e_engine.activities.teleport import TELEPORT_FEATURES, TELEPORT_SPELLS
+from dnd5e_engine.death_saves import DeathSaveState
 from dnd5e_engine.events import (
+    ActionOutcomeText,
     ActorMoved,
     AttackRolled,
+    ConditionApplied,
     DamageApplied,
+    Death,
     EffectApplied,
+    HealingApplied,
+    SaveRolled,
     SpellCast,
+    Unconscious,
 )
 from dnd5e_engine.rest import SLOTLESS_CAST_COUNTER_PREFIX
 from dnd5e_engine.spatial import GridTopology
@@ -36,6 +48,8 @@ from nat20_bridge.narrate import narrate
 
 from glitnir_mcp import grants, picks, srd
 from glitnir_mcp.actions import (
+    NOT_PLAYED,
+    ONE_OF_ITS_AREA,
     UNARMED,
     Request,
     Scene,
@@ -43,6 +57,7 @@ from glitnir_mcp.actions import (
     build_intent,
     distance_ft,
     find_creature,
+    spell_cast_by,
     stat_block_of,
 )
 from glitnir_mcp.battle import Battle, Decision, ReplayError, replayed, rules_version
@@ -50,7 +65,8 @@ from glitnir_mcp.campaign import Campaign, Character, Command, Fight
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.gear import roll_bonuses
 from glitnir_mcp.maps import MapName, battle_map, draw, places
-from glitnir_mcp.roster import castable, derive, discard_used_up, member_spec, summary
+from glitnir_mcp.prose import plain
+from glitnir_mcp.roster import WAKES, castable, derive, discard_used_up, member_spec, summary
 
 MAX_FOES = 12
 MAX_COMMANDS = 300
@@ -62,16 +78,16 @@ _NO_EFFECT = frozenset(
 )
 # The engine's reason for a spell, item or feature it can't resolve at all.
 _NOT_WORKED_OUT = "unsupported_activity"
-_BY_HAND = (
-    " The rules engine can't work this out. Tell what happens from its text, which "
-    "get_srd_entry gives, and record Hit Points and conditions with make_ruling."
-)
 _SAID_ANYWAY = frozenset({"attack", "cast_spell", "move", "pass", "use_feature", "use_item"})
 _ENDINGS: dict[Decision, str] = {
     "victory": "The fight is over: every foe is down.",
     "defeat": "The fight is over: the whole party is down.",
     "stalled": "The fight is closed: neither side can finish it.",
 }
+# Why a recorded fight can't go on.
+_UPDATED = "the rules were updated since it began"
+_MISMATCHED = "its record no longer matches the characters"
+_BROKEN = "its record no longer plays back"
 
 
 # ── starting ─────────────────────────────────────────────────────────────────
@@ -118,7 +134,16 @@ async def start(
         ],
     )
     async with replayed(campaign.fight) as battle:
-        return _report(campaign, battle)
+        return _report(campaign, battle, lead=_initiative(battle, surprised))
+
+
+def _initiative(battle: Battle, surprised: Literal["party", "foes"] | None) -> str:
+    """SRD 5.2 Surprise: "that combatant has Disadvantage on their Initiative roll"."""
+    order = ", ".join(f"{battle.names[c.entity_id]} {c.initiative}" for c in battle.view.initiative)
+    late = {"party": "The party is", "foes": "The foes are"}.get(surprised or "", "")
+    return f"Initiative: {order}." + (
+        f" {late} surprised and rolled with Disadvantage." if late else ""
+    )
 
 
 def _fighters(campaign: Campaign, wanted: Sequence[str] | None) -> list[Character]:
@@ -141,17 +166,50 @@ def _fighters(campaign: Campaign, wanted: Sequence[str] | None) -> list[Characte
 
 async def act(campaign: Campaign, character: str | None, request: Request) -> str:
     fight = _running(campaign)
-    if len(fight.commands) >= MAX_COMMANDS:
-        raise GameError(f"A fight takes {MAX_COMMANDS} actions. Close it with end_fight.")
     if fight.rules != rules_version():
-        return _lost(campaign, "the rules were updated since it began")
+        return _lost(campaign, _UPDATED)
     try:
         async with replayed(fight) as battle:
             if not _matches(campaign, battle):
-                return _lost(campaign, "its record no longer matches the characters")
-            return await _take(campaign, fight, battle, character, request)
+                return _lost(campaign, _MISMATCHED)
+            if request.action not in ("react", "no_reaction"):
+                _nothing_asked(battle)
+                if len(fight.commands) >= MAX_COMMANDS:
+                    raise GameError(
+                        f"A fight takes {MAX_COMMANDS} actions. Close it with end_fight."
+                    )
+                return await _take(campaign, fight, battle, character, request)
+            asked = _asked(character, battle)
+            told = len(battle.events)
+        answered = [*fight.reactions, request.action == "react"]
+        async with replayed(fight.model_copy(update={"reactions": answered})) as battle:
+            fight.reactions = answered
+            del battle.events[:told]
+            free = request.action == "react" and asked.slot_level is None
+            note = _free_cast(campaign, battle, _reactor(battle, asked)) if free else ""
+            return _report(campaign, battle, note=note)
     except ReplayError:
-        return _lost(campaign, "its record no longer plays back")
+        return _lost(campaign, _BROKEN)
+
+
+def _nothing_asked(battle: Battle) -> None:
+    if battle.question is not None:
+        raise GameError(
+            f"Not now: a player has to answer first.\n{_question(battle, battle.question)}"
+        )
+
+
+def _asked(character: str | None, battle: Battle) -> ReactionOffer:
+    """The open question, if it is ``character``'s to answer."""
+    if battle.question is None:
+        raise GameError(
+            "No Reaction is being asked about. The fight stops by itself and asks when a "
+            "character could cast Shield or Counterspell to some use."
+        )
+    who = battle.names[battle.question.reactor_id]
+    if character is not None and not _is_called(character, battle.question.reactor_id, who):
+        raise GameError(f"This Reaction is {who}'s to answer, not {character[:60]}'s.")
+    return battle.question
 
 
 async def rule(campaign: Campaign, target: str, decided: dict[str, Any], *, most: int) -> str:
@@ -165,11 +223,12 @@ async def rule(campaign: Campaign, target: str, decided: dict[str, Any], *, most
             "with end_fight."
         )
     if fight.rules != rules_version():
-        return _lost(campaign, "the rules were updated since it began")
+        return _lost(campaign, _UPDATED)
     try:
         async with replayed(fight) as battle:
             if not _matches(campaign, battle):
-                return _lost(campaign, "its record no longer matches the characters")
+                return _lost(campaign, _MISMATCHED)
+            _nothing_asked(battle)
             target_id = find_creature(target, battle.view, battle.names)
             ruling = Adjudication.model_validate({**decided, "target_id": target_id})
             try:
@@ -179,7 +238,7 @@ async def rule(campaign: Campaign, target: str, decided: dict[str, Any], *, most
             fight.commands.append(ruling)
             return _report(campaign, battle)
     except ReplayError:
-        return _lost(campaign, "its record no longer plays back")
+        return _lost(campaign, _BROKEN)
 
 
 def _rulings(fight: Fight) -> list[Adjudication]:
@@ -202,16 +261,24 @@ async def _take(
     if character is not None:
         _check_turn(character, scene)
     command = Command(actor=scene.actor.entity_id, intent=build_intent(request, scene))
+    caught = _who_is_caught(command.intent, scene, battle)
+    if request.preview:
+        if caught is None:
+            if _spares_too_many(command.intent, scene, battle):
+                raise GameError(_refused(scene, _WHOM_TO_SPARE, _left(scene.actor)))
+            where = _why_not_there(command.intent, scene)
+            raise GameError(
+                "The rules engine can't show whom this would catch: it works out no area for it, "
+                f"or not there. Nothing was spent.{where}"
+            )
+        await _try(command, scene, battle)
+        caught += _to_spare(command.intent, scene, caught)
+        return (
+            f"{caught} Nothing was done or spent yet: leave `preview` out to do it. "
+            f"{scene.names[scene.actor.entity_id]} {_left(scene.actor)}."
+        )
     free = scene.casts_free(command.intent.spell_id or "")
-    try:
-        await battle.act(command)
-    except IntentRejectedError as exc:
-        raise GameError(_refused(scene, f"{exc.reason.replace('_', ' ')}: {exc.detail}")) from exc
-    if battle.refused():
-        why = f"{narrate(battle.events, battle.names)}{_behind_a_wall(command.intent, scene)}"
-        if any(getattr(e, "reason", "") == _NOT_WORKED_OUT for e in battle.events):
-            why += _BY_HAND
-        raise GameError(_refused(scene, why))
+    await _try(command, scene, battle)
     fight.commands.append(command)
     notes = [
         _free_cast(campaign, battle, scene.actor) if free else "",
@@ -221,6 +288,95 @@ async def _take(
     return _report(
         campaign, battle, lead=_used(command.intent, scene), note="\n".join(filter(None, notes))
     )
+
+
+async def _try(command: Command, scene: Scene, battle: Battle) -> None:
+    """Take the action in ``battle``, or say why the rules refuse it."""
+    # What the action would have changed by the time the reply is written.
+    left = _left(scene.actor)
+    try:
+        await battle.act(command)
+    except IntentRejectedError as exc:
+        raise GameError(_refused(scene, _in_plain_words(exc.detail, scene), left)) from exc
+    if battle.refused():
+        intent = command.intent
+        reasons = {getattr(event, "reason", "") for event in battle.events}
+        told = [narrate(battle.events, battle.names) + _why_not_there(intent, scene)]
+        told += [_what_stands_in_the_way(reason, intent, scene) for reason in sorted(reasons)]
+        raise GameError(_refused(scene, " ".join(filter(None, told)), left))
+
+
+def _in_plain_words(detail: str, scene: Scene) -> str:
+    """What the engine says of a refusal, with names in place of its ids."""
+    said = re.sub(
+        r"(?:\w+_id=)?'([^']+)'",
+        lambda found: scene.names.get(found[1], re.sub("[_-]", " ", found[1])),
+        detail,
+    )
+    return f"{said}."
+
+
+def _what_stands_in_the_way(reason: str, intent: PlayerIntent, scene: Scene) -> str:
+    """What to know or to do about a refusal that the engine gives one word for."""
+    me = scene.actor.entity_id
+    if reason == "out_of_range" and intent.intent_type == "attack" and intent.spell_id:
+        force, spec = scene.view.constructs, CONSTRUCTS[intent.spell_id]
+        cell = next(f.zone_id for f in force.values() if f.owner_id == me)
+        return (
+            f"{srd.name_of('spells', intent.spell_id)} is at {cell}. It moves up to "
+            f"{spec.move_ft} ft and strikes a creature within {spec.reach_ft} ft of it."
+        )
+    if reason == _NOT_WORKED_OUT:
+        return NOT_PLAYED.format("this").partition(". ")[2]
+    if reason == "no_action_economy":
+        return "What it takes was used this turn already."
+    if reason == "speed_zero" and "grappled" in scene.view.active_conditions.get(me, set()):
+        return "Grappled: use escape_grapple first."
+    if reason == "no_spellcasting" and me in scene.view.transformations:
+        return "Nobody casts spells in the form of a Beast."
+    if reason == "no_spellcasting" and "rage" in scene.features:
+        return "Nobody casts spells while raging."
+    if reason == "invalid_form" and intent.spell_id:
+        return (
+            "`form` takes a Beast whose Challenge Rating is no higher than the target's, or than "
+            "the level of a target without one. find_monsters lists Beasts."
+        )
+    if reason == "invalid_form":
+        return (
+            "`form` takes a Beast that the Druid's level allows: its text gives the highest "
+            "Challenge Rating, and from which level it may fly."
+        )
+    if reason == "target_invalid" and intent.excluded_target_ids:
+        return _WHOM_TO_SPARE
+    return ""
+
+
+_WHOM_TO_SPARE = (
+    "`spare` is for a spell that lets its caster choose, and for an Evoker's own Evocation "
+    "spells: up to 1 + the spell's level creatures that they see."
+)
+_SCULPTS = "sculpt-spells"
+
+
+def _spares_too_many(intent: PlayerIntent, scene: Scene, battle: Battle) -> bool:
+    """Whether the engine places the area once nobody is left out of it."""
+    if not intent.excluded_target_ids:
+        return False
+    for_all = intent.model_copy(update={"excluded_target_ids": None, "target_ids": None})
+    return preview_area(battle.handle, scene.actor.entity_id, for_all) is not None
+
+
+def _to_spare(intent: PlayerIntent, scene: Scene, caught: str) -> str:
+    """Tell an Evoker that a friend in the area can be kept safe."""
+    spell = srd.library().get_spell(intent.spell_id or "")
+    if (
+        spell is None
+        or str(spell.school) != "evo"
+        or _SCULPTS not in scene.features
+        or "(a friend)" not in caught
+    ):
+        return ""
+    return " Sculpt Spells can keep friends safe: name them in `spare`."
 
 
 def _free_cast(campaign: Campaign, battle: Battle, actor: Combatant) -> str:
@@ -290,24 +446,107 @@ def _scene(campaign: Campaign, battle: Battle) -> Scene:
 
 def _check_turn(character: str, scene: Scene) -> None:
     name = scene.names[scene.actor.entity_id]
-    if character.strip().casefold() not in (name.casefold(), scene.actor.entity_id.casefold()):
+    if not _is_called(character, scene.actor.entity_id, name):
         raise GameError(f"It is {name}'s turn, not {character[:60]}'s.")
 
 
-def _refused(scene: Scene, why: str) -> str:
+def _is_called(wanted: str, entity_id: str, name: str) -> bool:
+    return wanted.strip().casefold() in (name.casefold(), entity_id.casefold())
+
+
+def _refused(scene: Scene, why: str, left: str) -> str:
     return (
         f"Not possible, and nothing was spent. {why}\n"
-        f"It is still {scene.names[scene.actor.entity_id]}'s turn: {_left(scene.actor)}."
+        f"It is still {scene.names[scene.actor.entity_id]}'s turn: {left}."
     )
 
 
-def _behind_a_wall(intent: PlayerIntent, scene: Scene) -> str:
-    """The engine calls a target it can't draw a line to out of range."""
+def _who_is_caught(intent: PlayerIntent, scene: Scene, battle: Battle) -> str | None:
+    """Everyone the area would catch, friends too, or ``None`` for an action without
+    an area or with one the engine will refuse. Refuses an area that misses a creature
+    or the cell the assistant named: a Cone too short, a Sphere that doesn't reach the
+    second."""
+    me = scene.actor.entity_id
+    named = {*(intent.target_ids or filter(None, [intent.target_id]))} - {me}
+    # A spell for "up to six creatures" in its area takes the ones named.
+    area = preview_area(battle.handle, me, intent.model_copy(update={"target_ids": None}))
+    if area is None:
+        return None
+    aimed_at = {scene.names[i]: scene.view.actor_zone[i] for i in named}
+    if cell := intent.target_zone_id:
+        aimed_at[cell] = cell
+    missed = [name for name, zone in aimed_at.items() if zone not in area.cells]
+    where = f"{area.size_ft}-ft {area.shape} from {area.origin}"
+    if missed:
+        ground = GridTopology(scene.grid)
+        blocked = [n for n in missed if not ground.has_line_of_sight(area.origin, aimed_at[n])]
+        between = (
+            f": something solid stands between {area.origin} and {', '.join(sorted(blocked))}"
+            if blocked
+            else ""
+        )
+        if area.shape == "emanation":
+            instead = "Move first, or leave that name out."
+        elif area.direction is not None:
+            instead = (
+                "It points in one of eight directions from its user. Move first, or name only "
+                "creatures or a `cell` that it can reach."
+            )
+        else:
+            instead = "Aim it at a `cell` that catches everyone meant, or leave that name out."
+        raise GameError(
+            _refused(
+                scene,
+                f"The {where} wouldn't reach {', '.join(sorted(missed))}{between}. {instead}",
+                _left(scene.actor),
+            )
+        )
+    caught = [
+        f"{scene.names[i]} ({'the caster' if i == me else 'a friend'})"
+        if i in scene.friends
+        else scene.names[i]
+        for i in area.affected_ids
+    ]
+    spared = [scene.names[i] for i in area.spared_ids]
+    return (
+        f"The {where} would catch {', '.join(caught) or 'no one'}"
+        f"{f', and spare {", ".join(spared)}' if spared else ''}."
+    )
+
+
+def _why_not_there(intent: PlayerIntent, scene: Scene) -> str:
+    """What is in the way of the place or the creatures it was aimed at: the engine
+    calls all of it out of range or an invalid target."""
     zones, ground = scene.view.actor_zone, GridTopology(scene.grid)
     here = zones[scene.actor.entity_id]
     targets = intent.target_ids or filter(None, [intent.target_id])
-    hidden = [scene.names[t] for t in targets if not ground.has_line_of_sight(here, zones[t])]
-    return f" Behind a wall from here: {', '.join(hidden)}." if hidden else ""
+    aimed_at = {scene.names[t]: zones[t] for t in targets if t != scene.actor.entity_id}
+    said = []
+    if (cell := intent.target_zone_id) is not None:
+        aimed_at[cell] = cell
+        standing = [
+            scene.names[c.entity_id]
+            for c in scene.view.initiative
+            if c.is_alive and zones[c.entity_id] == cell
+        ]
+        said.append(f"{cell} is {distance_ft(here, cell)} ft away.")
+        said += [f"{name} stands at {cell}." for name in standing]
+        if "blinded" in scene.view.active_conditions.get(scene.actor.entity_id, set()) and (
+            _must_be_seen(intent)
+        ):
+            said.append(f"{scene.names[scene.actor.entity_id]} is Blinded and can't see it.")
+    hidden = [name for name, zone in aimed_at.items() if not ground.has_line_of_sight(here, zone)]
+    if hidden:
+        said.append(f"Behind a wall from here: {', '.join(hidden)}.")
+    return "".join(f" {line}" for line in said)
+
+
+def _must_be_seen(intent: PlayerIntent) -> bool:
+    """Whether it goes to a place its user "can see", as a teleport and a conjured
+    creature do."""
+    slug = intent.spell_id or intent.feature_id or ""
+    teleport = TELEPORT_SPELLS.get(slug) or TELEPORT_FEATURES.get(slug)
+    return slug in SUMMONS or (teleport is not None and teleport.seen)
 
 
 def _used(intent: PlayerIntent, scene: Scene) -> str:
@@ -315,7 +554,7 @@ def _used(intent: PlayerIntent, scene: Scene) -> str:
         return ""
     category, slug = _source(intent)
     mark = " (homebrew)" if srd.is_own(category, slug) else ""
-    used = srd.lookup(category, slug).name
+    used = srd.shown(srd.lookup(category, slug).name)
     return f"{scene.names[scene.actor.entity_id]} uses {used}{mark}."
 
 
@@ -327,42 +566,84 @@ def _unapplied(intent: PlayerIntent, battle: Battle) -> str:
     if intent.intent_type not in ("cast_spell", "use_item", "use_feature"):
         return ""
     own = list(takewhile(lambda event: event.type != "turn_ended", battle.events))
-    category, slug = _source(intent)
+    category, slug = _whose_text(intent)
     # The engine refuses a feature it doesn't resolve, so a silent one worked.
     silent = intent.intent_type != "use_feature" and all(map(_changes_nothing, own))
-    if slug in CONSTRUCTS:
+    if intent.spell_id in CONSTRUCTS:
         return f"On later turns it attacks with the Bonus Action: `attack` with `spell`: {slug!r}."
     if silent and any(a.kind == "heal" for a in srd.lookup(category, slug).activities):
         return "It was used, and healed nothing."
     if slug == "rage":
-        return ""  # what is left is Advantage on Strength checks, which make_check takes
-    missing = ["what it does"] if silent else _missing(own, battle)
+        return ""  # what is left is Advantage on Strength checks, which make_check counts
+    where = f" at {intent.target_zone_id}" if intent.target_zone_id else ""
+    name = srd.name_of(category, slug)
+    missing = [f"what it does{where}"] if silent else _missing(own, battle, name)
+    if unhurt := _failed_for_nothing(own, srd.lookup(category, slug)):
+        who = ", ".join(battle.names[target] for target in unhurt)
+        missing.append(f"what the failed save does to {who}")
     if category == "spells" and not silent:
         if slug in _UNSAID:
             missing.append(_UNSAID[slug])
-        if later_activities(srd.lookup("spells", slug)):
+        # What Dimension Door has for later is the damage of a teleport that fails.
+        elif slug not in TELEPORT_SPELLS and later_activities(srd.lookup("spells", slug)):
             missing.append("what it does after this turn")
     if not missing:
         return ""
+    done = any(isinstance(event, DamageApplied | HealingApplied) for event in own)
     return (
-        f"The rules engine doesn't work out {' or '.join(missing)}. "
-        "Apply the text yourself, and if it changes someone's Hit Points or conditions, record "
-        f"that with make_ruling and rule {slug!r}: {srd.text_of(category, slug)}"
+        f"{'The Hit Points in the story are changed already. ' if done else ''}"
+        f"The rules engine doesn't work out {' or '.join(missing)}. Apply "
+        f"{'only that' if done else 'it'} yourself from the text, and if it changes someone's Hit "
+        f"Points or conditions, record that with make_ruling and rule {slug!r}: "
+        f"{srd.text_of(category, slug)}"
     )
 
 
 # What a spell with working effects does besides, which its data says nothing of.
-_UNSAID = {"haste": "the extra action it gives each turn, and the lethargy when it ends"}
+_UNSAID = {
+    "ice-knife": "the explosion and its saving throw",
+    **dict.fromkeys(ONE_OF_ITS_AREA, "the saves of the others in its area"),
+    "haste": "the extra action it gives each turn, and the lethargy when it ends",
+    "web": "how a creature breaks free, who gets caught on a later turn, and the fire",
+}
 
 
-def _missing(own: list[CombatEvent], battle: Battle) -> list[str]:
-    """What the effects among ``own`` say and no number of the fight shows."""
+def _failed_for_nothing(own: list[CombatEvent], entry: Any) -> list[str]:
+    """Who failed a save of ``entry`` that its data gives no result for, such as Command's."""
+    if not any(
+        a.kind == "save" and not a.effects and not (a.damage and a.damage.parts)
+        for a in entry.activities
+    ):
+        return []
+    failed = [
+        e.target_id
+        for e in own
+        if isinstance(e, SaveRolled) and not e.succeeded and e.source_id == entry.slug
+    ]
+    changed = {
+        e.effect.target_id if isinstance(e, EffectApplied) else e.target_id
+        for e in own
+        if isinstance(e, ConditionApplied | DamageApplied | EffectApplied)
+    }
+    return [target for target in dict.fromkeys(failed) if target not in changed]
+
+
+def _missing(own: list[CombatEvent], battle: Battle, used: str) -> list[str]:
+    """What the effects among ``own`` say and no number of the fight shows. ``used`` is what
+    brought them about."""
     # What a new form changes stands on the creature, and its effect only ends it.
     forms = {shape.effect_id for shape in battle.view.transformations.values()}
-    effects = [e.effect for e in own if isinstance(e, EffectApplied) and e.effect.id not in forms]
+    dead = {e.target_id for e in own if isinstance(e, Death)}
+    effects = [
+        e.effect
+        for e in own
+        if isinstance(e, EffectApplied)
+        and e.effect.id not in forms
+        and e.effect.target_id not in dead
+    ]
     unread = {e.name: [_about(key) for key in unread_changes(e)] for e in effects}
     empty = dict.fromkeys(e.name for e in effects if _only_a_name(e) or None in unread[e.name])
-    said = [f"what {' and '.join(empty)} does"] if empty else []
+    said = [f"what {'else ' if used in empty else ''}{' and '.join(empty)} does"] if empty else []
     for name, parts in unread.items():
         if parts and name not in empty:
             said.append(f"what {name} does to {' and '.join(dict.fromkeys(filter(None, parts)))}")
@@ -378,8 +659,8 @@ _ABOUT = {
     "system.attributes.init": "Initiative",
     "system.traits.ci": "the conditions it is immune to",
     "system.traits.languages": "the languages",
-    "system.abilities": "ability checks",
-    "system.skills": "skill checks",
+    "system.abilities": "ability checks that fight_action rolls (make_check counts it)",
+    "system.skills": "skill checks that fight_action rolls, such as hide (make_check counts it)",
 }
 
 
@@ -420,14 +701,25 @@ def _source(intent: PlayerIntent) -> tuple[srd.Category, str]:
     return "features", intent.feature_id or ""
 
 
+def _whose_text(intent: PlayerIntent) -> tuple[srd.Category, str]:
+    """The entry that says what the action does: of an item that casts a spell, the spell."""
+    category, slug = _source(intent)
+    spell = spell_cast_by(slug, intent.activity_id) if category == "items" else None
+    return ("spells", spell) if spell else (category, slug)
+
+
 # ── reporting ────────────────────────────────────────────────────────────────
 
 
-def _story(battle: Battle) -> str:
+def _story(campaign: Campaign, battle: Battle) -> str:
     """What happened, one sentence each: a creature's steps joined into one
     move, and no line for what the next line says anyway."""
     told: list[CombatEvent] = []
-    for event in battle.events:
+    quoted: set[str] = set()
+    for event in _with_curses(battle):
+        if isinstance(event, ActionOutcomeText):
+            told.append(_in_words(event, campaign, battle, quoted))
+            continue
         last = told[-1] if told else None
         if event.type == "turn_ended" or (
             event.type == "intent_submitted" and event.intent_type in _SAID_ANYWAY
@@ -452,7 +744,59 @@ def _story(battle: Battle) -> str:
         told.append(event)
     if told and told[-1].type == "turn_started":
         told.pop()  # the line under the story says whose turn it is
-    return narrate(told, battle.names)
+    story = narrate(told, battle.names)
+    return f"{story}\n{_YOURS}" if quoted else story
+
+
+_WHEN_CURSED_FALL = re.compile(r"If the cursed target drops to 0 Hit Points,[^.]*\.")
+
+
+def _with_curses(battle: Battle) -> Iterator[CombatEvent]:
+    """What happened, and after the fall of a hero whom a lycanthrope cursed, what its text
+    says of that. The curse can be many turns old."""
+    curses: dict[str, ActionOutcomeText] = {}
+    down: set[str] = set()
+    new = len(battle.log) - len(battle.events)
+    for place, event in enumerate(battle.log):
+        if place >= new:
+            yield battle.events[place - new]
+        if isinstance(event, HealingApplied):
+            down.discard(event.target_id)
+        elif isinstance(event, Unconscious):
+            down.add(event.target_id)
+            curse = curses.pop(event.target_id, None)
+            if curse and place >= new:
+                yield curse
+        elif isinstance(event, ActionOutcomeText):
+            said = _WHEN_CURSED_FALL.findall(" ".join(event.text))
+            # The bite that fells the hero quotes all of it.
+            for target in {*event.target_ids} - down if said else ():
+                curses[target] = event.model_copy(update={"target_ids": [target], "text": said})
+
+
+# Under a story that quotes the text of a stat block.
+_YOURS = (
+    "What the story tells is applied. A stat block's text (also says) is yours to judge for what "
+    "the story doesn't tell yet: where it holds, tell it, and record Hit Points and conditions "
+    "with make_ruling."
+)
+
+
+def _in_words(
+    event: ActionOutcomeText, campaign: Campaign, battle: Battle, quoted: set[str]
+) -> ActionOutcomeText:
+    """The event with its text written out, the first time ``quoted`` sees it."""
+    foes = {f.entity_id: f.monster_template_slug for f in _running(campaign).foes}
+    slug = stat_block_of(battle.view, event.actor_id) or foes.get(event.actor_id)
+    said = "\n".join(event.text)
+    text = plain(said)
+    if slug and (monster := srd.library().get_monster(slug)):
+        for act in (*monster.actions, *monster.legendary_actions):
+            if act.slug == event.action_slug:
+                text = srd.act_text(monster, act, said)
+    seen = text in quoted
+    quoted.add(text)
+    return event.model_copy(update={"text": ["as above." if seen else text]})
 
 
 def _idle_turn(event: CombatEvent, last: CombatEvent | None) -> bool:
@@ -474,11 +818,46 @@ def _report(campaign: Campaign, battle: Battle, *, lead: str = "", note: str = "
     """Save where the characters stand and write out what happened. A decided
     fight closes itself."""
     _save_characters(campaign, battle)
-    story = [lead, _story(battle), note]
+    story = [lead, _story(campaign, battle), note]
+    if battle.question is not None:
+        return "\n".join(filter(None, [*story, _question(battle, battle.question)]))
     decision = battle.decision()
     if decision is not None:
         return "\n".join(filter(None, [*story, _close(campaign, battle, _ENDINGS[decision])]))
     return "\n".join(filter(None, [*story, _standing(campaign, battle)]))
+
+
+def _question(battle: Battle, asked: ReactionOffer) -> str:
+    """The Reaction the fight stopped at, and what each answer does."""
+    view, who = battle.view, battle.names[asked.reactor_id]
+    health = _health(battle, _reactor(battle, asked))
+    foe = battle.names[asked.triggering_actor_id]
+    spell = srd.lookup("spells", asked.spell_id).name
+    if asked.trigger == "hit_by_attack":
+        happens = f"{foe}'s attack roll of {asked.attack_total} hits {who}'s AC {asked.armor_class}"
+        does = f"+5 AC until the start of {who}'s next turn, so this attack misses"
+    else:
+        cast = srd.lookup("spells", asked.triggering_spell_id or "").name
+        happens = f"{foe} is casting {cast}"
+        does = f"{foe} makes a Constitution saving throw, and on a failure the spell is wasted"
+        if asked.trigger == "targeted_by_magic_missile":
+            happens += f" at {who}"
+            does = f"no damage from it, and +5 AC until the start of {who}'s next turn"
+    pays = "without a slot"
+    if asked.slot_level is not None:
+        pools = (view.spell_slots_by_entity, view.pact_slots_by_entity)
+        left = sum(pool.get(asked.reactor_id, {}).get(asked.slot_level, 0) for pool in pools)
+        pays = f"a level {asked.slot_level} slot, {left} left"
+    return (
+        f"THE FIGHT WAITS FOR A PLAYER. {happens}.\n"
+        f"{who} ({health}) can cast {spell} as a Reaction ({pays}): {does}.\n"
+        f"Ask {who}'s player and wait for the answer. Then call fight_action with action react to "
+        "cast it, or no_reaction to let it happen."
+    )
+
+
+def _reactor(battle: Battle, asked: ReactionOffer) -> Combatant:
+    return next(c for c in battle.view.initiative if c.entity_id == asked.reactor_id)
 
 
 def _save_characters(campaign: Campaign, battle: Battle) -> None:
@@ -508,12 +887,46 @@ def _close(campaign: Campaign, battle: Battle | None, ending: str) -> str:
         lines.append("Rulings in this fight, not from the rules engine:")
         lines += [f"- {ruling.reason}" for ruling in rulings]
     fought = {member.entity_id for member in fight.party}
+    lasting = False
     for character in campaign.characters:
         if character.id in fought:
             used = discard_used_up(character)
             gone = f" Used up: {', '.join(map(srd.marked, used))}." if used else ""
-            lines.append(f"- {summary(character)}{gone}")
-    return "\n".join(lines)
+            left = _left_with(character, battle)
+            had = f" Still {', '.join(left)}." if left else ""
+            lines.append(f"- {summary(character)}{_down(character, battle)}{gone}{had}")
+            lasting = lasting or bool(left)
+    return "\n".join([*lines, *([_AFTERWARDS] if lasting else [])])
+
+
+def _down(character: Character, battle: Battle | None) -> str:
+    """What a character at 0 Hit Points needs as the fight ends. SRD 5.2: a Stable
+    creature "regains 1 Hit Point after 1d4 hours"."""
+    if character.dead or character.hp:
+        return ""
+    creature = battle and next(c for c in battle.view.initiative if c.entity_id == character.id)
+    state = _dying(creature) if creature else "dying"
+    return (
+        f" At 0 HP and {state}: change_hp when somebody heals them. They can't rest before that."
+        f"{f' {WAKES}' if state == 'stable' else ''}"
+    )
+
+
+# Under a closed fight that somebody left with a condition.
+_AFTERWARDS = (
+    "Conditions aren't kept outside a fight, and the next one starts without them. Tell the "
+    "players how each ends. One that its cause gives no end, as Petrified often is, stays until "
+    "something in the story ends it."
+)
+
+
+def _left_with(character: Character, battle: Battle | None) -> list[str]:
+    """The conditions ``character`` still has as the fight ends, besides Prone, which
+    standing up ends, and those of lying at 0 Hit Points."""
+    if battle is None or character.dead:
+        return []
+    told = {"prone"} if character.hp else {"prone", "unconscious", "incapacitated"}
+    return sorted(battle.view.active_conditions.get(character.id, set()) - told)
 
 
 def _lost(campaign: Campaign, why: str) -> str:
@@ -526,6 +939,8 @@ def _lost(campaign: Campaign, why: str) -> str:
 
 def _standing(campaign: Campaign, battle: Battle) -> str:
     """Whose turn it is, what they can still do, and where everyone is."""
+    if battle.question is not None:
+        return _question(battle, battle.question)
     view, actor = battle.view, battle.current()
     here = view.actor_zone[actor.entity_id]
     lines = [f"Round {view.round_number}, {battle.names[actor.entity_id]}'s turn: {_left(actor)}."]
@@ -547,7 +962,16 @@ def _standing(campaign: Campaign, battle: Battle) -> str:
     for creature in present:
         mark = f" ({letters[creature.entity_id]})" if drawing else ""
         placed = _placed(battle, creature, here, mark, ground)
-        lines.append(f"{placed}{', homebrew' if creature.entity_id in homebrew else ''}")
+        # Its letter hides the ground below it on the map.
+        rough = view.actor_zone[creature.entity_id] in grid.difficult_terrain_cells
+        lines.append(
+            f"{placed}{', on rough ground' if rough else ''}"
+            f"{', homebrew' if creature.entity_id in homebrew else ''}"
+        )
+    lines += [
+        f"- {srd.name_of('spells', f.spell_id)} of {battle.names[f.owner_id]}: at {f.zone_id}"
+        for f in view.constructs.values()
+    ]
     fallen = [battle.names[i] for i in sorted(view.dead_ids)]
     return "\n".join([*lines, *([f"Dead: {', '.join(fallen)}."] if fallen else [])])
 
@@ -626,7 +1050,8 @@ def _health(battle: Battle, creature: Combatant) -> str:
     hp = view.tracked_hp.get(entity_id, creature.hp_current)
     if battle.controlled(view, entity_id):
         extra = view.tracked_temp_hp.get(entity_id, 0)
-        return f"{hp}/{creature.hp_max} HP{f' (+{extra} temporary)' if extra else ''}"
+        dying = f", {_dying(creature)}" if hp <= 0 and entity_id in battle.characters else ""
+        return f"{hp}/{creature.hp_max} HP{f' (+{extra} temporary)' if extra else ''}{dying}"
     if hp <= 0:
         return "down"
     if hp * 2 <= creature.hp_max:
@@ -634,25 +1059,57 @@ def _health(battle: Battle, creature: Combatant) -> str:
     return "hurt" if hp < creature.hp_max else "unhurt"
 
 
+def _dying(creature: Combatant) -> str:
+    saves = DeathSaveState.from_dict(creature.death_saves)
+    if saves.is_stable:
+        return "stable"
+    return f"dying with {saves.successes} of 3 death saves made and {saves.failures} of 3 failed"
+
+
 # ── looking and closing ──────────────────────────────────────────────────────
 
 
-async def show(campaign: Campaign) -> str:
-    """Where a running fight stands, without changing anything."""
-    fight = _running(campaign)
+@asynccontextmanager
+async def as_it_stands(campaign: Campaign) -> AsyncIterator[Battle | None]:
+    """The running fight, for looking at, or ``None``."""
+    fight = campaign.fight
+    if fight is None:
+        yield None
+        return
+    why = _UPDATED
     if fight.rules == rules_version():
         try:
             async with replayed(fight) as battle:
                 if _matches(campaign, battle):
-                    return _standing(campaign, battle)
+                    yield battle
+                    return
+                why = _MISMATCHED
         except ReplayError:
-            pass
-    return "A fight is open, but its record no longer plays back. Close it with end_fight."
+            why = _BROKEN
+    raise GameError(
+        f"A fight is open and can't go on: {why}. Close it with end_fight. The characters stand "
+        "as they did after the last action, so it can be started again with the foes left."
+    )
 
 
-def end(campaign: Campaign) -> str:
+async def show(campaign: Campaign) -> str:
+    """Where a running fight stands, without changing anything."""
+    _running(campaign)
+    try:
+        async with as_it_stands(campaign) as battle:
+            return _standing(campaign, battle) if battle is not None else ""
+    except GameError as exc:
+        return str(exc)
+
+
+async def end(campaign: Campaign) -> str:
     """Close a fight the rules haven't decided: foes that flee, a truce."""
-    return _close(campaign, None, "The fight is closed.")
+    ending = "The fight is closed."
+    try:
+        async with as_it_stands(campaign) as battle:
+            return _close(campaign, battle, ending)
+    except GameError:  # it can't go on
+        return _close(campaign, None, ending)
 
 
-__all__ = ["MAX_FOES", "act", "end", "rule", "show", "start"]
+__all__ = ["MAX_FOES", "act", "as_it_stands", "end", "rule", "show", "start"]

@@ -197,7 +197,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 200.0,
-  "description": "Potion, Uncommon\n\nWhen you drink this potion, you have Resistance to one type of damage for 1 hour. The GM chooses the type or determines it randomly by rolling on the following table.\n\n@Embed[Compendium.dnd5e.tables24.RollTable.dmgPotionOfResis caption=false rollable]\n\nFoundry Note\n\nThis item includes Active Effects for each type of resistance. Use the AE for the type of damage chosen by your DM.",
+  "description": "Potion, Uncommon\n\nWhen you drink this potion, you have Resistance to one type of damage for 1 hour. The GM chooses the type or determines it randomly by rolling on the following table.\n\n@Embed[Compendium.dnd5e.tables24.RollTable.dmgPotionOfResis caption=false rollable]",
   "item_kind": "magic_item",
   "name": "Potion of Resistance",
   "passive_effects": [

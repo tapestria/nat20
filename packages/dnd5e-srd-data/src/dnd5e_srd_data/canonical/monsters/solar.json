@@ -236,6 +236,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Slaying Bow",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": 100,
+        "save": null,
+        "text": [
+          "If the [[lookup @target.affects.type activity=C7BMf8hIfCjxRSWC]] has 100 Hit Points or fewer, it dies."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "slaying-bow",
       "uses_per_day": null
@@ -331,9 +340,10 @@
           "name": "",
           "range": {
             "override": false,
+            "reach": "10",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "120"
           },
           "sort": 0,
           "target": {
@@ -373,7 +383,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. Hit or Miss: The sword magically returns to the [[lookup @name lowercase]]{monster}'s hand or hovers within 5 feet of the [[lookup @name lowercase]]{monster} immediately after a ranged attack.",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 10 ft. or range 120 ft. [[/damage average extended]]. Hit or Miss: The sword magically returns to the [[lookup @name lowercase]]{monster}'s hand or hovers within 5 feet of the [[lookup @name lowercase]]{monster} immediately after a ranged attack.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1196,7 +1206,7 @@
         }
       ],
       "description": "The [[lookup @name lowercase]]{monster} casts Cure Wounds (level 2 version), Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting.",
-      "kind": "action",
+      "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Divine Aid",
@@ -1224,6 +1234,7 @@
   "description": "",
   "hp": 297,
   "hp_dice": "22d10 + 176",
+  "initiative_bonus": 20,
   "lair_actions": [],
   "languages": [
     "standard",
@@ -1339,6 +1350,27 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Blinding Gaze",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "blinded",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": 1,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "blinding-gaze",
       "uses_per_day": null

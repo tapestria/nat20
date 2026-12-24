@@ -1,5 +1,7 @@
 # Quickstart
 
+This is the quickstart for Doomring, the 5e rules engine for Python.
+
 Install:
 
 ```bash

@@ -130,6 +130,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Rapier",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the [[lookup @name lowercase]]{monster} has Advantage on the next attack roll it makes before the end of this turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "rapier",
       "uses_per_day": null
@@ -207,10 +216,11 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "90",
             "override": false,
             "special": "",
             "units": "ft",
-            "value": "150"
+            "value": "30"
           },
           "sort": 0,
           "target": {
@@ -461,6 +471,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Captain's Charm",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "charmed",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "captains-charm",
       "uses_per_day": null
@@ -560,7 +591,7 @@
           }
         }
       ],
-      "description": "Trigger: The [[lookup @name lowercase]]{monster} is hit by a melee attack roll while holding a weapon.\n\nResponse: The [[lookup @name lowercase]]{monster} adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the [[lookup @name lowercase]]{monster} makes one Rapier attack against the triggering creature if within range.\n\nFoundry Note\n\nThis feature also provides an Active Effect (AE) that will modify this creature's Armor Class when you utilize the reaction. You can enable the AE in the effects tab of the character sheet.",
+      "description": "Trigger: The [[lookup @name lowercase]]{monster} is hit by a melee attack roll while holding a weapon.\n\nResponse: The [[lookup @name lowercase]]{monster} adds 3 to its AC against that attack, possibly causing it to miss. On a miss, the [[lookup @name lowercase]]{monster} makes one Rapier attack against the triggering creature if within range.",
       "kind": "reaction",
       "legendary_cost": null,
       "mechanic": null,
@@ -581,6 +612,7 @@
   "description": "",
   "hp": 84,
   "hp_dice": "13d8 + 26",
+  "initiative_bonus": 7,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"

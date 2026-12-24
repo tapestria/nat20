@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -341,11 +341,24 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} moves up to its Speed without provoking Opportunity Attacks. The [[lookup @name lowercase]]{monster} can move through the spaces of Large or smaller creatures if it has room inside itself to contain them (see the mmOozeCube000000 trait).\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=5o0Bh8PQaojx5XMx]], each creature whose space the [[lookup @name lowercase]]{monster} enters for the first time during this move.\n\nFailure: [[/damage average]] damage, and the target is engulfed. An engulfed target is &amp;Reference[suffocating], can't cast spells with a Verbal component, has the &amp;Reference[Restrained apply=false] condition, and takes [[/damage average]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns. When the [[lookup @name lowercase]]{monster} moves, the engulfed target moves with it. An engulfed target can try to escape by taking an action to make a [[/check ability=str skill=ath dc=@abilities.str.dc]] check. On a successful check, the target escapes and enters the nearest unoccupied space.\n\nSuccess: Half damage, and the target moves to an unoccupied space within 5 feet of the [[lookup @name lowercase]]{monster}'s. If there is no unoccupied space, the target fails the save instead.",
+      "description": "The [[lookup @name lowercase]]{monster} moves up to its Speed without provoking Opportunity Attacks. The [[lookup @name lowercase]]{monster} can move through the spaces of Large or smaller creatures if it has room inside itself to contain them (see the Ooze Cube trait).\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=5o0Bh8PQaojx5XMx]], each creature whose space the [[lookup @name lowercase]]{monster} enters for the first time during this move.\n\nFailure: [[/damage average]] damage, and the target is engulfed. An engulfed target is &amp;Reference[suffocating], can't cast spells with a Verbal component, has the &amp;Reference[Restrained apply=false] condition, and takes [[/damage average]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns. When the [[lookup @name lowercase]]{monster} moves, the engulfed target moves with it. An engulfed target can try to escape by taking an action to make a [[/check ability=str skill=ath dc=@abilities.str.dc]] check. On a successful check, the target escapes and enters the nearest unoccupied space.\n\nSuccess: Half damage, and the target moves to an unoccupied space within 5 feet of the [[lookup @name lowercase]]{monster}. If there is no unoccupied space, the target fails the save instead.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Engulf",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target is engulfed.",
+          "An engulfed target is &amp;Reference[suffocating], can't cast spells with a Verbal component, has the &amp;Reference[Restrained apply=false] condition, and takes [[/damage average]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns.",
+          "When the [[lookup @name lowercase]]{monster} moves, the engulfed target moves with it.",
+          "An engulfed target can try to escape by taking an action to make a [[/check ability=str skill=ath dc=@abilities.str.dc]] check.",
+          "On a successful check, the target escapes and enters the nearest unoccupied space."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "engulf",
       "uses_per_day": null
@@ -371,6 +384,7 @@
   "description": "",
   "hp": 63,
   "hp_dice": "6d10 + 30",
+  "initiative_bonus": -4,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

@@ -1,0 +1,20 @@
+{
+  "chapter": "Exploration",
+  "description": "Interacting with objects is often simple to resolve. The player tells the GM that their character is doing something, such as moving a lever or opening a door, and the GM describes what happens. Sometimes, however, rules govern what you can do with an object, as detailed in the following sections.\n\nWhat Is an Object?\n\nFor the purpose of the rules, an object is a discrete, inanimate item like a window, door, sword, book, table, chair, or stone. It isn\u2019t a building or a vehicle, which are composed of many objects.\n\nTime-Limited Object Interactions\n\nWhen time is short, such as in combat, interactions with objects are limited: one free interaction per turn. That interaction must occur during a creature\u2019s movement or action. Any additional interactions require the Utilize action, as explained in Combat later in \"Playing the Game.\"\n\nFinding Hidden Objects\n\nWhen your character searches for hidden things, such as a secret door or a trap, the GM typically asks you to make a Wisdom (Perception) check, provided you describe the character searching in the hidden object\u2019s vicinity. On a success, you find the object, other important details, or both.\n\nIf you describe your character searching nowhere near a hidden object, a Wisdom (Perception) check won\u2019t reveal the object, no matter the check\u2019s total.\n\nCarrying Objects\n\nYou can usually carry your gear and treasure without worrying about the weight of those objects. If you try to haul an unusually heavy object or a massive number of lighter objects, the GM might require you to abide by the rules for carrying capacity.\n\nBreaking Objects\n\nAs an action, you can automatically break or otherwise destroy a fragile, nonmagical object, such as a glass container or a piece of paper. If you try to damage something more resilient, the GM might use the rules on breaking objects in Rules Glossary.",
+  "name": "Interacting with Objects",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/exploration.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "exploration-interacting-with-objects"
+}

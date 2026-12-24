@@ -8,7 +8,7 @@
     ],
     "points": 3
   },
-  "description": "Ability Scores: Strength, Dexterity, Constitution\n\nFeat: Savage Attacker\n\nSkill Proficiencies: Athletics and Intimidation\n\nTool Proficiency: Choose one kind of Gaming Set (see chapter 6)\n\nEquipment: Choose A or B: (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer's Kit, Quiver, Traveler's Clothes, 14 GP; or (B) 50 GP\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixBackg.JournalEntryPage.phbbgSoldier0000 inline classes=\"free-rules-embed\"]",
+  "description": "Ability Scores: Strength, Dexterity, Constitution\n\nFeat: Savage Attacker\n\nSkill Proficiencies: Athletics and Intimidation\n\nTool Proficiency: Choose one kind of Gaming Set (see \"Equipment\")\n\nEquipment: Choose A or B: (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer's Kit, Quiver, Traveler's Clothes, 14 GP; or (B) 50 GP",
   "entry_kind": "background",
   "languages": [
     "common"

@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -248,7 +248,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -390,7 +390,7 @@
           "name": "",
           "range": {
             "override": false,
-            "special": "half its Speed or Burrow Speed",
+            "special": "its Speed or Burrow Speed",
             "units": "spec",
             "value": null
           },
@@ -465,6 +465,7 @@
   "description": "",
   "hp": 84,
   "hp_dice": "8d8 + 48",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Terran"

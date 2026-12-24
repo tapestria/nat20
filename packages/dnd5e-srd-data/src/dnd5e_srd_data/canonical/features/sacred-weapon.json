@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "when taking the Attack action",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "special",

@@ -88,6 +88,9 @@
     "unit": "hour",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "M",
     "S",

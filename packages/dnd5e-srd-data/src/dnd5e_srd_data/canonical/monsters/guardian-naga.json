@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -371,6 +371,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Poisonous Spittle",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "blinded",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "poisonous-spittle",
       "uses_per_day": null
@@ -1020,6 +1041,7 @@
   "description": "",
   "hp": 136,
   "hp_dice": "16d10 + 48",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1091,7 +1113,7 @@
   "special_abilities": [
     {
       "activities": [],
-      "description": "If the [[lookup @name lowercase]]{monster} dies, it returns to life in [[/r 1d6#Days]] days and regains all its Hit Points unless phbsplDispelEvil is cast on its remains.",
+      "description": "If the [[lookup @name lowercase]]{monster} dies, it returns to life in [[/r 1d6#Days]] days and regains all its Hit Points unless Dispel Evil and Good is cast on its remains.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "restoration",

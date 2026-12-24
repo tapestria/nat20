@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -60,7 +60,7 @@
                   "number": 1
                 },
                 "types": [
-                  "slashing"
+                  "bludgeoning"
                 ]
               }
             ]
@@ -227,6 +227,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Claw",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 2,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "claw",
       "uses_per_day": null
@@ -243,6 +264,7 @@
   "description": "",
   "hp": 13,
   "hp_dice": "3d8",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

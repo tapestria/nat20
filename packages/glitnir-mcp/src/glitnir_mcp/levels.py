@@ -8,9 +8,10 @@ species and feat is counted the same way.
 from __future__ import annotations
 
 import random
+import re
 import textwrap
-from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from dnd5e_engine import BuildRefusedError, DerivedSheet, derive_sheet
@@ -29,18 +30,24 @@ from glitnir_mcp.owed import audit
 from glitnir_mcp.rooms import (
     IMPROVEMENT,
     LESSONS,
+    MAGICAL_DISCOVERIES,
     MASTERY,
     Level,
     Room,
     SpellList,
     by_kind,
+    cantrip_list,
     fill,
+    off_list,
     pool_name,
+    prepared_lists,
     rooms,
+    spelled_out,
     top_spell_level,
     traits,
     unmet,
     where,
+    why_off_list,
 )
 from glitnir_mcp.sheets import full_sheet
 
@@ -53,9 +60,6 @@ _RULES = 600
 # theirs after a Long Rest.
 _SWAP_CANTRIPS = frozenset({"bard", "cleric", "druid", "sorcerer", "warlock"})
 _SWAP_SPELLS = frozenset({"bard", "sorcerer", "warlock"})
-_FROM_LISTS = frozenset(
-    {"spells", "spellbook", "arcanum", "discovery", "lineage", "magic-initiate"}
-)
 
 
 @dataclass(frozen=True)
@@ -97,12 +101,18 @@ def level_up(
         spells=_slugs(spells),
         book=_slugs(book),
     )
-    swapped = _swapped(who, level, chosen.subclass, swaps)
+    swapped, off_lists = _swapped(who, level, chosen.subclass, swaps)
+    if off_lists and house_rule is None:
+        raise GameError(
+            f"{' '.join(off_lists.values())} Nothing was changed. Only if the table wants it as "
+            "a house rule, say the rule in `house_rule`."
+        )
     bare = _raised(swapped, level, _Chosen(subclass=chosen.subclass))
+    chosen = replace(chosen, choices=spelled_out(chosen.choices, bare.build))
     try:
         settled = roster.settled(_raised(swapped, level, chosen))
     except BuildRefusedError as exc:
-        options = {choice for choice in engine_choices if ":" not in choice}
+        options = {choice for choice in chosen.choices if ":" not in choice}
         repeated = options & {*swapped.build.selected_choices}
         once = " This server keeps each option once, also one the SRD lets a character take again."
         raise GameError(
@@ -118,21 +128,26 @@ def level_up(
     )
     raised = _raised(swapped, level, chosen)
     unnamed = _owed(who, level) and not subclass
-    extra = _check(
-        who,
-        swapped,
-        raised,
-        bare,
-        level,
-        chosen,
-        subclass_missing=unnamed,
-        allowed=house_rule is not None,
-    )
+    extra = [
+        *off_lists,
+        *_check(
+            who,
+            swapped,
+            raised,
+            bare,
+            level,
+            chosen,
+            subclass_missing=unnamed,
+            allowed=house_rule is not None,
+        ),
+    ]
     rule = rulings.in_a_sentence(house_rule) if house_rule and extra else ""
     before = roster.sheet_of(who)
     gained = _add_hit_points(who, raised, level, hit_points, rng)
     after = roster.sheet_of(raised)
     _carry_over(raised, before, after)
+    # The level was the chance to choose again. What is still open is asked for below.
+    raised.taken_off = []
     text = _announce(who, raised, level, before, after, gained)
     if rule:
         rules = dict.fromkeys(filter(None, [who.house_rule, rule]))
@@ -320,10 +335,12 @@ def _check(
     taken, given = fill([*due, *spare], _by_kind(chosen, level))
     extra = [choice for left in given.values() for choice in left]
     if extra and not allowed:
+        other = why_off_list((room for room, _ in due), given)
+        ask = _ask(who, level, _openings(before, who, bare, level))
         raise GameError(
             f"Not a choice {who.name} has at {level.label}, or one too many: {', '.join(extra)}. "
-            f"Nothing was changed.\n{_ask(who, level, _openings(before, who, bare, level))}\nOnly "
-            "if the table wants the rest as a house rule, say the rule in `house_rule`."
+            f"{f'{other} ' if other else ''}Nothing was changed.\n{ask}\nOnly if the table wants "
+            "the rest as a house rule, say the rule in `house_rule`."
         )
     missing = [
         _Open(opening.room, opening.due - count, opening.spare)
@@ -378,11 +395,6 @@ def _ask(
         "again with every choice, also the ones already given:",
         *asked,
     ]
-    if any(o.due and o.room.kind in _FROM_LISTS for o in openings):
-        lines.append(
-            "This server doesn't know which class's list a spell is on. Offer only spells that are "
-            "on the list named."
-        )
     spare = [
         f"{o.spare} for {o.room.what}, {where(o.room)}"
         for o in openings
@@ -491,9 +503,12 @@ def _swap_pools(level: Level) -> dict[str, list[str]]:
 
 def _swapped(
     who: Character, level: Level, subclass: str | None, swaps: Mapping[str, str]
-) -> Character:
-    """The character after its swaps, still at the old level."""
+) -> tuple[Character, dict[str, str]]:
+    """The character after its swaps, still at the old level, and which spells the class's
+    lists keep from it, with the reason: a new one of another list, or an old one that
+    another of the character's classes prepares."""
     allowed, pools = _swap_kinds(who, level), _swap_pools(level)
+    off_lists: dict[str, str] = {}
     done: list[str] = []
     trades = [
         (old_name, new_name, *_held(who, level, old_name)) for old_name, new_name in swaps.items()
@@ -508,8 +523,38 @@ def _swapped(
             )
         done.append(kind)
         raised = _raised(who, level, _Chosen(subclass=subclass))
+        if kind not in pools:
+            new = srd.find("spells", new_name)
+            lists = _lists(who, raised, level, kind, old)
+            if kind in ("cantrip", "prepared spell") and _of_another_class(who, level, old, lists):
+                off_lists[old] = (
+                    f"{off_list(old, lists)} For {who.name} a {level.name} level trades only "
+                    f"{level.name} spells."
+                )
+            if not {*lists} & {*srd.lookup("spells", new).classes}:
+                off_lists[new] = off_list(new, lists)
         who = _swap(who, raised, level, kind, old, new_name)
-    return who
+    return who, off_lists
+
+
+def _of_another_class(who: Character, level: Level, spell: str, lists: Sequence[str]) -> bool:
+    """SRD 5.2 Multiclassing: "Each spell you prepare is associated with one of your classes"."""
+    others = {*(who.build.classes or {})} - {level.class_slug}
+    theirs = {name for other in others for name in (other, cantrip_list(other))}
+    classes = {*srd.lookup("spells", spell).classes}
+    return not classes & {*lists} and bool(classes & theirs)
+
+
+def _lists(who: Character, raised: Character, level: Level, kind: str, old: str) -> tuple[str, ...]:
+    """The classes whose spells can take the place of ``old``."""
+    if kind == "Magic Initiate spell":
+        initiate = (c for c in who.build.selected_choices if c.startswith("magic-initiate:"))
+        return next((c.split(":")[1],) for c in initiate if old in re.split("[:,]", c))
+    if kind == "Magical Discovery":
+        return MAGICAL_DISCOVERIES
+    if kind == "cantrip":
+        return (cantrip_list(level.class_slug),)
+    return prepared_lists(level.class_slug, roster.derive(raised.build))
 
 
 def _held(who: Character, level: Level, name: str) -> tuple[str, str]:
@@ -522,7 +567,7 @@ def _held(who: Character, level: Level, name: str) -> tuple[str, str]:
         for part in choice.split(":")[3:]
         for spell in part.split(",")
     ]
-    chosen = roster.leveled(who.spells)
+    chosen, pools = roster.leveled(who.spells), _swap_pools(level)
     places = {
         "arcanum": picks.named(who.picks, "arcanum"),
         "Magical Discovery": picks.named(who.picks, "discovery"),
@@ -531,13 +576,17 @@ def _held(who: Character, level: Level, name: str) -> tuple[str, str]:
         "Magic Initiate spell": initiate,
         **{
             pool: [slug for slug in slugs if slug in who.build.selected_choices]
-            for pool, slugs in _swap_pools(level).items()
+            for pool, slugs in pools.items()
         },
     }
     for kind, slugs in places.items():
-        for slug in slugs:
-            if srd.key(slug) == wanted:
-                return kind, slug
+        found = (
+            srd.called(name, slugs)
+            if kind in pools
+            else [slug for slug in slugs if srd.key(slug) == wanted]
+        )
+        if len(found) == 1:
+            return kind, found[0]
     raise GameError(f"{who.name} has no {name[:80]!r} to swap.")
 
 
@@ -584,13 +633,13 @@ def _swap(
 def _swap_feature(
     who: Character, raised: Character, pool: list[str], old: str, new_name: str
 ) -> str:
-    new = next((slug for slug in pool if srd.key(slug) == srd.key(new_name)), None)
     held = [slug for slug in raised.build.selected_choices if slug != old]
     build = raised.build.model_copy(update={"selected_choices": tuple(held)})
-    if new is None or new in raised.build.selected_choices or unmet(new, build):
-        fitting = [s for s in pool if s not in raised.build.selected_choices]
-        options = ", ".join(s for s in fitting if not unmet(s, build))
-        raise GameError(f"{who.name} can swap {old} for one of: {options}.")
+    fitting = [s for s in pool if s not in raised.build.selected_choices and not unmet(s, build)]
+    found = srd.called(new_name, fitting)
+    if len(found) != 1:
+        raise GameError(f"{who.name} can swap {old} for one of: {', '.join(fitting)}.")
+    new = found[0]
     for other in held:
         if other in pool and unmet(other, build) and not unmet(other, raised.build):
             raise GameError(f"{old} can't be swapped: {other} needs it.")

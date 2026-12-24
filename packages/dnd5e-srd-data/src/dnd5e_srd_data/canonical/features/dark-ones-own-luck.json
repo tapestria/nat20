@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "When you make an ability check or saving throw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",

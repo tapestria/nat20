@@ -155,6 +155,7 @@
   "description": "",
   "hp": 10,
   "hp_dice": "10",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Understands the languages you know"

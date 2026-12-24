@@ -1,0 +1,20 @@
+{
+  "chapter": "Spells",
+  "description": "A spell\u2019s duration is the length of time the spell persists after it is cast. A duration typically takes one of the following forms:\n\nConcentration. A duration that requires Concentration follows the Concentration rules.\n\nInstantaneous. An instantaneous duration means the spell\u2019s magic appears only for a moment and then disappears.\n\nTime Span. A duration that provides a time span specifies how long the spell lasts in rounds, minutes, hours, or the like. For example, a Duration entry might say \u201c1 minute,\u201d meaning the spell ends after 1 minute has passed. While a time-span spell that you cast is ongoing, you can dismiss it (no action required) if you don\u2019t have the Incapacitated condition.",
+  "name": "Duration",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-7/spells.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "spells-duration"
+}

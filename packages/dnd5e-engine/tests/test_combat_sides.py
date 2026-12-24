@@ -251,8 +251,8 @@ def _fixture_fight(side: dict[str, str]) -> list[BaseModel]:
 
 def _assert_reproduces(log: list[BaseModel], stored: list[dict[str, object]]) -> None:
     """Every stored event comes back with the same values; a field added to an
-    event since the payloads were stored dumps at its default, except the
-    dice behind a roll, which the engine now reports on every event."""
+    event since the payloads were stored dumps at its default, except the dice
+    behind a roll and the weapon of an attack, which the engine now reports."""
     assert len(log) == len(stored)
     for event, old in zip(log, stored, strict=True):
         dumped = event.model_dump(mode="json")
@@ -260,6 +260,7 @@ def _assert_reproduces(log: list[BaseModel], stored: list[dict[str, object]]) ->
         dice, roll = added.pop("dice", None), added.pop("roll", None)
         assert dice is None or old["natural"] in dice
         assert roll is None or roll["total"] >= old["amount"]
+        assert added.pop("weapon_id", None) in (None, "greatsword")
         assert added == {key: type(event).model_fields[key].default for key in added}
         assert dumped == old
 

@@ -1,55 +1,555 @@
 # glitnir-mcp
 
-A 5e SRD 5.2 rules referee for AI chat apps, over the
-[Model Context Protocol](https://modelcontextprotocol.io), built on the
-[Glitnir](https://github.com/tapestria/nat20) rules engine. The assistant tells the story.
-This server rolls the dice, does the arithmetic, runs the fights and remembers the
-characters between chats.
+The server of [Glitnir: 5e Game Master Tools](https://glitnir.tapestria.quest/), a rules
+referee for AI chat apps over the [Model Context Protocol](https://modelcontextprotocol.io).
+It is built on [Doomring](https://doomring.tapestria.quest/), the 5e rules engine for Python.
+The assistant tells the story. This server rolls the dice, does the arithmetic, runs the
+fights and remembers the characters between chats.
 
-Not on PyPI yet. It runs from a checkout of this repository:
+Today it holds rules lookup, dice, characters, campaigns, items, monsters and fights. More
+tools are planned.
+
+Glitnir is a hosted service, so there is nothing to install. The
+[Play page](https://glitnir.tapestria.quest/play/) shows how to connect Claude and start a game.
+The address is `https://mcp.tapestria.quest/mcp`. For now only Claude's own apps can sign in.
+Rules questions and dice need no account.
+
+[What changed](https://github.com/tapestria/doomring/blob/main/packages/glitnir-mcp/CHANGELOG.md).
+Notes on working on the code are under [Development](#development).
+
+## The tools
+
+| Tool | What it does |
+|------|--------------|
+| `start_campaign` | Begins a campaign and returns its code |
+| `list_campaigns` | Lists the campaigns of the player's account, the last played first |
+| `get_campaign` | Shows the characters and any fight in progress |
+| `delete_campaign` | Deletes a campaign for good, after its exact name is given as a check |
+| `add_character` | Builds a character from species, class, scores and choices, or replaces one to correct or finish it: see [Making a character](#making-a-character) |
+| `level_up` | Gives a character its next level: see [Gaining a level](#gaining-a-level) |
+| `search_srd` | Finds SRD entries by name or by what they are, rules such as cover, falling or grappling among them, and monsters by type and Challenge Rating |
+| `get_srd_entry` | Reads an SRD entry in full |
+| `roll_dice` | Rolls any dice |
+| `make_check` | Rolls a skill check, an ability check or a saving throw for heroes and monsters, against a DC or another creature: see [Checks](#checks) |
+| `change_hp` | Damages or heals a character outside a fight |
+| `cast_or_use` | Spends a spell slot, a charge or a potion outside a fight, and gives the rules text to apply |
+| `change_inventory` | Adds and removes items and gold, puts on armor, attunes to magic items |
+| `find_items` | Finds the SRD's items and [homebrew](#homebrew) by name or by what they do, and lists them by kind, rarity and price |
+| `create_item`, `remove_item` | Makes a new item, or takes it away |
+| `find_monsters` | Finds the SRD's monsters and homebrew by name or by what they are, and lists them by type and Challenge Rating |
+| `create_monster`, `remove_monster` | Makes a new monster from an SRD stat block, or takes it away |
+| `take_rest` | Gives a Short or Long Rest |
+| `start_fight` | Starts a fight against SRD monsters and homebrew, on a map from the library |
+| `fight_action` | Takes one action for the character whose turn it is, on a creature or a place on the map: see [Places in a fight](#places-in-a-fight) |
+| `end_fight` | Closes a fight that the foes flee or give up |
+| `make_ruling` | Changes a creature by the assistant's own decision. A last resort: see [Rulings](#rulings) |
+
+The server plays the monsters, their Legendary Actions and death saves. It asks for an
+action only when a player has something to choose.
+
+## Reactions
+
+A character who has Shield or Counterspell ready is asked at the moment it matters, in the middle of
+a monster's turn if need be. The fight stops there, and the reply says what happens, what the spell
+would do and which slot it takes. The player decides, and `fight_action` with `react` or
+`no_reaction` goes on from exactly that point.
+
+| Spell | When the fight asks |
+|-------|---------------------|
+| Shield | An attack roll has hit, and 5 more Armor Class would make it a miss. Not for a natural 20, or a roll that hits anyway. Also when Magic Missile is cast at the character |
+| Counterspell | A foe within 60 feet that the character can see casts a spell, on its turn or as a Legendary Action. The question names the spell |
+
+Nobody is asked who has no slot or free cast left, has used the Reaction, is Incapacitated or has
+another shape, or is raging. Nor does anyone counter a cast that takes "no spell components", such as a
+Vampire's Charm. While a question is open the fight takes no other action and no
+[rulings](#rulings), but `end_fight` can close it. The question is part of the saved fight, so it can wait for days.
+
+Opportunity Attacks are taken for you when a foe leaves a character's reach, and use up the Reaction.
+Hellish Rebuke is cast on the caster's own next turn instead of at once.
+
+## What a hit does besides damage
+
+When the text of a monster's attack or save gives a condition, the fight applies it with the
+limits the text sets: a Wolf's Bite knocks a Medium or smaller target Prone, a Crocodile's holds it
+with an escape DC of 12, a Wyvern's Sting poisons until the wyvern's next turn, and a Basilisk's gaze
+turns to stone whoever fails a second saving throw. Immunities count, except those from a Periapt of
+Proof against Poison, a Berserker's Mindless Rage or a Paladin's Aura of Courage, which are the
+assistant's to apply. What lasts for a time ends by itself. The Dwarf, Elf and Halfling traits against
+Poisoned, Charmed and Frightened give Advantage on the saving throws. A homebrew monster keeps what the
+attacks of its base do.
+
+The rules choose what a monster does, by the numbers of its stat block: its Multiattack, or an ability
+that is worth more just then. It breathes when that catches enough, shoots at who is far and hits who
+is near, and uses an action for its condition while the target lacks it. Few actions are never used;
+what only heals, protects or moves is one kind of them.
+
+No monster changes its form in a fight. A lycanthrope such as the Werewolf fights as its hybrid, which
+can use all its actions, at the size and the Speed of its stat block; the faster Speed of its beast form
+is for the assistant to tell. Others, such as the Imp or the Vampire, keep their true form.
+
+Conditions aren't kept outside a fight. When one ends, the reply names those a character still has, and
+what becomes of someone Petrified is the story's.
+
+The rest of such a text stays the assistant's, and the reply quotes it when the hit lands: a charge
+("if the boar moved 20+ feet straight toward it"), a push, being swallowed, a web, a curse. The
+[capability matrix](https://doomring.tapestria.quest/capabilities/#monsters) has the numbers.
+
+## Checks
+
+`make_check` rolls for anyone with a sheet or a stat block: a hero, an SRD monster or a homebrew
+one. Several names roll one check each, and one who can't, being dead or out, doesn't stop
+the others. The numbers include proficiency, magic items, features such as Reliable Talent or Danger
+Sense, and armor. The reply names the bonuses it counted. A skill can go with another ability, such as
+Strength with Intimidation.
+
+The DC is a number the assistant chooses, or comes from another creature with `against`:
+
+| `against_with` | The DC | For |
+|---|---|---|
+| `passive perception` | 10 plus the Perception modifier, and 5 more or less for Advantage or Disadvantage | Stealth. Hiding also takes a total of 15 or more. A watcher whose score is equal to the total or higher finds the one who hides. A Cloak of Elvenkind counts for both sides |
+| `influence` | 15, or the monster's Intelligence score if that is higher | Deception, Intimidation, Performance, Persuasion and Animal Handling. A Friendly monster gives Advantage, a Hostile one Disadvantage: the assistant says so |
+| `grapple` | 8 plus the Strength modifier and Proficiency Bonus. For a check to escape a monster whose attack grapples, the escape DC of that attack | A saving throw against a grapple or shove, or a check to escape |
+| `spell` | The spell save DC | A saving throw against a spell |
+| A skill or an ability | What the other side rolls | A contest, or a search for someone who hides now. Someone who hid before has a DC already: the total of their Stealth check, given as `dc` |
+
+- SRD 5.2 has no opposed checks. In a contest the other side's total counts as the DC, so a tie is a
+  success for the one the check is for. The reply says that this is the game master's call.
+- When several roll against a creature, the reply counts who succeeds, and the game master decides what
+  that means for the group.
+- In a fight, a name means the creature in the fight with that name, then the SRD's own, and only then a
+  creature with the word in its name: `wolf` is not the Dire Wolf.
+- In a fight, conditions, Exhaustion, spells such as Bless or Guidance and a Wild Shape count too.
+  `fight_action` hides, grapples, shoves and casts, because it also applies what follows, so
+  `make_check` sends those there. A monster can hide with `make_check`, as `fight_action` is for the
+  players' side. The Influence, Search and Study actions are only named in the reply: the check doesn't
+  take them off the turn.
+- Outside a fight, the server keeps Hit Points but no conditions and no Exhaustion. The assistant gives
+  those as `disadvantage`, or counts them itself. Dice that a spell adds, such as Guidance, go in
+  `bonus`: "1d4".
+- What hangs on the scene is not counted, and the reply quotes it: a trait such as Sunlight Sensitivity,
+  an item such as Eyes of the Eagle, and outside a fight a paladin's Aura of Protection for allies. In a
+  fight, the aura counts for the allies within its reach.
+- A sheet has no tool proficiencies. For a tool, `roll_dice` rolls the d20 with its bonus.
+
+## Search by meaning
+
+`search_srd`, `find_items` and `find_monsters` go by the words of an entry, and put misspelled names
+right. They also go by what a search means, so that "fix a broken vase" finds Mending and "a blade
+that burns" finds the Flame Tongue. A small language model does this on the server, so no search
+leaves it.
+
+The SRD and the model are in English, so a search in another language finds little. The tools say
+that searches match English words. Homebrew is found by the name it was given.
+
+Both ways count together, and an exact name always comes first. An entry that has none of the words
+is marked. When no entry has any word of the search as it was written, the reply says that its list is
+a guess. It also says so when no entry has all of the words: the SRD
+may not have what was asked for.
+
+`find_items` and `find_monsters` show the names that fit first. When there are none, they say so and list what
+comes nearest. When even that looks like a guess, the reply says that nothing fits before it suggests
+making a new item or monster.
+
+## Maps
+
+`start_fight` takes the map closest to the scene:
+
+| Map | What it offers |
+|---|---|
+| `open-field` | Nothing in the way. `distance_ft` says how far apart the sides start |
+| `forest-road` | Trees and brush, with foes on both sides of a road |
+| `river-crossing` | A river to wade through, or a narrow bridge to hold |
+| `cave` | Two chambers, a gap between them and a long way round |
+| `dungeon-rooms` | Two rooms, doorways and a corridor |
+| `temple-hall` | Pillars, rubble and an altar |
+| `tavern` | Tables, a counter and a kitchen |
+| `town-street` | Houses, alleys, a cart and a stall |
+| `camp` | Tents and a palisade with a gate |
+
+Walls block movement and sight. Low things such as tables give half cover, and rough ground costs
+double movement. Monsters find their way round. Every reply in a fight draws the map, with a
+capital letter for each hero and a small one for each foe. The list below the map says who stands on
+rough ground, because the letter hides it.
+
+## Places in a fight
+
+`fight_action` takes a `cell`, column and row, for what goes to a place:
+
+- **Moving.** The character walks there.
+- **An area.** A Fireball or a Web lands on the cell, which must be in range with a clear path to it. A
+  cone, a line or a cube that starts at the caster is aimed so that it covers the cell, in one of eight
+  directions. An area can also be aimed at a creature in `targets`. When it would miss a creature that
+  `targets` names, or the cell, nothing is cast, and the reply says what is out of its reach. A cloud
+  that the engine works out nothing for, such as Silence or Fog Cloud, takes a cell and no `targets`;
+  the reply gives its text to apply.
+- **A teleport.** Misty Step, Dimension Door, the Goliath's Cloud's Jaunt and a Cape of the Mountebank
+  move the character to the cell, if it is free, in range and, for all but Dimension Door, in sight.
+  Nobody gets an Opportunity Attack. Dimension Door takes along a friend within 5 feet, named in
+  `targets`.
+
+`preview` says whom an area would catch, friends and the caster included, and spends nothing. It is
+refused when the cast itself would be. The reply to the real cast names everyone too.
+
+`spare` leaves friends out of an area that lets its caster choose, such as an Evoker's Fireball with
+Sculpt Spells. `willing` names friends who choose to fail the saving throw, for a Polymorph they want.
+
+A cast names no more creatures than the spell affects, and only of the type it is for: Hold Person at a
+Wolf is refused, and nothing is spent. When someone fails a saving throw and the engine has nothing to do
+with that, as with Command or Grease, the reply says so and gives the text.
+
+These rules leave some things to the assistant. The walls, such as Wall of Fire, and Confusion are
+aimed at one creature and work out what happens to that one. Any other teleport is a text to apply, such
+as Teleport, the Boon of Dimensional Travel or an item's own. Monsters don't teleport. Dimension Door
+into an occupied space is refused, where the SRD has the spell fail and deal damage.
+
+A hero makes an Opportunity Attack with whatever they carry that does the most to that foe on average,
+or an Unarmed Strike. The reply names the weapon. Someone with a Shield never uses a Two-Handed weapon
+for it.
+
+## Making a character
+
+`add_character` takes the choices the player has made so far. The sheet that comes back lists what is
+still to choose, with the options or where to find them: skills and from which list, the background
+and its ability score increases, the subclass, feats, Fighting Styles, Weapon Mastery, spells,
+starting equipment or gold. The assistant asks the player and calls again with every choice. `level_up`
+can fill most of the gaps too. An unfinished character can play.
+
+Starting equipment can be written as the SRD prints it: `8 javelins`, `great sword`, `20 arrows`. When
+several names are wrong, the refusal lists them all.
+
+An option can go by a short name when only one of those open to the character fits: `protector` for a
+Cleric's Divine Order. When several fit or none does, the refusal gives the names that work.
+
+What is checked:
+
+- The six ability scores are whole numbers from 3 to 20 before increases, and come with the way they
+  were made: standard array, point buy, rolled, or a house rule. The first two are proved, and a
+  rolled score is 18 at most. The server doesn't roll them itself.
+- Nobody has more skills, feats, styles, cantrips or prepared spells than the build gives, and class
+  skills are on the class's list. Spells are of a level the class can prepare, and on its spell list.
+  Those that come by themselves, from a subclass or a species for example, take no place and are always ready to cast.
+- With more than one class, each one's primary ability is 13 or more.
+
+A feature that takes spells from other lists is held to those: a Bard's Magical Secrets and Magical
+Discoveries, Magic Initiate, Blessed Warrior, Druidic Warrior and a High Elf's cantrip. The Book of
+Shadows takes from any. `get_srd_entry` on a class lists its spells, and on a spell names its
+classes. A character from before this check keeps the spells it has. With two classes, a level
+trades only spells of its own class. Arcane Vigor isn't in the SRD, and an older version offered it
+by mistake: a character who had it plays on without it, and the sheet asks for another spell. An item
+made to cast it stays with its owner and casts nothing until it is made anew.
+
+Spells that come from a class, a subclass, a species or a feat are on the sheet and ready in a
+fight, with the ability they are cast with. The casts that cost no slot are counted on the sheet, or
+marked as at will: a Ranger's Hunter's Mark, a Paladin's Divine Smite, a Warlock's Armor of Shadows. A
+Druid of the Circle of the Land picks the land, as `land:arid`, and a species with spells the ability
+for them, as `lineage-ability:wisdom`.
+
+A table can want what the rules refuse. The assistant then says the table's rule in `house_rule`. The
+sheet shows it, and it stays on the campaign among the [rulings](#rulings), with what it allowed. It
+opens what the server counts, not what the rules engine can't play, such as a score raised above 20.
+
+Hit Points above level 1 are the fixed values, or dice that the server rolls. The sheet lists the
+results, and a correction keeps them.
+
+## Gaining a level
+
+`level_up` raises one character by one level. Belongings, money, wounds, and spent spell slots and
+uses stay as they are. When the level brings choices, the first call is refused and lists each one
+with its options, so that the assistant can ask the player: a subclass, a feat or higher ability
+scores, cantrips and prepared spells, the Wizard's spellbook, Expertise, Weapon Mastery, Metamagic,
+Eldritch Invocations, Wild Shape forms. It also says what the class lets the player swap at a new
+level, such as a Sorcerer's cantrip or a Fighter's Fighting Style.
+
+Hit Points go up by the fixed value, or by a die that the server rolls if the player prefers.
+`house_rule` works here as it does for a new character, and a pick that a house rule once allowed
+takes no place at a later level.
+
+In a fight, Wild Shape takes only the forms picked for the character. Someone added without any can
+take every form the rules allow. Weapon Mastery works the same way: with the kinds of weapons picked,
+or with every kind the class could pick while none is. A homebrew weapon counts as the ordinary one
+it is based on.
+
+A character can take levels in another class when both classes' primary abilities are 13 or more.
+The rules engine keeps one subclass and one spellcasting ability for each character. So the server
+refuses a level that would bring a second subclass, and a new class that casts with another ability
+than the first.
+
+A few choices aren't kept, and the reply names them: languages, tools and a Hunter's options. The
+server keeps each option once, so a Warlock can't take Agonizing Blast, Eldritch Spear, Repelling
+Blast or Lessons of the First Ones a second time, as the SRD allows.
+
+## Items
+
+A character's things and money are part of the saved sheet. Armor that isn't worn waits in the
+pack. What a worn or attuned magic item changes shows on the sheet and counts in checks and
+fights: Armor Class, ability scores, saving throws, spell attacks, Resistances, senses.
+
+The assistant can make items of its own with `create_item`. They work like the SRD's, because
+they are built from the same parts:
+
+- A weapon or armor takes an ordinary one as its base, and can add a bonus of up to +3. A weapon
+  can also add damage dice, such as 1d6 fire.
+- Any item can raise Armor Class, saving throws, spell attacks or an ability score, or give
+  Resistance, for as long as it is carried.
+- An item can heal, or cast an SRD spell, once or a number of times each day.
+
+Anything else in an item's description is story, and the assistant applies it. Which campaigns can
+use an item, and how to change or remove one: see [Homebrew](#homebrew).
+
+Some SRD items leave open which weapon or armor they are, such as a Flame Tongue or a +1 Weapon. They
+do nothing in a fight as they are: `create_item` makes them on the weapon the player wants.
+
+An item can hold any spell, but these fights don't cast a Reaction, a spell that takes longer than a
+turn, or a few others from an item. The server says so when the item is made.
+
+About 20 SRD items have a lasting effect that isn't applied, or only in part, such as a Ring of
+Resistance, whose damage type is the storyteller's to choose. The server says so when a character
+gets one.
+
+## Monsters
+
+`create_monster` makes a monster for the campaign. It starts from an SRD stat block and changes
+what the assistant names. Everything else stays as it was, size and Proficiency Bonus included.
+Then `start_fight` takes it like any other foe, beside SRD ones.
+
+What can change, and works in fights:
+
+- Name, creature type, Hit Points, Armor Class, walking and flying speed.
+- Ability scores, with the attacks, saving throws and most save DCs that follow from them.
+- Saving throw proficiencies, damage Resistances, Immunities and Vulnerabilities, and conditions
+  it is immune to.
+- Added traits: Legendary Resistance, Magic Resistance, Pack Tactics, Undead Fortitude and
+  Regeneration.
+- Its attacks, melee or ranged, with up to six in a turn. A monster with both kinds makes any mix
+  of the ones that reach.
+- Saving throw effects that deal damage, such as a breath weapon or a burst. Each has a
+  Recharge. They replace the SRD monster's own, Legendary Actions with a saving throw included.
+  It uses one when that is worth more than its attacks.
+- Traits and actions of the SRD monster that it goes without, along with any that use them.
+
+The sheet says which SRD monster it is based on, and marks each trait and action that the rules
+don't play as the storyteller's. The description is the storyteller's too. The base's own attacks
+keep the conditions they give; attacks and saving throw effects that the assistant makes up deal
+damage and nothing else. The SRD data doesn't say how to rate a monster, so a changed one shows no
+Challenge Rating, only the one its base had. The limits are about where the strongest SRD monsters
+are.
+
+A character can't take the form of one with Wild Shape or Polymorph, because the rules
+choose forms by Challenge Rating.
+
+## Homebrew
+
+Items and monsters that the assistant makes are homebrew. Lists, sheets and fights mark them, and
+whatever has no mark is from the SRD. `find_items` and `find_monsters` show both, or only one of them
+with `source`. A name that the SRD uses can't be taken. `search_srd` and `get_srd_entry` know only the
+SRD.
+
+Making one again under the same name corrects it. An item can't change during a fight, and a monster
+not while it is in one. `remove_item` and `remove_monster` take one away, but not an item that a
+character has, nor a monster in the running fight.
+
+Homebrew is kept on the account of the player who made it:
+
+- All campaigns of the account can find it and use it, and nobody else sees it. It comes last in the
+  lists and has the mark "another campaign", so that the assistant doesn't mix two stories unasked. A
+  search by description ends with up to three of them, and they take no SRD entry's place.
+- A campaign gets a copy of its own as soon as a character has the item or a fight begins with the
+  monster, and the reply says so. So a change or a removal in one campaign never touches a character
+  or a fight in another one that has it already.
+- Two campaigns can come to have different versions under one name. The account keeps one of them, and
+  a change or a removal in the campaign with the other one leaves it alone. The reply says so.
+- An assistant that makes something new under a name from another campaign is refused, and can use what
+  is there, choose another name, or remove the old one first.
+- An account can have 100 items and 100 monsters, and so can a campaign. While the account is full,
+  what only a campaign has can still be changed there.
+- Homebrew stays on the account when its campaign is deleted.
+
+## Rulings
+
+Sometimes the rules engine can't decide: a chandelier falls on the ogre, or a spell does something
+the engine doesn't resolve. `make_ruling` then lets the assistant deal damage, heal, or start or end
+a condition. It is a last resort, and it always shows:
+
+- The server rolls the dice. The assistant can't name a number of Hit Points.
+- Rulings need a reason, which the players read. The reply marks each one "not from the rules
+  engine", the end of the fight lists it, and it stays on the campaign.
+- A fight takes 5. Ending a condition doesn't count.
+- The creature's Resistances and Immunities still apply.
+- Outside a fight, rulings can only bring back a dead character, with 1 Hit Point.
+
+The [house rules](#making-a-character) of characters are listed with them.
+
+Rulings about an SRD rule name that rule, because a rule that needs one is a gap to fix. The makers
+of Glitnir can list the rulings by rule, without campaign codes, with the reasons the assistants wrote.
+
+## Campaigns and accounts
+
+A player signs in with a free account, and the campaigns are there in every chat. A campaign opens
+only for the account that began it. `list_campaigns` shows them, each with its code. `search_srd`,
+`get_srd_entry` and `roll_dice` need no account. The server keeps nothing about a player but the
+account's id.
+
+An account can have 50 campaigns, each with a name of its own. A campaign holds 6 living and 20
+characters in all. `delete_campaign` removes a campaign for good. The
+[privacy policy](https://glitnir.tapestria.quest/privacy/) says what is kept and how to have it
+deleted.
+
+A fight that is open while Glitnir is updated may be closed by the next action, because the same
+dice could then give another result. The characters keep what they had after the last one.
+
+An update can also check a choice that wasn't checked before, and then refuse a character it
+once accepted. `get_campaign` names the character, says why and shows what is saved, so that the
+assistant can repair it with `add_character`. The other characters can play on. The same goes for a
+homebrew item or monster whose base the SRD no longer has: `get_campaign` names it, and it works again
+once it is made anew.
+
+## What isn't covered
+
+- Ready actions, moving a Hunter's Mark, and Reactions other than [Shield and
+  Counterspell](#reactions): Feather Fall, Uncanny Dodge, the Reactions of monsters. A cast that would
+  only waste its slot is refused.
+- What a monster does besides damage where its text isn't a plain condition. The reply [quotes
+  it](#what-a-hit-does-besides-damage). Traits that act by themselves, such as the Ghast's Stench,
+  aren't quoted: `find_monsters` shows them.
+- What a spell does on later turns, such as Call Lightning's next bolts or a wall's damage to who
+  enters it, and the explosion of an Ice Knife. The reply says so when the spell is cast. A Spiritual
+  Weapon does attack again.
+- True Strike, Sorcerous Burst, Delayed Blast Fireball and Phantasmal Killer. A fight refuses them
+  before a slot is spent.
+- What a spell does outside a fight. `cast_or_use` spends the slot and gives the text, and
+  the assistant applies it. Mage Armor cast before a fight doesn't count in it.
+- A Monk's Self-Restoration, which ends Charmed, Frightened or Poisoned at the end of the monk's turn.
+  The assistant ends it with [`make_ruling`](#rulings).
+- Features that let a class cast more, such as Arcane Recovery, Magical Cunning and Natural Recovery.
+- Damage in a fight that no creature deals, such as a falling tree, other than by
+  [rulings](#rulings).
+- Temporary Hit Points and lasting effects don't carry from one fight to the next.
+- Changing prepared spells, weapon masteries or Wild Shape forms after a Long Rest, other than by
+  adding the character again with `replaces`.
+- Experience points, and homebrew spells and classes.
+- People who aren't in the party. An SRD stat block can stand in for one in a fight, but the server
+  keeps nothing about them afterwards.
+- Fights use the maps listed above. An assistant can't draw its own, and height, light and doors
+  that open or close aren't part of them.
+- About 65 spell effects, such as Vicious Mockery's Disadvantage, some of what others change, such
+  as Haste's additional action, and the spells and items the engine doesn't resolve. They are
+  accepted, and the reply gives their text for the assistant to apply. The
+  [capability matrix](https://doomring.tapestria.quest/capabilities/) lists what resolves.
+
+## Development
+
+Notes for working on the code. In a checkout of the repository:
 
 ```bash
-uv run --package glitnir-mcp glitnir-mcp          # one app on this machine, over stdio
-uv run --package glitnir-mcp glitnir-mcp --http   # over HTTP, at http://127.0.0.1:8030/mcp
+uv sync --extra dev
+make check                                        # in packages/glitnir-mcp
+uv run --package glitnir-mcp glitnir-mcp          # over stdio, without accounts
+uv run --package glitnir-mcp glitnir-mcp --http   # at http://127.0.0.1:8030/mcp
+uv run --package glitnir-mcp glitnir-mcp --help   # all options
 ```
 
-With the `meaning` extra and a small model, the searches also find entries by what a query
-means:
+`tests/test_every_monster.py` fights every SRD monster and takes about two minutes. Leave
+it out with `--ignore tests/test_every_monster.py` while you work.
+
+`entry_vectors.npz` holds what a larger model made of each SRD entry, for the search by meaning.
+When an entry's text changes, a test fails and names it. Then run `make vectors`, which encodes the
+changed entries again. The first time it downloads that model, 436 MB.
+
+### Search model
 
 ```bash
 uv run --package glitnir-mcp --extra meaning glitnir-mcp --fetch-model   # once
 uv run --package glitnir-mcp --extra meaning glitnir-mcp
 ```
 
-[The documentation](https://tapestria.github.io/nat20/mcp/) covers connecting an app,
-the twenty-one tools, two more for a public server with accounts, how fights are saved and what
-isn't covered.
+- The tests of what the model finds are skipped until it is in its usual folder. CI fetches it.
+- The `meaning` extra adds about 150 MB of libraries. The model is a 24 MB download, and takes
+  about 100 MB of memory and a second at the start.
+- `--fetch-model` downloads one fixed revision from Hugging Face and checks each file against its
+  known SHA-256. Run again, it fetches only what is missing or damaged. The server itself never
+  downloads anything.
+- The first lines of the log say how the search goes. Without the model, or with a broken one, the
+  server starts all the same, goes by words and says why.
+- Homebrew is read at the first search that goes by meaning, and again after a restart: about a
+  tenth of a second for a monster. Other calls go on meanwhile.
 
-## Development
+### Saved data
 
-```bash
-uv sync --extra dev
-make check
-```
+- Without accounts, whoever has a campaign's code can play it. The database keeps a hash of the
+  code, never the code, so a lost code can't be recovered. Homebrew belongs to one campaign.
+- A fight is saved as its starting point, a dice seed and the actions taken, and each call plays it
+  back. It survives a restart, but not an update of the server, the engine or the dataset.
+- An older version opens campaigns that a newer one saved, but its first save of a campaign drops
+  what it doesn't know, such as homebrew monsters. One from before homebrew was kept on accounts
+  shows each campaign only its own, and its `--export-account` and `--delete-account` leave out what
+  is on the account: run them again with the newer version. Homebrew that a player removes while the
+  older version runs is still on the account when the newer one is back. So copy the data folder
+  before switching versions.
+- `--rulings` lists all rulings by SRD rule.
+- `--export CODE` prints everything kept about a campaign as JSON, and `--delete CODE` removes it
+  for good, also while the server is running. Both refuse a campaign that has an owner. Copies of
+  the database still have it.
+- `--export-account ID` and `--delete-account ID` do the same for everything an account has. An app
+  that is signed in can begin a new campaign until its token runs out, so run `--delete-account`
+  once more after that.
 
-`tests/test_every_monster.py` fights every SRD monster and takes about two minutes. Leave
-it out with `--ignore tests/test_every_monster.py` while you work.
+### HTTP
 
-The tests of what the search model finds are skipped until `uv run glitnir-mcp --fetch-model` has
-put it into its usual folder. CI fetches it.
+- The server listens without HTTPS. `--public-host` names the host it is reached by, and a request
+  for any other name is refused.
+- The limits on calls and new campaigns are counted in memory by one process. `--calls-per-minute`
+  doesn't count `search_srd`, `get_srd_entry` and `roll_dice`.
+- The log has one line for each call, with the tool, the outcome, the time and part of the
+  campaign's hash. It never has the code or what was said. A call with arguments that the tool
+  doesn't take, such as a name that is too long, is turned away before that: it isn't counted or
+  logged.
 
-`entry_vectors.npz` holds what a larger model made of each SRD entry, for the search by meaning.
-When an entry's text changes, a test fails and names it. Then run `make vectors`, which encodes the
-changed entries again. The first time it downloads that model, 436 MB.
+### Accounts
 
-The rules text comes from [`dnd5e-srd-data`](https://pypi.org/project/dnd5e-srd-data/),
-which is licensed CC-BY-4.0 from the System Reference Document 5.2 by Wizards of the Coast
-LLC, and so are the entry vectors made from it. The search model is under Apache-2.0 and isn't part
-of this package: see [LICENSES.md](https://github.com/tapestria/nat20/blob/main/LICENSES.md). Not
+`--sign-in-issuer` names the OAuth service that keeps the accounts, written exactly as the `iss` of
+its tokens, and `--public-url` the full address that players connect to. Only the two together work.
+The server only checks tokens and holds no secret of that service.
+
+- A call without an account to any tool but `search_srd`, `get_srd_entry` and `roll_dice` gets a 401
+  that says where to sign in, as the
+  [MCP authorization specification](https://modelcontextprotocol.io/specification/latest/basic/authorization)
+  describes. The app finds the details at `/.well-known/oauth-protected-resource/mcp`, so anything
+  in front of the server must pass that address on too.
+- Access tokens have the form of [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068), signed with
+  RS256 and of the type `at+jwt`. The service publishes its keys at `/.well-known/jwks.json` under
+  its address. The audience (`aud`) must be the `--public-url`. The server asks for one permission,
+  `openid`, and keeps the account's id (`sub`). It also keeps each campaign's code, because
+  `list_campaigns` shows it. The code opens nothing by itself.
+- Campaigns that began without accounts stay in the database, but open only on a server without
+  sign-in, and one that has an owner never opens there.
+- The first start of a version that keeps homebrew on accounts puts the homebrew of each campaign on
+  its owner's account. Where two campaigns use one name for different things, the account gets the
+  one played last. Of more than 100 items or monsters it gets the newest 100. Each campaign keeps its
+  own.
+
+The options that lower an account's limits are off by default:
+
+- `--campaigns-per-account` and `--living-per-campaign` stop only a new campaign and a new character.
+  Nothing that is there is deleted or locked: an account with more than its limit plays on in all of
+  it, and a character can still be corrected or replaced (`replaces`) and a dead one brought back, up
+  to 6 living. Dead characters don't count.
+- `--unlimited-accounts` is a UTF-8 text file with one account id (`sub`) a line. Blank lines and
+  lines that begin with `#` don't count. The file is read anew each time, so a change counts from the
+  next call: write a new file and rename it into place. If it can't be read, nobody is limited and a
+  warning is logged.
+- A refusal names the `--limits-page`, and with it gives the last 6 characters of the account's id,
+  so that a player can tell which account a chat uses.
+
+## License
+
+The code is MIT. The rules text comes from [`dnd5e-srd-data`](https://pypi.org/project/dnd5e-srd-data/),
+which is licensed CC-BY-4.0 from the System Reference Document 5.2 and 5.2.1 by Wizards of the
+Coast LLC, and so are the entry vectors made from it. The search model, MongoDB's
+[mdbr-leaf-ir](https://huggingface.co/MongoDB/mdbr-leaf-ir), is under Apache-2.0 and isn't part
+of this package: see [LICENSES.md](https://github.com/tapestria/doomring/blob/main/LICENSES.md). Not
 affiliated with or endorsed by Wizards of the Coast.
 
 ---
 
-Part of [Glitnir](https://github.com/tapestria/nat20), the rules engine behind
-[Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
-dark-fantasy world that every player shares.
+Glitnir and Doomring are free to use. Both come from [Tapestria](https://tapestria.quest), a
+persistent AI RPG by a solo developer.

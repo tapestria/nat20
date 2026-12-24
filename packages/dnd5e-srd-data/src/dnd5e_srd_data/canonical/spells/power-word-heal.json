@@ -99,11 +99,15 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric"
+  ],
   "components": [
     "V"
   ],
   "concentration": false,
-  "description": "A wave of healing energy washes over one creature you can see within range. The target regains all its Hit Points. If the creature has the &amp;Reference[Charmed], &amp;Reference[Frightened], &amp;Reference[Paralyzed], &amp;Reference[Poisoned], or &amp;Reference[Stunned] condition, the condition ends. If the creature has the &amp;Reference[Prone] condition, it can use its Reaction to stand up.\n\nFoundry Note\n\nThe Heal Fully activity is configured to heal 1,000 Hit Points such that any single creature can be healed fully.",
+  "description": "A wave of healing energy washes over one creature you can see within range. The target regains all its Hit Points. If the creature has the &amp;Reference[Charmed], &amp;Reference[Frightened], &amp;Reference[Paralyzed], &amp;Reference[Poisoned], or &amp;Reference[Stunned] condition, the condition ends. If the creature has the &amp;Reference[Prone] condition, it can use its Reaction to stand up.",
   "duration": {
     "units": "inst",
     "value": null

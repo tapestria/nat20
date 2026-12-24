@@ -31,8 +31,8 @@ def test_c18_s01_recharge_gates_a_breath_weapon_ai_cannot_select_it():
     monster's turns, roll 1d6. If the roll is within the number range
     given in the notation ..., the monster regains the use of that part."
     (packs/_source/content24/monsters/monsters.yml:8551-8555, "Limited
-    Usage"). ``rank_monster_actions`` ranks an available recharge action
-    (Fire Breath, Recharge 6) ahead of Claw, so the mephit opens with it
+    Usage"). An available recharge action (Fire Breath, Recharge 6) is worth more
+    than Claw, so the mephit opens with it
     while it's available (turn 1); the recharge roll fires at the start of
     its next turn (turn 2), emitting ``RechargeRolled``.
     """
@@ -349,7 +349,7 @@ def test_c18_s04_troll_regeneration_heals_at_start_of_turn_above_zero_hp():
     live = run_async(_run())
     heals = [e for e in events_of(live, HealingApplied) if e.target_id == "mon:troll"]
     assert heals
-    assert heals[0].amount == 10
+    assert heals[0].amount == 15
 
 
 def test_c18_s05_magic_resistance_grants_advantage_on_saves_vs_spells():
@@ -512,9 +512,8 @@ def test_c18_s07_stat_block_spellcaster_monster_actually_casts():
     spell save DC ..., and spell attack bonus ..."
     (packs/_source/content24/monsters/monsters.yml:262-286,
     "Spellcasting"). ``Monster.spellcasting_ability`` (C18) hydrates onto
-    the live ``Combatant``; ``_monster_cast_candidate`` picks the mage's
-    first offensive limited-use spell (Fireball, listed ahead of the two
-    other N/Day tiers) and ``_resolve_monster_cast`` resolves it against
+    the live ``Combatant``; the mage takes its most damaging spell in range
+    (Fireball: Cone of Cold is out of it) and ``_resolve_monster_cast`` resolves it against
     the stat block's own ability/PB — int 17 (+3) + PB +3 -> DC 14.
     """
 
@@ -541,12 +540,12 @@ def test_c18_s07_stat_block_spellcaster_monster_actually_casts():
                     hp_current=40,
                     hp_max=40,
                     ac=12,
-                    # 30 ft from the hero: its Fireball leaves the mage outside.
-                    zone_id=cell(6, 0),
+                    # 95 ft from the hero: beyond its walk and Cone of Cold's 60 feet.
+                    zone_id=cell(19, 0),
                     monster_template_slug="mage",
                 )
             ],
-            grid_scene=grid_scene(),
+            grid_scene=grid_scene(width=20),
             rng_seed=5,
         )
         live = _get_live(start.handle)

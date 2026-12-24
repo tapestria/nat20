@@ -92,7 +92,7 @@
     },
     {
       "activation": {
-        "condition": "end of turn of initial casting",
+        "condition": "",
         "override": true,
         "reaction_conditions": [],
         "type": "",
@@ -182,7 +182,7 @@
     },
     {
       "activation": {
-        "condition": "when a structure drops to 0 Hit Points",
+        "condition": "",
         "override": true,
         "reaction_conditions": [],
         "type": "",
@@ -249,7 +249,7 @@
       "name": "Collapsing Structure Save",
       "range": {
         "override": true,
-        "special": "half of the structure's height",
+        "special": "",
         "units": "spec",
         "value": null
       },
@@ -306,6 +306,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric",
+    "druid",
+    "sorcerer"
+  ],
   "components": [
     "M",
     "S",

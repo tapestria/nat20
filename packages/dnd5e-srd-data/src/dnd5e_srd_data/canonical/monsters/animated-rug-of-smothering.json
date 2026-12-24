@@ -94,8 +94,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -234,11 +234,23 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Medium or smaller creature, the [[lookup @name lowercase]]{monster} can give it the &amp;Reference[Grappled apply=false] condition (escape DC [[lookup @skills.ath.passive]]) instead of dealing damage. Until the grapple ends, the target has the &amp;Reference[Blinded apply=false] and &amp;Reference[Restrained apply=false] conditions, is &amp;Reference[Suffocating]{suffocating}, and takes [[/damage average]] damage at the start of each of its turns. [[lookup @name lowercase]]{monster} rug can smother only one creature at a time.\n\nWhile grappling the target, the [[lookup @name lowercase]]{monster} can't take this action, the [[lookup @name lowercase]]{monster} halves the damage it takes (round down), and the target takes the same amount of damage.",
+      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a Medium or smaller creature, the [[lookup @name lowercase]]{monster} can give it the &amp;Reference[Grappled apply=false] condition (escape DC [[lookup @skills.ath.passive]]) instead of dealing damage. Until the grapple ends, the target has the &amp;Reference[Blinded apply=false] and &amp;Reference[Restrained apply=false] conditions, is &amp;Reference[Suffocating]{suffocating}, and takes [[/damage average]] damage at the start of each of its turns. The [[lookup @name lowercase]]{monster} can smother only one creature at a time.\n\nWhile grappling the target, the [[lookup @name lowercase]]{monster} can't take this action, the [[lookup @name lowercase]]{monster} halves the damage it takes (round down), and the target takes the same amount of damage.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Smother",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Medium or smaller creature, the [[lookup @name lowercase]]{monster} can give it the &amp;Reference[Grappled apply=false] condition (escape DC [[lookup @skills.ath.passive]]) instead of dealing damage.",
+          "Until the grapple ends, the target has the &amp;Reference[Blinded apply=false] and &amp;Reference[Restrained apply=false] conditions, is &amp;Reference[Suffocating]{suffocating}, and takes [[/damage average]] damage at the start of each of its turns.",
+          "The [[lookup @name lowercase]]{monster} can smother only one creature at a time.",
+          "While grappling the target, the [[lookup @name lowercase]]{monster} can't take this action, the [[lookup @name lowercase]]{monster} halves the damage it takes (round down), and the target takes the same amount of damage."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "smother",
       "uses_per_day": null
@@ -266,6 +278,7 @@
   "description": "",
   "hp": 27,
   "hp_dice": "5d10",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

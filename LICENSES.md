@@ -1,6 +1,6 @@
 # Licensing
 
-Glitnir is **split-licensed**. Which license applies depends on what you are using.
+Doomring, the 5e rules engine for Python, is **split-licensed**. Which license applies depends on what you are using.
 
 | What | License | File |
 |---|---|---|
@@ -26,10 +26,10 @@ If you redistribute the dataset — or anything derived from it — you must kee
 the attribution chain intact. See [`NOTICE`](NOTICE) for the consolidated
 attribution:
 
-> System Reference Document 5.1 and 5.2 © Wizards of the Coast LLC, licensed
+> System Reference Document 5.1, 5.2 and 5.2.1 © Wizards of the Coast LLC, licensed
 > under CC-BY-4.0. Portions derived from the Foundry VTT dnd5e system
 > (CC-BY-4.0), cross-checked against open5e (CC-BY-4.0) and 5e-bits/5e-database
 > (MIT).
 
-Glitnir is an independent, unofficial project and is **not affiliated with or
+Doomring is an independent, unofficial project and is **not affiliated with or
 endorsed by Wizards of the Coast**.

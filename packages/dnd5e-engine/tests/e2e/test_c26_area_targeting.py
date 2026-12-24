@@ -220,13 +220,14 @@ def test_c26_s03_no_enemy_in_reach_means_no_breath() -> None:
 
 
 def test_c26_s04_a_monster_fireball_catches_the_cluster() -> None:
+    # Too far for its Cone of Cold, which would do more.
     mage = _foe("mon:mage", cell(0, 5), "mage", initiative=20, hp_current=81)
     party = [
-        _sturdy("char:a", cell(8, 5), 10),
-        _sturdy("char:b", cell(9, 6), 9),
-        _sturdy("char:c", cell(10, 4), 8),
+        _sturdy("char:a", cell(21, 5), 10),
+        _sturdy("char:b", cell(22, 6), 9),
+        _sturdy("char:c", cell(23, 4), 8),
     ]
-    handle, live = _start(party, [mage], session="e2e-c26-s04")
+    handle, live = _start(party, [mage], session="e2e-c26-s04", grid=grid_scene(25, 12))
     _monster_turn(handle)
     [cast] = events_of(live, SpellCast)
     assert (cast.spell_id, cast.slot_level) == ("fireball", 4)

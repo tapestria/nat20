@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -944,7 +944,11 @@
     }
   ],
   "alignment": "Lawful Good",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "charmed",
+    "exhaustion",
+    "frightened"
+  ],
   "cr": 10.0,
   "creature_size": "medium",
   "creature_type": "celestial",
@@ -956,6 +960,7 @@
   "description": "",
   "hp": 229,
   "hp_dice": "27d8 + 108",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [
     "standard",

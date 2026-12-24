@@ -140,7 +140,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "Can target only the Silver Raven"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -177,7 +177,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "The Silver Raven in raven form",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -212,7 +212,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "See Figurine of Wondrous Power\n\nThis silver statuette of a raven can become a Raven for up to 12 hours. Once it has been used, it can't be used again until 2 days have passed. While in raven form, the figurine grants you the ability to cast Animal Messenger on it.\n\nFoundry Note\n\nThis item's limited uses represent the 2 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis silver statuette of a raven can become a Raven for up to 12 hours. Once it has been used, it can't be used again until 2 days have passed. While in raven form, the figurine grants you the ability to cast Animal Messenger on it.",
   "item_kind": "magic_item",
   "name": "Silver Raven",
   "passive_effects": [],

@@ -111,8 +111,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -234,11 +234,22 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, its Hit Point maximum doesn't return to normal when finishing a Long Rest, and its Hit Point maximum decreases by [[/r 3d6#HP Max Decrease]]{10 (3d6)} every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
+      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a creature, it is cursed. While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by [[/r 3d6#HP Max Decrease]]{10 (3d6)} every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Rotting Fist",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a creature, it is cursed.",
+          "While cursed, the target can't regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by [[/r 3d6#HP Max Decrease]]{10 (3d6)} every 24 hours that elapse.",
+          "A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "rotting-fist",
       "uses_per_day": null
@@ -912,8 +923,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -966,11 +977,11 @@
       "activities": [
         {
           "activation": {
-            "condition": "The attacking creature is hit by an attack roll",
+            "condition": "",
             "override": false,
             "reaction_conditions": [
               {
-                "condition_text": "The attacking creature is hit by an attack roll",
+                "condition_text": "",
                 "kind": "hit_by_attack",
                 "max_range_ft": null,
                 "target_spell_slug": null
@@ -1105,12 +1116,12 @@
             "on_save": "none",
             "parts": [
               {
-                "bonus": "",
+                "bonus": "4",
                 "custom": {
                   "enabled": false,
                   "formula": ""
                 },
-                "denomination": 8,
+                "denomination": 6,
                 "number": 6,
                 "scaling": {
                   "formula": "",
@@ -1208,6 +1219,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Dreadful Glare",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "paralyzed",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "dreadful-glare",
       "uses_per_day": null
@@ -1235,6 +1267,7 @@
   "description": "",
   "hp": 187,
   "hp_dice": "25d8 + 75",
+  "initiative_bonus": 10,
   "lair_actions": [],
   "languages": [
     "Common plus three other languages"
@@ -1326,7 +1359,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} uses [[/item .mmDreadfulGlare0]]{Dreadful Glare}.",
+      "description": "The [[lookup @name lowercase]]{monster} uses [[/item .mmDreadfulGlare0]]{Dreadful Glare}. The [[lookup @name lowercase]]{monster} can't take this action again until the start of its next turn.",
       "kind": "legendary",
       "legendary_cost": 1,
       "mechanic": null,
@@ -1717,5 +1750,5 @@
       "uses_per_day": null
     }
   ],
-  "spellcasting_ability": null
+  "spellcasting_ability": "wis"
 }

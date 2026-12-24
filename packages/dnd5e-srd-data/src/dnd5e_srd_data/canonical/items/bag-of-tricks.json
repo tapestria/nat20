@@ -38,12 +38,12 @@
       "creature_sizes": [],
       "creature_types": [],
       "description": {
-        "chat_flavor": "Transformed creature determined by GM or table roll"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
         "override": false,
-        "special": "Until the next dawn or when creature is reduced to 0 Hit Points.",
+        "special": "",
         "units": "spec",
         "value": null
       },

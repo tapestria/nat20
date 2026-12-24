@@ -140,6 +140,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Gore",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a Large or smaller creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "gore",
       "uses_per_day": null
@@ -271,6 +280,39 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Petrifying Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "restrained",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "petrified",
+              "ends_on_damage": false,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": null,
+              "repeats_save": null,
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": "5-6",
       "slug": "petrifying-breath",
       "uses_per_day": null
@@ -391,13 +433,23 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Trample",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": false,
+        "has_any": [
+          "prone"
+        ]
+      },
       "recharge": null,
       "slug": "trample",
       "uses_per_day": null
     }
   ],
   "alignment": "Unaligned",
-  "condition_immunities": [],
+  "condition_immunities": [
+    "exhaustion",
+    "petrified"
+  ],
   "cr": 5.0,
   "creature_size": "large",
   "creature_type": "construct",
@@ -407,6 +459,7 @@
   "description": "",
   "hp": 114,
   "hp_dice": "12d10 + 48",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

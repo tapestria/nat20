@@ -200,6 +200,9 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "M",
     "S",
@@ -273,7 +276,7 @@
     },
     {
       "changes": [],
-      "description": "<p>The attacker has the &amp;Reference[Blinded apply=false] condition until the end of its next turn.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "rounds": 1

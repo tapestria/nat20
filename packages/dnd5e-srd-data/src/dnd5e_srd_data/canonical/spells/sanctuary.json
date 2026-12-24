@@ -188,6 +188,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "cleric"
+  ],
   "components": [
     "M",
     "S",

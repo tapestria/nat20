@@ -75,7 +75,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "Huge or smaller you can see",
+          "special": "",
           "type": "creature"
         },
         "override": false,

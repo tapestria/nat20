@@ -11,6 +11,7 @@ import pytest
 from dnd5e_srd_data import BundledAssetLoader
 from mcp import Client
 
+from glitnir_mcp import srd
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
 
@@ -215,11 +216,11 @@ async def test_every_srd_item_can_be_read_and_carried(player: Player) -> None:
         some = dict.fromkeys(slugs[start : start + 30], 1)
         await player.begin(BROM | {"equipment": []})
         text = await player.play("change_inventory", character="Brom", gain=some)
-        assert not [slug for slug in some if slug not in text]
+        assert not [slug for slug in some if srd.shown(slug) not in text]
         await player.play("start_fight", monsters=["goblin warrior"])
         await player.play("end_fight")
     for slug in slugs:
-        assert f"({slug})" in await player.play("find_items", query=slug)
+        assert f"({srd.shown(slug)})" in await player.play("find_items", query=slug)
 
 
 # ── items made for a campaign ────────────────────────────────────────────────
@@ -303,7 +304,7 @@ async def test_a_made_potion_heals_and_is_gone(player: Player) -> None:
     await player.play("change_inventory", character="Brom", gain={"red tonic": 2})
     await player.play("change_hp", character="Brom", kind="damage", amount="40")
 
-    await player.play("start_fight", monsters=["goblin warrior"], distance_ft=60)
+    await player.play("start_fight", monsters=["zombie"], distance_ft=60)
     drunk = await player.play("fight_action", action="use_item", character="Brom", item="red tonic")
     assert re.search(r"Brom regains \d+ HP|heals", drunk), drunk
     ended = await player.play("end_fight")
@@ -384,6 +385,20 @@ async def test_two_campaigns_keep_their_items_apart(player: Player) -> None:
     )
 
 
+async def test_an_item_nobody_has_can_be_removed(player: Player) -> None:
+    await player.begin(BROM)
+    await player.play("create_item", **EMBERFANG)
+    await player.play("change_inventory", character="Brom", gain={"emberfang": 1})
+    denied = await player.denied("remove_item", name="Emberfang")
+    assert "Brom has Emberfang. Take it from them with change_inventory first" in denied
+    await player.play("change_inventory", character="Brom", lose={"emberfang": 1})
+    removed = await player.play("remove_item", name="Emberfang (homebrew)")
+    assert removed == "Removed Emberfang from this campaign."
+    assert "no item called" in await player.denied("remove_item", name="emberfang")
+    assert "Longsword is an SRD item" in await player.denied("remove_item", name="longsword")
+    assert "Homebrew" not in await player.play("get_campaign")
+
+
 async def test_the_same_name_corrects_an_item(player: Player) -> None:
     await player.begin(BROM)
     armor = {"name": "Dusk Mail", "description": "Black.", "kind": "armor", "rarity": "rare"}
@@ -406,6 +421,21 @@ async def test_the_same_name_corrects_an_item(player: Player) -> None:
     ("choices", "reason"),
     [
         ({"name": "Longsword"}, "an SRD item already"),
+        *(
+            ({"name": name}, "an SRD item already")
+            for name in (
+                "Spellbook",
+                "Arcane Focus (Crystal)",
+                "Druidic Focus (Quarterstaff)",
+                "Holy Symbol (Amulet)",
+                "Handaxes",
+                "Javelins",
+                "Arrow",
+                "Artisan's Tools",
+                "Musical Instrument",
+                "Gaming Set",
+            )
+        ),
         ({"name": "???"}, "letters"),
         ({"name": "\u0338 \u0338"}, "letters"),
         ({"base": None}, "Name the ordinary weapon"),

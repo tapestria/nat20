@@ -96,11 +96,15 @@ relitigated): `radius_cells = size_ft // cell_size_ft`.
   a 1-cell-wide line (Lightning Bolt's 5 ft width on a 5 ft grid); a
   variable-width line is not modeled (no SRD spell in the corpus needs it
   today; the ignored `template.width` is a recorded BACKLOG line).
-- **`"cube"`** — a `direction` unit vector is required. The cube's SRD point of
+- **`"cube"`** — with a `direction` unit vector: the cube's SRD point of
   origin is a *face*, not the centre, so the cube is placed **adjacent to and
   extending away from** the origin cell along `direction`: a `size_ft` cube is
   the `n x n` block (`n = size_ft // cell_size_ft`) whose near face abuts the
-  origin, and the origin cell itself is **not** in the area.
+  origin, and the origin cell itself is **not** in the area. Without a
+  `direction`: a cube placed at a point within range (Web). SRD 5.2 puts the point
+  "anywhere on a face of the Cube"; the engine takes the face on the ground, so the
+  block stands around the origin cell, which is in the area. A block of an even
+  `n` has no middle cell and reaches one cell further toward column 0 and row 0.
 - **`"cylinder"`** — the grid is strictly 2-D, so a cylinder's height carries no
   geometry: its footprint is exactly its `"sphere"` disc of the same radius,
   origin included. This is a deliberate collapse, not an omission; modelling it
@@ -128,10 +132,17 @@ obstruction must provide **Total Cover**" — so the test is precisely
 "total"` check. Half and three-quarters cover do **not** exclude a cell; they
 only feed the covered creature's AC / Dexterity save.
 
+**Aiming through a cell.** `areas.aim_through` turns a cell into one of the
+`AIM_DIRECTIONS` for a Cone, Cube or Line that starts at the actor. It sorts the
+eight by their angle to the cell and takes the first whose template contains it:
+the nearest is not always enough, because a diagonal cone is narrower on the grid
+than a straight one. When none contains the cell, the nearest wins.
+
 **Monster aim.** `areas.best_aim` places an area for a creature that aims for
 itself (the monster AI). Its candidates are an Emanation from the creature's
 own cell, a Cone, Cube or Line from that cell in each of `AIM_DIRECTIONS`
-(north `(0, -1)` first, then clockwise), and a Sphere or Cylinder centred on
+(north `(0, -1)` first, then clockwise), and a Sphere, Cylinder or Cube within
+range centred on
 each enemy cell the caller offers (foes it can see within range). Each
 candidate's affected creatures come from `area_cells` and `select_affected`;
 it scores enemies minus allies, rejects a candidate that affects the creature
@@ -153,10 +164,13 @@ cut the corner of an obstruction, even though the two cell centres are not
 themselves separated. Walls therefore block movement as well as sight, which was
 not true before C16.
 
-`shortest_path(a, b, *, avoid=())` is BFS over legal steps, skipping every cell
-in `avoid` (the caller passes enemy-occupied cells). The neighbour enumeration
-order is fixed and part of the determinism contract: every seeded monster walk
-must reproduce byte-identically across releases.
+`shortest_path(a, b, *, avoid=(), never_nearer_to=None)` is Dijkstra over legal steps
+priced by `edge_distance`, skipping every cell in `avoid` (the caller passes
+enemy-occupied cells) and every step that shortens the distance to `never_nearer_to`
+(the source of a Frightened mover's fear). The tie-break is part of the determinism contract,
+because seeded walks depend on it: between paths of one price the fewest cells win, then the path whose
+cells come first by `(column, row)`. That is the path the breadth-first search
+before v0.10 found, so a walk changes only where that one was not the cheapest.
 
 ## Wall index
 
@@ -261,12 +275,9 @@ movement in Difficult Terrain costs 1 extra foot." `_handle_move`
 per-step cost and rejects a move that would exceed `movement_remaining`
 without mutating the budget.
 
-**What stays out (shrinks, does not delete, the "Richer pathfinding" BACKLOG
-line):** `shortest_path` remains uniform-cost BFS (fewest CELLS) — it does
-NOT become a cost-aware search (e.g. Dijkstra weighted by `edge_distance`).
-Threat-aware routing (avoiding opportunity-attack reach) and multi-tile
-creature footprints are unaddressed and remain BACKLOG'd; only the terrain
-COST primitive (`edge_distance`) is closed here. `_handle_move` charges it
-step by step, and since C24 `GridTopology.reachable_cells` (a budget-bounded
-Dijkstra over it) feeds the monster flee planner; `shortest_path` itself
-stays fewest-cells BFS.
+`_handle_move` charges it step by step. Since C24 `GridTopology.reachable_cells`
+(a budget-bounded Dijkstra over it) feeds the monster flee planner, and since
+v0.10 `shortest_path` minimises it too.
+
+**What stays out:** threat-aware routing (avoiding opportunity-attack reach) and
+multi-tile creature footprints are unaddressed and remain BACKLOG'd.

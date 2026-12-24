@@ -202,6 +202,10 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

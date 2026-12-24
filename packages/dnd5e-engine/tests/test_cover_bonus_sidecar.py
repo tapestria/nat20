@@ -155,6 +155,7 @@ def test_half_cover_raises_effective_ac_flipping_a_hit_to_a_miss():
     miss_with_cover = _rolled_attack({"mon:foe": "half"}, target_ac=12)
     assert hit_no_cover.is_hit is True
     assert miss_with_cover.is_hit is False
+    assert (hit_no_cover.target_cover, miss_with_cover.target_cover) == ("none", "half")
     assert (
         hit_no_cover.roll_total == miss_with_cover.roll_total == 13
     )  # cover never touches the roll

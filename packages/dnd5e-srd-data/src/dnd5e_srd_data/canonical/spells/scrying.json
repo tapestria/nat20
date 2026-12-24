@@ -58,7 +58,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -148,7 +148,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -238,7 +238,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -328,7 +328,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -418,7 +418,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -508,7 +508,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -598,7 +598,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -688,7 +688,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -778,7 +778,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "creature on same plane of existence or a location you have seen",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -890,7 +890,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "at target location or within 10 feet of target creature",
+          "special": "",
           "type": "space"
         },
         "override": true,
@@ -929,6 +929,13 @@
     "unit": "minute",
     "value": 10
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

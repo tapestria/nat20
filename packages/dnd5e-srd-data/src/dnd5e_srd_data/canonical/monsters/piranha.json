@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -146,6 +146,7 @@
   "description": "",
   "hp": 1,
   "hp_dice": "1d4 - 1",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

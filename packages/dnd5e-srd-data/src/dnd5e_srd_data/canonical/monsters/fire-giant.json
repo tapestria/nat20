@@ -94,7 +94,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} makes two attacks, using [[/item .mmFlameSword0000]]{Flame Sword} or [[/item .mmHammerThrow000]]{Hammer Throw}in any combination.",
+      "description": "The [[lookup @name lowercase]]{monster} makes two attacks, using [[/item .mmFlameSword0000]]{Flame Sword} or [[/item .mmHammerThrow000]]{Hammer Throw} in any combination.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -319,7 +319,7 @@
             ]
           },
           "description": {
-            "chat_flavor": "On Hit: Target pushed 15 feet away."
+            "chat_flavor": ""
           },
           "duration": {
             "concentration": false,
@@ -345,10 +345,11 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "240",
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -393,6 +394,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Hammer Throw",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target is pushed up to 15 feet straight away from the [[lookup @name lowercase]]{monster} and has Disadvantage on the next attack roll it makes before the end of its next turn."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "hammer-throw",
       "uses_per_day": null
@@ -411,6 +421,7 @@
   "description": "",
   "hp": 162,
   "hp_dice": "13d12 + 78",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Giant"

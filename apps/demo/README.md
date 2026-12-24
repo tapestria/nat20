@@ -1,4 +1,6 @@
-# nat20-demo — playable web demo of the engine
+# nat20-demo: playable web demo of the engine
+
+The demo of Doomring, the 5e rules engine for Python.
 
 A small FastAPI + HTMX app that plays 5e SRD combat through the **public
 `dnd5e_engine` API only**. Pick a scenario, take turns on a grid, and watch the
@@ -123,8 +125,8 @@ Rules of the house:
   fails otherwise. The demo is proof that the public surface is enough.
 - Scenarios are data. Add a new one in `scenarios.py` and give it a proof script in
   `tests/test_scenarios.py` naming the event types it must produce.
-- Attacks need an explicit `weapon_id`; the engine silently resolves a weapon-less
-  attack to nothing (tracked in the root `BACKLOG.md`).
+- Attacks need an explicit `weapon_id`; an attack without one is refused
+  with `no_attack`.
 
 ## Hosting
 
@@ -135,5 +137,5 @@ outside this repository.
 
 ---
 
-Glitnir implements the D&D 5e SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by
-Wizards of the Coast. Built by the team behind [Tapestria](https://github.com/tapestria).
+Doomring implements the SRD 5.2 (CC-BY-4.0); not affiliated with or endorsed by
+Wizards of the Coast. By [Tapestria](https://tapestria.quest), a persistent AI RPG by a solo developer.

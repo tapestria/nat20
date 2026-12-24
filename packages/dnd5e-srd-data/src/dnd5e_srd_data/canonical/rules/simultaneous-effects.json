@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "If two or more things happen at the same time on a turn, the person at the game table\u2014player or GM\u2014whose turn it is decides the order in which those things happen. For example, if two effects occur at the start of a player character\u2019s turn, the player decides which of the effects happens first.",
+  "name": "Simultaneous Effects",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "simultaneous-effects"
+}

@@ -94,7 +94,7 @@
     }
   ],
   "advancement": [],
-  "description": "Prerequisite: Level 2+ Warlock\n\nYou can cast Disguise Self without expending a spell slot.\n\nFoundry Note\n\nThe Cast activity can be used in-place of Disguise Self and includes an Active Effect for tracking when you are disguised.",
+  "description": "Prerequisite: Level 2+ Warlock\n\nYou can cast Disguise Self without expending a spell slot.",
   "entry_kind": "feature",
   "feature_type": "class_feature",
   "foundry_id": "phbinvMaskofMany",

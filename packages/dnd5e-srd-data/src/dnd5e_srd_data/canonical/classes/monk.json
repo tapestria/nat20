@@ -698,7 +698,7 @@
       "value": {}
     }
   ],
-  "description": "Core Monk Traits\n\nPrimary Ability\n\nDexterity and Wisdom\n\nHit Point Die\n\nD8 per Monk level\n\nSaving Throw Proficiencies\n\nStrength and Dexterity\n\nSkill Proficiencies\n\nChoose 2: Acrobatics, Athletics, History, Insight, Religion, or Stealth\n\nWeapon Proficiencies\n\nSimple weapons and Martial weapons that have the Light property\n\nTool Proficiencies\n\nChoose one type of Artisan's Tools or Musical Instrument\n\nArmor Training\n\nNone\n\nStarting Equipment\n\nChoose A or B: (A) Spear, 5 Daggers, Artisan's Tools or Musical Instrument chosen for the tool proficiency above, Explorer's Pack, and [[/award 11GP]]; or (B) [[/award 50GP]]\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixClass.JournalEntryPage.phbmnkMonk000000 inline classes=\"free-rules-embed\"]\n\nBecoming a Monk \u2026\n\nAs a Level 1 Character\n\nGain all the traits in the Core Monk Traits table.\n\nGain the Monk's level 1 features, which are listed in the Monk Features table.\n\nAs a Multiclass Character\n\nGain the Hit Point Die trait from the Core Monk Traits table.\n\nGain the Monk's level 1 features, which are listed in the Monk Features table.",
+  "description": "Core Monk Traits\n\nPrimary Ability\n\nDexterity and Wisdom\n\nHit Point Die\n\nD8 per Monk level\n\nSaving Throw Proficiencies\n\nStrength and Dexterity\n\nSkill Proficiencies\n\nChoose 2: Acrobatics, Athletics, History, Insight, Religion, or Stealth\n\nWeapon Proficiencies\n\nSimple weapons and Martial weapons that have the Light property\n\nTool Proficiencies\n\nChoose one type of Artisan's Tools or Musical Instrument\n\nArmor Training\n\nNone\n\nStarting Equipment\n\nChoose A or B: (A) Spear, 5 Daggers, Artisan's Tools or Musical Instrument chosen for the tool proficiency above, Explorer's Pack, and [[/award 11GP]]; or (B) [[/award 50GP]]\n\nBecoming a Monk \u2026\n\nAs a Level 1 Character\n\nGain all the traits in the Core Monk Traits table.\n\nGain the Monk's level 1 features, which are listed in the Monk Features table.\n\nAs a Multiclass Character\n\nGain the Hit Point Die trait from the Core Monk Traits table.\n\nGain the Monk's level 1 features, which are listed in the Monk Features table.",
   "entry_kind": "class",
   "feature_choices": [],
   "granted_features": [
@@ -779,6 +779,12 @@
       "optional": false,
       "ref_type": "feature",
       "slug": "heightened-focus"
+    },
+    {
+      "level": 10,
+      "optional": false,
+      "ref_type": "feature",
+      "slug": "self-restoration"
     },
     {
       "level": 13,

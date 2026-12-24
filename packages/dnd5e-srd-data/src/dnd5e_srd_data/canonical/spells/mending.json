@@ -88,6 +88,13 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "druid",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

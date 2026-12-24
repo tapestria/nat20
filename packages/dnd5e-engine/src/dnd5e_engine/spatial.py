@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections import deque
 from collections.abc import Collection, Iterable
 from functools import lru_cache
 from typing import Literal, Protocol, runtime_checkable
@@ -571,10 +570,13 @@ class GridTopology:
           ``"line"`` above: the caller excludes it). See ``docs/dev/spatial-geometry.md`` for
           the full rationale (an engine convention, not literal SRD prose
           geometry — squares have no single canonical cone rasterization).
-        * ``"cube"``: requires ``direction``; a face-anchored ``n x n`` block
-          (``n = radius_cells``) whose near face touches the origin cell —
+        * ``"cube"``: a face-anchored ``n x n`` block (``n = radius_cells``)
+          whose near face touches the origin cell in ``direction`` —
           SRD: "A Cube's point of origin isn't included in the area of
           effect unless its creator decides otherwise" (origin excluded).
+          Without a ``direction`` the block stands on its point of origin, the
+          origin cell in its middle (for an even ``n`` the block reaches one
+          cell further toward column 0 and row 0).
           See ``docs/dev/spatial-geometry.md`` for the placement convention.
 
         See ``docs/dev/spatial-geometry.md``. Not part of the
@@ -599,7 +601,9 @@ class GridTopology:
             return cells
 
         if direction is None:
-            raise ValueError(f"shape={shape!r} requires a direction vector")
+            if shape != "cube":
+                raise ValueError(f"shape={shape!r} requires a direction vector")
+            return self._block(oc - radius_cells // 2, orow - radius_cells // 2, radius_cells)
         ddc, ddr = direction
         if ddc == 0 and ddr == 0:
             raise ValueError("direction must be a nonzero vector")
@@ -673,6 +677,10 @@ class GridTopology:
             current = nxt
         return out
 
+    def _block(self, left: int, top: int, side: int) -> list[str]:
+        cells = (cell_id(left + c, top + r) for c in range(side) for r in range(side))
+        return [cell for cell in cells if self._in_bounds(cell)]
+
     def _cube_cells(self, oc: int, orow: int, sdc: int, sdr: int, side: int) -> list[str]:
         """The face-anchored ``side x side`` block for ``"cube"`` — see the
         placement convention in ``cells_in_template``'s docstring and
@@ -694,25 +702,31 @@ class GridTopology:
                     cube_cells.append(cid)
         return cube_cells
 
-    def _neighbors(self, cid: str) -> list[str]:
+    def _neighbors(self, cid: str) -> list[tuple[str, int]]:
+        """The cells one legal step away with the cost to enter each, by column, then row."""
         col, row = parse_cell(cid)
-        out: list[str] = []
+        out: list[tuple[str, int]] = []
         for dc in (-1, 0, 1):
             for dr in (-1, 0, 1):
                 if dc == 0 and dr == 0:
                     continue
                 nid = cell_id(col + dc, row + dr)
-                if self._in_bounds(nid) and self.edge_distance(cid, nid) is not None:
-                    out.append(nid)
+                cost = self.edge_distance(cid, nid)
+                if cost is not None:
+                    out.append((nid, cost))
         return out
 
-    def shortest_path(self, a: str, b: str, *, avoid: Collection[str] = ()) -> list[str]:
-        """Fewest-cells path from ``a`` to ``b`` over LEGAL steps (BFS, 8
-        neighbours in fixed order — the tie-break is part of the seeded
-        contract). ``avoid`` cells are never entered (occupied-by-enemy cells,
-        SRD 5.2 §Moving Around Other Creatures); ``b`` in ``avoid`` ⇒ ``[]``.
-        Route cost is NOT minimised — callers charge each leg's
-        ``edge_distance`` against the budget."""
+    def shortest_path(
+        self, a: str, b: str, *, avoid: Collection[str] = (), never_nearer_to: str | None = None
+    ) -> list[str]:
+        """The cheapest path from ``a`` to ``b`` over LEGAL steps, by the sum of
+        ``edge_distance`` (difficult terrain costs double). Between paths of one
+        price, the fewest cells win, then the path whose cells come first by
+        ``(column, row)``; the tie-break is part of the seeded contract.
+        ``avoid`` cells are never entered (occupied-by-enemy cells, SRD 5.2
+        §Moving Around Other Creatures); ``b`` in ``avoid`` ⇒ ``[]``. No step
+        shortens the distance to ``never_nearer_to`` (a Frightened creature's
+        source of fear)."""
         if not self._in_bounds(a) or not self._in_bounds(b):
             return []
         if a == b:
@@ -720,24 +734,30 @@ class GridTopology:
         avoid_set = set(avoid)
         if b in avoid_set:
             return []
-        # BFS over 8-neighbours (uniform 1-step cost ⇒ fewest cells). Illegal
-        # or avoided cells are never enqueued, so paths route around them.
-        prev: dict[str, str] = {}
-        seen: set[str] = {a}
-        queue: deque[str] = deque([a])
-        while queue:
-            node = queue.popleft()
-            if node == b:
-                path = [b]
-                while path[-1] != a:
-                    path.append(prev[path[-1]])
-                path.reverse()
-                return path
-            for nb in self._neighbors(node):
-                if nb not in seen and nb not in avoid_set:
-                    seen.add(nb)
-                    prev[nb] = node
-                    queue.append(nb)
+        # Dijkstra over (cost, cells, the cells themselves). Where no cell costs more
+        # than another, that order finds the path a breadth-first search would.
+        start = (0, 1, [parse_cell(a)])
+        best = {a: start}
+        frontier = [start]
+        while frontier:
+            found = heapq.heappop(frontier)
+            cost, cells, path = found
+            here = cell_id(*path[-1])
+            if here == b:
+                return [cell_id(*cell) for cell in path]
+            if found is not best[here]:
+                continue
+            for nb, step in self._neighbors(here):
+                if nb in avoid_set or (
+                    never_nearer_to is not None
+                    and (self._chebyshev(nb, never_nearer_to) or 0)
+                    < (self._chebyshev(here, never_nearer_to) or 0)
+                ):
+                    continue
+                onward = (cost + step, cells + 1, [*path, parse_cell(nb)])
+                if nb not in best or onward < best[nb]:
+                    best[nb] = onward
+                    heapq.heappush(frontier, onward)
         return []
 
     def reachable_cells(
@@ -768,9 +788,8 @@ class GridTopology:
             cost, _, _, cid = heapq.heappop(frontier)
             if cost > reached[cid][0]:
                 continue
-            for nb in self._neighbors(cid):
-                step = self.edge_distance(cid, nb)
-                if nb in avoid_set or step is None or cost + step > budget_ft:
+            for nb, step in self._neighbors(cid):
+                if nb in avoid_set or cost + step > budget_ft:
                     continue
                 known = reached.get(nb)
                 if known is None or cost + step < known[0]:

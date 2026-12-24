@@ -84,8 +84,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -226,11 +226,23 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is a creature, and the [[lookup @name lowercase]]{monster} attaches to the target. While attached, the [[lookup @name lowercase]]{monster} can't make Proboscis attacks, and the target takes [[/damage average activity=5xwoPMBiaRBqjFav]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns.\n\nThe [[lookup @name lowercase]]{monster} can detach itself by spending 5 feet of its movement. The target or a creature within 5 feet of it can detach the [[lookup @name lowercase]]{monster} as an action.",
+      "description": "[[/attack extended]]. [[/damage average extended]], and the [[lookup @name lowercase]]{monster} attaches to the target. While attached, the [[lookup @name lowercase]]{monster} can't make Proboscis attacks, and the target takes [[/damage average activity=5xwoPMBiaRBqjFav]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns.\n\nThe [[lookup @name lowercase]]{monster} can detach itself by spending 5 feet of its movement. The target or a creature within 5 feet of it can detach the [[lookup @name lowercase]]{monster} as an action.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Proboscis",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the [[lookup @name lowercase]]{monster} attaches to the target.",
+          "While attached, the [[lookup @name lowercase]]{monster} can't make Proboscis attacks, and the target takes [[/damage average activity=5xwoPMBiaRBqjFav]] damage at the start of each of the [[lookup @name lowercase]]{monster}'s turns.",
+          "The [[lookup @name lowercase]]{monster} can detach itself by spending 5 feet of its movement.",
+          "The target or a creature within 5 feet of it can detach the [[lookup @name lowercase]]{monster} as an action."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "proboscis",
       "uses_per_day": null
@@ -247,6 +259,7 @@
   "description": "",
   "hp": 5,
   "hp_dice": "2d4",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

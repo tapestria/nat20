@@ -168,6 +168,7 @@
   "description": "",
   "hp": 39,
   "hp_dice": "6d8 + 12",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Ignan"
@@ -240,7 +241,7 @@
       "activities": [
         {
           "activation": {
-            "condition": "at the end of each of this creature's turns",
+            "condition": "",
             "override": false,
             "reaction_conditions": [],
             "type": "special",

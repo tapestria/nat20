@@ -665,7 +665,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -896,6 +896,22 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Death Glare",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": false,
+        "has_any": [
+          "frightened"
+        ]
+      },
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": 20,
+        "save": null,
+        "text": [
+          "If the target has 20 Hit Points or fewer, it drops to 0 Hit Points."
+        ],
+        "then_text": []
+      },
       "recharge": "5-6",
       "slug": "death-glare",
       "uses_per_day": null
@@ -989,7 +1005,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts Disguise Self, using Constitution as the spellcasting ability (spell save DC [[lookup @attributes.spell.dc]]). The spell's duration is [[lookup @duration.value activity=qY8e7Xm7QYQDXqsd]] [[lookup @duration.units activity=qY8e7Xm7QYQDXqsd]]s.",
+      "description": "The [[lookup @name lowercase]]{monster} casts Disguise Self, using Constitution as the spellcasting ability (spell save DC [[lookup @attributes.spell.dc]]). The spell's duration is 24 hours.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1010,6 +1026,7 @@
   "description": "",
   "hp": 52,
   "hp_dice": "7d8 + 21",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1194,7 +1211,7 @@
           }
         }
       ],
-      "description": "Wisdom Saving Throw: DC [[lookup @save.dc.value activity=FR0ETDHBas1Z5LfF]], any [[lookup @target.affects.special activity=FR0ETDHBas1Z5LfF]] that starts its turn within [[lookup @range.value activity=FR0ETDHBas1Z5LfF]] feet of the [[lookup @name lowercase]]{monster} and can see the [[lookup @name lowercase]]{monster}'s true form.\n\nFailure: The target has the &amp;Reference[Frightened apply=false] condition until the start of its next turn.\n\nSuccess: The target is immune to this [[lookup @name lowercase]]{monster}'s Horrific Appearance for 24 hours.",
+      "description": "Wisdom Saving Throw: DC [[lookup @save.dc.value activity=FR0ETDHBas1Z5LfF]], any [[lookup @target.affects.special activity=FR0ETDHBas1Z5LfF]] that starts its turn within [[lookup @range.value activity=FR0ETDHBas1Z5LfF]] feet of the [[lookup @name lowercase]]{monster} and can see the [[lookup @name lowercase]]{monster}'s true form.\n\nFailure: The target has the &amp;Reference[Frightened apply=false] condition until the start of its next turn.\n\nSuccess: The target is immune to this [[lookup @name lowercase]]{monster}'s Vile Appearance for 24 hours.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,
@@ -1204,5 +1221,5 @@
       "uses_per_day": null
     }
   ],
-  "spellcasting_ability": "int"
+  "spellcasting_ability": "con"
 }

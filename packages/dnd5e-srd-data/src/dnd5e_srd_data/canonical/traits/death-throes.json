@@ -1,5 +1,5 @@
 {
-  "description": "The monster explodes when it dies.\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=jTq2czA8KQITUK4c]], each creature in a [[lookup @target.template.size activity=jTq2czA8KQITUK4c]]-foot Emanation originating from the monster.\n\nFailure: [[/damage average]] damage.\n\nFailure or Success: If the monster dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
+  "description": "The monster explodes when it dies.\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=jTq2czA8KQITUK4c]], each creature in a [[lookup @target.template.size activity=jTq2czA8KQITUK4c]]-foot Emanation originating from the monster.\n\nFailure: [[/damage average]] damage.\n\nSuccess: Half damage.\n\nFailure or Success: If the monster dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
   "mechanic": null,
   "name": "Death Throes",
   "provenance": {

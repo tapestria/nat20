@@ -106,6 +106,10 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "druid"
+  ],
   "components": [
     "V"
   ],

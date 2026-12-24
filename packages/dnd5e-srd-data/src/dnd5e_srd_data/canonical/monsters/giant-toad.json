@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -157,6 +157,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -444,6 +465,22 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Swallow",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": true,
+        "has_any": [
+          "grappled"
+        ]
+      },
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The [[lookup @name lowercase]]{monster} swallows a Medium or smaller target it is grappling.\n\nWhile swallowed, the target isn't Grappled but has the &amp;Reference[Blinded apply=false] and &amp;Reference[Restrained apply=false] conditions, and it has &amp;Reference[Total Cover] against attacks and other effects outside the [[lookup @name lowercase]]{monster}.\n\nIn addition, the target takes [[/damage average]] damage at the end of each of the [[lookup @name lowercase]]{monster}'s turns. The [[lookup @name lowercase]]{monster} can have only one target swallowed at a time, and it can't use Bite while it has a swallowed target.\n\nIf the [[lookup @name lowercase]]{monster} dies, a swallowed creature is no longer Restrained and can escape from the corpse using 5 feet of movement, exiting with the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "swallow",
       "uses_per_day": null
@@ -460,6 +497,7 @@
   "description": "",
   "hp": 39,
   "hp_dice": "6d10 + 6",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -47,13 +47,13 @@
             "include_base": true,
             "parts": [
               {
-                "bonus": "",
+                "bonus": "1",
                 "custom": {
                   "enabled": false,
                   "formula": ""
                 },
-                "denomination": 4,
-                "number": 1,
+                "denomination": null,
+                "number": null,
                 "scaling": {
                   "formula": "",
                   "mode": "",
@@ -146,6 +146,7 @@
   "description": "",
   "hp": 2,
   "hp_dice": "1d4",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

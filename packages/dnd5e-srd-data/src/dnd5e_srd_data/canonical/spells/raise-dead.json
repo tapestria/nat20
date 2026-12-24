@@ -136,6 +136,11 @@
     "unit": "hour",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "paladin"
+  ],
   "components": [
     "M",
     "S",

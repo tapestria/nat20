@@ -18,7 +18,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "Fire and water beckoning lasts for 1 minute"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -170,6 +170,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "druid",
+    "sorcerer",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"

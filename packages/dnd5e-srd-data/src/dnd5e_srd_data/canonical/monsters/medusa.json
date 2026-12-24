@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -320,8 +320,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -445,8 +445,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "150"
           },
           "sort": 0,
           "target": {
@@ -713,6 +713,39 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Petrifying Gaze",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "restrained",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "petrified",
+              "ends_on_damage": false,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": null,
+              "repeats_save": null,
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": "5-6",
       "slug": "petrifying-gaze",
       "uses_per_day": null
@@ -729,6 +762,7 @@
   "description": "",
   "hp": 127,
   "hp_dice": "17d8 + 51",
+  "initiative_bonus": 6,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"

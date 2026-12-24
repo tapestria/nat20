@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -154,7 +154,7 @@
                   "number": 1
                 },
                 "types": [
-                  "piercing"
+                  "slashing"
                 ]
               }
             ]
@@ -178,8 +178,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -475,6 +475,39 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Paralyzing Breath",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "incapacitated",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": "once",
+            "spared_from": null,
+            "then": {
+              "at_most": null,
+              "condition": "paralyzed",
+              "ends_on_damage": false,
+              "escape_dc": null,
+              "lasts": null,
+              "max_size": null,
+              "minutes": 1,
+              "repeats_save": "each_turn",
+              "spared_from": null,
+              "then": null,
+              "with_it": []
+            },
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "paralyzing-breath",
       "uses_per_day": null
@@ -493,6 +526,7 @@
   "description": "",
   "hp": 168,
   "hp_dice": "16d10 + 80",
+  "initiative_bonus": 4,
   "lair_actions": [],
   "languages": [
     "Common",

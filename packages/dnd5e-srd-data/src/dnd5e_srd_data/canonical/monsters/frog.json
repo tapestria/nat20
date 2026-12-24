@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -47,13 +47,13 @@
             "include_base": true,
             "parts": [
               {
-                "bonus": "",
+                "bonus": "1",
                 "custom": {
                   "enabled": false,
                   "formula": ""
                 },
-                "denomination": 4,
-                "number": 1,
+                "denomination": null,
+                "number": null,
                 "scaling": {
                   "formula": "",
                   "mode": "",
@@ -146,6 +146,7 @@
   "description": "",
   "hp": 1,
   "hp_dice": "1d4 - 1",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,
@@ -225,7 +226,7 @@
     },
     {
       "activities": [],
-      "description": "The [[lookup @name lowercase]]{monster}'s Long Jump is up to 20 feet and its High Jump is up to 10 feet with or without a running start.",
+      "description": "The [[lookup @name lowercase]]{monster}'s Long Jump is up to 10 feet and its High Jump is up to 5 feet with or without a running start.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": null,

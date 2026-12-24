@@ -97,7 +97,7 @@
         "spell": null,
         "type": "feat"
       },
-      "hint": "You gain an Origin feat of your choice. Skillful is recommended.",
+      "hint": "",
       "id": "KB8IQLwyuL6SOFnv",
       "level": 0,
       "title": "Versatile",
@@ -113,7 +113,7 @@
     "subtype": "Human",
     "value": "humanoid"
   },
-  "description": "@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixSpeci.JournalEntryPage.phbspHuman000000 inline classes=\"free-rules-embed\"]\n\nHuman Traits\n\nCreature Type: Humanoid\n\nSize: Medium (about 4\u20137 feet tall) or Small (about 2\u20134 feet tall), chosen when you select this species\n\nSpeed: 30 feet\n\nAs a Human, you have these special traits.\n\nResourceful. You gain Heroic Inspiration whenever you finish a Long Rest.\n\nSkillful. You gain proficiency in one skill of your choice.\n\nVersatile. You gain an Origin feat of your choice (see chapter 5). Skilled is recommended.",
+  "description": "Creature Type: Humanoid\n\nSize: Medium (about 4\u20137 feet tall) or Small (about 2\u20134 feet tall), chosen when you select this species\n\nSpeed: 30 feet\n\nAs a Human, you have these special traits.\n\nResourceful. You gain Heroic Inspiration whenever you finish a Long Rest.\n\nSkillful. You gain proficiency in one skill of your choice.\n\nVersatile. You gain an Origin feat of your choice (see \"Feats\"). Skilled is recommended.",
   "entry_kind": "species",
   "feature_choices": [
     {

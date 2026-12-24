@@ -315,7 +315,7 @@ def test_longbow_normal_when_adjacent_hostile_is_stunned():
 # (d) Adjacent hostile that cannot see the attacker — direct unit test of the
 # helper (a full e2e wiring would also make the ranged TARGET unable to see
 # the attacker via the same darkness, adding an unrelated "unseen" advantage
-# source that would mask the assertion; see task-3-report.md).
+# source that would mask the assertion).
 
 
 def test_hostile_adjacent_helper_excludes_a_hostile_that_cannot_see_the_attacker():

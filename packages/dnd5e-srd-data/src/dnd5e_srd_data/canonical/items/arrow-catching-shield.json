@@ -18,7 +18,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "You become the target of the ranged attack."
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -50,7 +50,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "attack roll made against target",
+          "special": "",
           "type": "any"
         },
         "override": false,
@@ -87,7 +87,7 @@
   "attunement_constraint": null,
   "base_ac": 2,
   "cost_gp": 4000.0,
-  "description": "Armor (Shield), Rare (Requires Attunement)\n\nYou gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\n\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead.\n\nFoundry Note\n\nThe Ranged Attack AC Bonus effect is provided for optional use and may be toggled active before a ranged attack roll is made against the wearer.",
+  "description": "Armor (Shield), Rare (Requires Attunement)\n\nYou gain a +2 bonus to Armor Class against ranged attack rolls while you wield this Shield. This bonus is in addition to the Shield's normal bonus to AC.\n\nWhenever an attacker makes a ranged attack roll against a target within 5 feet of you, you can take a Reaction to become the target of the attack instead.",
   "dex_bonus_max": null,
   "item_kind": "armor",
   "magical": true,

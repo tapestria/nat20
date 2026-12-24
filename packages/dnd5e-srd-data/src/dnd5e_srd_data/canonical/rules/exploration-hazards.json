@@ -1,0 +1,20 @@
+{
+  "chapter": "Exploration",
+  "description": "Monsters are the main perils characters face, but other dangers await. Rules Glossary defines the following hazards:\n\n- Burning\n- Dehydration\n- Falling\n- Malnutrition\n- Suffocation",
+  "name": "Hazards",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/exploration.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "exploration-hazards"
+}

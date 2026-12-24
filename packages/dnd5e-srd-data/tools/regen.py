@@ -13,7 +13,9 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Any
 
+from dnd5e_srd_data.schema.spell import Spell
 from tools.audit.cross_check import (
     diff_class_flat_fields,
     diff_item_flat_fields,
@@ -22,8 +24,9 @@ from tools.audit.cross_check import (
     diff_spell_flat_fields,
     diff_subclass_flat_fields,
 )
-from tools.translators.conditions import translate_condition_pages
+from tools.translators.conditions import translate_condition_pages, with_endings
 from tools.translators.foundry import (
+    features_from_the_srd,
     translate_armor_yaml,
     translate_background_yaml,
     translate_class_yaml,
@@ -38,11 +41,17 @@ from tools.translators.foundry import (
     translate_weapon_yaml,
     write_canonical_with_overrides,
 )
+from tools.translators.rules import translate_rules
+from tools.translators.spell_lists import class_spell_lists
 from tools.translators.srd_gate import (
+    NOT_IN_THE_SRD,
+    UNTAGGED,
     GateDecision,
     SrdSourceVerdict,
+    document_name,
     gate_decision,
 )
+from tools.translators.srd_text import check_corrections
 
 ROOT = Path(__file__).resolve().parent.parent
 FOUNDRY_PACKS = ROOT / "raw_sources" / "foundry" / "packs" / "_source"
@@ -62,9 +71,6 @@ INGEST_VERSION = "foundry-translator-v1"
 # are present, and those resolve normally. The two unarmed-strike targets are
 # type:weapon (not features); phbmnkUnarmedStr additionally carries no license.
 _KNOWN_UNRESOLVABLE_GRANTS: dict[str, str] = {
-    "Compendium.dnd5e.classes24.Item.phbmnkSelfrestor": (
-        "Monk Self-Restoration: no source doc in SRD packs (non-SRD)"
-    ),
     "Compendium.dnd5e.classes24.Item.phbmnkUnarmedStr": (
         "Monk Unarmed Strike: type:weapon (non-feature) and no CC-BY license"
     ),
@@ -112,7 +118,10 @@ def _gate_for_yaml(yaml_path: Path) -> GateDecision:
         "2014",
         "2024",
     )
-    foundry_srd = flags_srd or license_srd
+    name = document_name(yaml_path)
+    if name in NOT_IN_THE_SRD:
+        return GateDecision(is_srd=False, quarantine_reason="not_in_the_srd")
+    foundry_srd = flags_srd or license_srd or name in UNTAGGED
     return gate_decision(
         SrdSourceVerdict(
             foundry_srd=foundry_srd,
@@ -248,6 +257,7 @@ def _prune_stale_canonical() -> None:
         "features",
         "conditions",
         "traits",
+        "rules",
     ):
         dst = CANONICAL / canonical_subdir
         if not dst.is_dir():
@@ -265,6 +275,7 @@ def _prune_stale_canonical() -> None:
 def main() -> int:
     ingest_date = _pinned_ingest_date()
     AUDIT.mkdir(exist_ok=True)
+    check_corrections(FOUNDRY_PACKS)
     _prune_stale_canonical()
     non_srd_excluded: list[dict] = []
 
@@ -332,7 +343,15 @@ def main() -> int:
     print(f"  accepted={a}, quarantined={q}")
 
     print("[regen] spells …")
-    a, q, e = _run_category("spells24", "spells", translate_spell_yaml, ingest_date, "spell")
+    spell_lists = class_spell_lists(FOUNDRY_PACKS / "content24" / "chapter-7" / "spells.yml")
+
+    def translate_spell(yaml_path: Path, **ingest: Any) -> Spell:
+        spell = translate_spell_yaml(yaml_path, **ingest)
+        return spell.model_copy(update={"classes": spell_lists.pop(spell.foundry_uuid)})
+
+    a, q, e = _run_category("spells24", "spells", translate_spell, ingest_date, "spell")
+    if spell_lists:
+        raise RuntimeError(f"on a class's spell list, but no spell: {sorted(spell_lists)}")
     non_srd_excluded.extend(e)
     print(f"  accepted={a}, quarantined={q}")
 
@@ -380,12 +399,27 @@ def main() -> int:
     non_srd_excluded.extend(e)
     print(f"  accepted={a}, quarantined={q}")
 
+    from_the_srd = features_from_the_srd(ingest_date=ingest_date, ingest_version=INGEST_VERSION)
+    for feature in from_the_srd.values():
+        write_canonical_with_overrides(feature, CANONICAL / "features")
+    print(f"  from the SRD's text={len(from_the_srd)}")
+
     print("[regen] species traits …")
     a, q, e = _run_category(
         "origins24/species/traits", "features", translate_feature_yaml, ingest_date, "feat"
     )
     non_srd_excluded.extend(e)
     print(f"  accepted={a}, quarantined={q}")
+
+    print("[regen] rules …")
+    rules_dst = CANONICAL / "rules"
+    rules_dst.mkdir(parents=True, exist_ok=True)
+    rules = translate_rules(
+        FOUNDRY_PACKS / "content24", ingest_date=ingest_date, ingest_version=INGEST_VERSION
+    )
+    for rule in rules:
+        write_canonical_with_overrides(rule, rules_dst)
+    print(f"  accepted={len(rules)}")
 
     # SRD 5.2 rules-glossary conditions (C22). One journal doc → 15 entries;
     # the SRD gate is the translator's explicit allowlist (journal pages have
@@ -397,7 +431,7 @@ def main() -> int:
     condition_entries = translate_condition_pages(
         yaml_path=glossary, ingest_date=ingest_date, ingest_version=INGEST_VERSION
     )
-    for condition in condition_entries:
+    for condition in with_endings(condition_entries, rules):
         write_canonical_with_overrides(condition, conditions_dst)
     print(f"  accepted={len(condition_entries)}")
 
@@ -456,7 +490,12 @@ def main() -> int:
     from dnd5e_srd_data.schema.refs import ChoiceLevel, FeatureChoice, GrantRef
     from tools.translators.foundry import build_feature_index
 
-    index = build_feature_index(FOUNDRY_PACKS)
+    index = build_feature_index(FOUNDRY_PACKS) | {
+        f"Compendium.dnd5e.classes24.Item.{foundry_id}": GrantRef(
+            ref_type="feature", slug=feature.slug
+        )
+        for foundry_id, feature in from_the_srd.items()
+    }
     _REF_CANONICAL_DIR = {
         "feature": "features",
         "feat": "feats",

@@ -96,7 +96,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 40000.0,
-  "description": "Ring, Very Rare (Requires Attunement)\n\nWhile wearing this ring, you regain 1d6 Hit Points every 10 minutes if you have at least 1 Hit Point. If you lose a body part, the ring causes the missing part to regrow and return to full functionality after [[/r 1d6 + 1]] days if you have at least 1 Hit Point the whole time.\n\nFoundry Note\n\nThe Heal activity allows you to enter the number of 10 minute increments that have passed and will automatically scale the healing formula. For example, if it's been an hour, you can enter 6 and it will roll 6d6.",
+  "description": "Ring, Very Rare (Requires Attunement)\n\nWhile wearing this ring, you regain 1d6 Hit Points every 10 minutes if you have at least 1 Hit Point. If you lose a body part, the ring causes the missing part to regrow and return to full functionality after [[/r 1d6 + 1]] days if you have at least 1 Hit Point the whole time.",
   "item_kind": "magic_item",
   "name": "Ring of Regeneration",
   "passive_effects": [],

@@ -126,7 +126,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 4000.0,
-  "description": "See Figurine of Wondrous Power\n\nThis serpentine statuette of an owl can become a Giant Owl for up to 8 hours. The owl can communicate telepathically with you at any range if you and it are on the same plane of existence. Once it has been used, it can't be used again until 2 days have passed.\n\nFoundry Note\n\nThis item's limited uses represent the 2 days required before the figurine can be used again.",
+  "description": "See Figurine of Wondrous Power\n\nThis serpentine statuette of an owl can become a Giant Owl for up to 8 hours. The owl can communicate telepathically with you at any range if you and it are on the same plane of existence. Once it has been used, it can't be used again until 2 days have passed.",
   "item_kind": "magic_item",
   "name": "Serpentine Owl",
   "passive_effects": [],

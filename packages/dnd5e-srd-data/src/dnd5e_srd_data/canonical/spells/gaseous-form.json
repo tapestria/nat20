@@ -98,6 +98,11 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

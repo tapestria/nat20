@@ -62,7 +62,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "container used for the Material component",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -164,7 +164,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "target is Humanoid",
+          "special": "",
           "type": "creature"
         },
         "override": true,
@@ -246,7 +246,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "container used for the Material component",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -284,6 +284,9 @@
     "unit": "minute",
     "value": 1
   },
+  "classes": [
+    "wizard"
+  ],
   "components": [
     "M",
     "S",

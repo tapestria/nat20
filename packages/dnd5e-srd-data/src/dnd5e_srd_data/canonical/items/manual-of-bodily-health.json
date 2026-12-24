@@ -187,7 +187,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "Wondrous Item, Very Rare\n\nThis book contains health and nutrition tips, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Constitution increases by 2, to a maximum of 30. The manual then loses its magic but regains it in a century.\n\nFoundry Note\n\nThis item includes 48 max uses for tracking hours read.\n\nThe Read activity includes a scaling value that lets you enter the amount of hours you've read. Once you hit 48 you can use the included Active Effect to increase your Constitution.\n\nThe Reset Progress activity resets your uses to 0 if you fail to complete the book within 6 days and need to start over.",
+  "description": "Wondrous Item, Very Rare\n\nThis book contains health and nutrition tips, and its words are charged with magic. If you spend 48 hours over a period of 6 days or fewer studying the book's contents and practicing its guidelines, your Constitution increases by 2, to a maximum of 30. The manual then loses its magic but regains it in a century.",
   "item_kind": "magic_item",
   "name": "Manual of Bodily Health",
   "passive_effects": [

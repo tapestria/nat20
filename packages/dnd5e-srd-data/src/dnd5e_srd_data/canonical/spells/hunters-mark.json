@@ -199,7 +199,7 @@
     },
     {
       "activation": {
-        "condition": "when the currently marked target drops to 0 Hit Points",
+        "condition": "",
         "override": true,
         "reaction_conditions": [],
         "type": "bonus",
@@ -297,6 +297,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "ranger"
+  ],
   "components": [
     "V"
   ],
@@ -319,7 +322,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>Until the spell ends, the caster deals an extra [[/damage 1d6 force]] damage to the target whenever they hit it with an attack roll.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 3600

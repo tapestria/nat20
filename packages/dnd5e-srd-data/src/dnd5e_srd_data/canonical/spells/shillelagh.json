@@ -114,7 +114,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "held Club or Quarterstaff",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -209,7 +209,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "held Club or Quarterstaff",
+          "special": "",
           "type": "object"
         },
         "override": false,
@@ -247,6 +247,9 @@
     "unit": "bonus",
     "value": 1
   },
+  "classes": [
+    "druid"
+  ],
   "components": [
     "M",
     "S",

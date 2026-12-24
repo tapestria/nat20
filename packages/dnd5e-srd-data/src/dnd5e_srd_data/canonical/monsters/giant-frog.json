@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -227,6 +227,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Bite",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "medium",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "bite",
       "uses_per_day": null
@@ -243,6 +264,7 @@
   "description": "",
   "hp": 18,
   "hp_dice": "4d8",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,
@@ -304,7 +326,7 @@
     "persuasion": null,
     "religion": null,
     "sleight_of_hand": null,
-    "stealth": null,
+    "stealth": 4,
     "survival": null
   },
   "slug": "giant-frog",
@@ -412,7 +434,7 @@
             "affects": {
               "choice": false,
               "count": "",
-              "special": "Swallowed by the behir",
+              "special": "",
               "type": "creature"
             },
             "override": false,

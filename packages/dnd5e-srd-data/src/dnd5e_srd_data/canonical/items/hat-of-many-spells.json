@@ -809,7 +809,7 @@
   ],
   "attunement_constraint": "by a Wizard",
   "cost_gp": 40000.0,
-  "description": "Wondrous Item, Very Rare (Requires Attunement by a Wizard)\n\nThis pointed hat has the following properties.\n\nSpellcasting Focus. While holding the hat, you can use it as a Spellcasting Focus for your Wizard spells. Any spell you cast using the hat gains a special Somatic component: you must reach into the hat and \"pull\" the spell out of it.\n\nUnknown Spell. While holding the hat, you can try to cast a level 1+ spell you don't know. The spell must be on the Wizard spell list, it must be of a level you can cast, and it can't have Material components costing more than 1,000 GP. Once you decide on the spell, you must expend a spell slot of the spell's level. Then, to determine whether you cast the spell, make an Intelligence (Arcana) check (DC 10 plus the spell's level). On a successful check, you cast the spell using its normal casting time, and you can't use this property again until you finish a Short or Long Rest. On a failed check, you fail to cast the spell and a random effect occurs instead, determined by rolling on the following table.\n\nAny spell you cast from the hat uses your spell save DC and spell attack bonus. Roll Table @Embed[Compendium.dnd5e.tables24.RollTable.dmgHatOfManySpel caption=false rollable]",
+  "description": "Wondrous Item, Very Rare (Requires Attunement by a Wizard)\n\nThis pointed hat has the following properties.\n\nSpellcasting Focus. While holding the hat, you can use it as a Spellcasting Focus for your Wizard spells. Any spell you cast using the hat gains a special Somatic component: you must reach into the hat and \"pull\" the spell out of it.\n\nUnknown Spell. While holding the hat, you can try to cast a level 1+ spell you don't know. The spell must be on the Wizard spell list, it must be of a level you can cast, and it can't have Material components costing more than 1,000 GP. Once you decide on the spell, you must expend a spell slot of the spell's level. Then, to determine whether you cast the spell, make an Intelligence (Arcana) check (DC 10 plus the spell's level). On a successful check, you cast the spell using its normal casting time, and you can't use this property again until you finish a Short or Long Rest. On a failed check, you fail to cast the spell and a random effect occurs instead, determined by rolling on the following table.\n\nAny spell you cast from the hat uses your spell save DC and spell attack bonus.\n\n@Embed[Compendium.dnd5e.tables24.RollTable.dmgHatOfManySpel caption=false rollable]",
   "item_kind": "magic_item",
   "name": "Hat of Many Spells",
   "passive_effects": [],
@@ -820,7 +820,7 @@
     "source": "foundry",
     "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/equipment24/equipment/hat-of-many-spells.yml",
     "srd_version": [
-      "5.2"
+      "5.2.1"
     ]
   },
   "rarity": "very_rare",

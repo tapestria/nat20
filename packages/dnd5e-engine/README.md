@@ -1,8 +1,8 @@
 # dnd5e-engine
 
-The rules engine of [Glitnir](https://github.com/tapestria/nat20) (formerly Nat20): deterministic D&D 5e
-SRD 5.2 combat, checks, saving throws and effects on a 2-D grid, in pure Python.
-Host-agnostic, zero I/O.
+[Doomring](https://github.com/tapestria/doomring), the 5e rules engine for Python (formerly
+Nat20): deterministic SRD 5.2 combat, checks, saving throws and effects on a 2-D grid,
+compatible with fifth edition. Pure Python, host-agnostic, zero I/O.
 
 Use it when the rules must be computed, never guessed: behind an LLM game master that
 only narrates, in a Discord bot, a virtual tabletop, or a test harness. The same seed
@@ -12,8 +12,8 @@ gives the same dice.
 pip install dnd5e-engine   # brings the SRD 5.2 dataset, dnd5e-srd-data
 ```
 
-Documentation: <https://tapestria.github.io/nat20/>. The
-[capability matrix](https://tapestria.github.io/nat20/capabilities/) lists what
+Documentation: <https://doomring.tapestria.quest/>. The
+[capability matrix](https://doomring.tapestria.quest/capabilities/) lists what
 resolves and what does not.
 
 ## Status
@@ -184,13 +184,13 @@ packages/dnd5e-engine/
 
 ## License
 
-- Engine code: MIT — see [`LICENSE`](https://github.com/tapestria/nat20/blob/main/packages/dnd5e-engine/LICENSE). The engine ships no SRD data.
+- Engine code: MIT — see [`LICENSE`](https://github.com/tapestria/doomring/blob/main/packages/dnd5e-engine/LICENSE). The engine ships no SRD data.
 - SRD content (the typed corpus consumed via `dnd5e-srd-data`): CC-BY-4.0 — see the
-  [`dnd5e-srd-data`](https://github.com/tapestria/nat20/tree/main/packages/dnd5e-srd-data) package's `LICENSE` and `NOTICE` for the
+  [`dnd5e-srd-data`](https://github.com/tapestria/doomring/tree/main/packages/dnd5e-srd-data) package's `LICENSE` and `NOTICE` for the
   dataset license and attribution chain.
 
 ---
 
-Part of [Glitnir](https://github.com/tapestria/nat20), the rules engine behind
-[Tapestria](https://tapestria.quest), an AI-run tabletop RPG set in a persistent
-dark-fantasy world that every player shares.
+[Glitnir](https://glitnir.tapestria.quest/), the game master toolkit for AI chat apps, is built on
+Doomring. Both are free to use
+and come from [Tapestria](https://tapestria.quest), a persistent AI RPG by a solo developer.

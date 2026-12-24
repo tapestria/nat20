@@ -1,0 +1,20 @@
+{
+  "chapter": "D20 Tests",
+  "description": "A saving throw\u2014also called a save\u2014represents an attempt to evade or resist a threat, such as a fiery explosion, a blast of poisonous gas, or a spell trying to invade your mind. You don\u2019t normally choose to make a save; you must make one because your character or a monster (if you\u2019re the GM) is at risk. A save\u2019s result is detailed in the effect that caused it.\n\nIf you don\u2019t want to resist the effect, you can choose to fail the save without rolling.\n\nAbility Modifier\n\nSaving throws are named for the ability modifiers they use: a Constitution saving throw, a Wisdom saving throw, and so on. Different saving throws are used to resist different kinds of effects, as shown on the Saving Throw Examples table.\n\nSaving Throw Examples\nAbility | Make a Save To \u2026\nStrength | Physically resist direct force\nDexterity | Dodge out of harm\u2019s way\nConstitution | Endure a toxic hazard\nIntelligence | Recognize an illusion as fake\nWisdom | Resist a mental assault\nCharisma | Assert your identity\n\nProficiency Bonus\n\nYou add your Proficiency Bonus to your saving throw if you have proficiency in that kind of save. See Proficiency later in Playing the Game.\n\nDifficulty Class\n\nThe Difficulty Class for a saving throw is determined by the effect that causes it or by the GM. For example, if a spell forces you to make a save, the DC is determined by the caster\u2019s spellcasting ability and Proficiency Bonus. Monster abilities that call for saves specify the DC.",
+  "name": "Saving Throws",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/d20-tests.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "d20-tests-saving-throws"
+}

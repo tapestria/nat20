@@ -204,7 +204,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 2000.0,
-  "description": "Wondrous Item, Rare\n\nThis necklace has 1d6 + 3 beads hanging from it. You can take a Magic action to detach a bead and throw it up to 60 feet away. When it reaches the end of its trajectory, the bead detonates as a level 3 Fireball (save DC 15).\n\nYou can hurl multiple beads, or even the whole necklace, at one time. When you do so, increase the damage of the Fireball by 1d6 for each bead after the first (maximum 12d6).\n\nFoundry Note\n\nThis item includes 9 limited uses. The Determine Number of Beads activity can be used to determine how many beads (equivalent to 1d6 + 3) are on the necklace.\n\nThe Throw Bead activity allows you to scale the Fireball up to a max of 12d6.",
+  "description": "Wondrous Item, Rare\n\nThis necklace has 1d6 + 3 beads hanging from it. You can take a Magic action to detach a bead and throw it up to 60 feet away. When it reaches the end of its trajectory, the bead detonates as a level 3 Fireball (save DC 15).\n\nYou can hurl multiple beads, or even the whole necklace, at one time. When you do so, increase the damage of the Fireball by 1d6 for each bead after the first (maximum 12d6).",
   "item_kind": "magic_item",
   "name": "Necklace of Fireballs",
   "passive_effects": [],

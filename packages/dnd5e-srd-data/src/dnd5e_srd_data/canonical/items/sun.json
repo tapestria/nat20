@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -107,13 +107,13 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 0.0,
-  "description": "A magic item (chosen by the DM) appears on your person. In addition, you gain 10 Temporary Hit Points daily at dawn until you die.",
+  "description": "A magic item (chosen by the GM) appears on your person. In addition, you gain 10 Temporary Hit Points daily at dawn until you die.",
   "item_kind": "item",
   "name": "Sun",
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p><em>Source: @UUID[Compendium.dnd5e.equipment24.Item.dmgDmtSun0000000]{Sun}</em></p><p>You gain [[/healing 10 temp]] daily at dawn until you die.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "enZ79fOzsta0vlqK",

@@ -94,8 +94,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -140,6 +140,16 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Restless Touch",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "the target is cursed for 24 hours or until the [[lookup @name lowercase]]{monster} dies.",
+          "Until the curse ends, the target gains no benefit from finishing Short Rests."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "restless-touch",
       "uses_per_day": null
@@ -770,6 +780,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Nightmare",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": 20,
+        "save": null,
+        "text": [
+          "If the target has 20 Hit Points or fewer, it has the &amp;Reference[Unconscious apply=false] condition for [[lookup @duration.value activity=Y9H9ImnMcffBZlH3]] [[lookup @duration.units activity=Y9H9ImnMcffBZlH3]], until it takes damage, or until a creature within 5 feet of it takes an action to wake it."
+        ],
+        "then_text": []
+      },
       "recharge": "6",
       "slug": "nightmare",
       "uses_per_day": null
@@ -791,6 +810,7 @@
   "description": "",
   "hp": 66,
   "hp_dice": "12d8 + 12",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [
     "Abyssal",

@@ -61,7 +61,7 @@
           }
         }
       },
-      "hint": "Intelligence, Wisdom, or Charisma can be chosen for your spellcasting ability.",
+      "hint": "",
       "id": "KIOe7GcuEGboouMQ",
       "level": 0,
       "title": "Forest Gnome Lineage Spell",
@@ -92,7 +92,7 @@
           }
         }
       },
-      "hint": "Intelligence, Wisdom, or Charisma can be chosen for your spellcasting ability.",
+      "hint": "",
       "id": "5ENIyYfAxcpuh426",
       "level": 0,
       "title": "Forest Gnome Lineage Cantrip",
@@ -105,7 +105,7 @@
     "subtype": "Gnome",
     "value": "humanoid"
   },
-  "description": "@Embed[Compendium.dnd5e.content24.JournalEntry.phbAppendixSpeci.JournalEntryPage.phbspGnome000000 inline classes=\"free-rules-embed\"]\n\nGnome Traits\n\nCreature Type: Humanoid\n\nSize: Small (about 3\u20134 feet tall)\n\nSpeed: 30 feet\n\nAs a Gnome, you have these special traits.\n\nDarkvision. You have Darkvision with a range of 60 feet.\n\nGnomish Cunning. You have Advantage on Intelligence, Wisdom, and Charisma saving throws.\n\nGnomish Lineage. You are part of a lineage that grants you supernatural abilities. Whichever lineage you choose, Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage):\n\nForest Gnome. You know the Minor Illusion cantrip. You also always have the Speak with Animals spell prepared. You can cast it without a spell slot a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest. You can also use any spell slots you have to cast the spell.",
+  "description": "Creature Type: Humanoid\n\nSize: Small (about 3\u20134 feet tall)\n\nSpeed: 30 feet\n\nAs a Gnome, you have these special traits.\n\nDarkvision. You have Darkvision with a range of 60 feet.\n\nGnomish Cunning. You have Advantage on Intelligence, Wisdom, and Charisma saving throws.\n\nGnomish Lineage. You are part of a lineage that grants you supernatural abilities. Choose one of the following options; whichever one you choose, Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage):\n\nForest Gnome. You know the Minor Illusion cantrip. You also always have the Speak with Animals spell prepared. You can cast it without a spell slot a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest. You can also use any spell slots you have to cast the spell.",
   "entry_kind": "species",
   "feature_choices": [],
   "granted_features": [

@@ -1,5 +1,5 @@
 {
-  "description": "If the monster dies outside Gehenna, its body dissolves into ichor, and it gains a new body instantly and revives with all its Hit Points in Gehenna.",
+  "description": "If the monster dies outside the Nine Hells, its body turns to ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
   "mechanic": "restoration",
   "name": "Fiendish Restoration",
   "provenance": {

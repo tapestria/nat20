@@ -126,8 +126,8 @@ async def test_spent_uses_stay(player: Player) -> None:
     await _climb(player, "fighter", 5)
     await player.play("start_fight", monsters=["ogre"])
     await player.play("fight_action", action="use_feature", feature="second wind")
-    await player.play("end_fight", outcome="fled")
-    assert "used: second-wind (1 spent)" in await player.play("get_campaign", character="Vala")
+    await player.play("end_fight")
+    assert "used: second-wind (1 spent)" in await player.play("get_campaign")
     after = await player.play("level_up", character="Vala", choices=["asi:fighter:6:strength+2"])
     assert "used: second-wind (1 spent)" in after
 
@@ -244,7 +244,7 @@ async def test_a_pact_asks_for_its_book(player: Player) -> None:
 async def test_magic_initiate_left_open_is_asked_for_as_it_is_written(player: Player) -> None:
     await player.begin(MIRA)
     refused = await player.denied("level_up", character="Mira")
-    written = "magic-initiate:<cleric, druid or wizard>:<int, wis or cha>:<cantrip>,<cantrip>:"
+    written = "magic-initiate:wizard:<int, wis or cha>:<cantrip>,<cantrip>:"
     assert written in refused.partition("Earlier levels left these open")[2]
 
 
@@ -505,15 +505,15 @@ async def test_a_pact_traded_away_takes_its_book_along(player: Player) -> None:
 async def test_a_spell_of_the_book_traded_away_can_be_traded_for(
     player: Player, order: int
 ) -> None:
-    book = [f"tome:{spell}" for spell in ("guidance", "light", "message", "alarm", "detect magic")]
+    book = [f"tome:{spell}" for spell in ("mage hand", "light", "message", "alarm", "detect magic")]
     built = _with(CLIMBS["warlock"][0], 2, {"choices": ["pact-of-the-tome", "devils-sight", *book]})
     await player.begin(built)
     cantrip = built["spells"][0]
-    trades = [("pact of the tome", "pact of the chain"), (cantrip, "guidance")][::order]
+    trades = [("pact of the tome", "pact of the chain"), (cantrip, "mage hand")][::order]
     after = await player.play(
         "level_up", character="Vala", swaps=dict(trades), **CLIMBS["warlock"][1][3]
     )
-    assert "guidance" in _line(after, "Spells")
+    assert "mage-hand" in _line(after, "Spells")
     assert "pact-of-the-chain" in after
 
 
@@ -563,24 +563,27 @@ async def test_magic_initiate_spells_are_traded_in_any_class(player: Player) -> 
 
 
 async def test_each_swap_sees_the_ones_before_it(player: Player) -> None:
-    initiate = "magic-initiate:cleric:wis:guidance,sacred-flame:guiding-bolt"
+    initiate = "magic-initiate:cleric:wis:guidance,sacred-flame:bane"
     built, climb = CLIMBS["warlock"]
     choices = [*built["choices"], "background:wisdom+2,charisma+1", initiate]
     await player.begin(built | {"background": "acolyte", "choices": choices, "spells": ["hex"]})
-    before = await player.play("get_campaign", character="Vala")
-    # Both can't become Bless: the prepared one would be lost.
+    before = await player.play("get_campaign")
+    # Both can't become Detect Magic: the prepared one would be lost.
     refused = await player.denied(
-        "level_up", character="Vala", swaps={"guiding bolt": "bless", "hex": "bless"}, **climb[2]
+        "level_up",
+        character="Vala",
+        swaps={"bane": "detect magic", "hex": "detect magic"},
+        **climb[2],
     )
-    assert "bless can't take the place of hex" in refused
-    assert await player.play("get_campaign", character="Vala") == before
+    assert "detect-magic can't take the place of hex" in refused
+    assert await player.play("get_campaign") == before
     after = await player.play(
         "level_up",
         character="Vala",
-        swaps={"guiding bolt": "bless", "hex": "guiding bolt"},
+        swaps={"bane": "bless", "hex": "bane"},
         **climb[2],
     )
-    assert "guiding-bolt" in _line(after, "Spells")
+    assert "bane" in _line(after, "Spells")
     assert "guidance, sacred-flame, bless" in _line(after, "Always prepared")
 
 
@@ -646,7 +649,7 @@ async def test_a_fighter_trades_the_fighting_style(player: Player) -> None:
 
 async def test_a_subclass_spell_is_cast_without_preparing_it(player: Player) -> None:
     await _climb(player, "cleric", 3)
-    sheet = await player.play("get_campaign", character="Vala")
+    sheet = await player.play("get_campaign")
     assert "cure-wounds" not in _line(sheet, "Spells")
     assert "aid, cure-wounds, lesser-restoration, bless" in _line(sheet, "Always prepared")
     assert "one level 1 spell slot spent" in await player.play(
@@ -684,7 +687,7 @@ async def test_an_arcanum_is_cast_once_between_long_rests(player: Player) -> Non
     )
     assert "casts Circle Of Death." in cast
     assert "Circle of Death was cast without a slot, once until a Long Rest." in cast
-    await player.play("end_fight", outcome="fled")
+    await player.play("end_fight")
     assert "slot" in await player.denied("cast_or_use", character="Vala", spell="circle of death")
 
 
@@ -833,7 +836,7 @@ async def test_a_barbarian_fighter_masters_a_bow(player: Player) -> None:
     """Only the Barbarian's own weapons have to be Melee ones."""
     both = {"class_levels": {"fighter": 1, "barbarian": 1}, "subclass": None}
     await player.begin(BROM | both | {"choices": ["mastery:longbow", "mastery:maul"]})
-    assert "longbow, maul" in await player.play("get_campaign", character="Brom")
+    assert "longbow, maul" in await player.play("get_campaign")
 
 
 @pytest.mark.parametrize(

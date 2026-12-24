@@ -188,8 +188,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "30"
           },
           "sort": 0,
           "target": {
@@ -321,6 +321,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Tentacle",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": 10,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": [
+              "restrained"
+            ]
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "tentacle",
       "uses_per_day": null
@@ -446,11 +469,39 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} throws a [[lookup @target.affects.special activity=E7YKnUIWsavrnNzK]] Grappled by it to a space it can see within [[lookup @range.value activity=E7YKnUIWsavrnNzK]] feet of itself [[lookup @range.special activity=E7YKnUIWsavrnNzK]].\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=E7YKnUIWsavrnNzK]], the creature thrown and each creature in the destination space.\n\nFailure: [[/damage average]] damage, and the target has the &amp;Reference[Prone apply=false] condition.\n\nSuccess: Half damage.",
+      "description": "The [[lookup @name lowercase]]{monster} throws a [[lookup @target.affects.special activity=E7YKnUIWsavrnNzK]] Grappled by it to a space it can see within [[lookup @range.value activity=E7YKnUIWsavrnNzK]] feet of itself [[lookup @range.special activity=E7YKnUIWsavrnNzK]].\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=E7YKnUIWsavrnNzK]], the creature thrown and each creature in the destination space.\n\nFailure: [[/damage average]] damage, and the target has the &amp;Reference[Prone apply=false] condition.\n\nSuccess: Half damage only.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Fling",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": true,
+        "has_any": [
+          "grappled"
+        ]
+      },
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "fling",
       "uses_per_day": null
@@ -764,7 +815,7 @@
             "affects": {
               "choice": false,
               "count": "",
-              "special": "Swallowed by the behir",
+              "special": "",
               "type": "creature"
             },
             "override": false,
@@ -990,10 +1041,29 @@
         }
       ],
       "description": "Dexterity Saving Throw: DC [[lookup @save.dc.value activity=YorssyWMumAsvzx3]], [[lookup @target.affects.labels.statblock activity=YorssyWMumAsvzx3]] Grappled by the [[lookup @name lowercase]]{monster} (it can have up to four creatures swallowed at a time).\n\nFailure: [[/damage average activity=YorssyWMumAsvzx3]] damage. If the target is Large or smaller, it is swallowed and no longer Grappled. A swallowed creature has the &amp;Reference[Restrained apply=false] condition, has &amp;Reference[Total Cover] against attacks and other effects outside the [[lookup @name lowercase]]{monster}, and takes [[/damage average activity=zrWNjO9mkbN28spL]] damage at the start of each of its turns.\n\nIf the [[lookup @name lowercase]]{monster} takes 50 damage or more on a single turn from a creature inside it, the [[lookup @name lowercase]]{monster} must succeed on a [[/save format=long activity=rGeGukkm2t2fXsoy]] at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the [[lookup @name lowercase]]{monster} with the &amp;Reference[Prone apply=false] condition. If the [[lookup @name lowercase]]{monster} dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 15 feet of movement, exiting Prone.",
-      "kind": "bonus_action",
+      "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Swallow",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": true,
+        "has_any": [
+          "grappled"
+        ]
+      },
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is Large or smaller, it is swallowed and no longer Grappled.",
+          "A swallowed creature has the &amp;Reference[Restrained apply=false] condition, has &amp;Reference[Total Cover] against attacks and other effects outside the [[lookup @name lowercase]]{monster}, and takes [[/damage average activity=zrWNjO9mkbN28spL]] damage at the start of each of its turns.",
+          "If the [[lookup @name lowercase]]{monster} takes 50 damage or more on a single turn from a creature inside it, the [[lookup @name lowercase]]{monster} must succeed on a [[/save format=long activity=rGeGukkm2t2fXsoy]] at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the [[lookup @name lowercase]]{monster} with the &amp;Reference[Prone apply=false] condition.",
+          "If the [[lookup @name lowercase]]{monster} dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 15 feet of movement, exiting Prone."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "swallow",
       "uses_per_day": null
@@ -1018,6 +1088,7 @@
   "description": "",
   "hp": 481,
   "hp_dice": "26d20 + 208",
+  "initiative_bonus": 14,
   "lair_actions": [],
   "languages": [
     "Understands Abyssal",
@@ -1230,6 +1301,42 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Toxic Ink",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "blinded",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          },
+          {
+            "at_most": null,
+            "condition": "poisoned",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_end",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The [[lookup @name lowercase]]{monster} then moves up to its Speed."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "toxic-ink",
       "uses_per_day": null

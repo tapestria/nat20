@@ -1,0 +1,20 @@
+{
+  "chapter": "Rules Glossary",
+  "description": "Various class features, spells, and other abilities let you take an additional action on your turn called a Bonus Action. The Cunning Action feature, for example, allows a Rogue to take a Bonus Action. You can take a Bonus Action only when a special ability, a spell, or another feature of the game states that you can do something as a Bonus Action. You otherwise don\u2019t have a Bonus Action to take.\n\nYou can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available.\n\nYou choose when to take a Bonus Action during your turn unless the Bonus Action\u2019s timing is specified. Anything that deprives you of your ability to take actions also prevents you from taking a Bonus Action.",
+  "name": "Bonus Action",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/appendices/rules-glossary.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "bonus-action"
+}

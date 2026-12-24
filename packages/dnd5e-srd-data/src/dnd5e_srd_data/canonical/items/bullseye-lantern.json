@@ -95,7 +95,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 10.0,
-  "description": "A bullseye lantern casts bright light in a 60-foot cone and dim light for an additional 60 feet. Once lit, it burns for 6 hours on a flask (1 pint) of oil.",
+  "description": "A Bullseye Lantern burns Oil as fuel to cast Bright Light in a 60-foot Cone and Dim Light for an additional 60 feet.",
   "item_kind": "item",
   "name": "Bullseye Lantern",
   "passive_effects": [],

@@ -23,7 +23,7 @@ from dnd5e_engine.events import (
 )
 from dnd5e_engine.orchestrator import _emit, _LiveCombat
 from dnd5e_engine.spatial import cell_id
-from dnd5e_engine.specs import EncounterMemberSpec, PartyMemberSpec
+from dnd5e_engine.specs import EncounterMemberSpec, GridScene, PartyMemberSpec
 from tests.c21_support import (
     act,
     anchor_effect,
@@ -115,6 +115,40 @@ def test_the_named_source_is_the_one_the_move_check_refuses() -> None:
     assert [e.reason for e in events(live, MoveFailed)] == ["frightened"]
     act(handle, "char:hero", intent_type="move", target_zone_id=cell_id(3, 1))
     assert len(events(live, MoveFailed)) == len(events(live, ActorMoved)) == 1
+
+
+@pytest.mark.parametrize(
+    ("scene", "start_cell", "goal", "source", "paid"),
+    [
+        # Round the rough ground at 3,0 leads over 3,1, nearer to the source.
+        (GridScene(width=8, height=8, difficult_terrain_cells=["3,0"]), "2,0", "4,0", "3,4", 15),
+        # Along column 1 nothing comes nearer. Column 0 costs less, but coming back from it does.
+        (
+            GridScene(width=8, height=5, difficult_terrain_cells=["1,1", "1,2", "1,3"]),
+            "1,0",
+            "1,4",
+            "5,2",
+            35,
+        ),
+    ],
+)
+def test_a_frightened_creature_takes_the_way_that_never_nears_the_source(
+    scene: GridScene, start_cell: str, goal: str, source: str, paid: int
+) -> None:
+    """The cheapest way comes nearer to the source, a dearer one doesn't. Without
+    the Speed for the dearer one, the move is refused."""
+    for speed, reasons in ((paid, []), (paid - 5, ["frightened"])):
+        handle, live = start(
+            [pc(zone_id=start_cell, base_speed=speed)],
+            seed=1,
+            encounter=[foe(zone_id=source)],
+            grid_scene=scene,
+            active_effects=[_frightened_by("mon:foe")],
+        )
+        act(handle, "char:hero", intent_type="move", target_zone_id=goal)
+        assert [e.reason for e in events(live, MoveFailed)] == reasons
+        assert [e.distance_ft for e in events(live, ActorMoved)] == ([] if reasons else [paid])
+        assert live.actor_zone["char:hero"] == (start_cell if reasons else goal)
 
 
 def test_fear_ends_with_its_dead_caster_and_so_does_the_entry() -> None:

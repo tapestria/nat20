@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -248,7 +248,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -303,8 +303,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -1279,7 +1279,7 @@
         }
       ],
       "description": "The [[lookup @name]]{monster} touches another creature with its horn and casts Cure Wounds or Lesser Restoration on that creature, using the same spellcasting ability as Spellcasting.",
-      "kind": "action",
+      "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Unicorn's Blessing",
@@ -1305,6 +1305,7 @@
   "description": "",
   "hp": 97,
   "hp_dice": "13d10 + 26",
+  "initiative_bonus": 8,
   "lair_actions": [],
   "languages": [
     "Elvish",
@@ -1513,7 +1514,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} targets itself or one [[lookup @target.affects.type activity=sl8NoPhB0e5z6jmK]] it can see within [[lookup @range.value activity=sl8NoPhB0e5z6jmK]] feet of itself. The target gains [[/healing average temp]], and its AC increases by 2 until the end of the [[lookup @name lowercase]]{monster}'s' next turn. The [[lookup @name lowercase]]{monster} can't take this action again until the start of its next turn.",
+      "description": "The [[lookup @name lowercase]]{monster} targets itself or one [[lookup @target.affects.type activity=sl8NoPhB0e5z6jmK]] it can see within [[lookup @range.value activity=sl8NoPhB0e5z6jmK]] feet of itself. The target gains [[/healing average temp]], and its AC increases by 2 until the end of the [[lookup @name lowercase]]{monster}'s next turn. The [[lookup @name lowercase]]{monster} can't take this action again until the start of its next turn.",
       "kind": "legendary",
       "legendary_cost": 1,
       "mechanic": null,

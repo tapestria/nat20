@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -197,8 +197,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -238,7 +238,7 @@
           }
         }
       ],
-      "description": "[[/attack]] ([[lookup @activation.condition activity=nrOPHKjj59hG1On3]]), reach [[lookup @range.value activity=nrOPHKjj59hG1On3]] [[lookup @range.units activity=nrOPHKjj59hG1On3]]. [[/damage average extended]], or [[/damage average activity=3Yo83eZUNwX51AcE]] if [[lookup @activation.condition activity=3Yo83eZUNwX51AcE]]",
+      "description": "Melee Attack Roll: [[/attack]] ([[lookup @activation.condition activity=nrOPHKjj59hG1On3]]), reach [[lookup @range.value activity=nrOPHKjj59hG1On3]] [[lookup @range.units activity=nrOPHKjj59hG1On3]]. [[/damage average extended]], or [[/damage average activity=3Yo83eZUNwX51AcE]] damage if [[lookup @activation.condition activity=3Yo83eZUNwX51AcE]]",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -272,6 +272,7 @@
   "description": "",
   "hp": 28,
   "hp_dice": "8d8 - 8",
+  "initiative_bonus": 3,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,
@@ -351,7 +352,7 @@
     },
     {
       "activities": [],
-      "description": "The [[lookup @name lowercase]]{monster} can breathe only underwater. It can hold its breath for 1 hour outside water.",
+      "description": "The swarm can breathe only underwater.",
       "kind": "special",
       "legendary_cost": null,
       "mechanic": "water_breathing",

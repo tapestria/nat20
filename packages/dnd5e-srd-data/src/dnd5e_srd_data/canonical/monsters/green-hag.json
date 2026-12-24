@@ -857,7 +857,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -1443,6 +1443,7 @@
   "description": "",
   "hp": 82,
   "hp_dice": "11d8 + 33",
+  "initiative_bonus": 1,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1525,5 +1526,5 @@
       "uses_per_day": null
     }
   ],
-  "spellcasting_ability": "int"
+  "spellcasting_ability": "wis"
 }

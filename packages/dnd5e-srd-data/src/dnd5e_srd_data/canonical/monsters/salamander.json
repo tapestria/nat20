@@ -99,10 +99,11 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "60",
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "20"
           },
           "sort": 0,
           "target": {
@@ -142,7 +143,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. Hit or Miss: The spear magically returns to the [[lookup @name lowercase]]{monster}'s hand immediately after a ranged attack.",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 20/60 ft. [[/damage average extended]]. Hit or Miss: The spear magically returns to the [[lookup @name lowercase]]{monster}'s hand immediately after a ranged attack.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -475,6 +476,29 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Constrict",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "grappled",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": [
+              "restrained"
+            ]
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "constrict",
       "uses_per_day": null
@@ -495,6 +519,7 @@
   "description": "",
   "hp": 90,
   "hp_dice": "12d10 + 24",
+  "initiative_bonus": 2,
   "lair_actions": [],
   "languages": [
     "Ignan"

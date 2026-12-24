@@ -783,7 +783,7 @@ def _magic_initiate_spells(
     spell slot". One ``magic-initiate:`` token per Magic Initiate the build
     takes; one without a token has no spells chosen yet. Returns each chosen
     spell's ability and the level 1 spells cast without a slot. Which list a
-    spell is on is not checked: no corpus entry carries spell lists."""
+    spell is on is not checked: a caller can, with the dataset's ``Spell.classes``."""
     taken = feats.count(_MAGIC_INITIATE)
     if len(picks) > taken:
         raise BuildRefusedError(

@@ -107,7 +107,7 @@
   ],
   "attunement_constraint": null,
   "cost_gp": 200.0,
-  "description": "Potion, Uncommon\n\nYou can breathe underwater for 24 hours after drinking this potion.\n\nThis potion's cloudy green fluid smells of the sea and has a jellyfish-like bubble floating in it.\n\nFoundry Note\n\nThe Water Breather Active Effect can be used for tracking.",
+  "description": "Potion, Uncommon\n\nYou can breathe underwater for 24 hours after drinking this potion.\n\nThis potion's cloudy green fluid smells of the sea and has a jellyfish-like bubble floating in it.",
   "item_kind": "magic_item",
   "name": "Potion of Water Breathing",
   "passive_effects": [

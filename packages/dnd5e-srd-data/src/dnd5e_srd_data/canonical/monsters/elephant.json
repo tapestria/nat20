@@ -219,6 +219,13 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Trample",
+      "only_against": {
+        "at_zero_hp": false,
+        "from_it": false,
+        "has_any": [
+          "prone"
+        ]
+      },
       "recharge": null,
       "slug": "trample",
       "uses_per_day": null
@@ -354,6 +361,15 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Gore",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is a [[lookup @target.affects.special activity=OeVR19Hp2kvxSNZv]] creature and the [[lookup @name lowercase]]{monster} moved 20+ feet straight toward it immediately before the hit, the target has the &amp;Reference[Prone apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "gore",
       "uses_per_day": null
@@ -370,6 +386,7 @@
   "description": "",
   "hp": 76,
   "hp_dice": "8d12 + 24",
+  "initiative_bonus": -1,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

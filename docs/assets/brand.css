@@ -1,0 +1,362 @@
+/*
+ * The one place for the site's colours, fonts and logo. The tab icon
+ * (theme.favicon in mkdocs.yml), the touch icon and the sharing picture
+ * (overrides/main.html) are set outside, because HTML can't read CSS variables.
+ *
+ * The look is a piece of stitched cloth: linen, walnut and one dye, woad blue.
+ * The mark is 16 stitches wide, so it is shown at 16, 32, 48, 64... px. Sizes that
+ * show stitches are in px, not rem: a rem here is not always a whole number of px.
+ * --stitch-* round them to whole pixels of the screen, see "Stitches" below.
+ */
+
+@font-face {
+  font-family: "Lora";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/lora-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lora";
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  src: url("fonts/lora-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lora";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/lora-700.woff2") format("woff2");
+}
+
+:root {
+  --brand-logo: url("doomring.svg");
+  --brand-font-text: "Lora", Georgia, "Times New Roman", serif;
+  --brand-font-heading: "Lora", Georgia, "Times New Roman", serif;
+  --brand-font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --brand-dye: #2f5d7c;
+  --brand-on-dye: #f0e6d3;
+  --stitch-logo: 2px;
+  --stitch-hem: 4px;
+  --stitch-cloth: 6px;
+  --stitch-cloth-wide: 12px;
+}
+
+/*
+ * Stitches: on a screen with, say, 1.25 pixels per px, a stitch of 2px would be 2.5
+ * pixels wide and blur. So it takes the nearest whole number of screen pixels.
+ * Densities not listed here keep the plain sizes.
+ */
+@supports (width: round(1px, 1px)) {
+  @media (resolution: 1.1dppx) { :root { --pixel: calc(1px / 1.1); } }
+  @media (resolution: 1.25dppx) { :root { --pixel: calc(1px / 1.25); } }
+  @media (resolution: 1.5dppx) { :root { --pixel: calc(1px / 1.5); } }
+  @media (resolution: 1.75dppx) { :root { --pixel: calc(1px / 1.75); } }
+  @media (resolution: 2.25dppx) { :root { --pixel: calc(1px / 2.25); } }
+  @media (resolution: 2.5dppx) { :root { --pixel: calc(1px / 2.5); } }
+  @media (resolution: 2.625dppx) { :root { --pixel: calc(1px / 2.625); } }
+  @media (resolution: 2.75dppx) { :root { --pixel: calc(1px / 2.75); } }
+  @media (resolution: 3.5dppx) { :root { --pixel: calc(1px / 3.5); } }
+
+  :root {
+    --stitch-logo: round(2px, var(--pixel, 1px));
+    --stitch-hem: round(4px, var(--pixel, 1px));
+    --stitch-cloth: round(6px, var(--pixel, 1px));
+    --stitch-cloth-wide: round(12px, var(--pixel, 1px));
+  }
+}
+
+[data-md-color-scheme="default"] {
+  --brand-bg: #f7f0e3;
+  --brand-surface: #f0e6d3;
+  --brand-text: #1e1512;
+  --brand-muted: #5c4d40;
+  --brand-line: #dccfb9;
+  --brand-accent: #2f5d7c;
+  --brand-accent-hover: #1e1512;
+  --brand-warning: #9a4a1a;
+  --brand-header-bg: #f0e6d3;
+  --brand-header-text: #1e1512;
+  --md-code-hl-keyword-color: #2f5d7c;
+  --md-code-hl-string-color: #3a6231;
+  --md-code-hl-number-color: #9e2f26;
+  --md-code-hl-special-color: #9e2f26;
+  --md-code-hl-function-color: #8a4115;
+  --md-code-hl-constant-color: #2f5d7c;
+}
+
+[data-md-color-scheme="slate"] {
+  --brand-bg: #17100e;
+  --brand-surface: #241a17;
+  --brand-text: #f0e6d3;
+  --brand-muted: #b7a78f;
+  --brand-line: #3a2c27;
+  --brand-accent: #93bdd8;
+  --brand-accent-hover: #f0e6d3;
+  --brand-warning: #e0905c;
+  --brand-header-bg: #241a17;
+  --brand-header-text: #f0e6d3;
+  --md-code-hl-keyword-color: #93bdd8;
+  --md-code-hl-string-color: #a3c48f;
+  --md-code-hl-number-color: #e89a86;
+  --md-code-hl-special-color: #e89a86;
+  --md-code-hl-function-color: #e0b45c;
+  --md-code-hl-constant-color: #93bdd8;
+}
+
+/* Material's variables, fed from the ones above. */
+[data-md-color-scheme] {
+  --md-text-font-family: var(--brand-font-text);
+  --md-code-font-family: var(--brand-font-code);
+  --md-default-bg-color: var(--brand-bg);
+  --md-default-fg-color: var(--brand-text);
+  --md-default-fg-color--light: var(--brand-muted);
+  --md-default-fg-color--lighter: var(--brand-line);
+  --md-default-fg-color--lightest: var(--brand-surface);
+  --md-typeset-color: var(--brand-text);
+  --md-typeset-table-color: var(--brand-line);
+  --md-typeset-table-color--light: transparent;
+  --md-primary-fg-color: var(--brand-header-bg);
+  --md-primary-fg-color--dark: var(--brand-bg);
+  --md-primary-bg-color: var(--brand-header-text);
+  --md-primary-bg-color--light: var(--brand-muted);
+  --md-accent-fg-color: var(--brand-accent-hover);
+  --md-typeset-a-color: var(--brand-accent);
+  --md-code-bg-color: var(--brand-surface);
+  --md-code-fg-color: var(--brand-text);
+  --md-code-hl-comment-color: var(--brand-muted);
+  --md-code-hl-generic-color: var(--brand-muted);
+  --md-code-hl-variable-color: var(--brand-text);
+  --md-code-hl-operator-color: var(--brand-muted);
+  --md-code-hl-punctuation-color: var(--brand-muted);
+  --md-footer-bg-color: var(--brand-surface);
+  --md-footer-bg-color--dark: var(--brand-surface);
+  --md-footer-fg-color: var(--brand-text);
+  --md-footer-fg-color--light: var(--brand-muted);
+  --md-footer-fg-color--lighter: var(--brand-muted);
+}
+
+/* ---------------------------------------------------------------- Header */
+
+.brand-logo {
+  display: block;
+  width: calc(16 * var(--stitch-logo));
+  height: calc(16 * var(--stitch-logo));
+  background: var(--brand-logo) center / contain no-repeat;
+}
+
+.md-header,
+.md-header--shadow { box-shadow: inset 0 -1px 0 var(--brand-line); }
+/* Where the linen runs on into the cloth, no line cuts it. */
+.md-header:has(~ .md-container .brand-cloth) { box-shadow: none; }
+
+.md-header__inner { padding-left: 4px; }
+
+/* Material's hint for animations. It splits the header in layers, which blurs the mark. */
+.md-header :is(.md-source, .md-search__inner, .md-search__scrollwrap) { backface-visibility: visible; }
+
+/* The header ends, and its centred grid begins, on a whole pixel of the screen. */
+@supports (width: round(1px, 1px)) {
+  .md-header__inner {
+    height: round(2.4rem, 2 * var(--pixel, 1px));
+    margin-left: max(0px, round(50% - 30.5rem, var(--pixel, 1px)));
+  }
+}
+
+/* Material outlines the switch's first label, also when that one is hidden. */
+.md-header__option:has(.md-option.focus-visible) label:not([hidden]) { outline: auto var(--brand-text); }
+
+.md-header__button.md-logo { padding: 0; margin: 0 0.2rem 0 12px; }
+.md-header__title { font-family: var(--brand-font-heading); font-weight: 700; }
+.md-header__title .brand-tagline { font-weight: 400; }
+
+.md-search__form { background: var(--brand-bg); }
+.md-search__input::placeholder,
+.md-search__input ~ .md-search__icon { color: var(--brand-muted); }
+
+/* The mark stays beside the name on small screens too, after the menu button. */
+@media screen and (max-width: 76.234375em) {
+  .md-header__button.md-logo { display: block; margin-left: 0; }
+  .md-header__button[for="__drawer"] { order: -1; }
+  .md-header__title { margin-left: 0.4rem; }
+}
+
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary .md-nav__title[for="__drawer"] { height: auto; padding-bottom: 0.5rem; line-height: 1.3; white-space: normal; }
+}
+
+@media screen and (max-width: 44.984375em) {
+  .md-header__title .brand-tagline { display: none; }
+}
+
+/* ----------------------------------------------------------------- Cloth */
+
+/* The hem: a row of dyed thread, then a fringe that hangs like the one on the mark. */
+.brand-cloth::after,
+.md-container:not(:has(.brand-cloth)) .md-main::before,
+.md-typeset hr {
+  content: "";
+  display: block;
+  height: calc(3 * var(--stitch));
+  background:
+    linear-gradient(var(--brand-dye), var(--brand-dye)) 0 0 / 100% var(--stitch) no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 var(--stitch),
+      var(--brand-dye) var(--stitch) calc(3 * var(--stitch))
+    );
+}
+
+.md-main { --stitch: var(--stitch-hem); }
+.md-typeset hr { margin: 2.5em 0 1.5em; border: 0; }
+
+/*
+ * The front page: the header's linen runs on over the full width, down to a wide
+ * hem. The mark stands on the same grid as the hem, fringe above fringe.
+ */
+.brand-cloth {
+  --stitch: var(--stitch-cloth);
+  --edge: 16px;
+  --mark-left: calc(50cqw + min(50cqw, 30.5rem) - var(--edge) - 16 * var(--stitch));
+  container-type: inline-size;
+  position: relative;
+  background: linear-gradient(var(--brand-surface), var(--brand-surface)) 0 0 / 100% calc(100% - 2 * var(--stitch)) no-repeat;
+}
+
+@supports (width: round(down, 1px, 1px)) {
+  .brand-cloth {
+    --mark-left: round(
+      down,
+      50cqw + min(50cqw, 30.5rem) - var(--edge) - 16 * var(--stitch),
+      3 * var(--stitch)
+    );
+  }
+}
+
+.brand-cloth__inner {
+  display: flex;
+  align-items: center;
+  min-height: calc(20 * var(--stitch));
+  padding: calc(2 * var(--stitch)) var(--edge);
+}
+
+.brand-cloth .brand-logo {
+  position: absolute;
+  top: calc(50% - 9.5 * var(--stitch));
+  left: var(--mark-left);
+  width: calc(16 * var(--stitch));
+  height: calc(16 * var(--stitch));
+}
+
+.brand-cloth.md-typeset h1 {
+  max-width: calc(var(--mark-left) - var(--edge) - 8px);
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+@media screen and (min-width: 48em) {
+  .brand-cloth { --stitch: var(--stitch-cloth-wide); }
+  .brand-cloth.md-typeset h1 { max-width: min(13em, calc(var(--mark-left) - var(--edge) - 24px)); font-size: 48px; line-height: 1.15; }
+}
+
+.brand-cloth + .md-main .md-main__inner { margin-top: 0.6rem; }
+
+/* ------------------------------------------------------------------ Text */
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4 {
+  text-wrap: balance;
+  font-family: var(--brand-font-heading);
+  font-weight: 700;
+  color: var(--brand-text);
+  letter-spacing: 0;
+}
+
+.md-typeset h2 { margin-top: 2em; }
+.md-typeset a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.md-typeset a code { color: inherit; }
+.md-typeset a.headerlink { text-decoration: none; }
+
+.md-nav { line-height: 1.35; }
+.md-nav__link--active,
+.md-nav__item .md-nav__link--active { font-weight: 700; }
+
+.md-typeset .md-button {
+  border: 2px solid var(--brand-accent);
+  border-radius: 0;
+  color: var(--brand-accent);
+  margin: 0 0.3rem 0.4rem 0;
+  padding: 0.55em 1.2em;
+  text-decoration: none;
+}
+.md-typeset .md-button--primary {
+  background: var(--brand-dye);
+  border-color: var(--brand-dye);
+  color: var(--brand-on-dye);
+}
+.md-typeset .md-button:is(:hover, :focus) {
+  background: var(--brand-text);
+  border-color: var(--brand-text);
+  color: var(--brand-bg);
+}
+
+/* ------------------------------------------- Tables, notes, code, footer */
+
+.md-typeset table:not([class]) {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--brand-line);
+  font-size: 0.72rem;
+}
+.md-typeset table:not([class]) :is(th, td) {
+  min-width: 0;
+  padding: 0.7em 0.8em;
+}
+/* Long names break, so that a table fits its page and the notes keep the room. */
+.md-typeset table:not([class]) :is(td code, td:is(:first-child, :last-child)) { overflow-wrap: anywhere; }
+.md-typeset table:not([class]) td:first-child { min-width: 7.5rem; }
+.md-typeset table:not([class]) th {
+  background: var(--brand-surface);
+  border-bottom: 2px solid var(--brand-dye);
+}
+
+/*
+ * On a phone columns leave no room for long names or notes: each row becomes a
+ * block, its cells one under the other in the order the heading row names.
+ */
+@media screen and (max-width: 44.984375em) {
+  .md-typeset table:not([class]) :is(thead, tbody, tr, td) { display: block; }
+  .md-typeset table:not([class]) thead tr { display: flex; flex-wrap: wrap; background: var(--brand-surface); }
+  .md-typeset table:not([class]) tr { border-bottom: 1px solid var(--brand-line); padding: 0.4em 0; }
+  .md-typeset table:not([class]) thead tr { border-bottom: 2px solid var(--brand-dye); }
+  .md-typeset table:not([class]) th { border: 0; padding-block: 0.2em; }
+  .md-typeset table:not([class]) td { border: 0; padding-block: 0.25em; }
+  .md-typeset table:not([class]) td:first-child { font-weight: 700; }
+}
+
+.md-typeset :is(.admonition, details):is(*, .note) {
+  --note: var(--brand-accent);
+  border: 0;
+  border-left: 4px solid var(--note);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: 0.75rem;
+}
+.md-typeset :is(.admonition, details):is(.warning, .danger, .failure, .bug) { --note: var(--brand-warning); }
+.md-typeset .admonition-title,
+.md-typeset summary { background: var(--brand-surface) !important; }
+.md-typeset .admonition-title::before,
+.md-typeset summary::before { background-color: var(--note) !important; }
+
+.md-typeset pre > code,
+.md-typeset code { border-radius: 0; }
+.md-typeset :is(h1, h2, h3, h4, h5, h6) code { padding: 0; background: transparent; }
+.md-typeset .md-code__button { color: var(--brand-muted); }
+
+.md-footer { border-top: 1px solid var(--brand-line); }

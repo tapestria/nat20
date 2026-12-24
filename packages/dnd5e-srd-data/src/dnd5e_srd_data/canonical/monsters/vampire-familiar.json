@@ -153,7 +153,9 @@
                   "mode": "",
                   "number": 1
                 },
-                "types": []
+                "types": [
+                  "piercing"
+                ]
               },
               {
                 "bonus": "",
@@ -201,10 +203,12 @@
           "kind": "attack",
           "name": "",
           "range": {
+            "long": "60",
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "20"
           },
           "sort": 0,
           "target": {
@@ -244,11 +248,21 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]]. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the &amp;Reference[Poisoned apply=false] condition for 1 hour. While it has the Poisoned condition, the target has the &amp;Reference[Paralyzed apply=false] condition.",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 20/60 ft. [[/damage average extended]]. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the &amp;Reference[Poisoned apply=false] condition for 1 hour. While it has the Poisoned condition, the target has the &amp;Reference[Paralyzed apply=false] condition.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Umbral Dagger",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the &amp;Reference[Poisoned apply=false] condition for 1 hour.",
+          "While it has the Poisoned condition, the target has the &amp;Reference[Paralyzed apply=false] condition."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "umbral-dagger",
       "uses_per_day": null
@@ -363,6 +377,7 @@
   "description": "",
   "hp": 65,
   "hp_dice": "10d8 + 20",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [
     "Common plus one other language"

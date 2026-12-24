@@ -98,6 +98,13 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "cleric",
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "M",
     "V"
@@ -120,14 +127,7 @@
   "name": "Tongues",
   "passive_effects": [
     {
-      "changes": [
-        {
-          "key": "system.traits.languages.custom",
-          "mode": 2,
-          "priority": null,
-          "value": ";all spoken or signed languages"
-        }
-      ],
+      "changes": [],
       "description": "",
       "disabled": false,
       "duration": {

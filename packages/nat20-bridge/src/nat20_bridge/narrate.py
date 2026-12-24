@@ -64,12 +64,29 @@ def _fmt_turn_ended(e: Any, names: dict[str, str]) -> str:
     return f"{_who(e.actor_id, names)}'s turn ends."
 
 
+_INTENTS = {
+    "reaction": "takes a Reaction",
+    "disengage": "takes the Disengage action",
+    "dodge": "takes the Dodge action",
+    "help": "takes the Help action",
+    "hide": "takes the Hide action",
+    "stand_up": "stands up",
+    "grapple": "tries to grapple",
+    "shove": "tries to shove",
+    "escape_grapple": "tries to escape the grapple",
+    "drop_concentration": "stops concentrating",
+}
+
+
 @_register("intent_submitted")
 def _fmt_intent_submitted(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    if e.intent_type == "reaction":
-        return f"{who} takes a Reaction."
-    return f"{who} attempts {_label(e.intent_type)}."
+    said = _INTENTS.get(e.intent_type)
+    return f"{who} {said}." if said else f"{who} attempts {_label(e.intent_type)}."
+
+
+# SRD 5.2 Cover, for an attack that it may have made a miss.
+_COVER = {"half": "half cover, +2 to AC", "three_quarters": "three-quarters cover, +5 to AC"}
 
 
 @_register("attack_rolled")
@@ -81,22 +98,30 @@ def _fmt_attack_rolled(e: Any, names: dict[str, str]) -> str:
     elif e.is_hit:
         outcome = "hits"
     else:
-        outcome = "misses"
-    return f"{attacker} attacks {target}: rolls {e.roll_total} — {outcome}."
+        cover = _COVER.get(getattr(e, "target_cover", "none"))
+        outcome = f"misses ({cover})" if cover else "misses"
+    if e.is_opportunity_attack:
+        weapon = f" ({_label(e.weapon_id)})" if e.weapon_id else ""
+        what = f"{attacker}'s Opportunity Attack on {target}{weapon}"
+        return f"{what}: rolls {e.roll_total}, {outcome}."
+    return f"{attacker} attacks {target}: rolls {e.roll_total}, {outcome}."
 
 
 @_register("save_rolled")
 def _fmt_save_rolled(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
     outcome = "succeeds" if e.succeeded else "fails"
-    return f"{who} rolls a {e.ability} save: {e.roll_total} vs DC {e.dc} — {outcome}."
+    against = f" ({_title(e.source_id)})" if e.source_id else ""
+    if not e.succeeded and e.roll_total == 0 and e.natural is None and e.modifier == 0:
+        return f"{who} fails the {e.ability} save without rolling{against}."
+    return f"{who} rolls a {e.ability} save: {e.roll_total} vs DC {e.dc}{against}, {outcome}."
 
 
 @_register("concentration_check")
 def _fmt_concentration_check(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
     outcome = "succeeds" if e.succeeded else "fails"
-    return f"{who} rolls a concentration save: {e.roll_total} vs DC {e.dc} — {outcome}."
+    return f"{who} rolls a concentration save: {e.roll_total} vs DC {e.dc}, {outcome}."
 
 
 @_register("check_rolled")
@@ -106,7 +131,7 @@ def _fmt_check_rolled(e: Any, names: dict[str, str]) -> str:
     if e.succeeded is None:
         outcome = f"rolls {e.roll_total}"
     else:
-        outcome = f"rolls {e.roll_total} — {'succeeds' if e.succeeded else 'fails'}"
+        outcome = f"rolls {e.roll_total}, {'succeeds' if e.succeeded else 'fails'}"
     return f"{who} makes a {e.ability}{skill} check: {outcome}."
 
 
@@ -114,7 +139,8 @@ def _fmt_check_rolled(e: Any, names: dict[str, str]) -> str:
 def _fmt_damage_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
     overkill = " (overkill)" if e.is_overkill else ""
-    return f"{who} takes {e.amount} {e.damage_type} damage{overkill}."
+    sneak = ", Sneak Attack included" if getattr(e, "sneak_attack", False) else ""
+    return f"{who} takes {e.amount} {e.damage_type} damage{sneak}{overkill}."
 
 
 @_register("adjudicated")
@@ -125,7 +151,18 @@ def _fmt_adjudicated(e: Any, names: dict[str, str]) -> str:
 @_register("healing_applied")
 def _fmt_healing_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
-    return f"{who} heals {e.amount} HP."
+    regained = getattr(e, "regained", None)
+    if regained is None or regained == e.amount:
+        return f"{who} heals {e.amount} HP."
+    why = "up to the maximum" if regained else "nothing to regain"
+    return f"{who} heals {regained} HP ({e.amount} rolled, {why})."
+
+
+@_register("action_outcome_text")
+def _fmt_action_outcome_text(e: Any, names: dict[str, str]) -> str:
+    action = f"{_who(e.actor_id, names)}'s {_title(e.action_slug)}"
+    targets = ", ".join(_who(i, names) for i in e.target_ids)
+    return f"{action} also says, for {targets}: {' '.join(e.text)}"
 
 
 @_register("condition_applied")
@@ -150,15 +187,21 @@ def _fmt_area_targeted(e: Any, names: dict[str, str]) -> str:
     return f"{who}'s {_title(e.source_id)} fills {area}: catches {caught}{tail}."
 
 
+def _why(reason: str) -> str:
+    if reason == "unsupported_activity":
+        return "the rules engine can't work it out"
+    return _label(reason)
+
+
 @_register("cast_failed")
 def _fmt_cast_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
     refused = e.action_slug or e.item_id or e.feature_id
     if refused and not e.spell_id:
-        return f"{who} can't use {_title(refused)} ({_label(e.reason)})."
+        return f"{who} can't use {_title(refused)} ({_why(e.reason)})."
     if not e.spell_id:
-        return f"{who} can't do that ({_label(e.reason)})."
-    return f"{who} fails to cast {_title(e.spell_id)} ({_label(e.reason)})."
+        return f"{who} can't do that ({_why(e.reason)})."
+    return f"{who} fails to cast {_title(e.spell_id)} ({_why(e.reason)})."
 
 
 @_register("attack_failed")
@@ -223,6 +266,8 @@ def _concentration_label(e: Any) -> str:
 @_register("effect_applied")
 def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.effect.target_id, names)
+    if e.effect.flags.get("concentration_anchor"):
+        return f"{who} concentrates on {e.effect.name}."
     concentration = " (concentration)" if e.effect.flags.get("concentration") else ""
     return f"{e.effect.name} takes effect on {who}{concentration}."
 
@@ -245,7 +290,7 @@ def _fmt_actor_moved(e: Any, names: dict[str, str]) -> str:
 
 @_register("combatant_moved")
 def _fmt_combatant_moved(e: Any, names: dict[str, str]) -> str:
-    verb = "is pushed" if e.forced else "moves"
+    verb = "is pushed" if e.forced else "teleports"
     return f"{_who(e.actor_id, names)} {verb} {e.distance_ft} ft ({e.from_zone} -> {e.to_zone})."
 
 
@@ -276,7 +321,8 @@ def _fmt_death_save_started(e: Any, names: dict[str, str]) -> str:
 @_register("death_save_rolled")
 def _fmt_death_save_rolled(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
-    tally = f"{e.running_successes} successes, {e.running_failures} failures"
+    # A natural 1 counts as two failures, and the third is the last.
+    tally = f"{min(3, e.running_successes)} successes, {min(3, e.running_failures)} failures"
     return f"{who} rolls a death save: {e.roll_total} ({_label(e.outcome)}; {tally})."
 
 
@@ -292,7 +338,7 @@ def _fmt_temphp_applied(e: Any, names: dict[str, str]) -> str:
 
 @_register("reaction_triggered")
 def _fmt_reaction_triggered(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.actor_id, names)} reacts: {e.reaction_name}."
+    return f"{_who(e.actor_id, names)} reacts: {_title(e.reaction_name)}."
 
 
 @_register("recharge_rolled")
@@ -342,6 +388,13 @@ def _render_one(event: Any, names: dict[str, str]) -> str:
 _SKIPPED_EVENT_TYPES: frozenset[str] = frozenset({"turn_phase"})
 
 
+def _says_nothing(event: Any) -> bool:
+    """A structural marker, or the intent of a Dash, which ``dash_taken`` tells."""
+    return event.type in _SKIPPED_EVENT_TYPES or (
+        event.type == "intent_submitted" and event.intent_type == "dash"
+    )
+
+
 def narrate(events: Sequence[CombatEvent], names: dict[str, str]) -> str:
     """Render ``events`` as one narration line per event, joined by newlines.
 
@@ -349,9 +402,7 @@ def narrate(events: Sequence[CombatEvent], names: dict[str, str]) -> str:
     rendered as-is. Event types without a dedicated formatter — including any
     type added to the ``CombatEvent`` union after this module was written —
     render via a generic ``[type] key=value ...`` fallback, except the purely
-    structural types in ``_SKIPPED_EVENT_TYPES``, which contribute no line at
-    all. This function never raises.
+    structural types in ``_SKIPPED_EVENT_TYPES`` and the intent of a Dash, which
+    contribute no line at all. This function never raises.
     """
-    return "\n".join(
-        _render_one(event, names) for event in events if event.type not in _SKIPPED_EVENT_TYPES
-    )
+    return "\n".join(_render_one(event, names) for event in events if not _says_nothing(event))

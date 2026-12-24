@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -195,8 +195,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -330,8 +330,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "60"
           },
           "sort": 0,
           "target": {
@@ -376,6 +376,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Nightmare Ray",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "frightened",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "nightmare-ray",
       "uses_per_day": null
@@ -995,7 +1016,7 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} casts Invisibility on itself, requiring no spell components and using Charisma as the spellcasting ability.",
+      "description": "The [[lookup @name lowercase]]{monster} casts Invisibility on itself, requiring no spell components and using the same spellcasting ability as Spellcasting.",
       "kind": "bonus_action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1018,6 +1039,7 @@
   "description": "",
   "hp": 119,
   "hp_dice": "14d10 + 42",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [
     "Common",
@@ -1091,7 +1113,7 @@
       "activities": [
         {
           "activation": {
-            "condition": "starts its turn with at least 1 Hit Point",
+            "condition": "",
             "override": false,
             "reaction_conditions": [],
             "type": "special",

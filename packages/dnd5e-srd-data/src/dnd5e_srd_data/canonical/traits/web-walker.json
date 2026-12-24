@@ -1,5 +1,5 @@
 {
-  "description": "The monster ignores movement restrictions caused by webs, and the monster knows the location of any other creature in contact with the same web.",
+  "description": "The monster ignores movement restrictions caused by webs, and it knows the location of any other creature in contact with the same web.",
   "mechanic": null,
   "name": "Web Walker",
   "provenance": {

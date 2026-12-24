@@ -18,7 +18,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "Adjust up to two levers up or down"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,

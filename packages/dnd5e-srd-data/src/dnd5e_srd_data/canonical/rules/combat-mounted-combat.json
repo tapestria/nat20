@@ -1,0 +1,20 @@
+{
+  "chapter": "Combat",
+  "description": "A willing creature that is at least one size larger than a rider and that has an appropriate anatomy can serve as a mount, using the following rules.\n\nMounting and Dismounting\n\nDuring your move, you can mount a creature that is within 5 feet of you or dismount. Doing so costs an amount of movement equal to half your Speed (round down). For example, if your Speed is 30 feet, you spend 15 feet of movement to mount a horse.\n\nControlling a Mount\n\nYou can control a mount only if it has been trained to accept a rider. Domesticated horses, mules, and similar creatures have such training.\n\nThe Initiative of a controlled mount changes to match yours when you mount it. It moves on your turn as you direct it, and it has only three action options during that turn: Dash, Disengage, and Dodge. A controlled mount can move and act even on the turn that you mount it.\n\nIn contrast, an independent mount\u2014one that lets you ride but ignores your control\u2014retains its place in the Initiative order and moves and acts as it likes.\n\nFalling Off\n\nIf an effect is about to move your mount against its will while you\u2019re on it, you must succeed on a DC 10 Dexterity saving throw or fall off, landing with the Prone condition in an unoccupied space within 5 feet of the mount.\n\nWhile mounted, you must make the same save if you\u2019re knocked Prone or the mount is.",
+  "name": "Mounted Combat",
+  "provenance": {
+    "ingest_date": "2026-05-30",
+    "ingest_version": "foundry-translator-v1",
+    "license_tag": "CC-BY-4.0",
+    "source": "foundry",
+    "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/content24/chapter-1/combat.yml",
+    "srd_version": [
+      "5.2"
+    ]
+  },
+  "review": {
+    "known_divergence": null,
+    "requires_user_decision": false
+  },
+  "slug": "combat-mounted-combat"
+}

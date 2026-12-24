@@ -6,9 +6,9 @@
         "override": false,
         "reaction_conditions": [
           {
-            "condition_text": "when you see a creature within range casting a spell with Verbal, Somatic, or Material components",
+            "condition_text": "when you see a creature within 60 feet of yourself casting a spell with Verbal, Somatic, or Material components",
             "kind": "sees_spell_cast",
-            "max_range_ft": null,
+            "max_range_ft": 60,
             "target_spell_slug": null
           }
         ],
@@ -99,10 +99,15 @@
     }
   ],
   "casting_time": {
-    "condition": "when you see a creature within range casting a spell with Verbal, Somatic, or Material components",
+    "condition": "when you see a creature within 60 feet of yourself casting a spell with Verbal, Somatic, or Material components",
     "unit": "reaction",
     "value": 1
   },
+  "classes": [
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "S"
   ],

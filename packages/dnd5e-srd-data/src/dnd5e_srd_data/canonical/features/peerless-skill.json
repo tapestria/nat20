@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "When you fail an ability check or attack roll",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",

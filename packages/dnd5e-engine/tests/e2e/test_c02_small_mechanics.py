@@ -216,19 +216,19 @@ def test_c02_s04_monster_can_dash_to_double_movement_budget():
             ],
             encounter=[
                 EncounterMemberSpec(
-                    entity_id="mon:goblin",
+                    entity_id="mon:grimlock",
                     entity_type="Monster",
-                    name="Goblin",
+                    name="Grimlock",
                     initiative=20,
                     hp_current=7,
                     hp_max=7,
                     ac=13,
-                    monster_template_slug="goblin-warrior",
+                    monster_template_slug="grimlock",
                     base_speed=30,
                     zone_id=cell(8, 0),
                 )
             ],
-            # The goblin stops 5 ft short (its reach), so 8 cells away it must
+            # The grimlock stops 5 ft short (its reach), so 8 cells away it must
             # walk 35 ft: more than its 30-ft speed, which forces the Dash.
             grid_scene=grid_scene(width=9),
             rng_seed=7,
@@ -238,7 +238,7 @@ def test_c02_s04_monster_can_dash_to_double_movement_budget():
         return live
 
     live = run_async(_run())
-    moves = [e for e in events_of(live, ActorMoved) if e.actor_id == "mon:goblin"]
+    moves = [e for e in events_of(live, ActorMoved) if e.actor_id == "mon:grimlock"]
     total_distance = sum(e.distance_ft for e in moves)
     assert total_distance == 35
     assert total_distance > 30

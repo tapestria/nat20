@@ -123,7 +123,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -178,8 +178,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "10"
           },
           "sort": 0,
           "target": {
@@ -349,11 +349,32 @@
           }
         }
       ],
-      "description": "The [[lookup @name lowercase]]{monster} hurls a boulder at a point it can see within [[lookup @range.value activity=jpC3fk7LJlhH4CDr]] feet.\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=jpC3fk7LJlhH4CDr]], each creature in a [[lookup @target.template.size activity=jpC3fk7LJlhH4CDr]]-foot-radius Sphere centered on that point.\n\nFailure: [[/damage average]]. If the target is a Large or smaller creature, it has the &amp;Reference[Prone] condition.\n\nSuccess: Half damage only.",
+      "description": "The [[lookup @name lowercase]]{monster} hurls a boulder at a point it can see within [[lookup @range.value activity=jpC3fk7LJlhH4CDr]] feet.\n\nDexterity Saving Throw: DC [[lookup @save.dc.value activity=jpC3fk7LJlhH4CDr]], each creature in a [[lookup @target.template.size activity=jpC3fk7LJlhH4CDr]]-foot-radius Sphere centered on that point.\n\nFailure: [[/damage average]] damage. If the target is a Large or smaller creature, it has the &amp;Reference[Prone] condition.\n\nSuccess: Half damage only.",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
       "name": "Boulder Toss",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "prone",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": null,
+            "max_size": "large",
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": "6",
       "slug": "boulder-toss",
       "uses_per_day": null
@@ -464,6 +485,7 @@
   "description": "",
   "hp": 168,
   "hp_dice": "16d12 + 64",
+  "initiative_bonus": 5,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

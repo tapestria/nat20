@@ -5,21 +5,26 @@ from __future__ import annotations
 from typing import Literal, get_args
 
 from dnd5e_engine.events import (
+    ActionOutcomeText,
     AreaTargeted,
     AttackRolled,
     CastFailed,
     CombatantJoined,
     CombatantLeft,
+    CombatantMoved,
     CombatEvent,
     ConcentrationCheck,
     ConcentrationDropped,
     DamageApplied,
+    DashTaken,
     Death,
     EffectApplied,
     EffectExpired,
+    HealingApplied,
     IntentSubmitted,
     KnockedOut,
     RoundStarted,
+    SaveRolled,
     SpellCast,
     TurnPhase,
     TurnStarted,
@@ -59,8 +64,25 @@ def test_a_creatures_own_refused_act_is_named() -> None:
     )
     cast = refused.model_copy(update={"spell_id": "fear", "action_slug": "spellcasting"})
     assert narrate([refused, cast], NAMES).splitlines() == [
-        "Goblin 1 can't use Slam (unsupported activity).",
-        "Goblin 1 fails to cast Fear (unsupported activity).",
+        "Goblin 1 can't use Slam (the rules engine can't work it out).",
+        "Goblin 1 fails to cast Fear (the rules engine can't work it out).",
+    ]
+
+
+def test_a_miss_names_the_cover_it_had_to_beat() -> None:
+    miss = AttackRolled(
+        attacker_id="char:elara",
+        target_id="mon:gob-1",
+        roll_total=16,
+        advantage="normal",
+        is_crit=False,
+        is_hit=False,
+        target_cover="half",
+    )
+    behind_more = miss.model_copy(update={"target_cover": "three_quarters"})
+    assert narrate([miss, behind_more], NAMES).splitlines() == [
+        "Elara attacks Goblin 1: rolls 16, misses (half cover, +2 to AC).",
+        "Elara attacks Goblin 1: rolls 16, misses (three-quarters cover, +5 to AC).",
     ]
 
 
@@ -97,6 +119,23 @@ def test_attack_crit_line() -> None:
         NAMES,
     )
     assert "crit" in text.lower()
+
+
+def test_an_opportunity_attack_says_so_and_names_the_weapon() -> None:
+    attack = AttackRolled(
+        attacker_id="char:elara",
+        target_id="mon:gob-1",
+        roll_total=19,
+        advantage="normal",
+        is_crit=False,
+        is_hit=True,
+        is_opportunity_attack=True,
+        weapon_id="unarmed-strike",
+    )
+    assert narrate([attack, attack.model_copy(update={"weapon_id": None})], NAMES) == (
+        "Elara's Opportunity Attack on Goblin 1 (unarmed strike): rolls 19, hits.\n"
+        "Elara's Opportunity Attack on Goblin 1: rolls 19, hits."
+    )
 
 
 def test_round_turn_death_lines() -> None:
@@ -201,6 +240,16 @@ def test_a_failed_concentration_save_says_so() -> None:
         NAMES,
     )
     assert "fails" in text and "DC 12" in text
+
+
+def test_a_teleport_is_told_apart_from_a_push() -> None:
+    moved = {"actor_id": "char:elara", "from_zone": "0,0", "to_zone": "3,0", "distance_ft": 15}
+    assert narrate([CombatantMoved(**moved, forced=False)], NAMES) == (
+        "Elara teleports 15 ft (0,0 -> 3,0)."
+    )
+    assert narrate([CombatantMoved(**moved, forced=True)], NAMES) == (
+        "Elara is pushed 15 ft (0,0 -> 3,0)."
+    )
 
 
 def test_an_area_names_whom_it_catches_and_spares() -> None:
@@ -367,3 +416,65 @@ def test_a_refused_item_and_feature_are_named_without_slugs() -> None:
         "Elara can't use Second Wind (no uses remaining).",
         "Elara can't do that (feature not granted).",
     ]
+
+
+def test_what_the_engine_leaves_to_the_host_is_quoted() -> None:
+    event = ActionOutcomeText(
+        actor_id="mon:gob-1",
+        action_slug="gore",
+        target_ids=["char:elara"],
+        text=["The target falls.", "It rolls away."],
+    )
+    assert narrate([event], NAMES) == (
+        "Goblin 1's Gore also says, for Elara: The target falls. It rolls away."
+    )
+
+
+def test_a_save_says_what_it_is_against_and_when_nobody_rolled() -> None:
+    rolled = SaveRolled(
+        target_id="mon:gob-1",
+        ability="dex",
+        roll_total=12,
+        dc=14,
+        succeeded=False,
+        natural=10,
+        modifier=2,
+        source_id="fireball",
+    )
+    willing = rolled.model_copy(
+        update={"target_id": "char:elara", "roll_total": 0, "natural": None, "modifier": 0}
+    )
+    assert narrate([rolled, willing], NAMES).splitlines() == [
+        "Goblin 1 rolls a dex save: 12 vs DC 14 (Fireball), fails.",
+        "Elara fails the dex save without rolling (Fireball).",
+    ]
+
+
+def test_healing_tells_what_was_regained() -> None:
+    healing = [
+        HealingApplied(target_id="char:elara", amount=7, regained=regained)
+        for regained in (7, 3, 0, None)
+    ]
+    assert narrate(healing, NAMES).splitlines() == [
+        "Elara heals 7 HP.",
+        "Elara heals 3 HP (7 rolled, up to the maximum).",
+        "Elara heals 0 HP (7 rolled, nothing to regain).",
+        "Elara heals 7 HP.",
+    ]
+
+
+def test_a_hit_with_sneak_attack_says_so() -> None:
+    hit = DamageApplied(target_id="mon:gob-1", amount=14, damage_type="piercing", is_overkill=False)
+    text = narrate([hit.model_copy(update={"sneak_attack": True}), hit], NAMES)
+    assert text.splitlines() == [
+        "Goblin 1 takes 14 piercing damage, Sneak Attack included.",
+        "Goblin 1 takes 14 piercing damage.",
+    ]
+
+
+def test_a_dash_is_told_once() -> None:
+    dash = [
+        IntentSubmitted(actor_id="char:elara", intent_type="dash"),
+        DashTaken(actor_id="char:elara", budget_consumed="action", doubled_movement_remaining=60),
+    ]
+    assert narrate(dash, NAMES) == "Elara dashes (action); 60 ft of movement left."

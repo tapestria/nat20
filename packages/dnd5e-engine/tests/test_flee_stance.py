@@ -120,18 +120,18 @@ def test_a_fleeing_monster_killed_by_an_opportunity_attack_stops_and_passes() ->
 
 @pytest.mark.parametrize(("hp", "flees"), [(5, False), (4, True)])
 def test_the_flee_check_reads_hit_points_after_regeneration(hp: int, flees: bool) -> None:
-    """A troll of 150 maximum Hit Points flees below 15. Its Regeneration heals
-    10 at the start of the turn, before it decides: from 5 it stands at 15 and
-    attacks, from 4 it is at 14 and flees."""
+    """A troll of 200 maximum Hit Points flees below 20. Its Regeneration heals
+    15 at the start of the turn, before it decides: from 5 it stands at 20 and
+    attacks, from 4 it is at 19 and flees."""
     handle, live = c21_start(
         [pc(initiative=1)],
         seed=1,
         encounter=[
-            foe(monster_template_slug="troll", initiative=20, hp_current=hp, hp_max=150),
+            foe(monster_template_slug="troll", initiative=20, hp_current=hp, hp_max=200),
         ],
     )
     monster_turn(handle)
-    assert [e.amount for e in events(live, HealingApplied)] == [10]
+    assert [e.amount for e in events(live, HealingApplied)] == [15]
     assert combatant(live, "mon:foe").has_fled is flees
     kinds = [e.intent_type for e in events(live, IntentSubmitted) if e.actor_id == "mon:foe"]
     assert kinds == ["pass" if flees else "attack"]

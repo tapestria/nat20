@@ -108,7 +108,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>The Shield hovers in your space to protect you as if you were wielding it, leaving your hands free.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 60

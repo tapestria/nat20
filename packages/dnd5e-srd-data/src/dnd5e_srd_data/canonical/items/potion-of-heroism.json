@@ -143,7 +143,7 @@
           "value": "1d4"
         }
       ],
-      "description": "<p>Whenever a target makes an attack roll or a saving throw before the effect ends, the target adds 1d4 to the attack roll or save.</p>",
+      "description": "",
       "disabled": false,
       "duration": {
         "seconds": 3600

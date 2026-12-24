@@ -14,14 +14,14 @@ A deterministic choice policy: the target saves with
 whichever of STR/DEX has the higher save modifier (tie -> STR); the escaper
 picks Athletics vs Acrobatics by higher check modifier (tie -> Athletics/STR).
 
-Out of scope (BACKLOG): the size gate, the free-hand gate, and the
-distance-exceeded auto-release (no forced-move currently separates a
-grappled pair).
+Out of scope (BACKLOG): the size gate and the free-hand gate.
 
 Task 7 appends its own test classes (Shove / Stand Up) to this module.
 """
 
 from __future__ import annotations
+
+from typing import Literal
 
 import pytest
 
@@ -40,6 +40,8 @@ from dnd5e_engine.orchestrator import (
     _emit,
     _find_combatant,
     _get_live,
+    _LiveCombat,
+    advance_monster_turn,
     submit_player_intent,
 )
 from dnd5e_engine.specs import EncounterMemberSpec, PartyMemberSpec
@@ -253,6 +255,39 @@ class TestEscapeGrapple:
         assert target is not None
         assert not any(ac.condition == "grappled" for ac in target.conditions)
         assert _effective_speed(target) > 0
+
+    def test_grappling_a_held_creature_again_takes_no_second_escape(self):
+        async def _run():
+            start = await _start_grapple_combat("t6-regrapple")
+            live = _get_live(start.handle)
+
+            def set_scores(score: int) -> None:
+                for idx, c in enumerate(live.initiative):
+                    if c.entity_id == "char:target":
+                        scores = {"strength": score, "dexterity": score}
+                        live.initiative[idx] = c.model_copy(update=scores)
+
+            async def act(actor_id: str, intent_type: str, target_id: str | None = None) -> None:
+                await submit_player_intent(
+                    start.handle,
+                    actor_id=actor_id,
+                    intent=PlayerIntent(intent_type=intent_type, target_id=target_id),
+                )
+
+            set_scores(1)
+            await act("char:brute", "grapple", "char:target")
+            await act("char:target", "pass")
+            await advance_monster_turn(start.handle)
+            await act("char:brute", "grapple", "char:target")
+            set_scores(30)
+            await act("char:target", "escape_grapple")
+            return live
+
+        live = run_async(_run())
+        assert len(events_of(live, CheckRolled)) == 1
+        target = _find_combatant(live, "char:target")
+        assert target is not None
+        assert not any(ac.condition == "grappled" for ac in target.conditions)
 
     def test_escape_check_applies_the_exhaustion_penalty(self):
         """SRD 5.2 Exhaustion: "the roll is reduced by 2 times
@@ -561,3 +596,21 @@ class TestStandUp:
         assert target is not None
         assert any(ac.condition == "prone" for ac in target.conditions)
         assert target.movement_remaining == 5
+
+
+@pytest.mark.parametrize("intent_type", ["grapple", "shove"])
+def test_nobody_grapples_or_shoves_itself(intent_type: Literal["grapple", "shove"]) -> None:
+    async def _run() -> _LiveCombat:
+        start = await _start_grapple_combat(f"self-{intent_type}")
+        with pytest.raises(IntentRejectedError) as refused:
+            await submit_player_intent(
+                start.handle,
+                actor_id="char:brute",
+                intent=PlayerIntent(intent_type=intent_type, target_id="char:brute"),
+            )
+        assert refused.value.reason == "target_invalid"
+        return _get_live(start.handle)
+
+    live = run_async(_run())
+    assert events_of(live, SaveRolled) == []
+    assert live.current_actor_id == "char:brute"

@@ -13,11 +13,11 @@ from typing import Any
 import pytest
 from dnd5e_srd_data import BundledAssetLoader
 
-from dnd5e_engine.events import AttackRolled, CheckRolled, DamageApplied, SaveRolled
+from dnd5e_engine.events import AttackRolled, DamageApplied, SaveRolled
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.testing import rng_factory
-from tests.c21_support import act, events, foe, monster_turn, pc, start
+from tests.c21_support import act, combatant, events, foe, monster_turn, pc, start
 
 
 @pytest.fixture(autouse=True)
@@ -78,7 +78,8 @@ def test_a_save_action_uses_its_printed_dc() -> None:
 def test_a_grapple_escape_dc_is_the_printed_one() -> None:
     # Crocodile, Bite. "the target has the Grappled condition (escape DC 12)"
     live = _first_turn("crocodile")
-    assert events(live, CheckRolled)[0].dc == 12
+    [grappled] = [c for c in combatant(live).conditions if c.condition == "grappled"]
+    assert grappled.save_dc == 12
 
 
 @pytest.mark.parametrize("pinned", [0, 9])

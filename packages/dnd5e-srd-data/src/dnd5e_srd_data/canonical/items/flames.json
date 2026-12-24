@@ -2,7 +2,7 @@
   "activities": [
     {
       "activation": {
-        "condition": "Card's effect occurs immediately upon draw",
+        "condition": "",
         "override": false,
         "reaction_conditions": [],
         "type": "",
@@ -113,7 +113,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p><em>Source: @UUID[Compendium.dnd5e.equipment24.Item.dmgDmtFlames0000]{Flames}</em></p><p>This enmity lasts until either you or the devil dies.</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "UpR6gfUl5Qqjddq1",

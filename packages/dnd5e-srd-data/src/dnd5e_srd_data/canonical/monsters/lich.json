@@ -1775,9 +1775,10 @@
           "name": "",
           "range": {
             "override": false,
+            "reach": "5",
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "120"
           },
           "sort": 0,
           "target": {
@@ -1817,7 +1818,7 @@
           }
         }
       ],
-      "description": "[[/attack extended]]. [[/damage average extended]].",
+      "description": "Melee or Ranged Attack Roll: [[/attack]], reach 5 ft. or range 120 ft. [[/damage average extended]].",
       "kind": "action",
       "legendary_cost": null,
       "mechanic": null,
@@ -1911,8 +1912,8 @@
           "range": {
             "override": false,
             "special": "",
-            "units": "self",
-            "value": null
+            "units": "ft",
+            "value": "5"
           },
           "sort": 0,
           "target": {
@@ -1957,6 +1958,27 @@
       "legendary_cost": null,
       "mechanic": null,
       "name": "Paralyzing Touch",
+      "outcome": {
+        "conditions": [
+          {
+            "at_most": null,
+            "condition": "paralyzed",
+            "ends_on_damage": false,
+            "escape_dc": null,
+            "lasts": "source_turn_start",
+            "max_size": null,
+            "minutes": null,
+            "repeats_save": null,
+            "spared_from": null,
+            "then": null,
+            "with_it": []
+          }
+        ],
+        "hp_at_most": null,
+        "save": null,
+        "text": [],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "paralyzing-touch",
       "uses_per_day": null
@@ -1985,6 +2007,7 @@
   "description": "",
   "hp": 315,
   "hp_dice": "42d8 + 126",
+  "initiative_bonus": 17,
   "lair_actions": [],
   "languages": [
     "ALL"
@@ -2100,6 +2123,15 @@
       "legendary_cost": 1,
       "mechanic": null,
       "name": "Deathly Teleport",
+      "outcome": {
+        "conditions": [],
+        "hp_at_most": null,
+        "save": null,
+        "text": [
+          "The [[lookup @name lowercase]]{monster} teleports up to [[lookup @range.value activity=zvj61Na7MlcIN2xw]] [[lookup @range.units activity=zvj61Na7MlcIN2xw]]. [[lookup @range.special activity=zvj61Na7MlcIN2xw]], and each [[lookup @target.affects.type activity=zvj61Na7MlcIN2xw]] within [[lookup @target.template.size activity=zvj61Na7MlcIN2xw]] [[lookup @target.template.units activity=zvj61Na7MlcIN2xw]]. of the space it left takes [[/damage average]] damage."
+        ],
+        "then_text": []
+      },
       "recharge": null,
       "slug": "deathly-teleport",
       "uses_per_day": null

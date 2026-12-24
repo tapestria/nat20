@@ -35,16 +35,6 @@
     "slug": "_container"
   },
   {
-    "path": "raw_sources/foundry/packs/_source/actors24/beast/giant-centipede.yml",
-    "reason": "unanimous_non_srd",
-    "slug": "giant-centipede"
-  },
-  {
-    "path": "raw_sources/foundry/packs/_source/actors24/beast/giant-wasp.yml",
-    "reason": "unanimous_non_srd",
-    "slug": "giant-wasp"
-  },
-  {
     "path": "raw_sources/foundry/packs/_source/actors24/companions/otherworldly-steeds/otherworldly-steed.yml",
     "reason": "translator_error:ValueError:'custom' is not a valid CreatureType",
     "slug": "otherworldly-steed"
@@ -213,11 +203,6 @@
     "path": "raw_sources/foundry/packs/_source/actors24/magic-items/illusory-creature.yml",
     "reason": "translator_error:ValueError:'custom' is not a valid CreatureType",
     "slug": "illusory-creature"
-  },
-  {
-    "path": "raw_sources/foundry/packs/_source/actors24/monstrosity/werewolf.yml",
-    "reason": "translator_error:ValueError:'(lycanthrope)' is not a valid CreatureType",
-    "slug": "werewolf"
   },
   {
     "path": "raw_sources/foundry/packs/_source/actors24/premades/level-1/akra.yml",
@@ -510,9 +495,9 @@
     "slug": "warship"
   },
   {
-    "path": "raw_sources/foundry/packs/_source/spells24/1st-level/ice-knife.yml",
-    "reason": "unanimous_non_srd",
-    "slug": "ice-knife"
+    "path": "raw_sources/foundry/packs/_source/spells24/2nd-level/arcane-vigor.yml",
+    "reason": "not_in_the_srd",
+    "slug": "arcane-vigor"
   },
   {
     "path": "raw_sources/foundry/packs/_source/spells24/supplemental-items/magical-berries.yml",

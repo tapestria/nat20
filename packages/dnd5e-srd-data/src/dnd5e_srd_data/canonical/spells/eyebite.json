@@ -90,7 +90,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "cannot target a creature that has succeeded on a save against this casting",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -212,7 +212,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "cannot target a creature that has succeeded on a save against this casting",
+          "special": "",
           "type": "creature"
         },
         "override": false,
@@ -250,6 +250,12 @@
     "unit": "action",
     "value": 1
   },
+  "classes": [
+    "bard",
+    "sorcerer",
+    "warlock",
+    "wizard"
+  ],
   "components": [
     "S",
     "V"

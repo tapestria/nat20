@@ -139,7 +139,7 @@
   "passive_effects": [
     {
       "changes": [],
-      "description": "<p>Rules reference: &amp;Reference[burning].</p>",
+      "description": "",
       "disabled": false,
       "duration": null,
       "id": "HL12olRyPOCmmMQ5",

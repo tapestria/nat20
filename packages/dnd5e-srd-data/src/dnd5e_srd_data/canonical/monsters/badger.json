@@ -29,7 +29,7 @@
             "flat": false,
             "type": {
               "classification": "",
-              "value": ""
+              "value": "melee"
             }
           },
           "consumption": {
@@ -141,11 +141,14 @@
   "creature_size": "tiny",
   "creature_type": "beast",
   "damage_immunities": [],
-  "damage_resistances": [],
+  "damage_resistances": [
+    "poison"
+  ],
   "damage_vulnerabilities": [],
   "description": "",
   "hp": 5,
   "hp_dice": "1d4 + 3",
+  "initiative_bonus": 0,
   "lair_actions": [],
   "languages": [],
   "legendary_action_uses": null,

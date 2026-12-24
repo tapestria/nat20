@@ -2,7 +2,7 @@
   "activities": [],
   "attunement_constraint": "by a Sorcerer, Warlock, or Wizard",
   "cost_gp": 200000.0,
-  "description": "Wondrous Item, Legendary (Requires Attunement by a Sorcerer, Warlock, or Wizard)\n\nThis elegant garment is made from exquisite cloth and adorned with runes.\n\nYou gain these benefits while wearing the robe.\n\nArmor. If you aren't wearing armor, your base Armor Class is 15 plus your Dexterity modifier.\n\nMagic Resistance. You have Advantage on saving throws against spells and other magical effects.\n\nWar Mage. Your spell save DC and spell attack bonus each increase by 2.\n\nFoundry Note\n\nThe Archmagi Armor Active Effect sets your AC and should be disabled if you're still wearing armor.\n\nThe War Mage Active Effect automatically increases you spell save and attack bonus increases.",
+  "description": "Wondrous Item, Legendary (Requires Attunement by a Sorcerer, Warlock, or Wizard)\n\nThis elegant garment is made from exquisite cloth and adorned with runes.\n\nYou gain these benefits while wearing the robe.\n\nArmor. If you aren't wearing armor, your base Armor Class is 15 plus your Dexterity modifier.\n\nMagic Resistance. You have Advantage on saving throws against spells and other magical effects.\n\nWar Mage. Your spell save DC and spell attack bonus each increase by 2.",
   "item_kind": "magic_item",
   "name": "Robe of the Archmagi",
   "passive_effects": [

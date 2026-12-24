@@ -113,7 +113,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "Willing target teleported to within 10 feet of you"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -145,7 +145,7 @@
         "affects": {
           "choice": false,
           "count": "1",
-          "special": "Medium or smaller willing creature or object",
+          "special": "",
           "type": "creatureOrObject"
         },
         "override": false,
@@ -195,7 +195,7 @@
         "targets": []
       },
       "description": {
-        "chat_flavor": "Creates a magical ladder 60 feet high"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -391,7 +391,7 @@
         "parts": []
       },
       "description": {
-        "chat_flavor": "Save Fail: &Reference[restrained]<br>Escape: [[/check ability=str skill=ath dc=20]]"
+        "chat_flavor": ""
       },
       "duration": {
         "concentration": false,
@@ -474,7 +474,7 @@
   "base_weapon": "longbow",
   "cost_gp": 40000.0,
   "damage_parts": [],
-  "description": "Weapon (Longbow or Shortbow), Very Rare (Requires Attunement)\n\nYou gain a +1 bonus to attack rolls and damage rolls made with this magic weapon, which has no string. Each time you pull your arm back in a firing motion, a magical arrow made of golden energy appears nocked and ready to fire. An arrow produced by this weapon deals Force damage instead of Piercing damage on a hit, and it disappears after it hits or misses its target. Until it disappears, the arrow emits Bright Light in a 20-foot radius and Dim Light for an additional 20 feet.\n\nThis weapon has the following additional properties. Arrow of Restraint. Whenever you use this weapon to make a ranged attack against a creature, you can try to restrain the target instead of dealing damage to it. If the arrow hits, the target must succeed on a [[/save ability=str dc=15 format=long]] or have the &amp;Reference[Restrained apply=false] condition for 1 minute. As an action, a creature Restrained by an arrow can make a [[/check ability=str skill=ath dc=20 format=long]] to try to break the restraint, ending the effect on itself on a successful check. Arrow of Transport. As a Magic action, you can fire one energy arrow from this weapon at a target you can see within 60 feet of yourself. The target can be either a willing Medium or smaller creature or an object that isn't being worn or carried, provided the object is small enough to fit inside a 5-foot Cube. The arrow teleports the target to an unoccupied space you can see within 10 feet of you. Energy Ladder. As a Magic action, you can loose a flurry of energy arrows from this weapon at a wall up to 60 feet away from yourself. The arrows become glowing rungs that stick out of the wall, forming a magical ladder up to 60 feet long on the wall. This ladder lasts for 1 minute before disappearing.\n\n@Embed[Compendium.dnd5e.content24.JournalEntry.dmgFoundryRefere.JournalEntryPage.Ok4iCgD25ENgoRxE cite=false caption=false classes=\"hide-in-embed\"]",
+  "description": "Weapon (Longbow or Shortbow), Very Rare (Requires Attunement)\n\nYou gain a +1 bonus to attack rolls and damage rolls made with this magic weapon, which has no string. Each time you pull your arm back in a firing motion, a magical arrow made of golden energy appears nocked and ready to fire. An arrow produced by this weapon deals Force damage instead of Piercing damage on a hit, and it disappears after it hits or misses its target. Until it disappears, the arrow emits Bright Light in a 20-foot radius and Dim Light for an additional 20 feet.\n\nThis weapon has the following additional properties.\n\nArrow of Restraint.\n\nWhenever you use this weapon to make a ranged attack against a creature, you can try to restrain the target instead of dealing damage to it. If the arrow hits, the target must succeed on a [[/save ability=str dc=15 format=long]] or have the &amp;Reference[Restrained apply=false] condition for 1 minute. As an action, a creature Restrained by an arrow can make a [[/check ability=str skill=ath dc=20 format=long]] to try to break the restraint, ending the effect on itself on a successful check.\n\nArrow of Transport.\n\nAs a Magic action, you can fire one energy arrow from this weapon at a target you can see within 60 feet of yourself. The target can be either a willing Medium or smaller creature or an object that isn't being worn or carried, provided the object is small enough to fit inside a 5-foot Cube. The arrow teleports the target to an unoccupied space you can see within 10 feet of you.\n\nEnergy Ladder.\n\nAs a Magic action, you can loose a flurry of energy arrows from this weapon at a wall up to 60 feet away from yourself. The arrows become glowing rungs that stick out of the wall, forming a magical ladder up to 60 feet long on the wall. This ladder lasts for 1 minute before disappearing.",
   "item_kind": "weapon",
   "magical": true,
   "magical_bonus": 1,
@@ -587,7 +587,7 @@
     "source": "foundry",
     "source_url": "https://github.com/foundryvtt/dnd5e/blob/965ad2d0cf5d063dac675ba078b5bd3c3c0dd449/packs/_source/equipment24/weapons/magical/energy-bow.yml",
     "srd_version": [
-      "5.2"
+      "5.2.1"
     ]
   },
   "range": {
