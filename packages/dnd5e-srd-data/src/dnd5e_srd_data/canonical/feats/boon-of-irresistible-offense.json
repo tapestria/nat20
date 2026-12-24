@@ -1,5 +1,35 @@
 {
   "activities": [],
+  "advancement": [
+    {
+      "class_restriction": "",
+      "configuration": {
+        "cap": 1,
+        "fixed": {
+          "cha": 0,
+          "con": 0,
+          "dex": 0,
+          "int": 0,
+          "str": 0,
+          "wis": 0
+        },
+        "locked": [
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "max": 30,
+        "points": 1
+      },
+      "hint": "",
+      "id": "zNqJRAI2ON8SRu40",
+      "level": 0,
+      "title": "",
+      "type": "AbilityScoreImprovement",
+      "value": {}
+    }
+  ],
   "category": "epic_boon",
   "description": "You gain the following benefits.\n\nAbility Score Increase. Increase your Strength or Dexterity score by 1, to a maximum of 30.\n\nOvercome Defenses. The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.\n\nOverwhelming Strike. When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat. The extra damage's type is the same as the attack's type.\n\nFoundry Note\n\nThis feat's effects are not automated. The additional damage can be added in the Situational Bonus field of the damage's dialog roll box.",
   "entry_kind": "feat",

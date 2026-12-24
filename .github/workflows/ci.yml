@@ -91,6 +91,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13"]
+    env:
+      GLITNIR_MCP_MODEL_DIR: ${{ github.workspace }}/.search-model
     defaults:
       run:
         working-directory: packages/glitnir-mcp
@@ -100,6 +102,12 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --extra dev
+      # The tests of the search by meaning need its model. The file pins the revision.
+      - uses: actions/cache@v4
+        with:
+          path: .search-model
+          key: search-model-${{ hashFiles('packages/glitnir-mcp/src/glitnir_mcp/search_model.py') }}
+      - run: uv run glitnir-mcp --fetch-model
       - run: make check
 
   examples:

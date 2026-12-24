@@ -135,6 +135,7 @@ from dnd5e_engine.activities.monster_actions import (
     rank_monster_actions,
 )
 from dnd5e_engine.activities.passive_stats import (
+    MOVE_WALK_KEY,
     CombatantMovementModes,
     CombatantSenses,
     interpret_passive_stats,
@@ -218,7 +219,10 @@ from dnd5e_engine.rest import (
 from dnd5e_engine.rules.character import (
     extra_attack_count,
     leveled_feature_slugs,
+    mastery_categories,
+    names_weapon,
     styles_from_feats,
+    weapon_mastery_count,
 )
 from dnd5e_engine.rules.conditions import (
     Condition,
@@ -244,6 +248,7 @@ from dnd5e_engine.specs import (
     PartyMemberSpec,
 )
 from dnd5e_engine.spellcasting import (
+    attack_count,
     cast_activities,
     count_scales_with_cast_level,
     on_hit_extra_damage,
@@ -325,6 +330,9 @@ class PlayerIntent(BaseModel):
     # Cunning Strike's four options). Names one of the feature's activity ids.
     # ``None`` (the common case) leaves single-activity features unchanged and
     # keeps the safe no-op reject for a multi-activity feature (never guess).
+    # On a ``cast_spell``: which of ``spellcasting.cast_options`` the caster
+    # picks (Hex's ability, Enlarge or Reduce, a wall or a ring); ``None`` picks
+    # the first.
     activity_id: str | None = None
     slot_level: int | None = None
     # Charges to spend on a variable-cost item invocation (wand upcast).
@@ -2397,17 +2405,33 @@ def _attuned_to(item: Item, wielder: Combatant) -> bool:
     return not item.requires_attunement or item.slug in wielder.attuned_items
 
 
+def can_use_mastery(wielder: Combatant, weapon: Weapon) -> bool:
+    """SRD 5.2 Weapon Mastery: "Your training with weapons allows you to use the
+    mastery properties of two kinds of weapons of your choice with which you have
+    proficiency". No stat block has the feature."""
+    if wielder.entity_type != "Character":
+        return False
+    if wielder.weapon_masteries is None:
+        return True
+    return names_weapon(wielder.weapon_masteries, weapon) and _is_proficient_with_weapon(
+        wielder, weapon
+    )
+
+
 def _wielded(weapon: Weapon, wielder: Combatant) -> Weapon:
     """``weapon`` as ``wielder`` swings it. SRD 5.2 Attunement: "Without
     becoming attuned to an item that requires Attunement, you gain only its
     nonmagical benefits". Unattuned, the weapon is the mundane weapon it is
     made from: no ``magical_bonus``, not magical, only the first of its own
-    ``damage_parts`` (the dataset names no base weapon, so a part past the first
-    is the item's magic), and its attacks keep their range and ability but lose
-    their extra damage parts, attack bonus, critical overrides and riders; an
-    activity that is not an attack (a rider the hit triggers, an ability the
-    wielder activates) is dropped. A weapon left with no attack swings its base
-    damage (``_synthesize_attack_from_weapon``)."""
+    ``damage_parts`` (a part past the first is the item's magic), and its attacks
+    keep their range and ability but lose their extra damage parts, attack bonus,
+    critical overrides and riders; an activity that is not an attack (a rider the
+    hit triggers, an ability the wielder activates) is dropped. A weapon left
+    with no attack swings its base damage (``_synthesize_attack_from_weapon``).
+    Its mastery property stays only if the wielder can use it
+    (``can_use_mastery``)."""
+    if weapon.mastery is not None and not can_use_mastery(wielder, weapon):
+        weapon = weapon.model_copy(update={"mastery": None})
     if _attuned_to(weapon, wielder):
         return weapon
     attacks = [
@@ -3376,6 +3400,12 @@ def _resolve_monster_cast(
     if area is not None and aim is not None:
         target_list = _place_monster_area(live, current, spell.slug, area[1], aim)
         cover_origin = aim.origin
+    rays = attack_count(
+        spell,
+        cast_level=_monster_cast_level(activity, spell),
+        caster_level=current.character_level,
+    )
+    target_list = target_list * (rays or 1)
     actx = _monster_cast_context(
         live,
         current,
@@ -4329,12 +4359,17 @@ def open_bonus_attacks(handle: CombatHandle, actor_id: str) -> tuple[BonusAttack
             return ()
         raise
     loader = get_lib_loader()
+
+    def wielded(weapon_id: str) -> Weapon | None:
+        weapon = loader.get_weapon(weapon_id)
+        return None if weapon is None else _wielded(weapon, current)
+
     # Reading every weapon is only worth it while the Light window is open.
     light_weapons = loader.list_slugs("items") if _offhand_window_open(current) else ()
     found: dict[tuple[BonusAttackKind, BonusAttackPayment], list[str]] = {}
     for weapon_id in dict.fromkeys((_UNARMED_STRIKE, *light_weapons)):
         intent = PlayerIntent(intent_type="attack", weapon_id=weapon_id, use_bonus_action=True)
-        attack = _bonus_attack_of(live, current, intent, loader.get_weapon(weapon_id))
+        attack = _bonus_attack_of(live, current, intent, wielded(weapon_id))
         if attack is not None:
             found.setdefault(attack, []).append(weapon_id)
     return tuple(
@@ -4393,8 +4428,8 @@ def _condition_names(c: Combatant) -> list[str]:
 def _effective_speed(c: Combatant, live: _LiveCombat | None = None) -> int:
     """SRD 5.2 walking Speed under the combatant's conditions
     (``rules.conditions.project_speed``): 0 under a Speed-0 condition, else
-    ``base_speed`` plus its live ``speed.walk.bonus`` effects, minus
-    ``5 x exhaustion level``.
+    ``base_speed`` plus its live ``speed.walk.bonus`` effects and what a spell
+    on it changes (``_spell_speed``), minus ``5 x exhaustion level``.
 
     SRD 5.2 §Weapon Mastery, Slow: when ``live`` is supplied
     and ``c`` carries any outstanding ``live.slow_marks`` entry, a FLAT
@@ -4405,11 +4440,51 @@ def _effective_speed(c: Combatant, live: _LiveCombat | None = None) -> int:
     """
     walk = c.base_speed
     if live is not None:
-        walk += _walk_speed_bonus(live.active_effects.get(c.entity_id, ()))
+        effects = live.active_effects.get(c.entity_id, ())
+        walk = _spell_speed(walk + _walk_speed_bonus(effects), effects)
     speed = project_speed(walk, _condition_names(c), exhaustion_level_of(c.conditions))
     if live is not None and live.slow_marks.get(c.entity_id):
         speed = max(0, speed - 10)
     return speed
+
+
+def _spell_speed(walk: int, effects: Sequence[ActiveEffect]) -> int:
+    """``walk`` under the spells among ``effects`` that change a Speed.
+
+    SRD 5.2 Haste: "the target's Speed is doubled"; Slow: "Its Speed is
+    halved"; Ray of Frost: "its Speed is reduced by 10 feet"; Longstrider adds
+    10; Haste's lethargy and Flesh to Stone leave 0. What adds counts before
+    what multiplies, and a Speed set to 0 stays 0. A feature's or an item's own
+    change is already in ``base_speed`` (``interpret_passive_stats``) and is
+    not read again.
+    """
+    changes = [
+        (change.mode, value)
+        for effect in effects
+        if _from_spell(effect)
+        for change in effect.changes
+        if change.key == MOVE_WALK_KEY and (value := _speed_value(change.value)) is not None
+    ]
+    speed = walk + sum(value for mode, value in changes if mode == "add")
+    for mode, value in changes:
+        if mode == "multiply":
+            speed *= value
+    for mode, value in changes:
+        if mode == "downgrade":
+            speed = min(speed, value)
+    return max(0, int(speed))
+
+
+def _from_spell(effect: ActiveEffect) -> bool:
+    return effect.source is not None and effect.source.kind == "spell"
+
+
+def _speed_value(value: bool | int | str) -> float | None:
+    """The number a Speed change carries ("2", "0.5", "-10"), if it is one."""
+    try:
+        return float(value)
+    except ValueError:
+        return None
 
 
 def _walk_speed_bonus(effects: Sequence[ActiveEffect]) -> int:
@@ -6913,6 +6988,104 @@ _FOUNDRY_PER_ABILITY_SAVE_KEYS: dict[str, str] = {
     for key in (f"abilities.{ability}.save", f"system.abilities.{ability}.bonuses.save")
 }
 
+# Advantage (a positive value) or Disadvantage on ONE ability's saving throws:
+# Haste's Dexterity, Enlarge's and Reduce's Strength. Lands on the UPPER-case
+# ability lists the save resolver reads.
+_FOUNDRY_SAVE_MODE_KEYS: dict[str, str] = {
+    f"system.abilities.{ability}.save.roll.mode": ability.upper() for ability in ABILITY_CODES
+}
+
+# The two ways a spell sets an Armor Class outright instead of adding to it
+# (``_set_ac_gain``): Mage Armor's formula and Barkskin's floor.
+_FOUNDRY_AC_FORMULA_KEY = "system.attributes.ac.calc"
+_FOUNDRY_AC_FLOOR_KEY = "system.attributes.ac.min"
+_FOUNDRY_AC_BONUS_KEYS = frozenset({"ac.bonus", "system.attributes.ac.bonus"})
+
+_ENCHANTMENT_KEYS = frozenset({"system.magicalBonus", "system.properties"})
+_ADDED_KEYS = (
+    frozenset(_FOUNDRY_ATTACK_BONUS_KEY_TO_SIDECAR)
+    | frozenset(_FOUNDRY_DAMAGE_BONUS_KEY_TO_SIDECAR)
+    | frozenset(_FOUNDRY_PER_ABILITY_SAVE_KEYS)
+    | frozenset(_FOUNDRY_SAVE_MODE_KEYS)
+    | _FOUNDRY_CHECK_BONUS_KEYS
+    | _FOUNDRY_SKILL_BONUS_KEYS
+    | _FOUNDRY_AC_BONUS_KEYS
+    | {
+        _FOUNDRY_SPELL_DC_BONUS_KEY,
+        "attack.roll.bonus",
+        "damage.bonus",
+        "save.bonus",
+        "speed.walk.bonus",
+        "system.bonuses.abilities.save",
+    }
+)
+# What a change says about how an item is shown, not what it does.
+_MOVEMENT = "system.attributes.movement."
+_COSMETIC_KEYS = frozenset({"img", "name", "system.description.value"})
+
+
+def unread_changes(effect: ActiveEffect) -> tuple[str, ...]:
+    """The keys of ``effect``'s changes that nothing in a combat reads, each
+    once and in order: what the effect says and the numbers do not show (a
+    doubled Speed, a raised Hit Point maximum, Disadvantage on ability checks).
+    A host tells its table to apply them. Empty for an effect wholly applied,
+    and for one with no changes at all. An effect that changes a walking Speed
+    changes the others with it (Haste's Fly, Climb, Swim and Burrow Speeds):
+    combat moves on foot, so those are not told apart."""
+    unread = dict.fromkeys(
+        change.key
+        for change in effect.changes
+        if change.key not in _COSMETIC_KEYS and not _is_read(change, effect)
+    )
+    walks = any(c.key == MOVE_WALK_KEY and _is_read(c, effect) for c in effect.changes)
+    return tuple(key for key in unread if not (walks and key.startswith(_MOVEMENT)))
+
+
+def _is_read(change: ActiveEffectChange, effect: ActiveEffect) -> bool:
+    key = change.key
+    if key in _ENCHANTMENT_KEYS:
+        return bool(effect.flags.get(ENCHANTED_WEAPON_FLAG))
+    if key == _FOUNDRY_AC_FORMULA_KEY:
+        return change.value == "mage"
+    if key == MOVE_WALK_KEY:
+        return _from_spell(effect) and change.mode in ("add", "multiply", "downgrade")
+    if key.startswith(("flags.advantage.", "flags.disadvantage.")):
+        return change.mode == "override"
+    return key in (_FOUNDRY_RESISTANCE_KEY, _FOUNDRY_AC_FLOOR_KEY) or (
+        change.mode == "add" and key in _ADDED_KEYS
+    )
+
+
+def _set_ac_gain(c: Combatant, active: Sequence[ActiveEffect]) -> int:
+    """What the effects that set ``c``'s Armor Class add to ``c.ac``.
+
+    SRD 5.2 Mage Armor: "Until the spell ends, the target's base AC becomes 13
+    plus its Dexterity modifier" for a creature "who isn't wearing armor"; a
+    Shield's 2 stays on top. Barkskin: "the target has an Armor Class of 17 if
+    its AC is lower than that", whatever raises it. Neither lowers an Armor
+    Class that is better already.
+    """
+    changes = [change for effect in active for change in effect.changes]
+    ac = c.ac
+    if c.worn_armor is None and any(
+        change.key == _FOUNDRY_AC_FORMULA_KEY and change.value == "mage" for change in changes
+    ):
+        ac = max(ac, 13 + ability_modifier(c.dexterity) + (2 if c.shield_equipped else 0))
+    floors = [
+        floor
+        for change in changes
+        if change.key == _FOUNDRY_AC_FLOOR_KEY
+        and (floor := _flat_change_value(change.value)) is not None
+    ]
+    if floors:
+        added = sum(
+            _flat_change_value(change.value) or 0
+            for change in changes
+            if change.key in _FOUNDRY_AC_BONUS_KEYS and change.mode == "add"
+        )
+        ac = max(ac, max(floors) - added)
+    return ac - c.ac
+
 
 def _flat_change_value(value: bool | int | str) -> int | None:
     """The int a D20-test bonus change contributes, or ``None`` to skip it.
@@ -7020,6 +7193,11 @@ def _fold_active_effect_changes(
                     dmg_dirty = True
                 continue
             if change.mode != "add":
+                continue
+            if change.key in _FOUNDRY_SAVE_MODE_KEYS:
+                step = _flat_change_value(change.value) or 0
+                side = "passive_save_adv" if step > 0 else "passive_save_dis"
+                per_target_entry.setdefault(side, []).append(_FOUNDRY_SAVE_MODE_KEYS[change.key])
                 continue
             # F1d — the three D20-test buckets land on INT sidecars, so they are
             # folded before the signed-dice-string coercion below.
@@ -7231,6 +7409,10 @@ def _project_target_modifiers(
         )
         if dmg_dirty:
             passive_damage_modifiers[c.entity_id] = per_target_dmg
+        gain = _set_ac_gain(c, active)
+        if gain:
+            added = per_target_entry.get("passive_ac_bonus")
+            per_target_entry["passive_ac_bonus"] = f"{added} +{gain}" if added else str(gain)
 
     return per_target_entry, check_entry
 
@@ -8691,14 +8873,34 @@ def _is_proficient_with_weapon(current: Combatant, weapon: Weapon | None) -> boo
     unset), so proficiency is assumed — this reproduces every pre-C15
     fixture byte-identically. ``weapon is None`` covers non-weapon resolution
     paths (spells, features) where proficiency never applies. Otherwise,
-    proficient iff the weapon's category or its own slug is in the caster's
-    explicit (possibly empty — "proficient in nothing") list.
+    proficient iff the caster's explicit list (empty for "proficient
+    in nothing") names the weapon (``names_weapon``: its category, its slug or
+    the kind it is).
     """
     if current.weapon_proficiencies is None or weapon is None:
         return True
-    return (
-        weapon.weapon_category in current.weapon_proficiencies
-        or weapon.slug in current.weapon_proficiencies
+    return names_weapon(current.weapon_proficiencies, weapon)
+
+
+def _pc_weapon_masteries(pc: PartyMemberSpec) -> list[str] | None:
+    """The weapons whose mastery property ``pc`` can use. When the spec names
+    none, its classes decide: every weapon a Weapon Mastery feature could have
+    chosen, since that choice is free to change after any Long Rest and a host
+    that never made it is owed the feature. ``None`` (any weapon) for a class the
+    dataset doesn't have, or no class."""
+    if pc.weapon_masteries is not None:
+        return list(pc.weapon_masteries)
+    loader = get_lib_loader()
+    classes = [(slug, loader.get_class(slug), level) for slug, level in _class_levels(pc).items()]
+    if not classes or any(cls is None for _, cls, _ in classes):
+        return None
+    return sorted(
+        {
+            category
+            for slug, cls, level in classes
+            if cls is not None and weapon_mastery_count(cls, level)
+            for category in mastery_categories(slug)
+        }
     )
 
 
@@ -8763,6 +8965,7 @@ def _build_pc_combatants(
                 equipment=tuple(pc.equipment),
                 spell_abilities=dict(pc.spell_abilities),
                 slotless_casts=tuple(pc.slotless_casts),
+                at_will_casts=tuple(pc.at_will_casts),
                 worn_armor=worn_armor,
                 shield_equipped=shield_equipped,
                 subclass_slug=pc.subclass_slug,
@@ -8780,6 +8983,7 @@ def _build_pc_combatants(
                     if "weapon_proficiencies" in pc.model_fields_set
                     else None
                 ),
+                weapon_masteries=_pc_weapon_masteries(pc),
             )
         )
         actor_zone[pc.entity_id] = pc.zone_id
@@ -13006,12 +13210,16 @@ def _slotless_cast_available(
 ) -> bool:
     """SRD 5.2 Magic Initiate: "You can cast it once without a spell slot, and
     you regain the ability to cast it in that way when you finish a Long
-    Rest." True when ``spell`` is one of ``caster``'s slotless casts, cast at
-    its own level, and its ``custom_counters`` tally is unspent."""
-    if spell.slug not in caster.slotless_casts or slot_level != spell.level:
+    Rest." True when ``spell``, cast at its own level, is one ``caster`` casts
+    at will, or one of its slotless casts with a use left in the
+    ``custom_counters`` tally: as many uses as it is named."""
+    if slot_level != spell.level:
         return False
+    if spell.slug in caster.at_will_casts:
+        return True
     counters = live.custom_counters_by_entity.get(caster.entity_id, {})
-    return counters.get(f"{SLOTLESS_CAST_COUNTER_PREFIX}{spell.slug}", {}).get("spent", 0) < 1
+    spent = counters.get(f"{SLOTLESS_CAST_COUNTER_PREFIX}{spell.slug}", {}).get("spent", 0)
+    return spent < caster.slotless_casts.count(spell.slug)
 
 
 def _cast_payable(live: _LiveCombat, caster: Combatant, spell: Spell, slot_level: int) -> bool:
@@ -13032,6 +13240,8 @@ def _pay_for_cast(live: _LiveCombat, caster: Combatant, spell: Spell, slot_level
     slot can pay for any spell and the slotless cast only for this one.
     Returns ``False`` and spends nothing when neither is available."""
     if _slotless_cast_available(live, caster, spell, slot_level):
+        if spell.slug in caster.at_will_casts:
+            return True
         counters = live.custom_counters_by_entity.setdefault(caster.entity_id, {})
         counter = counters.setdefault(f"{SLOTLESS_CAST_COUNTER_PREFIX}{spell.slug}", {"spent": 0})
         counter["spent"] = counter.get("spent", 0) + 1
@@ -13078,27 +13288,19 @@ def _over_count_targets_failure(
     ``_count_scaled_targets`` later assumes the names are good."""
     if intent.intent_type == "cast_spell" and intent.spell_id:
         spell = get_lib_loader().get_spell(intent.spell_id)
-        counted = (
-            None
-            if spell is None
-            else _count_activity_and_level(intent, list(spell.activities), spell)
-        )
+        activities = list(spell.activities) if spell is not None else []
     elif intent.intent_type == "use_item":
-        item_activities = _resolve_intent_activities(intent, None, current).activities
-        counted = _count_activity_and_level(intent, item_activities, None)
+        spell = None
+        activities = _resolve_intent_activities(intent, None, current).activities
     else:
         return None
-    if counted is None:
-        return None
-    activity, cast_level = counted
-    n = resolve_target_count(activity.target.affects.count, cast_level=cast_level)
+    n = _attacks_of_cast(current, intent, activities, spell)
+    counted = _count_activity_and_level(intent, activities, spell)
+    if n is None and counted is not None:
+        n = resolve_target_count(counted[0].target.affects.count, cast_level=counted[1])
     if n is None:
         return None
-    ids = (
-        list(intent.target_ids)
-        if intent.target_ids
-        else ([intent.target_id] if intent.target_id else [])
-    )
+    ids = _named_ids(intent)
     live_ids = {c.entity_id for c in live.initiative}
     if len(ids) <= n and all(i in live_ids for i in ids):
         return None
@@ -13308,12 +13510,14 @@ def _resolve_intent_activities(
     caster: Combatant,
     *,
     stat_block_slug: str | None = None,
+    target_type: str | None = None,
 ) -> _ResolvedActivities:
     """Fetch the typed entity for the intent's kind from the lib loader and
     collect the activities the resolver will walk. This is the sole PC
     resolution path.
     ``stat_block_slug`` is the stat block an ``attack`` naming
-    ``stat_block_action_id`` swings from (``_current_stat_block_slug``)."""
+    ``stat_block_action_id`` swings from (``_current_stat_block_slug``);
+    ``target_type`` the creature type of a cast's target, once it is known."""
     cast_spell: Spell | None = None
     fetched_weapon: Weapon | None = None
     activities: list[Any] = []
@@ -13350,7 +13554,7 @@ def _resolve_intent_activities(
     elif intent.intent_type == "cast_spell" and intent.spell_id:
         cast_spell = get_lib_loader().get_spell(intent.spell_id)
         if cast_spell is not None:
-            activities = cast_activities(cast_spell)
+            activities = cast_activities(cast_spell, intent.activity_id, target_type=target_type)
             source_passive_effects = list(cast_spell.passive_effects)
             effect_source = EffectSource(kind="spell", id=cast_spell.slug, name=cast_spell.name)
             # SRD 5.2 §Spellcasting — the real class->ability mapping
@@ -13438,7 +13642,8 @@ def _no_attack_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent 
 def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> CombatEvent | None:
     """``CastFailed(reason="unknown_content")`` for a cast, a readied spell or
     an item use that names content the loaded dataset does not hold: the
-    ``spell_id``, the ``item_id``, the ``activity_id`` an item use selects, or
+    ``spell_id``, the ``item_id``, the ``activity_id`` a cast or an item use
+    selects, or
     the spell a ``cast`` activity it resolves points at (the Rod of Alertness'
     Detect Evil and Good). ``None`` otherwise. One of
     ``submit_player_intent``'s ``pre_resolution_gates``: nothing is spent."""
@@ -13455,7 +13660,7 @@ def _unknown_content_failure(current: Combatant, intent: PlayerIntent) -> Combat
     if named is not None:
         activities = _resolve_intent_activities(request, None, current).activities
         book = _build_cast_spell_book(activities)
-        selected = casts_spell or not request.activity_id or bool(activities)
+        selected = not request.activity_id or bool(activities)
         if selected and all(
             a.spell.uuid in book for a in activities if isinstance(a, CastActivity)
         ):
@@ -13480,7 +13685,8 @@ def _unresolvable_formula_failure(
     modifier (Cure Wounds) when nothing gives the caster one: no entry in
     ``spell_abilities`` (a feat's or a species' spell) and no class of its own
     with Spellcasting. ``unsupported_activity`` for a formula the engine
-    evaluates for nobody. One of ``submit_player_intent``'s
+    evaluates for nobody, and for a spell whose attack is a weapon's
+    (``_swings_a_weapon``). One of ``submit_player_intent``'s
     ``pre_resolution_gates``: nothing is spent. A readied spell is refused when
     it is readied (SRD 5.2 Ready: "you cast it as normal")."""
     request = _cast_or_item_request(intent)
@@ -13511,6 +13717,8 @@ def _unresolvable_formula_failure(
         item_uses_remaining=_item_uses_remaining(live, current.entity_id, intent),
     )
     error = unresolvable_formula(resolved.activities, ctx)
+    if error is None and casts_spell and any(map(_swings_a_weapon, resolved.activities)):
+        error = ValueError("the spell's attack is made with a weapon, which a cast does not name")
     if error is None:
         return None
     _LOGGER.warning(
@@ -13523,6 +13731,17 @@ def _unresolvable_formula_failure(
         actor_id=current.entity_id,
         spell_id=(intent.spell_id or "") if casts_spell else "",
         reason="no_spellcasting" if no_ability else "unsupported_activity",
+    )
+
+
+def _swings_a_weapon(activity: Any) -> bool:
+    """Whether a spell's activity is an attack whose damage is the weapon's own.
+    SRD 5.2 True Strike: "you make one attack with the weapon used in the
+    spell's casting"; resolved without one it would hit for nothing."""
+    return (
+        isinstance(activity, AttackActivity)
+        and activity.damage.include_base
+        and not activity.damage.parts
     )
 
 
@@ -13635,24 +13854,44 @@ def _count_activity_and_level(
     spell's activities at the level ``resolve_cast`` casts it: the level its
     extra charges buy (``_item_cast_level_override``), else the item's printed
     level, else the spell's own."""
+    cast = _spell_and_level(intent, activities, cast_spell)
+    if cast is None:
+        return None
+    spell, cast_level = cast
+    direct = intent.intent_type == "cast_spell"
+    activity = _find_count_activity(activities if direct else list(spell.activities))
+    return None if activity is None else (activity, cast_level)
+
+
+def _spell_and_level(
+    intent: PlayerIntent, activities: list[Any], cast_spell: Spell | None
+) -> tuple[Spell, int] | None:
+    """The spell an intent casts and the level it is cast at
+    (``_count_activity_and_level``), or ``None``."""
     if intent.intent_type == "cast_spell" and cast_spell is not None:
-        activity = _find_count_activity(activities)
-        cast_level = intent.slot_level if intent.slot_level is not None else cast_spell.level
-    elif (delegated := _delegated_cast(intent, activities)) is not None:
-        spell, printed_level = delegated
-        activity = _find_count_activity(list(spell.activities))
-        override = _item_cast_level_override(intent)
-        if override is not None:
-            cast_level = override
-        elif printed_level is not None:
-            cast_level = printed_level
-        else:
-            cast_level = spell.level
-    else:
+        return cast_spell, (
+            intent.slot_level if intent.slot_level is not None else cast_spell.level
+        )
+    delegated = _delegated_cast(intent, activities)
+    if delegated is None:
         return None
-    if activity is None:
+    spell, printed_level = delegated
+    override = _item_cast_level_override(intent)
+    if override is not None:
+        return spell, override
+    return spell, printed_level if printed_level is not None else spell.level
+
+
+def _attacks_of_cast(
+    caster: Combatant, intent: PlayerIntent, activities: list[Any], cast_spell: Spell | None
+) -> int | None:
+    """How many attack rolls the cast makes, for a spell of several beams or
+    rays (``spellcasting.attack_count``)."""
+    cast = _spell_and_level(intent, activities, cast_spell)
+    if cast is None:
         return None
-    return activity, cast_level
+    spell, cast_level = cast
+    return attack_count(spell, cast_level=cast_level, caster_level=caster.character_level)
 
 
 def _strikes_simultaneously(
@@ -13672,6 +13911,7 @@ def _strikes_simultaneously(
 
 def _count_scaled_targets(
     live: _LiveCombat,
+    caster: Combatant,
     intent: PlayerIntent,
     activities: list[Any],
     cast_spell: Spell | None,
@@ -13688,7 +13928,15 @@ def _count_scaled_targets(
     resolves to no count) so the caller falls through to the plain ``target_id``
     lookup. An item that casts a count-bearing spell expands the same way
     (``_count_activity_and_level``).
+
+    A spell of several beams or rays aims them in the order the targets are
+    named, starting over when there are more of them. SRD 5.2 Scorching Ray:
+    "You can hurl them at one target within range or at several."
     """
+    attacks = _attacks_of_cast(caster, intent, activities, cast_spell)
+    if attacks is not None:
+        aimed = _named_targets(live, intent)
+        return [aimed[i % len(aimed)] for i in range(attacks)] if aimed else []
     counted = _count_activity_and_level(intent, activities, cast_spell)
     if counted is None:
         return None
@@ -13696,13 +13944,7 @@ def _count_scaled_targets(
     n = resolve_target_count(activity.target.affects.count, cast_level=cast_level)
     if n is None:
         return None
-    ids = (
-        list(intent.target_ids)
-        if intent.target_ids
-        else ([intent.target_id] if intent.target_id else [])
-    )
-    by_id = {c.entity_id: c for c in live.initiative}
-    targets = [by_id[i] for i in ids if i in by_id]
+    targets = _named_targets(live, intent)
     # A single implicit target on a damage-kind count activity (Magic Missile
     # with a bare ``target_id``, no explicit ``target_ids``) fans every dart at
     # that one creature: one shared damage roll applied N times.
@@ -13713,6 +13955,17 @@ def _count_scaled_targets(
     ):
         targets = targets * n
     return targets
+
+
+def _named_ids(intent: PlayerIntent) -> list[str]:
+    if intent.target_ids:
+        return list(intent.target_ids)
+    return [intent.target_id] if intent.target_id else []
+
+
+def _named_targets(live: _LiveCombat, intent: PlayerIntent) -> list[Combatant]:
+    by_id = {c.entity_id: c for c in live.initiative}
+    return [by_id[i] for i in _named_ids(intent) if i in by_id]
 
 
 def _resolve_targets(
@@ -13735,7 +13988,7 @@ def _resolve_targets(
     if plan is not None:
         targets = _area_targets(live, current, intent, plan)
     else:
-        expanded = _count_scaled_targets(live, intent, activities, cast_spell)
+        expanded = _count_scaled_targets(live, current, intent, activities, cast_spell)
         targets = (
             expanded
             if expanded is not None
@@ -14482,6 +14735,8 @@ async def _resolve_player_intent(
         if intent.intent_type == "attack" and intent.weapon_id
         else None
     )
+    if attack_weapon is not None:
+        attack_weapon = _wielded(attack_weapon, current)
     funding = _classify_attack_funding(
         current,
         intent,
@@ -14676,11 +14931,13 @@ async def _resolve_player_intent(
     # Fetch the typed entity for the intent's kind from the lib loader and
     # collect the activities the resolver will walk. This is the sole PC
     # resolution path.
+    aimed_at = _find_combatant(live, intent.target_id) if intent.target_id else None
     resolved = _resolve_intent_activities(
         intent,
         feature_invocation,
         current,
         stat_block_slug=_current_stat_block_slug(live, current.entity_id),
+        target_type=aimed_at.creature_type if aimed_at is not None else None,
     )
     activities = resolved.activities
     cast_spell = resolved.cast_spell
@@ -15913,6 +16170,7 @@ __all__ = [
     "UnknownHandleError",
     "adjudicate",
     "advance_monster_turn",
+    "can_use_mastery",
     "drain_pending_events",
     "end_combat",
     "get_actor_active_effects",
@@ -15923,6 +16181,7 @@ __all__ = [
     "resolved_feature_activities",
     "start_combat",
     "submit_player_intent",
+    "unread_changes",
 ]
 
 

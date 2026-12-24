@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "hand-crossbow",
   "cost_gp": 75.0,
   "damage_parts": [
     {

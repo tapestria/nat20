@@ -214,7 +214,7 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
                 await battle.act(command)
                 if battle.refused():
                     raise ReplayError(f"{command.intent.intent_type} is refused now")
-        except (IntentRejectedError, ValueError) as exc:
+        except IntentRejectedError as exc:
             raise ReplayError(str(exc)) from exc
         yield battle
     finally:

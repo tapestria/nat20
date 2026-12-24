@@ -13,8 +13,17 @@ uv run --package glitnir-mcp glitnir-mcp          # one app on this machine, ove
 uv run --package glitnir-mcp glitnir-mcp --http   # over HTTP, at http://127.0.0.1:8030/mcp
 ```
 
+With the `meaning` extra and a small model, the searches also find entries by what a query
+means:
+
+```bash
+uv run --package glitnir-mcp --extra meaning glitnir-mcp --fetch-model   # once
+uv run --package glitnir-mcp --extra meaning glitnir-mcp
+```
+
 [The documentation](https://tapestria.github.io/nat20/mcp/) covers connecting an app,
-the seventeen tools, how fights are saved and what isn't covered.
+the twenty-one tools, two more for a public server with accounts, how fights are saved and what
+isn't covered.
 
 ## Development
 
@@ -26,9 +35,18 @@ make check
 `tests/test_every_monster.py` fights every SRD monster and takes about two minutes. Leave
 it out with `--ignore tests/test_every_monster.py` while you work.
 
+The tests of what the search model finds are skipped until `uv run glitnir-mcp --fetch-model` has
+put it into its usual folder. CI fetches it.
+
+`entry_vectors.npz` holds what a larger model made of each SRD entry, for the search by meaning.
+When an entry's text changes, a test fails and names it. Then run `make vectors`, which encodes the
+changed entries again. The first time it downloads that model, 436 MB.
+
 The rules text comes from [`dnd5e-srd-data`](https://pypi.org/project/dnd5e-srd-data/),
 which is licensed CC-BY-4.0 from the System Reference Document 5.2 by Wizards of the Coast
-LLC. Not affiliated with or endorsed by Wizards of the Coast.
+LLC, and so are the entry vectors made from it. The search model is under Apache-2.0 and isn't part
+of this package: see [LICENSES.md](https://github.com/tapestria/nat20/blob/main/LICENSES.md). Not
+affiliated with or endorsed by Wizards of the Coast.
 
 ---
 

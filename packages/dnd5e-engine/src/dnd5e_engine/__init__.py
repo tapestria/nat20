@@ -30,6 +30,7 @@ except PackageNotFoundError:  # pragma: no cover - source tree without install
 from dnd5e_engine.build_party import build_party_member
 from dnd5e_engine.build_spec import (
     AbilityScores,
+    BuildRefusedError,
     CharacterBuildSpec,
     CombatInstance,
     DerivedSheet,
@@ -48,6 +49,7 @@ from dnd5e_engine.orchestrator import (
     PlayerIntent,
     adjudicate,
     advance_monster_turn,
+    can_use_mastery,
     drain_pending_events,
     end_combat,
     get_actor_active_effects,
@@ -59,6 +61,7 @@ from dnd5e_engine.orchestrator import (
     resolved_feature_activities,
     start_combat,
     submit_player_intent,
+    unread_changes,
 )
 from dnd5e_engine.outcome import (
     CombatOutcome,
@@ -86,7 +89,14 @@ from dnd5e_engine.specs import (
     PartyMemberSpec,
     WallSegment,
 )
-from dnd5e_engine.spellcasting import RitualCast, derive_pact_slots, resolve_ritual_cast
+from dnd5e_engine.spellcasting import (
+    CastOption,
+    RitualCast,
+    cast_options,
+    derive_pact_slots,
+    later_activities,
+    resolve_ritual_cast,
+)
 from dnd5e_engine.types.effects import (
     ActiveEffect,
     ActiveEffectChange,
@@ -104,6 +114,8 @@ __all__ = [
     "AdvantageSource",
     "AreaPreview",
     "BonusAttack",
+    "BuildRefusedError",
+    "CastOption",
     "CharacterBuildSpec",
     "CheckKind",
     "CheckResult",
@@ -134,6 +146,8 @@ __all__ = [
     "adjudicate",
     "advance_monster_turn",
     "build_party_member",
+    "can_use_mastery",
+    "cast_options",
     "cell_id",
     "configure_lib_loader",
     "derive_multiclass_slots",
@@ -144,6 +158,7 @@ __all__ = [
     "end_combat",
     "get_actor_active_effects",
     "get_live",
+    "later_activities",
     "make_build_spec",
     "narration_events",
     "open_bonus_attacks",
@@ -161,4 +176,5 @@ __all__ = [
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",
+    "unread_changes",
 ]

@@ -6,11 +6,15 @@ them against the dataset. One token per choice:
 * ``skill:<skill>`` — a chosen skill proficiency (long-form slug; spaces and
   hyphens become ``_``);
 * ``expertise:<skill>`` — an Expertise pick;
+* ``mastery:<weapon>``: a kind of weapon chosen for Weapon Mastery (the slug
+  of a mundane weapon);
 * ``background:<ability>+<n>[,<ability>+<n>...]`` — the background's
   ability adjustment;
 * ``asi:<class>:<level>:<ability>+<n>[,...]`` — the Ability Score
   Improvement feat taken at that class's level;
-* ``feat:<class>:<level>:<feat>`` — another feat taken at that level;
+* ``feat:<class>:<level>:<feat>[:<ability>+<n>]``: another feat taken at that
+  level, with the ability score it raises when it raises one (Grappler, the Epic
+  Boons);
 * ``magic-initiate:<list>:<ability>:<cantrip>,<cantrip>:<spell>`` — one Magic
   Initiate's choices: the Cleric, Druid or Wizard list, its spellcasting
   ability (Intelligence, Wisdom or Charisma), two cantrips and a level 1 spell;
@@ -25,11 +29,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal, cast, get_args
 
 from dnd5e_engine.events import Ability
-from dnd5e_engine.rules.character import ABILITY_NAME_BY_CODE, AbilityName
+from dnd5e_engine.rules.character import ABILITY_NAME_BY_CODE, AbilityName, BuildRefusedError
 from dnd5e_engine.rules.skills import SKILL_ABILITIES, Skill
 from dnd5e_engine.types.combat import SpellcastingAbility
 
@@ -58,6 +62,7 @@ class FeatPick:
     class_slug: str
     level: int
     feat_slug: str
+    increases: dict[AbilityName, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -78,12 +83,13 @@ class ParsedChoices:
     picks: tuple[str, ...] = ()
     magic_initiate: tuple[MagicInitiatePick, ...] = ()
     traits: tuple[str, ...] = ()
+    masteries: tuple[str, ...] = ()
 
 
 def _skill(raw: str, token: str) -> Skill:
     slug = raw.strip().lower().replace(" ", "_").replace("-", "_")
     if slug not in SKILL_ABILITIES:
-        raise ValueError(f"selected_choices token {token!r}: unknown skill {raw!r}")
+        raise BuildRefusedError(f"selected_choices token {token!r}: unknown skill {raw!r}")
     return cast(Skill, slug)
 
 
@@ -92,51 +98,53 @@ def _increases(raw: str, token: str) -> dict[AbilityName, int]:
     for part in raw.split(","):
         match = _INCREASE.match(part.strip().lower())
         if match is None:
-            raise ValueError(
+            raise BuildRefusedError(
                 f"selected_choices token {token!r}: expected <ability>+<n>, got {part!r}"
             )
         code = match.group(1)
         name = ABILITY_NAME_BY_CODE.get(cast(Ability, code), code)
         if name not in _ABILITY_NAMES:
-            raise ValueError(f"selected_choices token {token!r}: unknown ability {code!r}")
+            raise BuildRefusedError(f"selected_choices token {token!r}: unknown ability {code!r}")
         ability = cast(AbilityName, name)
         if ability in increases:
-            raise ValueError(f"selected_choices token {token!r} names {ability} twice")
+            raise BuildRefusedError(f"selected_choices token {token!r} names {ability} twice")
         increases[ability] = int(match.group(2))
     return increases
 
 
 def _slot(parts: list[str], token: str) -> tuple[str, int]:
     class_slug, level = parts[1], parts[2]
-    if not _SLUG.match(class_slug) or not level.isdigit():
-        raise ValueError(f"selected_choices token {token!r}: expected <class>:<level>")
+    if not _SLUG.match(class_slug) or not level.isdecimal():
+        raise BuildRefusedError(f"selected_choices token {token!r}: expected <class>:<level>")
     return class_slug, int(level)
 
 
 def _magic_initiate(token: str) -> MagicInitiatePick:
     parts = token.split(":")
     if len(parts) != 5:
-        raise ValueError(
+        raise BuildRefusedError(
             f"selected_choices token {token!r}: expected "
             "magic-initiate:<list>:<ability>:<cantrip>,<cantrip>:<spell>"
         )
     _, spell_list, ability, cantrips, spell = parts
     if spell_list not in _MAGIC_INITIATE_LISTS:
-        raise ValueError(
+        raise BuildRefusedError(
             f"selected_choices token {token!r}: the spell list is cleric, druid or "
             f"wizard, not {spell_list!r}"
         )
     code = _ABILITY_CODES.get(ability.lower(), ability.lower())
     if code not in _MAGIC_INITIATE_ABILITIES:
-        raise ValueError(
+        raise BuildRefusedError(
             f"selected_choices token {token!r}: the spellcasting ability is "
             f"Intelligence, Wisdom or Charisma, not {ability!r}"
         )
     chosen = cantrips.split(",")
     if len(chosen) != 2 or chosen[0] == chosen[1] or not all(map(_SLUG.match, chosen)):
-        raise ValueError(f"selected_choices token {token!r}: expected two different cantrips")
+        raise BuildRefusedError(
+            f"selected_choices token {token!r}: expected two different cantrips"
+        )
     if not _SLUG.match(spell):
-        raise ValueError(f"selected_choices token {token!r}: {spell!r} is not a spell slug")
+        raise BuildRefusedError(f"selected_choices token {token!r}: {spell!r} is not a spell slug")
     return MagicInitiatePick(
         cast(MagicInitiateList, spell_list),
         cast(SpellcastingAbility, code),
@@ -146,8 +154,8 @@ def _magic_initiate(token: str) -> MagicInitiatePick:
 
 
 def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
-    """Parse ``selected_choices`` into typed picks. ``ValueError`` for a malformed
-    or repeated token; checks against the character's classes, background and
+    """Parse ``selected_choices`` into typed picks. ``BuildRefusedError`` for a
+    malformed or repeated token; checks against the character's classes, background and
     pools happen in ``derive_sheet``."""
     skills: list[Skill] = []
     expertise: list[Skill] = []
@@ -156,44 +164,57 @@ def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
     picks: list[str] = []
     magic_initiate: list[MagicInitiatePick] = []
     traits: list[str] = []
+    masteries: list[str] = []
     background: dict[AbilityName, int] | None = None
     for token in tokens:
         kind, sep, rest = token.partition(":")
         if not sep:
             if not _SLUG.match(token):
-                raise ValueError(f"selected_choices token {token!r} is not a known kind or a slug")
+                raise BuildRefusedError(
+                    f"selected_choices token {token!r} is not a known kind or a slug"
+                )
             picks.append(token)
         elif kind == "skill":
             skills.append(_skill(rest, token))
         elif kind == "expertise":
             expertise.append(_skill(rest, token))
+        elif kind == "mastery":
+            if not _SLUG.match(rest):
+                raise BuildRefusedError(
+                    f"selected_choices token {token!r}: {rest!r} is not a weapon slug"
+                )
+            masteries.append(rest)
         elif kind == "background":
             if background is not None:
-                raise ValueError(f"selected_choices token {token!r}: more than one background")
+                raise BuildRefusedError(
+                    f"selected_choices token {token!r}: more than one background"
+                )
             background = _increases(rest, token)
         elif kind in ("asi", "feat"):
             parts = token.split(":")
-            if len(parts) != 4:
-                raise ValueError(
+            # A feat may name the ability score it raises after its slug.
+            if len(parts) != 4 and not (kind == "feat" and len(parts) == 5):
+                raise BuildRefusedError(
                     f"selected_choices token {token!r}: expected {kind}:<class>:<level>:<...>"
                 )
             class_slug, level = _slot(parts, token)
             if kind == "asi":
                 asis.append(AsiPick(class_slug, level, _increases(parts[3], token)))
             elif not _SLUG.match(parts[3]):
-                raise ValueError(
+                raise BuildRefusedError(
                     f"selected_choices token {token!r}: {parts[3]!r} is not a feat slug"
                 )
             else:
-                feats.append(FeatPick(class_slug, level, parts[3]))
+                increases = _increases(parts[4], token) if len(parts) == 5 else {}
+                feats.append(FeatPick(class_slug, level, parts[3], increases))
         elif kind == "magic-initiate":
             magic_initiate.append(_magic_initiate(token))
         elif kind == "dr":
             if not _SLUG.match(rest):
-                raise ValueError(f"selected_choices token {token!r}: {rest!r} is not a type")
+                raise BuildRefusedError(f"selected_choices token {token!r}: {rest!r} is not a type")
             traits.append(token)
         else:
-            raise ValueError(f"selected_choices token {token!r}: unknown kind {kind!r}")
+            raise BuildRefusedError(f"selected_choices token {token!r}: unknown kind {kind!r}")
     # SRD 5.2 Magic Initiate, Repeatable: "you must choose a different spell
     # list each time". A spell is chosen once across them: the engine casts each
     # spell with one ability.
@@ -210,7 +231,7 @@ def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
     for label, values in checks:
         repeated = sorted({v for v in values if values.count(v) > 1})
         if repeated:
-            raise ValueError(f"selected_choices repeats {label}: {repeated}")
+            raise BuildRefusedError(f"selected_choices repeats {label}: {repeated}")
     return ParsedChoices(
         tuple(skills),
         tuple(expertise),
@@ -220,6 +241,7 @@ def parse_selected_choices(tokens: Sequence[str]) -> ParsedChoices:
         tuple(picks),
         tuple(magic_initiate),
         tuple(traits),
+        tuple(masteries),
     )
 
 

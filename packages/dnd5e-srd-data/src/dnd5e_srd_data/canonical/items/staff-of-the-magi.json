@@ -2238,6 +2238,7 @@
     }
   ],
   "attunement_constraint": "by a Sorcerer, Warlock, or Wizard",
+  "base_weapon": "quarterstaff",
   "cost_gp": 200000.0,
   "damage_parts": [
     {

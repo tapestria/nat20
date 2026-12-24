@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "pistol",
   "cost_gp": 250.0,
   "damage_parts": [
     {

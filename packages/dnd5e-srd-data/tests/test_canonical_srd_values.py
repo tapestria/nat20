@@ -488,6 +488,24 @@ def test_weapon_mastery_is_translated():
     assert dagger is not None and dagger.mastery == "nick", dagger.mastery
 
 
+def test_every_weapon_with_a_mastery_names_the_kind_it_is():
+    """A magic weapon points at the mundane weapon it is made from, which names
+    itself and has the same mastery property."""
+    loader = BundledAssetLoader()
+    weapons = [w for slug in loader.list_slugs("items") if (w := loader.get_weapon(slug))]
+    for weapon in weapons:
+        if weapon.mastery is None:
+            continue
+        kind = loader.get_weapon(weapon.base_weapon or "")
+        assert kind is not None, weapon.slug
+        assert (kind.base_weapon, kind.mastery) == (kind.slug, weapon.mastery), weapon.slug
+        assert not kind.magical, weapon.slug
+    by_slug = {w.slug: w.base_weapon for w in weapons}
+    assert by_slug["scimitar-of-speed"] == "scimitar"
+    assert by_slug["hand-crossbow"] == "hand-crossbow"
+    assert by_slug["flame-tongue"] is None
+
+
 def test_monster_action_carries_inline_activities():
     """2024 actors24 embed resolvable activities inline on each action item; the
     translator populates Action.activities (PR 4a removed the 2014 deferral that

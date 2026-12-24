@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "whip",
   "cost_gp": 2.0,
   "damage_parts": [
     {

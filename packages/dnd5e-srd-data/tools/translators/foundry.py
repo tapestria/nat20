@@ -145,6 +145,17 @@ _SRD_VERSATILE_DICE: dict[str, str] = {
 }
 
 
+# Foundry baseItem ids whose weapon's slug is hyphenated; every other id already
+# equals its weapon's slug.
+_BASE_ITEM_SLUGS: dict[str, str] = {
+    "handcrossbow": "hand-crossbow",
+    "heavycrossbow": "heavy-crossbow",
+    "lightcrossbow": "light-crossbow",
+    "lighthammer": "light-hammer",
+    "warpick": "war-pick",
+}
+
+
 # ---------------------------------------------------------------------------
 # Activity translator (Phase 7b PR A — task A4).
 #
@@ -911,14 +922,11 @@ def translate_weapon_yaml(
     # ``mgc`` is an item-level property, not a WeaponProperty member: read it
     # straight off the raw list (it was silently filtered out before C22).
     magical = "mgc" in raw_props
+    type_doc = system.get("type")
+    base_item = str(type_doc.get("baseItem") or "") if isinstance(type_doc, dict) else ""
     if versatile_damage is None and WeaponProperty.VERSATILE in props:
         # Foundry didn't structurally encode the upgraded die — fall back to
         # the SRD table.
-        base_item = (
-            ((system.get("type") or {}).get("baseItem"))
-            if isinstance(system.get("type"), dict)
-            else None
-        )
         lookup_key = str(base_item or slug_str).lower()
         versatile_damage = _versatile_damage_srd(lookup_key, parts)
     range_doc = system.get("range") or {}
@@ -984,6 +992,7 @@ def translate_weapon_yaml(
         magical_bonus=max(0, magical_bonus),
         magical=magical,
         mastery=mastery,
+        base_weapon=_BASE_ITEM_SLUGS.get(base_item, base_item) or None,
         uses=_item_uses(system),
         activities=_apply_affects_corrections(slug_str, _translate_activities(system)),
         passive_effects=_passive_effects(doc),
@@ -3192,6 +3201,7 @@ def translate_feat_yaml(
         prerequisites=_feat_prerequisites(system),
         repeatable=bool((system.get("prerequisites") or {}).get("repeatable")),
         activities=_translate_activities(system),
+        advancement=_advancement(system),
         provenance=_provenance(yaml_path, ingest_date, ingest_version),
         review=ReviewState(),
     )

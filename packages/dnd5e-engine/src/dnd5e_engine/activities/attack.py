@@ -246,6 +246,12 @@ def resolve_attack(
         is_crit, is_hit = _resolve_hit_outcome(
             natural, total, effective_ac, activity, auto_crit_on_hit=auto_crit
         )
+        if weapon is None:
+            # Each beam or ray is an attack roll of its own, and what helps or
+            # hinders "the next attack roll" is spent on the first of them.
+            ctx.target_help_advantage.pop(target.entity_id, None)
+            ctx.attacker_vex_advantage.pop(target.entity_id, None)
+            ctx = replace(ctx, attacker_sapped=False)
 
         # SRD 5.2 Bardic Inspiration: "Once within the next hour when the
         # creature fails a D20 Test, the creature can roll the Bardic

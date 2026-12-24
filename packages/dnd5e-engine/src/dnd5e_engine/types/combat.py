@@ -115,6 +115,11 @@ class Combatant(BaseModel):
     # explicitly, so it stays ``None`` -> always proficient, matching the SRD
     # "a monster is proficient with any weapon in its stat block" rule.
     weapon_proficiencies: list[str] | None = None  # categories + slugs; None = unset sentinel
+    # SRD 5.2 Weapon Mastery: the weapon categories and slugs whose mastery
+    # property this creature can use (``PartyMemberSpec.weapon_masteries``, or
+    # what its classes allow). ``None``: any weapon, for a character with no
+    # known class. Only a character can use one, so it says nothing for others.
+    weapon_masteries: list[str] | None = None
     death_saves: dict[str, Any] = Field(default_factory=dict)  # serialized DeathSaveState
     # SRD §Creatures — creature_type (e.g. "humanoid", "undead", "construct",
     # "elf"). Drives type-gated spell semantics (Hold Person targets only
@@ -366,10 +371,13 @@ class Combatant(BaseModel):
     spellcasting_ability: str | None = None
     # SRD 5.2 Magic Initiate: a spell slug → the ability that casts it, in place
     # of the class's (``PartyMemberSpec.spell_abilities``), and the spells cast
-    # once at their own level without a slot (``PartyMemberSpec.slotless_casts``;
+    # so many times at their own level without a slot (``PartyMemberSpec.slotless_casts``;
     # the use is tallied in ``custom_counters``). Empty for monsters.
     spell_abilities: dict[str, SpellcastingAbility] = Field(default_factory=dict)
     slotless_casts: tuple[str, ...] = ()
+    # The spells cast at their own level without a slot, any number of times
+    # (``PartyMemberSpec.at_will_casts``). Empty for monsters.
+    at_will_casts: tuple[str, ...] = ()
     # SRD 5.2 Loading — "You can fire only one piece of ammunition from a
     # Loading weapon when you use an action, a Bonus Action, or a Reaction
     # to fire it, regardless of the number of attacks you can normally

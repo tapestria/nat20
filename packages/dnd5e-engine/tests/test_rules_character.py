@@ -91,7 +91,7 @@ def test_recorded_rolls_replace_the_fixed_value() -> None:
     ],
 )
 def test_recorded_rolls_are_validated(rolls: dict[str, list[int]], message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(rc.BuildRefusedError, match=message):
         rc.hit_points_max({"fighter": 3}, {"fighter": 10}, 0, rolls=rolls)
 
 
@@ -127,7 +127,7 @@ def test_apply_ability_increases_stops_at_20() -> None:
     assert rc.apply_ability_increases({"strength": 18}, {"strength": 2}, source="x") == {
         "strength": 20
     }
-    with pytest.raises(ValueError, match="stop at 20"):
+    with pytest.raises(rc.BuildRefusedError, match="stop at 20"):
         rc.apply_ability_increases({"strength": 19}, {"strength": 2}, source="x")
 
 
@@ -141,20 +141,20 @@ def test_validate_increase_budget() -> None:
         ({"strength": 3}, "each increase"),
         ({"strength": 1, "dexterity": 1}, "exactly 3"),
     ):
-        with pytest.raises(ValueError, match=message):
+        with pytest.raises(rc.BuildRefusedError, match=message):
             rc.validate_increase_budget(bad, allowed=allowed, points=3, cap=2, source="bg")
 
 
 def test_validate_ability_score_method() -> None:
     array = dict(zip(_NAMES, (15, 14, 13, 12, 10, 8), strict=True))
     rc.validate_ability_score_method(array, "standard_array")
-    with pytest.raises(ValueError, match="standard_array"):
+    with pytest.raises(rc.BuildRefusedError, match="standard_array"):
         rc.validate_ability_score_method({**array, "charisma": 9}, "standard_array")
     bought = dict(zip(_NAMES, (15, 15, 15, 8, 8, 8), strict=True))  # 9 + 9 + 9 = 27 points
     rc.validate_ability_score_method(bought, "point_buy")
-    with pytest.raises(ValueError, match="point_buy"):
+    with pytest.raises(rc.BuildRefusedError, match="point_buy"):
         rc.validate_ability_score_method({**bought, "intelligence": 9}, "point_buy")
-    with pytest.raises(ValueError, match="point_buy"):
+    with pytest.raises(rc.BuildRefusedError, match="point_buy"):
         rc.validate_ability_score_method({**bought, "strength": 16}, "point_buy")
 
 

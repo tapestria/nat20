@@ -45,6 +45,15 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Shocking Grasp's lost Opportunity Attacks. The effect ends on time but never
   acts. A host can spot one by its empty `changes` and `statuses`.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/effects.py::passive_effect_to_active_effect`)
+- **Some changes a spell's effect makes are never read (2026-12-24).**
+  `unread_changes` lists them for a host: Advantage or Disadvantage on ability
+  checks (Hex, Enhance Ability, Enlarge/Reduce), a skill's bonus (Guidance, Pass
+  without Trace), a raised Hit Point maximum (Aid), a Fly, Climb or Swim Speed,
+  senses, immunity to conditions. Advantage on a saving throw is read for the
+  save a spell or a feature calls for, not for a Grapple, a Shove or the save an
+  effect repeats at the end of a turn. Haste's additional action has no change
+  at all.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::unread_changes`)
 - **Enchantments other than Magic Weapon, and shape-shifts other than Wild
   Shape and Polymorph, stay narrative (2026-09-25, C21a).** `enchant_weapon`
   reads two item-change keys (`system.magicalBonus`, `system.properties`);
@@ -110,6 +119,25 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   each aimed.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::expand_action_to_parts`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_monster_parts`)
+- **A Multiattack with a choice repeats one attack (2026-12-23).** A clause
+  with "or" is not read, so the fallback repeats one attack that reaches, and
+  logs `multiattack_join_unresolved`. For 31 stat blocks worded like the
+  Knight's ("two attacks, using Greatsword or Heavy Crossbow in any
+  combination") that is a legal choice, only never a mix. Others lose attacks:
+  the Tarrasque makes its one Bite and none of the "three other attacks", the
+  Weretiger one attack of two, the Barbed Devil one of two, the Medusa two of
+  three, and the Glabrezu, Kraken, Mummy Lord and Succubus leave out what they
+  also use. So do two without an "or": the Hydra ("as many Bite attacks as it
+  has heads") bites once, and the Roper, whose Reel has no attack or save to
+  join, makes two attacks of one kind instead of two Tentacles and two Bites.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::expand_action_to_parts`)
+- **Only the first attack of a Multiattack is checked for range
+  (2026-12-23).** The walk brings the monster within the range of the first
+  attack its turn resolves, and the rest land from there. A clause with exact
+  counts that lists a 15-foot Tail before a 5-foot Bite bites from 15 feet
+  away. No bundled stat block lists a longer attack before a shorter one, so
+  this reaches host-supplied monsters only.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_monster_attack_range_ft`)
 - **Typed `MonsterAction.uses_per_day` is never consulted, and a non-cast
   N/Day `uses.max` is never decremented** (2026-09-23).
   `_hydrate_monster_action_uses` reads only activity-level `uses.max`, so the
@@ -123,6 +151,16 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   limited. Fix shape: seed `uses_remaining` from `uses_per_day` when no
   activity carries a digit, and decrement non-cast uses on selection.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_hydrate_monster_action_uses`)
+- **An at-will save action is never used beside a Multiattack (2026-12-23).**
+  Multiattack ranks above every offensive action without a Recharge or an
+  N/Day cast, and it is always available, so 38 save actions on 37 monsters
+  never happen: the Ghost's Horrific Visage, the Djinni's Create Whirlwind,
+  the Bulette's Deadly Leap. For most of them the stat block says that the
+  Multiattack "can replace one attack with" the action (the Gladiator's Shield
+  Bash, the Lion's Roar, the metallic dragons' second breath), a sentence the
+  engine cuts.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::rank_monster_actions`,
+  `packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::_multiattack_clause`)
 - **A Recharge cast action never ranks first (2026-10-06, C26b).** Tier 1
   requires `_action_has_offense` — an `AttackActivity` or `SaveActivity` on
   the action itself — so a Recharge action whose only activities are
@@ -163,6 +201,14 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   its first choice on its own turn and applies its damage-reduction heal to
   its target before the save, and the Chain Devil's Unnerving Gaze ranks
   after its Multiattack.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::rank_monster_actions`)
+- **A monster's offensive Bonus Action takes its action (2026-12-23).**
+  `rank_monster_actions` does not read the activation type, so a Bonus Action
+  with a save competes with the actions and uses up the turn. The Centaur
+  Trooper's Trampling Charge, the Nalfeshnee's Horror Nimbus and the Incubus's
+  Nightmare replace the Multiattack on the turns they are charged. The
+  Will-o'-Wisp uses Consume Life every turn, on a target that has Hit Points
+  though it needs one with 0, and never Shocks.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_actions.py::rank_monster_actions`)
 - **The Lich's Deathly Teleport bursts on an enemy, not on the space it leaves
   (2026-10-04, C26b).** SRD 5.2: "The lich teleports up to 60 feet to an
@@ -547,6 +593,10 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   name a spell's ability in `PartyMemberSpec.spell_abilities` meanwhile
   (amended 2026-10-06, C28: Magic Initiate's carrier).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_resolve_caster_spellcasting_ability`)
+- **A build holds one subclass (2026-12-23).**
+  `CharacterBuildSpec.subclass_slug` is a single slug, so a Fighter 3/Wizard 3
+  is a Champion or an Evoker, never both.
+  (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py::CharacterBuildSpec`)
 - **Most feat benefits are recorded, not applied (amended 2026-10-06,
   C28).** The engine applies the four SRD 5.2 Fighting Style feats (C20), and
   Alert's Initiative bonus, Savage Attacker, Grappler's Attack Advantage and
@@ -559,40 +609,40 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Initiative with the Initiative of one willing ally" — the choice follows the
   rolls, so it needs a host decision point); Grappler's Punch and Grab (a
   Grapple riding an Unarmed Strike hit; the engine's Grapple takes the Action
-  and ends the turn), Fast Wrestler (see Grappled's "Movable") and its +1
-  Strength or Dexterity (see the feat ability increases under `derive_sheet`
-  below); Skilled's three proficiencies (the `skill:` tokens are uncapped);
-  and every Epic Boon's benefits — Boon of the Night Spirit's activity can't be
+  and ends the turn) and Fast Wrestler (see Grappled's "Movable");
+  Skilled's three proficiencies (the `skill:` tokens are uncapped); and every
+  Epic Boon's benefits but its ability score increase and the Boon of
+  Truesight's sense: Boon of the Night Spirit's activity can't be
   used, since the feature gate covers class, subclass and species features
   only. A Polymorphed character keeps its feats in combat, though SRD 5.2
   Polymorph replaces "The target's game statistics" (Wild Shape keeps
   "feats"). The dataset `Feat` schema has no `passive_effects`, so the effects
   Foundry ships on feats (Archery's and Defense's among them) are dropped at
-  translation. A feat's free-text `requirement` (Grappler's "Strength or
-  Dexterity 13+") is never validated.
+  translation.
   (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py::_asi_level_feats`,
   `packages/dnd5e-srd-data/src/dnd5e_srd_data/schema/feat.py`,
   `packages/dnd5e-srd-data/tools/translators/foundry.py`)
-- **Magic weapons named by slug aren't matched to their base weapon for
-  proficiency (2026-09-24).** A class granted specific weapon slugs rather
-  than a whole category — Rogue and Monk get `rapier`/`scimitar`/
-  `shortsword`/… individually — gets no Proficiency Bonus against a magic
-  variant of one of them, such as a Scimitar of Speed: Foundry's own
-  `system.type.baseItem` links a magic weapon back to its mundane base
-  weapon (the translator already reads `baseItem` for another purpose), but
-  the canonical `Item` schema has no equivalent field yet, so
-  `_is_proficient_with_weapon` can only match a `weapon_category` or the
-  item's own slug. Root fix: a dataset `base_weapon` field built from
-  `baseItem`, read by `_is_proficient_with_weapon`. A host can pin
-  `attack_bonus` on `CombatInstance` meanwhile.
-  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/schema/item.py`,
-  `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_is_proficient_with_weapon`)
+- **The sheet names no spell a class, subclass or species grants
+  (2026-12-23).** The dataset lists them as `ItemGrant` advancements, with the
+  ability and the free cast for a species' spells, but
+  `DerivedSheet.spell_abilities` and `slotless_casts` hold Magic Initiate's
+  only: a Life Cleric 3 has no Cure Wounds and an Infernal Tiefling no Fire
+  Bolt until the host adds them to `spells_known` and `spell_abilities`. The
+  same goes for the casts a class feature gives (Favored Enemy, Armor of
+  Shadows): `slotless_casts` and `at_will_casts` play them, and nothing in the
+  dataset says which spell or how often. The Circle of the Land's spells are
+  only a table in its prose, and no token names the land. `glitnir-mcp` works
+  all of them out for itself (`packages/glitnir-mcp/src/glitnir_mcp/grants.py`).
+  (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py::derive_sheet`)
+- **Two choices have no `selected_choices` token (2026-12-23).** A Draconic
+  Sorcerer's Elemental Affinity damage type (`dr:fire` is read as a species
+  choice, so its Resistance is missing too), and a second pick of a repeatable Eldritch Invocation such as Agonizing Blast
+  (refused as a repeated token).
+  (`packages/dnd5e-engine/src/dnd5e_engine/rules/choices.py::parse_selected_choices`,
+  `packages/dnd5e-engine/src/dnd5e_engine/build_spec.py::_trait_choices`)
 - **`derive_sheet` does not apply several SRD inputs (2026-09-23, C19 scope
-  cuts).** Recorded but not applied: languages, tool proficiencies, ability
-  increases from feats other than the Ability Score Improvement feat, and
-  level-20 capstone increases (the Monk's Body and
-  Mind is a fixed `points: 0` ASI entry up to 25, the Barbarian's Primal
-  Champion a feature). Not validated at all: multiclass ability
+  cuts).** Recorded but not applied: languages and tool proficiencies. Not
+  validated at all: multiclass ability
   prerequisites (the sheet has no score history, and enforcing them would
   reject the corpus's own default-STR/DEX builds in C19-S09), choice-pool
   capacity (how many skills/invocations/styles a build may pick — Skilled's
@@ -1002,7 +1052,12 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Visions, One with Shadows, Otherworldly Leap, Visions of Distant Realms,
   Whispers of the Grave) cast a spell on the feature's use. The cast does not run
   through the spell's own rules (a free cast's damage rides the cast, not a
-  later hit; Find Familiar has no summon), so they are refused.
+  later hit; Find Familiar has no summon), so they are refused. A host plays
+  most of them as casts instead, with `PartyMemberSpec.slotless_casts` and
+  `at_will_casts` (2026-12-24). Not covered that way: Fiendish Vigor takes the
+  highest number of False Life's die, which is still rolled; One with Shadows
+  needs Dim Light or Darkness, which nothing checks; and the slots that
+  Natural Recovery, Arcane Recovery and Magical Cunning give back.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/cast.py`)
 - **Feature options that spend another feature's use (2026-12-03).** Sear
   Undead and Preserve Life (a use of Channel Divinity), Abjure Foes ("expend
@@ -1158,18 +1213,6 @@ zone + apply logic:
   overrides an ability score directly (rather than through a
   `background:`/`asi:` choice token) and species/feature language grants
   are still routed to `skipped_keys`.
-- **Fast Movement's heavy-armor condition and Unarmored Movement's symbolic
-  `@scale` value are not modelled** (2026-09-23, C19 scope cut). Fast
-  Movement's own passive change is an unconditional flat `+10` walk-speed
-  add — its "doesn't function while wearing heavy armor" text lives only in
-  corpus prose, not in a structured field, so the interpreter (which never
-  sees worn equipment) has no way to suppress it for a character in heavy
-  armor. Unarmored Movement's bonus is the symbolic value
-  `@scale.monk.unarmored-movement`, which `_resolve_movement_modes` already
-  defends against reaching a numeric field — it lands in `skipped_keys`
-  rather than resolving the level-scaled bonus a real ScaleValue lookup would
-  give.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/passive_stats.py`)
 
 ## Conjurations and shape-shifting (2026-09-25, C21a)
 
@@ -1518,24 +1561,33 @@ zone + apply logic:
   heal spell cast on one still spends its slot. A host returns a creature to
   life between combats.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_emit_apply_healing`)
-- **A spell the caster can aim again has no intent for it, Hunter's Mark
-  excepted (2026-12-21).** A cast leaves out the activity that repeats it on a
-  later turn (`spellcasting.cast_activities`), and only Hunter's Mark has an
-  intent for that turn (`move_mark`). Hex's "Curse New Creature", Eyebite's
-  "While Concentrating" and Sunbeam's "Create New Sunbeam" can't be taken. The
-  mark `move_mark` lands also lacks the `marked` status the cast's carries.
+- **What a spell does on a later turn has no intent, Hunter's Mark's move
+  excepted (2026-12-21; widened 2026-12-24).** A cast leaves out the activities
+  of a later turn (`spellcasting.later_activities`), and only Hunter's Mark has
+  an intent for that turn (`move_mark`). Hex's "Curse New Creature", Eyebite's
+  "While Concentrating", Sunbeam's "Create New Sunbeam", Heat Metal's "Reheat",
+  Detect Thoughts' "Probe Deeper", Freezing Sphere's held globe and Alter Self's
+  natural weapons can't be used. Flame Blade and Dragon's Breath resolve their
+  first use with the cast, a turn's action early. The mark `move_mark` lands
+  also lacks the `marked` status the cast's carries.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_move_mark`)
-- **A spell's turn-boundary activities resolve at cast time (2026-10-04,
-  C26a).** Nearly every activity a spell carries resolves when it is cast,
-  including the ones Foundry fires on a later turn: Weird's "End of Turn Save" makes
-  every creature in the sphere save twice at once, taking the damage twice.
-  Vitriolic Sphere's "End of Turn Damage", Incendiary Cloud's "Per Turn Save",
-  Storm of Vengeance's turn-2-to-5 activities, Earthquake's "End of Turn
-  Fissures", Delayed Blast Fireball's bead activities and the start-of-turn
-  activities of Ensnaring Strike, Searing Smite, Stinking Cloud and Tsunami
-  have the same shape. Needs a per-activity timing signal and a turn-boundary
-  producer (see "No ongoing-damage producer").
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::submit_player_intent`)
+- **What a spell deals at a turn boundary never happens (2026-10-04, C26a;
+  narrowed 2026-12-24).** A cast no longer resolves the activities Foundry fires
+  on a later turn, and nothing fires them on that turn: Acid Arrow's lingering
+  acid, Weird's and Incendiary Cloud's end-of-turn saves, Vitriolic Sphere's
+  "End of Turn Damage", Aura of Life's Hit Point, a wall's damage to who enters it, Storm of Vengeance's
+  turns 2 to 5, Ensnaring Strike's and Searing Smite's start-of-turn damage, the
+  Lethargy that follows Haste. `later_activities` names them so a host can tell
+  its table. Conjure Celestial, Spirit Guardians and Stinking Cloud, whose cast
+  is their first use, still resolve it at the cast and never again. Needs a
+  per-activity timing signal and a turn-boundary producer (see "No
+  ongoing-damage producer").
+  (`packages/dnd5e-engine/src/dnd5e_engine/spellcasting.py::later_activities`)
+- **Divine Word and Prismatic Spray land every effect they list (2026-12-24).**
+  Divine Word's four effects go by the target's Hit Points and Prismatic Spray's
+  by a d8 rolled for each target; the data holds neither, so a failed save lands
+  all of them.
+  (`packages/dnd5e-engine/src/dnd5e_engine/spellcasting.py::cast_options`)
 - **An item's hazard area saves at use time, not when a creature enters it
   (2026-10-04, C26a).** SRD 5.2 Ball Bearings and Caltrops: "A creature that
   enters this area for the first time on a turn must succeed on a DC …
@@ -1583,15 +1635,6 @@ zone + apply logic:
   a caller cannot force a specific pool to be spent (e.g. to bank
   Spellcasting slots and burn Pact Magic first, or vice versa).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_take_spell_slot`)
-- **Attack-kind repeat instances (Scorching Ray's rays) are not
-  count-scaled (2026-09-03, C17).** The target-count scaling
-  (`resolve_target_count` / `target.affects.count`) only expands a
-  `damage`-kind activity's target list; the corpus encodes an
-  `attack`-kind spell's multiple-instances count (Scorching Ray: "three
-  rays", one attack roll each) only in description prose, not in a typed
-  field the resolver reads, so a single Scorching Ray cast still resolves
-  one attack roll regardless of slot level.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/attack.py`)
 - **Long Rest 16-hour cooldown / rest interruption are host time-model
   concerns (2026-09-03, C17).** SRD 5.2 §Long Rest: "After you finish a
   Long Rest, you must wait at least 16 hours before starting another one."
@@ -1605,11 +1648,12 @@ zone + apply logic:
   `last_damaged_by` target validator, not a trigger. (See "Reactions are not
   data-driven" above.)
 - **Four spells the engine cannot evaluate are refused (2026-09-26; amended
-  2026-12-21).** Delayed Blast Fireball and Tsunami read `@item.uses.value`,
+  2026-12-24).** Delayed Blast Fireball reads `@item.uses.value`,
   which resolves for an item use only: a spell cast with a slot has no item
   whose uses it could read, and the rounds it counts are not tracked.
-  Phantasmal Killer's save names no ability, and Sorcerous Burst's damage is an
-  exploding-dice formula (`1d8x@mod=8`) `activities/dice.py` cannot parse.
+  Phantasmal Killer's save names no ability, Sorcerous Burst's damage is an
+  exploding-dice formula (`1d8x@mod=8`) `activities/dice.py` cannot parse, and
+  True Strike's attack is made with a weapon a cast does not name.
   `cast_spell` and `ready` refuse them `unsupported_activity` before anything
   is spent (before, they raised `ValueError` once the slot was gone; Sorcerous
   Burst only on a hit). All four are SRD 5.2 spells and should resolve.
@@ -1720,6 +1764,13 @@ now calls the engine rather than standing in for it. Residual gaps:
   rolled total closer to the SRD value for most of them, but not onto it.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_initiative_dexterity`,
   `packages/dnd5e-srd-data/src/dnd5e_srd_data/schema/monster.py::Monster`)
+- **A monster's skills lose its Expertise (2026-12-23).** Seating a stat block
+  keeps the names of its skills and not their modifiers, so each adds the
+  Proficiency Bonus once. 158 printed modifiers on 126 monsters are higher: an
+  Adult Black Dragon's Perception is +6 against the printed +11. "A form's
+  skill modifiers lose its stat block's Expertise" is the same loss for a
+  form.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::start_combat`)
 - **Target selection is hard-coded lowest-HP living enemy** (a PC or a
   party-side summon since C21b), with no reach/LoS/threat
   consideration — the monster AI never consults
@@ -2129,9 +2180,9 @@ An unattuned weapon that requires attunement swings the first entry of its
 `damage_parts` without its magic. The corpus gives a few such weapons magical
 base dice: the
 Sun Blade ships `1d8` Radiant, so unattuned it still deals Radiant damage
-where a mundane Longsword deals Slashing. The dataset has no field naming the
-mundane weapon an item is made from, so the engine cannot recover its base
-damage type.
+where a mundane Longsword deals Slashing. `Weapon.base_weapon` now names the
+mundane weapon (`longsword`), but `_wielded` does not read its damage type from
+there yet (amended 2026-12-23).
 (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/sun-blade.json`)
 
 ## Versatile grip on a weapon with extra damage parts (2026-12-03)
@@ -2154,6 +2205,23 @@ corpus. Those six are not SRD 5.2 content and must not be implemented;
 `FightingStyle` accepts only the four. The translator could drop unresolvable
 pool entries.
 (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/subclasses/champion.json`)
+
+- **Metamagic is marked as never replaced (2026-12-23).** All three steps of
+  the Sorcerer's Metamagic choice ship `replacement: false`, though its text
+  says "Whenever you gain a Sorcerer level, you can replace one of your
+  Metamagic options with one you don't know." Nothing in the engine reads the
+  flag; a host that offers swaps from it offers none.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/classes/sorcerer.json`)
+- **The Barbarian's Weapon Mastery pool names every weapon (2026-12-23).** Its
+  three `Trait` choices ship the pool `weapon:*`, as Foundry does, where the
+  feature says "Simple or Martial Melee weapons". `derive_sheet` checks the
+  kinds itself; a host that builds a menu from the pool offers Longbows.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/classes/barbarian.json`)
+- **Two Epic Boons ship no level prerequisite (2026-12-23).** Boon of Fate and
+  Boon of Irresistible Offense have empty `prerequisites`; the other five name
+  level 19. `derive_sheet` takes the floor from the category.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/feats/boon-of-fate.json`,
+  `packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/feats/boon-of-irresistible-offense.json`)
 
 ## Class scale-value defects (2026-09-25)
 
@@ -2217,6 +2285,12 @@ pool entries.
   the other three ship one dart's damage (`1d6`, `4d6`, `7d6`). All four ship
   `on_save: "half"`, though the text gives a successful save no damage.
   (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/poisoned-darts.json`)
+- **Two items are empty leftovers (2026-12-23).** `sup-ring-of-resistance` is
+  called "Ring" and `sup-basic-scroll` "Scroll". Both are Common, with no
+  description, price, weight or activity, and come from Foundry's supplemental
+  folder, so a host's item list shows two entries that do nothing.
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/sup-ring-of-resistance.json`,
+  `packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/items/sup-basic-scroll.json`)
 - **The Wand of Wonder ships without its effects table's text (2026-12-21).**
   Its description embeds the table by reference (`@Embed[…]`) and the dataset
   has no such table, so an effect's rules can't be read from the data: nothing

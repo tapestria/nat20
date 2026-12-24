@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dnd5e_engine import CombatInstance, build_party_member
+from dnd5e_engine import BuildRefusedError, CombatInstance, build_party_member
 
 if TYPE_CHECKING:
     from dnd5e_engine import CharacterBuildSpec, PartyMemberSpec
@@ -32,7 +32,7 @@ def derive_sheet(
     known = list(spells_known or [])
     for slug in known:
         if loader.get_spell(slug) is None:
-            raise ValueError(f"unknown spell: {slug!r}")
+            raise BuildRefusedError(f"unknown spell: {slug!r}")
     instance = CombatInstance(
         entity_id=entity_id,
         name=name,

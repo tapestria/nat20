@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "greataxe",
   "cost_gp": 30.0,
   "damage_parts": [
     {

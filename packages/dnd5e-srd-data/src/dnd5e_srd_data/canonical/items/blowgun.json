@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "blowgun",
   "cost_gp": 10.0,
   "damage_parts": [
     {

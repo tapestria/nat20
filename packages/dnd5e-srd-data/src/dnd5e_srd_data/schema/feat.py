@@ -24,6 +24,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from dnd5e_srd_data.schema.advancement import AdvancementEntry
 from dnd5e_srd_data.schema.common import Activity, Provenance, ReviewState
 
 
@@ -64,6 +65,12 @@ class Feat(BaseModel):
     """Translated ``system.activities`` (reusing the shared ``Activity``
     discriminated union). Empty for the 13 passive feats; populated for the
     four epic boons that grant an actionable ability."""
+    advancement: list[AdvancementEntry] = Field(default_factory=list)
+    """What taking the feat lets the character choose, in the shape classes and
+    features use. Grappler, the Epic Boons and Ability Score Improvement carry an
+    ``AbilityScoreImprovement`` entry: ``points`` to spend, the most one ability
+    gets (``cap``), the abilities it can't raise (``locked``) and, for the Epic
+    Boons, their own maximum (``max``, 30)."""
     provenance: Provenance
     review: ReviewState
 

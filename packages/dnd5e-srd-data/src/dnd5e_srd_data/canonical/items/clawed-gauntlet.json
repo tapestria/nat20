@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": null,
   "cost_gp": 0.0,
   "damage_parts": [
     {

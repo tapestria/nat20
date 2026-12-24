@@ -40,21 +40,60 @@ def _caster(spell: str, level: int) -> dict[str, object]:
     return {"class_slug": "wizard", "spells_known": [spell], "spell_slots": {level: 2}}
 
 
-def test_the_spells_whose_cast_leaves_an_activity_out() -> None:
+def _left_out(slug: str) -> list[str]:
+    spell = BundledAssetLoader().get_spell(slug)
+    assert spell is not None
+    kept = [a.id for a in cast_activities(spell)]
+    return [a.name or a.kind for a in spell.activities if a.id not in kept]
+
+
+@pytest.mark.parametrize(
+    ("slug", "left_out"),
+    [
+        # Repeats of the cast, and the damage of later hits.
+        ("eyebite", ["While Concentrating"]),
+        ("hex", ["Bonus Hex Damage", "Curse New Creature"]),
+        ("hunters-mark", ["Bonus Mark Damage", "Move Mark"]),
+        ("sunbeam", ["Create New Sunbeam"]),
+        # What a later turn or event calls for.
+        ("acid-arrow", ["Lingering Acid Damage"]),
+        ("call-lightning", ["damage"]),
+        ("ensnaring-strike", ["Start of Turn Damage"]),
+        ("haste", ["Apply Lethargy"]),
+        ("heat-metal", ["Reheat"]),
+        ("searing-smite", ["Start of Turn Save"]),
+        ("weird", ["End of Turn Save"]),
+        # Alternatives, of which one cast does one.
+        ("blade-barrier", ["Blade Ring"]),
+        ("divine-smite", ["Unholy Creature Damage"]),
+        ("freezing-sphere", ["Freeze Water", "Cast and Hold", "Throw Held Globe"]),
+        ("wall-of-fire", ["Create Ring", "damage"]),
+        # A spell whose cast is its first use keeps it.
+        ("spirit-guardians", []),
+        ("stinking-cloud", []),
+        ("fireball", []),
+    ],
+)
+def test_what_a_cast_leaves_out(slug: str, left_out: list[str]) -> None:
+    assert _left_out(slug) == left_out
+
+
+def test_no_cast_harms_one_creature_twice() -> None:
+    """Every spell of the dataset resolves at most one harmful activity when it
+    is cast, but for the four whose text has two at once."""
+    twice = set()
     loader = BundledAssetLoader()
-    left_out = {}
     for slug in loader.list_slugs("spells"):
         spell = loader.get_spell(slug)
         assert spell is not None
-        kept = [a.id for a in cast_activities(spell)]
-        dropped = [a.name for a in spell.activities if a.id not in kept]
-        if dropped:
-            left_out[spell.slug] = dropped
-    assert left_out == {
-        "eyebite": ["While Concentrating"],
-        "hex": ["Bonus Hex Damage", "Curse New Creature"],
-        "hunters-mark": ["Bonus Mark Damage", "Move Mark"],
-        "sunbeam": ["Create New Sunbeam"],
+        harm = [a for a in cast_activities(spell) if a.kind in ("attack", "damage", "save")]
+        if len(harm) > 1:
+            twice.add(slug)
+    assert twice == {
+        "delayed-blast-fireball",  # refused before it resolves
+        "heat-metal",  # the damage, and the save against dropping the object
+        "scrying",  # nine ways to know the target, none in a fight
+        "true-strike",  # refused before it resolves
     }
 
 

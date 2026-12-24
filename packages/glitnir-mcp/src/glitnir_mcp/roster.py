@@ -1,14 +1,17 @@
-"""Characters between fights: making them, checks, Hit Points and rests."""
+"""Characters between fights: their numbers, checks, Hit Points and rests."""
 
 from __future__ import annotations
 
 import random
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any, Literal, get_args
 
 from dnd5e_engine import (
+    BuildRefusedError,
+    CharacterBuildSpec,
     CheckSpec,
     DerivedSheet,
     HitDicePool,
@@ -28,137 +31,160 @@ from dnd5e_engine.rest import (
     SLOTLESS_CAST_COUNTER_PREFIX,
 )
 from dnd5e_engine.rules.skills import SKILL_ABILITIES
-from nat20_bridge.encounter import sanitize_name
-from nat20_bridge.models import ABILITY_ALIASES, BuildRequest, full_ability, slugify
+from nat20_bridge.models import ABILITY_ALIASES, BuildRequest, full_ability
 from nat20_bridge.sheet import derive_sheet as build_member
 
-from glitnir_mcp import gear, srd
-from glitnir_mcp.campaign import Campaign, Character
+from glitnir_mcp import gear, grants, picks, srd
+from glitnir_mcp.campaign import Character
 from glitnir_mcp.dice import roll
 from glitnir_mcp.errors import GameError
-from glitnir_mcp.prose import coins, signed
-
-MAX_LIVING = 6
-MAX_CHARACTERS = 20
+from glitnir_mcp.prose import signed
 
 _SHORT_REST: tuple[RecoveryPeriod, ...] = ("sr",)
 # A Long Rest is a night: the uses that come back at a time of day come too.
 _LONG_REST: tuple[RecoveryPeriod, ...] = ("lr", "sr", "day", "dawn", "dusk")
 
 
-def _sheet(build: BuildRequest) -> DerivedSheet:
-    return gear.dressed(derive_sheet(build.to_build_spec(), loader=srd.library()), build)
+def _spec(build: BuildRequest) -> CharacterBuildSpec:
+    """The engine's build spec. This reads no rules data, so whatever is wrong,
+    such as a level above 20, is wrong with the build."""
+    try:
+        return build.to_build_spec()
+    except ValueError as exc:
+        raise BuildRefusedError(str(exc)) from exc
+
+
+def derive(build: BuildRequest) -> DerivedSheet:
+    """The numbers the rules derive from a build and its gear."""
+    return gear.dressed(derive_sheet(_spec(build), loader=srd.library()), build)
 
 
 def sheet_of(character: Character) -> DerivedSheet:
     """The numbers the rules derive from the character's choices and gear."""
-    return _sheet(character.build)
-
-
-# ── making a character ───────────────────────────────────────────────────────
-
-
-def resolve_build(
-    *,
-    species: str,
-    class_levels: dict[str, int],
-    ability_scores: Any,
-    subclass: str | None,
-    background: str | None,
-    equipment: list[str],
-    attuned_items: list[str],
-    choices: list[str],
-) -> BuildRequest:
-    """A build with every name turned into the slug the rules data uses."""
-    return BuildRequest(
-        species_slug=srd.find("species", species),
-        classes={srd.find("classes", name): level for name, level in class_levels.items()},
-        subclass_slug=srd.find("subclasses", subclass) if subclass else None,
-        ability_scores=ability_scores,
-        background_slug=srd.find("backgrounds", background) if background else None,
-        equipment=tuple(srd.find("items", item) for item in equipment),
-        attuned_items=tuple(srd.find("items", item) for item in attuned_items),
-        selected_choices=tuple(choices),
+    with _explained(character):
+        for spell in (
+            *character.spells,
+            *character.spellbook,
+            *picks.spells(character.picks),
+        ):
+            if srd.lookup("spells", spell) is None:
+                raise BuildRefusedError(f"unknown spell: {spell!r}")
+        sheet = derive(character.build)
+    # Elemental Affinity: "You have Resistance to that damage type".
+    given = picks.named(character.picks, "affinity")
+    abilities = grants.spell_abilities(character.build, character.picks, sheet)
+    return sheet.model_copy(
+        update={
+            "damage_resistances": tuple(dict.fromkeys([*sheet.damage_resistances, *given])),
+            "spell_abilities": abilities,
+        }
     )
 
 
-def add(
-    campaign: Campaign,
-    *,
-    name: str,
-    build: BuildRequest,
-    spells: list[str],
-    replaces: str | None = None,
-) -> Character:
-    """Put a new character in the campaign, at full strength."""
-    if campaign.fight is not None:
-        raise GameError("A fight is running. Finish it, or close it with end_fight, first.")
-    shown = sanitize_name(name)
-    if not slugify(shown):
-        raise GameError("Give the character a name with letters in it.")
-    old = campaign.character(replaces) if replaces else None
-    others = [c for c in campaign.characters if c is not old]
-    if any(c.name.casefold() == shown.casefold() for c in others):
-        raise GameError(
-            f"{shown} is already in this campaign. To correct that character, call "
-            "add_character again with `replaces`."
-        )
-    if len([c for c in others if not c.dead]) >= MAX_LIVING or len(others) >= MAX_CHARACTERS:
-        raise GameError(
-            f"A campaign holds {MAX_LIVING} living characters and {MAX_CHARACTERS} in all. "
-            "Use `replaces` to change one."
-        )
-    known = [srd.find("spells", spell) for spell in spells]
-    if old is not None and not build.equipment:
-        build = build.model_copy(
-            update={
-                "equipment": old.build.equipment,
-                "attuned_items": build.attuned_items or old.build.attuned_items,
-            }
-        )
+@contextmanager
+def _explained(character: Character) -> Iterator[None]:
+    """A saved character can become one the rules refuse: an update may check a
+    choice that nothing checked before. Say who, why, and how to repair it. Any
+    other error is the server's: a broken data file is not the player's mistake."""
     try:
-        sheet = _sheet(build)
-    except ValueError as exc:
-        raise GameError(f"The rules refuse this character: {exc}") from exc
-    character = Character(
-        id=old.id if old else _free_id(shown, others),
-        name=shown,
-        build=build,
-        spells=list(dict.fromkeys(known)),
-        hp=sheet.hp_max,
-        spell_slots=dict(sheet.spell_slots),
-        pact_slots=dict(sheet.pact_slots),
-        hit_dice=dict(sheet.hit_dice),
-        stowed=old.stowed if old else [],
-        copper=old.copper if old else 0,
+        yield
+    except BuildRefusedError as exc:
+        raise GameError(
+            f"The rules don't accept {character.name} as saved: {exc}. To repair the character, "
+            "call add_character with everything get_campaign shows for them, corrected, and "
+            f"`replaces`: {character.name!r}. Leave `equipment` out, and they keep what they own. "
+            "Give it only to correct what they carry or are attuned to, and then without what is "
+            "in the pack."
+        ) from exc
+
+
+def refusal(character: Character) -> str | None:
+    """Why the rules refuse the saved character and how to repair it, or ``None``."""
+    try:
+        sheet_of(character)
+    except GameError as exc:
+        return str(exc)
+    return None
+
+
+# ── spells a character has ───────────────────────────────────────────────────
+
+
+def always_prepared(character: Character) -> list[str]:
+    """The spells that come with the class, subclass, species, a feat or a
+    feature, on top of the ones prepared."""
+    sheet = derive(character.build)
+    given = grants.prepared(character.build, character.picks, sheet)
+    return list(dict.fromkeys([*given, *sheet.spell_abilities]))
+
+
+def castable(character: Character) -> list[str]:
+    """Every spell the character has prepared."""
+    with _explained(character):
+        return list(dict.fromkeys([*character.spells, *always_prepared(character)]))
+
+
+def without_a_slot(character: Character) -> dict[str, tuple[int, int]]:
+    """The spells cast without a slot: how many casts are left until a rest, and of
+    how many. The ones cast at will have none to count."""
+    sheet = derive(character.build)
+    totals = grants.without_a_slot(character.build, character.picks, sheet)
+    at_will = dict.fromkeys(grants.at_will(character.picks, sheet), (0, 0))
+    counted = {
+        spell: (max(0, total - _spent(character, spell)), total) for spell, total in totals.items()
+    }
+    return {**counted, **at_will}
+
+
+def _spent(character: Character, spell: str) -> int:
+    return character.counters.get(SLOTLESS_CAST_COUNTER_PREFIX + spell, {}).get("spent", 0)
+
+
+def spellbook(character: Character) -> list[str]:
+    """What is in a Wizard's book: at least the spells prepared from it. With another
+    class that prepares spells, which of them came from the book isn't known."""
+    classes = character.build.classes or {}
+    if "wizard" not in classes:
+        return []
+    if any(
+        srd.lookup("classes", slug).spellcasting.ability for slug in classes if slug != "wizard"
+    ):
+        return list(character.spellbook)
+    return list(dict.fromkeys([*character.spellbook, *leveled(character.spells)]))
+
+
+def leveled(spells: Iterable[str]) -> list[str]:
+    """The spells that aren't cantrips."""
+    return [spell for spell in spells if srd.lookup("spells", spell).level]
+
+
+def settled(character: Character) -> Character:
+    """The character with each spell in one place: one that is always prepared
+    doesn't take up a place among the prepared ones, and stays in the book."""
+    always = always_prepared(character)
+    return character.model_copy(
+        update={
+            "spells": [spell for spell in character.spells if spell not in always],
+            "spellbook": spellbook(character),
+        }
     )
-    campaign.characters = [character if c is old else c for c in campaign.characters]
-    if old is None:
-        campaign.characters.append(character)
-    return character
-
-
-def _free_id(name: str, others: list[Character]) -> str:
-    base = f"char:{slugify(name)}"
-    taken = {c.id for c in others}
-    numbered = (f"{base}-{n}" for n in range(2, MAX_CHARACTERS + 3))
-    return base if base not in taken else next(i for i in numbered if i not in taken)
 
 
 def member_spec(
     character: Character, *, zone_id: str, is_surprised: bool = False
 ) -> PartyMemberSpec:
     """The character as it enters a fight, with what it has left."""
-    member = build_member(
-        character.build.to_build_spec(),
-        name=character.name,
-        entity_id=character.id,
-        loader=srd.library(),
-        hp_current=character.hp,
-        spells_known=character.spells,
-        zone_id=zone_id,
-        initiative=None,
-    )
+    with _explained(character):
+        member = build_member(
+            _spec(character.build),
+            name=character.name,
+            entity_id=character.id,
+            loader=srd.library(),
+            hp_current=character.hp,
+            spells_known=castable(character),
+            zone_id=zone_id,
+            initiative=None,
+        )
     sheet = sheet_of(character)
     return member.model_copy(
         update={
@@ -172,6 +198,11 @@ def member_spec(
             "damage_immunities": list(sheet.damage_immunities),
             "condition_immunities": list(sheet.condition_immunities),
             "is_surprised": is_surprised,
+            "spell_abilities": dict(sheet.spell_abilities),
+            "slotless_casts": tuple(
+                grants.without_a_slot(character.build, character.picks, sheet).elements()
+            ),
+            "at_will_casts": tuple(grants.at_will(character.picks, sheet)),
             "spell_slots": dict(character.spell_slots),
             "pact_slots": dict(character.pact_slots),
             "custom_counters": {key: dict(value) for key, value in character.counters.items()},
@@ -183,17 +214,27 @@ def member_spec(
 
 
 def summary(character: Character) -> str:
-    """One line: who it is and how it stands."""
-    sheet = sheet_of(character)
+    """One line: who it is and how it stands. It never fails, so that a fight
+    can close and a campaign can be shown with a character the rules refuse."""
     classes = " / ".join(
-        f"{srd.lookup('classes', slug).name} {level}"
+        f"{title('classes', slug)} {level}"
         for slug, level in (character.build.classes or {}).items()
     )
-    species = srd.lookup("species", character.build.species_slug).name
+    who = f"{character.name}: {title('species', character.build.species_slug)}, {classes}."
     if character.dead:
-        return f"{character.name}: {species}, {classes}. Dead."
+        return f"{who} Dead."
+    try:
+        sheet = sheet_of(character)
+    except GameError as exc:
+        return f"{who} {character.hp} HP. {exc}"
     parts = [f"{character.hp}/{sheet.hp_max} HP", f"AC {sheet.ac}", *_resources(character, sheet)]
-    return f"{character.name}: {species}, {classes}. {', '.join(parts)}."
+    return f"{who} {', '.join(parts)}."
+
+
+def title(category: srd.Category, slug: str) -> str:
+    """The entry's name, or the slug of one the SRD no longer has."""
+    entry = srd.lookup(category, slug)
+    return slug if entry is None else str(entry.name)
 
 
 def _resources(character: Character, sheet: DerivedSheet) -> list[str]:
@@ -224,53 +265,11 @@ def _resources(character: Character, sheet: DerivedSheet) -> list[str]:
     ]
 
 
-def full_sheet(character: Character) -> str:
-    """Everything the assistant needs to run the character."""
-    sheet = sheet_of(character)
-    scores = ", ".join(
-        f"{ability.title()} {getattr(sheet.ability_scores, ability)} ({signed(modifier)})"
-        for ability, modifier in sheet.ability_modifiers.items()
-    )
-    skills = [
-        f"{skill.replace('_', ' ')}{' (Expertise)' if skill in sheet.skill_expertise else ''}"
-        for skill in sorted(sheet.skill_proficiencies)
-    ]
-    rows = {
-        "Abilities": scores,
-        "Proficiency Bonus": signed(sheet.proficiency_bonus),
-        "Speed": f"{sheet.base_speed} ft",
-        "Passive Perception": str(sheet.passive_perception),
-        "Saving throws": ", ".join(full_ability(s) for s in sorted(sheet.save_proficiencies)),
-        "Skills": ", ".join(skills),
-        "Resistant to": ", ".join(sheet.damage_resistances),
-        "Immune to": ", ".join([*sheet.damage_immunities, *sheet.condition_immunities]),
-        "Features": ", ".join(sheet.features),
-        "Feats": ", ".join(sheet.feats),
-        "Spells": ", ".join(character.spells),
-    }
-    lines = [f"  {name}: {value}" for name, value in rows.items() if value]
-    return "\n".join([summary(character), *lines, _owned(character)])
-
-
-def _owned(character: Character) -> str:
-    rows = {
-        "Carries": counted(character.build.equipment) or "nothing",
-        "In the pack, not worn": counted(character.stowed),
-        "Attuned to": ", ".join(character.build.attuned_items),
-        "Money": coins(character.copper),
-    }
-    return "\n".join(f"  {name}: {value}" for name, value in rows.items() if value)
-
-
-def belongings(character: Character) -> str:
-    """How the character stands and what it owns."""
-    return f"{summary(character)}\n{_owned(character)}"
-
-
 def counted(slugs: Iterable[str]) -> str:
     """ "javelin x4, rope": each thing once, with how many there are."""
     return ", ".join(
-        f"{slug} x{count}" if count > 1 else slug for slug, count in Counter(slugs).items()
+        f"{srd.marked(slug)} x{count}" if count > 1 else srd.marked(slug)
+        for slug, count in Counter(slugs).items()
     )
 
 
@@ -416,15 +415,37 @@ def _take(character: Character, taken: int, top: int) -> str:
 def cast(character: Character, spell: str, slot_level: int | None) -> str:
     """Spend the slot of a spell cast outside a fight, and give its text."""
     slug = srd.find("spells", spell)
-    if slug not in character.spells:
-        known = ", ".join(character.spells) or "none"
+    if slug not in castable(character):
+        known = ", ".join(castable(character)) or "none"
         raise GameError(f"{character.name} doesn't have {slug} prepared. Known: {known}.")
     level = srd.lookup("spells", slug).level
     if level == 0:
         spent = "a cantrip, so no slot is spent"
+    elif slot_level in (None, level) and (free := _cast_free(character, slug)):
+        spent = free
     else:
         spent = _spend_slot(character, slug, level, slot_level)
-    return f"{character.name} casts {slug}: {spent}.\n{srd.text_of('spells', slug)}"
+    text = f"{character.name} casts {slug}: {spent}.\n{srd.text_of('spells', slug)}"
+    if srd.lookup("spells", slug).duration.units == "inst":
+        return text
+    return (
+        f"{text}\nThe sheet doesn't show what lasts, and a fight starts without it: keep track of "
+        "it yourself. To count in a fight, the spell has to be cast there."
+    )
+
+
+def _cast_free(character: Character, slug: str) -> str:
+    """Cast without a slot if a feature allows it, and say so, or ""."""
+    free = without_a_slot(character)
+    if slug not in free:
+        return ""
+    left, total = free[slug]
+    if total and not left:
+        return ""
+    spent = _spent(character, slug) + 1
+    if total:
+        character.counters[SLOTLESS_CAST_COUNTER_PREFIX + slug] = {"spent": spent}
+    return grants.slotless(character.picks, slug, total, spent)
 
 
 def _spend_slot(character: Character, slug: str, level: int, wanted: int | None) -> str:
@@ -445,7 +466,7 @@ def use_item(character: Character, item: str) -> str:
     slug = srd.find("items", item)
     copies = character.build.equipment.count(slug)
     if not copies:
-        carried = ", ".join(character.build.equipment) or "nothing"
+        carried = counted(character.build.equipment) or "nothing"
         raise GameError(f"{character.name} doesn't carry {slug}. They carry: {carried}.")
     uses = srd.lookup("items", slug).uses
     if uses is None or not uses.max.strip().isdigit():
@@ -459,7 +480,7 @@ def use_item(character: Character, item: str) -> str:
         character.counters[key] = {"spent": spent}
         discard_used_up(character)
         left = f"{remaining} left"
-    return f"{character.name} uses {slug}: {left}.\n{srd.text_of('items', slug)}"
+    return f"{character.name} uses {srd.marked(slug)}: {left}.\n{srd.text_of('items', slug)}"
 
 
 # ── rests ────────────────────────────────────────────────────────────────────
@@ -538,6 +559,8 @@ def _recover(character: Character, periods: tuple[RecoveryPeriod, ...], rng: ran
         ):
             for slug, count in spent.items():
                 counters[prefix + slug]["spent"] = count
+    for spell in picks.named(character.picks, "signature-spell"):
+        counters.pop(SLOTLESS_CAST_COUNTER_PREFIX + spell, None)  # back after any rest
     character.counters = {key: count for key, count in counters.items() if any(count.values())}
 
 
@@ -561,7 +584,8 @@ def discard_used_up(character: Character) -> list[str]:
         if not key.startswith(ITEM_USE_COUNTER_PREFIX):
             continue
         slug = key.removeprefix(ITEM_USE_COUNTER_PREFIX)
-        uses = srd.lookup("items", slug).uses
+        entry = srd.lookup("items", slug)
+        uses = None if entry is None else entry.uses
         if uses is None or not uses.auto_destroy or not uses.max.strip().isdigit():
             continue
         copies, left = divmod(count.get("spent", 0), int(uses.max))
@@ -575,20 +599,23 @@ def discard_used_up(character: Character) -> list[str]:
 
 
 __all__ = [
-    "MAX_CHARACTERS",
-    "MAX_LIVING",
-    "add",
-    "belongings",
+    "always_prepared",
     "cast",
+    "castable",
     "change_hp",
     "check",
     "counted",
+    "derive",
     "discard_used_up",
-    "full_sheet",
+    "leveled",
     "member_spec",
-    "resolve_build",
+    "refusal",
     "rest",
+    "settled",
     "sheet_of",
+    "spellbook",
     "summary",
+    "title",
     "use_item",
+    "without_a_slot",
 ]

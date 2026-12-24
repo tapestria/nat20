@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final, Literal, cast
 
 from dnd5e_srd_data.schema.advancement import AdvancementType
 
@@ -25,7 +25,9 @@ if TYPE_CHECKING:
     from dnd5e_srd_data.schema.advancement import AdvancementEntry
     from dnd5e_srd_data.schema.class_ import Class, Subclass
     from dnd5e_srd_data.schema.common import PassiveEffectChange
-    from dnd5e_srd_data.schema.item import Armor
+    from dnd5e_srd_data.schema.feat import Feat
+    from dnd5e_srd_data.schema.feature import Feature
+    from dnd5e_srd_data.schema.item import Armor, Weapon
     from dnd5e_srd_data.schema.species import Species
 
     from dnd5e_engine.types.combat import FightingStyle
@@ -68,6 +70,12 @@ EXTRA_ATTACK_TIERS: Final[tuple[tuple[str, int], ...]] = (
     ("two-extra-attacks", 2),
     ("extra-attack", 1),
 )
+
+
+class BuildRefusedError(ValueError):
+    """The rules don't allow this build, or it names something the data doesn't
+    have: the reason is for whoever made it. A fault in the rules data itself, such
+    as a file that can't be read, is never one."""
 
 
 def leveled_feature_levels(
@@ -138,18 +146,36 @@ def extra_attack_count(feature_slugs: Iterable[str]) -> int:
 MAX_SCORE_FROM_INCREASES: Final = 20
 
 
-def ability_score_improvement(cls: Class, level: int) -> AdvancementEntry | None:
-    """The class's player-choice ``AbilityScoreImprovement`` at exactly ``level``
-    (``configuration.points > 0``). Fixed grants such as the Monk's level-20
-    Body and Mind (``points == 0``) are not a choice."""
-    for entry in cls.advancement:
+def ability_score_improvement(
+    source: Class | Feat, level: int | None = None
+) -> AdvancementEntry | None:
+    """The source's player-choice ``AbilityScoreImprovement``
+    (``configuration.points > 0``): a class's at exactly ``level``, or the one a
+    feat grants when it is taken. Fixed grants such as the Monk's level-20 Body
+    and Mind (``points == 0``) are not a choice."""
+    for entry in source.advancement:
         if (
             entry.type == AdvancementType.ABILITY_SCORE_IMPROVEMENT
-            and entry.level == level
+            and level in (None, entry.level)
             and int(entry.configuration.get("points") or 0) > 0
         ):
             return entry
     return None
+
+
+_SCORE_REQUIREMENT: Final = re.compile(r"^([a-z]+(?: or [a-z]+)*) (\d+)\+$")
+
+
+def score_requirement(requirement: str) -> tuple[tuple[AbilityName, ...], int] | None:
+    """The abilities and the least score a prerequisite's prose asks one of them
+    to have ("Strength or Dexterity 13+"); ``None`` for any other prose."""
+    match = _SCORE_REQUIREMENT.match(requirement.strip().lower())
+    if match is None:
+        return None
+    names = match.group(1).split(" or ")
+    if not set(names) <= set(ABILITY_NAME_BY_CODE.values()):
+        return None
+    return cast(tuple[AbilityName, ...], tuple(names)), int(match.group(2))
 
 
 def validate_ability_score_method(
@@ -161,13 +187,13 @@ def validate_ability_score_method(
     values = [scores[name] for name in ABILITY_NAME_BY_CODE.values()]
     if method == "standard_array":
         if sorted(values) != sorted(STANDARD_ARRAY):
-            raise ValueError(
+            raise BuildRefusedError(
                 f"standard_array needs 15, 14, 13, 12, 10, 8 in any order; got {values}"
             )
         return
     ok, message = validate_point_buy(dict(scores.items()))
     if not ok:
-        raise ValueError(f"point_buy: {message}")
+        raise BuildRefusedError(f"point_buy: {message}")
 
 
 def validate_increase_budget(
@@ -183,30 +209,86 @@ def validate_increase_budget(
     ``points``/``cap``/``locked``; ``Background.ability_options``)."""
     outside = sorted(set(increases) - set(allowed))
     if outside:
-        raise ValueError(
+        raise BuildRefusedError(
             f"{source}: {outside} not among the abilities it can raise {sorted(allowed)}"
         )
     over = sorted(name for name, amount in increases.items() if not 1 <= amount <= cap)
     if over:
-        raise ValueError(f"{source}: each increase must be 1-{cap}; {over} are not")
+        raise BuildRefusedError(f"{source}: each increase must be 1-{cap}; {over} are not")
     spent = sum(increases.values())
     if spent != points:
-        raise ValueError(f"{source}: must spend exactly {points} point(s); got {spent}")
+        raise BuildRefusedError(f"{source}: must spend exactly {points} point(s); got {spent}")
 
 
 def apply_ability_increases(
-    scores: Mapping[AbilityName, int], increases: Mapping[AbilityName, int], *, source: str
+    scores: Mapping[AbilityName, int],
+    increases: Mapping[AbilityName, int],
+    *,
+    source: str,
+    maximum: int = MAX_SCORE_FROM_INCREASES,
 ) -> dict[AbilityName, int]:
-    """Add ``increases`` to ``scores``; SRD 5.2 stops these increases at 20."""
+    """Add ``increases`` to ``scores``. SRD 5.2 stops these increases at 20,
+    except an Epic Boon's, which names its own maximum of 30."""
     raised = dict(scores)
     for name, amount in increases.items():
         value = raised[name] + amount
-        if value > MAX_SCORE_FROM_INCREASES:
-            raise ValueError(
-                f"{source} would raise {name} to {value}; these increases stop at "
-                f"{MAX_SCORE_FROM_INCREASES}"
+        if value > maximum:
+            raise BuildRefusedError(
+                f"{source} would raise {name} to {value}; these increases stop at {maximum}"
             )
         raised[name] = value
+    return raised
+
+
+def apply_chosen_increases(
+    scores: Mapping[AbilityName, int],
+    increases: Mapping[AbilityName, int],
+    entry: AdvancementEntry,
+    *,
+    source: str,
+) -> dict[AbilityName, int]:
+    """Add the increases a player chose for an ``AbilityScoreImprovement``
+    ``entry``, checked against its points, cap, locked abilities and maximum."""
+    config = entry.configuration
+    locked = config.get("locked") or ()
+    validate_increase_budget(
+        increases,
+        allowed={name for code, name in ABILITY_NAME_BY_CODE.items() if code not in locked},
+        points=int(config.get("points") or 0),
+        cap=int(config.get("cap") or 2),
+        source=source,
+    )
+    return apply_ability_increases(
+        scores,
+        increases,
+        source=source,
+        maximum=int(config.get("max") or MAX_SCORE_FROM_INCREASES),
+    )
+
+
+# SRD 5.2 Primal Champion: "Your Strength and Constitution scores increase by 4,
+# to a maximum of 25." Body and Mind says the same of Dexterity and Wisdom, but
+# its advancement entry carries no maximum.
+MAX_SCORE_FROM_CAPSTONE: Final = 25
+
+
+def apply_fixed_increases(
+    scores: Mapping[AbilityName, int],
+    sources: Iterable[tuple[Class | Subclass | Species | Feature | None, int]],
+) -> dict[AbilityName, int]:
+    """Add the increases the sources grant without a choice (``fixed`` amounts of
+    an ``AbilityScoreImprovement`` advancement at or below the source's level).
+    A score stops at the increase's maximum and is never lowered to it."""
+    raised = dict(scores)
+    for source, level in sources:
+        for entry in source.advancement if source is not None else ():
+            if entry.type != AdvancementType.ABILITY_SCORE_IMPROVEMENT or entry.level > level:
+                continue
+            maximum = int(entry.configuration.get("max") or MAX_SCORE_FROM_CAPSTONE)
+            fixed = entry.configuration.get("fixed") or {}
+            for code, name in ABILITY_NAME_BY_CODE.items():
+                amount = int(fixed.get(code) or 0)
+                raised[name] = max(raised[name], min(raised[name] + amount, maximum))
     return raised
 
 
@@ -249,7 +331,7 @@ def hit_points_max(
     if rolls is not None:
         unknown = sorted(set(rolls) - set(classes))
         if unknown:
-            raise ValueError(f"hp_rolls names classes not in classes: {unknown}")
+            raise BuildRefusedError(f"hp_rolls names classes not in classes: {unknown}")
     total = 0
     for index, (slug, level) in enumerate(classes.items()):
         die = die_sizes[slug]
@@ -259,9 +341,11 @@ def hit_points_max(
         else:
             gains = list(rolls.get(slug, ()))
             if len(gains) != later:
-                raise ValueError(f"hp_rolls[{slug!r}] needs {later} roll(s), got {len(gains)}")
+                raise BuildRefusedError(
+                    f"hp_rolls[{slug!r}] needs {later} roll(s), got {len(gains)}"
+                )
             if any(not 1 <= gain <= die for gain in gains):
-                raise ValueError(f"hp_rolls[{slug!r}] has results outside 1-{die}: {gains}")
+                raise BuildRefusedError(f"hp_rolls[{slug!r}] has results outside 1-{die}: {gains}")
         if index == 0:
             gains = [die, *gains]
         total += sum(max(1, gain + con_modifier) for gain in gains)
@@ -404,6 +488,41 @@ def weapon_proficiencies_from_changes(changes: Iterable[PassiveEffectChange]) ->
     )
 
 
+def names_weapon(entries: Collection[str], weapon: Weapon) -> bool:
+    """Whether ``entries`` (weapon categories and slugs) name ``weapon``: its
+    category, its own slug or the kind of weapon it is, so ``"scimitar"`` names
+    a Scimitar of Speed too."""
+    return any(
+        name in entries for name in (weapon.weapon_category, weapon.slug, weapon.base_weapon)
+    )
+
+
+_MELEE_CATEGORIES: Final = ("simple_melee", "martial_melee")
+_WEAPON_CATEGORIES: Final = (*_MELEE_CATEGORIES, "simple_ranged", "martial_ranged")
+# SRD 5.2 Weapon Mastery (Barbarian): "two kinds of Simple or Martial Melee
+# weapons of your choice". The other classes' feature has no such limit, and the
+# dataset's advancement entry doesn't carry the Barbarian's.
+_MASTERY_CATEGORIES: Final[dict[str, tuple[str, ...]]] = {"barbarian": _MELEE_CATEGORIES}
+
+
+def mastery_categories(class_slug: str) -> tuple[str, ...]:
+    """The weapon categories the class's Weapon Mastery may choose from."""
+    return _MASTERY_CATEGORIES.get(class_slug, _WEAPON_CATEGORIES)
+
+
+def weapon_mastery_count(cls: Class, level: int) -> int:
+    """How many kinds of weapons the class's Weapon Mastery covers at ``level``
+    (the Weapon Mastery column of its features table), 0 without the feature."""
+    return sum(
+        int(choice.get("count") or 0)
+        for entry in cls.advancement
+        if entry.type == AdvancementType.TRAIT
+        and entry.level <= level
+        and entry.configuration.get("mode") == "mastery"
+        for choice in entry.configuration.get("choices") or ()
+    )
+
+
 def armor_training_from_changes(changes: Iterable[PassiveEffectChange]) -> frozenset[ArmorTraining]:
     """Armor training always-on features add (Protector → heavy, Warden → medium)."""
     return frozenset(
@@ -510,6 +629,25 @@ def armor_speed_penalty(body_armor: Armor | None, strength: int) -> int:
     return 10 if strength < body_armor.strength_min else 0
 
 
+# The dataset states what a feature's Speed increase asks of the worn armor in
+# prose only. Fast Movement: "Your speed increases by 10 feet while you aren't
+# wearing Heavy armor"; Roving says the same. Unarmored Movement: "Your speed
+# increases by 10 feet while you aren't wearing armor or wielding a Shield."
+_SPEED_WITHOUT_HEAVY_ARMOR: Final[frozenset[str]] = frozenset({"fast-movement", "roving"})
+_SPEED_WITHOUT_ARMOR_OR_SHIELD: Final[frozenset[str]] = frozenset({"unarmored-movement"})
+
+
+def speed_increase_applies(
+    feature_slug: str, *, body_armor: Armor | None, wielding_shield: bool
+) -> bool:
+    """Whether what is worn lets ``feature_slug`` raise the walking Speed."""
+    if feature_slug in _SPEED_WITHOUT_HEAVY_ARMOR:
+        return body_armor is None or body_armor.armor_category != "heavy"
+    if feature_slug in _SPEED_WITHOUT_ARMOR_OR_SHIELD:
+        return body_armor is None and not wielding_shield
+    return True
+
+
 FIGHTING_STYLES: Final[tuple[FightingStyle, ...]] = (
     "archery",
     "defense",
@@ -541,11 +679,13 @@ __all__ = [
     "FOUNDRY_AC_CALC",
     "FOUNDRY_WEAPON_ID_TO_SLUG",
     "MAX_ATTUNED_ITEMS",
+    "MAX_SCORE_FROM_CAPSTONE",
     "MAX_SCORE_FROM_INCREASES",
     "AbilityName",
     "AbilityScoreMethod",
     "AcCalcMode",
     "ArmorTraining",
+    "BuildRefusedError",
     "ClassRole",
     "HpMode",
     "ProficiencyGrants",
@@ -553,6 +693,8 @@ __all__ = [
     "ac_mode_eligible",
     "ac_modes_from_changes",
     "apply_ability_increases",
+    "apply_chosen_increases",
+    "apply_fixed_increases",
     "armor_class",
     "armor_speed_penalty",
     "armor_training_from_changes",
@@ -568,10 +710,15 @@ __all__ = [
     "hit_points_max",
     "leveled_feature_levels",
     "leveled_feature_slugs",
+    "mastery_categories",
+    "names_weapon",
     "proficiency_grants",
+    "score_requirement",
+    "speed_increase_applies",
     "styles_from_feats",
     "subclass_gate_level",
     "validate_ability_score_method",
     "validate_increase_budget",
+    "weapon_mastery_count",
     "weapon_proficiencies_from_changes",
 ]

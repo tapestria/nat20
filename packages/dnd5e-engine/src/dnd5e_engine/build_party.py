@@ -28,8 +28,9 @@ def build_party_member(
     passes through as given: ``None`` has ``start_combat`` roll it from the
     derived Dexterity, with Alert's bonus. The spells Magic Initiate
     chose join ``instance.spells_known``, with the ability each is cast with and
-    the level 1 spells cast once without a slot. Raises ``ValueError`` for an
-    invalid build (see ``derive_sheet``).
+    the level 1 spells cast once without a slot. Raises ``BuildRefusedError`` for an
+    invalid build (see ``derive_sheet``). A build with no ``mastery:`` token
+    leaves ``weapon_masteries`` unset, so the engine falls back to its class.
     """
     sheet = derive_sheet(build_spec, loader=loader)
     hp_max = sheet.hp_max if instance.hp_max is None else instance.hp_max
@@ -77,6 +78,7 @@ def build_party_member(
         skill_proficiencies=tuple(sorted(sheet.skill_proficiencies)),
         skill_expertise=tuple(sorted(sheet.skill_expertise)),
         weapon_proficiencies=tuple(sorted(sheet.weapon_proficiencies)),
+        weapon_masteries=sheet.weapon_masteries or None,
     )
     if instance.attack_bonus is not None:
         # model_copy marks the field as set (pydantic 2.13), which keeps the C15

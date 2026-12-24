@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "scimitar",
   "cost_gp": 25.0,
   "damage_parts": [
     {

@@ -80,8 +80,15 @@ class PartyMemberSpec(BaseModel):
     # regain the ability to cast it in that way when you finish a Long Rest."
     # The spells this character can cast at their own level once without a
     # slot; each use is tallied in ``custom_counters`` under
-    # ``slotless_cast:<spell>``. Empty by default.
+    # ``slotless_cast:<spell>``. A spell named twice can be cast so twice
+    # (Favored Enemy: "You can cast it twice without expending a spell slot").
+    # Empty by default.
     slotless_casts: tuple[str, ...] = ()
+    # SRD 5.2 Armor of Shadows: "You can cast *Mage Armor* on yourself without
+    # expending a spell slot." The spells this character casts at their own level
+    # without a slot, as often as it likes. Nothing is tallied. Whom such a cast
+    # may be aimed at is the host's to check. Empty by default.
+    at_will_casts: tuple[str, ...] = ()
     # Custom limited-use counters, carried onto live combat state for the
     # caster. Namespaced key conventions (see dnd5e_engine.rest):
     # ``feature_use:<slug>`` / ``item_use:<slug>`` / ``slotless_cast:<spell>``
@@ -229,6 +236,14 @@ class PartyMemberSpec(BaseModel):
     skill_proficiencies: tuple[str, ...] = ()
     skill_expertise: tuple[str, ...] = ()
     weapon_proficiencies: tuple[str, ...] = ()
+    # SRD 5.2 Weapon Mastery: the kinds of weapons whose mastery property this PC
+    # can use, as weapon slugs or categories (a build's ``mastery:`` tokens;
+    # ``build_party_member`` fills it). A magic weapon counts as the kind it is.
+    # ``None`` (the default) says nothing was chosen, and the classes decide: a
+    # class with the Weapon Mastery feature may use the mastery of every weapon
+    # it could have chosen, any other class of none, and a PC with no class the
+    # dataset knows of any weapon. ``()`` is none at all.
+    weapon_masteries: tuple[str, ...] | None = None
 
     @model_validator(mode="after")
     def _check_classes(self) -> PartyMemberSpec:

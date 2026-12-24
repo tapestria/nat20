@@ -989,6 +989,7 @@
     }
   ],
   "attunement_constraint": "by a Druid",
+  "base_weapon": "quarterstaff",
   "cost_gp": 4000.0,
   "damage_parts": [
     {

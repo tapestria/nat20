@@ -228,6 +228,7 @@
     }
   ],
   "attunement_constraint": "by a Dwarf or a Creature Attuned to a @UUID[Compendium",
+  "base_weapon": "warhammer",
   "cost_gp": 40015.0,
   "damage_parts": [
     {

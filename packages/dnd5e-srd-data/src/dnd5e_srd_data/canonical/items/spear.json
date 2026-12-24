@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "spear",
   "cost_gp": 1.0,
   "damage_parts": [
     {

@@ -123,6 +123,12 @@ class Weapon(Item):
     "sap", "vex", "topple"). A distinct axis from ``properties`` — never a
     ``WeaponProperty`` member. ``None`` for weapons with no mastery (all 2014
     weapons and ammunition)."""
+    base_weapon: str | None = None
+    """The kind of weapon this one is, as the slug of a mundane weapon (Foundry
+    ``system.type.baseItem``): ``"scimitar"`` for a Scimitar of Speed, its own
+    slug for a Scimitar. Weapon proficiency and Weapon Mastery name kinds.
+    ``None`` when upstream names none, as for a Flame Tongue, whose kind the
+    crafter picks."""
 
     @field_serializer("properties")
     def _serialize_properties(self, value: frozenset[WeaponProperty]) -> list[str]:

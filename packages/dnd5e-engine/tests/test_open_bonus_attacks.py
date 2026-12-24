@@ -212,11 +212,8 @@ def test_a_monk_with_a_light_weapon_has_both() -> None:
     handle, _ = _monk()
     _swing(handle, "shortsword")
     found = {(attack.kind, attack.paid_by) for attack in _open(handle)}
-    assert found == {
-        ("martial_arts_bonus", "bonus_action"),
-        ("light_offhand", "bonus_action"),
-        ("light_offhand", "attack_action"),
-    }
+    # No Nick, which would pay with the Attack action: a Monk has no Weapon Mastery.
+    assert found == {("martial_arts_bonus", "bonus_action"), ("light_offhand", "bonus_action")}
 
 
 def test_flurry_strikes_are_counted_down_as_already_paid() -> None:

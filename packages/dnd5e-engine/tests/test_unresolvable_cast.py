@@ -284,7 +284,7 @@ def test_a_monsters_item_heals_with_its_own_modifier(monster_id: str | None, mod
 
 
 @pytest.mark.parametrize(
-    "spell_id", ["delayed-blast-fireball", "phantasmal-killer", "sorcerous-burst", "tsunami"]
+    "spell_id", ["delayed-blast-fireball", "phantasmal-killer", "sorcerous-burst"]
 )
 def test_a_spell_the_engine_cannot_evaluate_is_refused(spell_id: str) -> None:
     handle, live = _start(**_CLERIC)

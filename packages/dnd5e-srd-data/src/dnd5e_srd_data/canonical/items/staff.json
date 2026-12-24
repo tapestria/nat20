@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "quarterstaff",
   "cost_gp": 5.0,
   "damage_parts": [
     {

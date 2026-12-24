@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader
 
-from dnd5e_engine.build_spec import CharacterBuildSpec, DerivedSheet, derive_sheet
+from dnd5e_engine.build_spec import (
+    BuildRefusedError,
+    CharacterBuildSpec,
+    DerivedSheet,
+    derive_sheet,
+)
 
 LOADER = BundledAssetLoader()
 
@@ -21,18 +27,18 @@ def _sheet(**fields: Any) -> DerivedSheet:
 
 
 def test_subclass_below_its_level_is_rejected() -> None:
-    with pytest.raises(ValueError, match="needs fighter level 3"):
+    with pytest.raises(BuildRefusedError, match="needs fighter level 3"):
         _sheet(classes={"fighter": 2}, subclass_slug="champion")
 
 
 def test_subclass_gate_reads_the_owning_class_level_not_the_total() -> None:
-    with pytest.raises(ValueError, match="needs fighter level 3"):
+    with pytest.raises(BuildRefusedError, match="needs fighter level 3"):
         _sheet(classes={"fighter": 2, "rogue": 3}, subclass_slug="champion")
     assert _sheet(classes={"fighter": 2, "rogue": 3}, subclass_slug="thief").proficiency_bonus == 3
 
 
 def test_subclass_of_a_class_not_taken_is_rejected() -> None:
-    with pytest.raises(ValueError, match="not a subclass"):
+    with pytest.raises(BuildRefusedError, match="not a subclass"):
         _sheet(classes={"wizard": 3}, subclass_slug="champion")
 
 
@@ -49,8 +55,32 @@ def test_level3_build_without_a_subclass_is_allowed() -> None:
     ],
 )
 def test_unknown_slugs_are_rejected(fields: dict[str, Any], message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(BuildRefusedError, match=message):
         _sheet(**fields)
+
+
+def test_a_host_may_catch_a_refused_build_as_a_value_error() -> None:
+    assert issubclass(BuildRefusedError, ValueError)
+
+
+class _BrokenFile(BundledAssetLoader):
+    def get_feature(self, slug: str) -> Any:
+        return json.loads("{")
+
+
+class _NoFeats(BundledAssetLoader):
+    def get_feat(self, slug: str) -> None:
+        return None
+
+
+@pytest.mark.parametrize("loader", [_BrokenFile(), _NoFeats()])
+def test_a_fault_in_the_rules_data_is_no_refused_build(loader: BundledAssetLoader) -> None:
+    spec = CharacterBuildSpec(
+        species_slug="human", classes={"fighter": 1}, background_slug="soldier"
+    )
+    with pytest.raises(ValueError) as caught:
+        derive_sheet(spec, loader=loader)
+    assert not isinstance(caught.value, BuildRefusedError)
 
 
 def test_proficiency_bonus_follows_total_level() -> None:
@@ -148,12 +178,12 @@ def test_rolled_mode_uses_the_recorded_rolls() -> None:
 
 
 def test_rolls_without_rolled_mode_are_a_contradiction() -> None:
-    with pytest.raises(ValueError, match="hp_mode"):
+    with pytest.raises(BuildRefusedError, match="hp_mode"):
         _sheet(classes={"fighter": 2}, hp_rolls={"fighter": (4,)})
 
 
 def test_rolled_mode_without_rolls_is_rejected() -> None:
-    with pytest.raises(ValueError, match="needs 1 roll"):
+    with pytest.raises(BuildRefusedError, match="needs 1 roll"):
         _sheet(classes={"fighter": 2}, hp_mode="rolled")
 
 
@@ -190,15 +220,15 @@ def test_background_adjustment_stays_within_its_options() -> None:
         selected_choices=("background:strength+2,constitution+1",),
     )
     assert (sheet.ability_scores.strength, sheet.ability_scores.constitution) == (17, 15)
-    with pytest.raises(ValueError, match="not among"):
+    with pytest.raises(BuildRefusedError, match="not among"):
         _sheet(
             classes={"fighter": 1},
             background_slug="soldier",
             selected_choices=("background:intelligence+2,strength+1",),
         )
-    with pytest.raises(ValueError, match="background_slug"):
+    with pytest.raises(BuildRefusedError, match="background_slug"):
         _sheet(classes={"fighter": 1}, selected_choices=("background:strength+2,constitution+1",))
-    with pytest.raises(ValueError, match="unknown background"):
+    with pytest.raises(BuildRefusedError, match="unknown background"):
         _sheet(classes={"fighter": 1}, background_slug="nope")
 
 
@@ -217,12 +247,12 @@ def test_background_adjustment_stays_within_its_options() -> None:
     ],
 )
 def test_asi_slots_are_validated(classes: dict[str, int], token: str, message: str) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(BuildRefusedError, match=message):
         _sheet(classes=classes, selected_choices=(token,))
 
 
 def test_an_asi_slot_is_used_once() -> None:
-    with pytest.raises(ValueError, match="already used"):
+    with pytest.raises(BuildRefusedError, match="already used"):
         _sheet(
             classes={"fighter": 4},
             selected_choices=("asi:fighter:4:strength+2", "feat:fighter:4:grappler"),
@@ -239,7 +269,7 @@ def test_multiclass_asi_on_the_second_class() -> None:
 
 
 def test_increases_apply_in_order_and_stop_at_20() -> None:
-    with pytest.raises(ValueError, match="stop at 20"):
+    with pytest.raises(BuildRefusedError, match="stop at 20"):
         _sheet(
             classes={"fighter": 6},
             ability_scores={"strength": 18},
@@ -257,15 +287,123 @@ def test_a_con_increase_raises_hit_points_for_every_level() -> None:
     assert raised - base == 8  # SRD "Adjust Ability Modifiers": +1 per level attained
 
 
+@pytest.mark.parametrize(
+    ("class_slug", "raised"),
+    [("barbarian", ("strength", "constitution")), ("monk", ("dexterity", "wisdom"))],
+)
+def test_the_level_20_capstones_raise_two_scores_by_4_to_at_most_25(
+    class_slug: str, raised: tuple[str, str]
+) -> None:
+    base = {raised[0]: 18, raised[1]: 20}
+    before = _sheet(classes={class_slug: 19}, ability_scores=base).ability_scores.model_dump()
+    after = _sheet(classes={class_slug: 20}, ability_scores=base).ability_scores.model_dump()
+    assert (before[raised[0]], before[raised[1]]) == (18, 20)
+    assert after == before | {raised[0]: 22, raised[1]: 24}
+    capped = _sheet(classes={class_slug: 20}, ability_scores={raised[0]: 23, raised[1]: 26})
+    scores = capped.ability_scores.model_dump()
+    assert (scores[raised[0]], scores[raised[1]]) == (25, 26)
+
+
+def test_a_capstone_reaches_hit_points_and_armor_class() -> None:
+    barbarian = {"strength": 20, "dexterity": 14, "constitution": 16}
+    sheet = _sheet(classes={"barbarian": 20}, ability_scores=barbarian)
+    assert (sheet.ability_modifiers["constitution"], sheet.hp_max, sheet.ac) == (5, 245, 17)
+    monk = _sheet(classes={"monk": 20}, ability_scores={"dexterity": 16, "wisdom": 14})
+    assert monk.ac == 19  # 10 + Dexterity 20 + Wisdom 18
+
+
+@pytest.mark.parametrize(
+    ("level", "scores", "tokens", "raised"),
+    [
+        (4, {"strength": 15}, ("feat:fighter:4:grappler:strength+1",), {"strength": 16}),
+        (4, {"dexterity": 15}, ("feat:fighter:4:grappler:dex+1",), {"dexterity": 16}),
+        # "Increase one ability score of your choice by 1, to a maximum of 30."
+        (19, {"charisma": 20}, ("feat:fighter:19:boon-of-fate:cha+1",), {"charisma": 21}),
+        # The boon goes past 20 whatever the order of the tokens.
+        (
+            19,
+            {"strength": 19},
+            (
+                "feat:fighter:19:boon-of-irresistible-offense:str+1",
+                "feat:fighter:4:grappler:str+1",
+            ),
+            {"strength": 21},
+        ),
+        # A feat with no increase named leaves the scores as they are.
+        (4, {"strength": 15}, ("feat:fighter:4:grappler",), {"strength": 15}),
+    ],
+)
+def test_a_feat_raises_the_score_it_names(
+    level: int, scores: dict[str, int], tokens: tuple[str, ...], raised: dict[str, int]
+) -> None:
+    sheet = _sheet(classes={"fighter": level}, ability_scores=scores, selected_choices=tokens)
+    found = sheet.ability_scores.model_dump()
+    assert {name: found[name] for name in raised} == raised
+
+
+@pytest.mark.parametrize(
+    ("level", "strength", "token", "message"),
+    [
+        (4, 20, "feat:fighter:4:grappler:str+1", "stop at 20"),
+        (19, 30, "feat:fighter:19:boon-of-fate:str+1", "stop at 30"),
+        (4, 15, "feat:fighter:4:grappler:con+1", "not among the abilities it can raise"),
+        (4, 15, "feat:fighter:4:grappler:str+2", "each increase must be 1-1"),
+        (4, 15, "feat:fighter:4:grappler:str+1,dex+1", "exactly 1 point"),
+        (19, 15, "feat:fighter:19:boon-of-spell-recall:str+1", "not among the abilities"),
+        (4, 15, "feat:fighter:4:alert:str+1", "does not raise an ability score"),
+    ],
+)
+def test_a_feat_increase_it_does_not_grant_is_refused(
+    level: int, strength: int, token: str, message: str
+) -> None:
+    with pytest.raises(BuildRefusedError, match=message):
+        _sheet(
+            classes={"fighter": level},
+            ability_scores={"strength": strength},
+            selected_choices=(token,),
+        )
+
+
+def test_a_boon_then_the_capstone_stops_at_the_capstones_maximum() -> None:
+    sheet = _sheet(
+        classes={"barbarian": 20},
+        ability_scores={"strength": 20, "constitution": 20},
+        selected_choices=("feat:barbarian:19:boon-of-fate:strength+1",),
+    )
+    assert (sheet.ability_scores.strength, sheet.ability_scores.constitution) == (25, 24)
+
+
+def test_a_feats_score_prerequisite_is_checked_when_it_is_taken() -> None:
+    """Grappler: "Strength or Dexterity 13+"."""
+
+    def feats(classes: dict[str, int], strength: int, *tokens: str) -> tuple[str, ...]:
+        scores = {"strength": strength}
+        return _sheet(classes=classes, ability_scores=scores, selected_choices=tokens).feats
+
+    with pytest.raises(BuildRefusedError, match=r"needs Strength or Dexterity 13\+"):
+        feats({"fighter": 4}, 12, "feat:fighter:4:grappler")
+    # Its own increase and a later one come too late.
+    with pytest.raises(BuildRefusedError, match="needs Strength or Dexterity"):
+        feats({"fighter": 4}, 12, "feat:fighter:4:grappler:str+1")
+    with pytest.raises(BuildRefusedError, match="needs Strength or Dexterity"):
+        feats({"fighter": 6}, 12, "feat:fighter:4:grappler", "asi:fighter:6:str+2")
+    # An earlier one, or one of another class, can have come first.
+    assert feats({"fighter": 6}, 12, "asi:fighter:4:str+2", "feat:fighter:6:grappler")
+    assert feats({"fighter": 4, "rogue": 4}, 12, "asi:rogue:4:str+2", "feat:fighter:4:grappler")
+    assert _sheet(
+        classes={"fighter": 4},
+        ability_scores={"dexterity": 13},
+        selected_choices=("feat:fighter:4:grappler",),
+    ).feats
+
+
 def test_feats_at_asi_levels_check_prerequisites() -> None:
-    # Grappler's prose requirement ("Strength or Dexterity 13+") is not parsed
-    # (out of scope), but this build must still be one that legally qualifies.
     assert _sheet(
         classes={"fighter": 4},
         ability_scores={"strength": 13},
         selected_choices=("feat:fighter:4:grappler",),
     ).feats == ("grappler",)
-    with pytest.raises(ValueError, match="character level 19"):
+    with pytest.raises(BuildRefusedError, match="character level 19"):
         _sheet(classes={"fighter": 4}, selected_choices=("feat:fighter:4:boon-of-combat-prowess",))
     assert (
         "boon-of-combat-prowess"
@@ -273,18 +411,18 @@ def test_feats_at_asi_levels_check_prerequisites() -> None:
             classes={"fighter": 19}, selected_choices=("feat:fighter:19:boon-of-combat-prowess",)
         ).feats
     )
-    with pytest.raises(ValueError, match="unknown feat"):
+    with pytest.raises(BuildRefusedError, match="unknown feat"):
         _sheet(classes={"fighter": 4}, selected_choices=("feat:fighter:4:nope",))
     assert (
         "archery"
         in _sheet(classes={"fighter": 4}, selected_choices=("feat:fighter:4:archery",)).feats
     )
-    with pytest.raises(ValueError, match="fighting-style"):
+    with pytest.raises(BuildRefusedError, match="fighting-style"):
         _sheet(classes={"rogue": 4}, selected_choices=("feat:rogue:4:archery",))
 
 
 def test_feat_token_rejects_ability_score_improvement() -> None:
-    with pytest.raises(ValueError, match="asi:"):
+    with pytest.raises(BuildRefusedError, match="asi:"):
         _sheet(
             classes={"fighter": 4},
             selected_choices=("feat:fighter:4:ability-score-improvement",),
@@ -307,9 +445,9 @@ def test_feature_choice_picks_join_features_or_feats() -> None:
 
 
 def test_a_pick_outside_every_reached_pool_is_rejected() -> None:
-    with pytest.raises(ValueError, match="not an option"):
+    with pytest.raises(BuildRefusedError, match="not an option"):
         _sheet(classes={"wizard": 1}, selected_choices=("defense",))
-    with pytest.raises(ValueError, match="not an option"):
+    with pytest.raises(BuildRefusedError, match="not an option"):
         _sheet(
             classes={"paladin": 1}, selected_choices=("defense",)
         )  # the Paladin's style opens at 2
@@ -332,7 +470,7 @@ def test_ability_score_method_checks_the_scores_before_any_increase() -> None:
         selected_choices=("asi:fighter:4:strength+2",),
     )
     assert sheet.ability_scores.strength == 17
-    with pytest.raises(ValueError, match="point_buy"):
+    with pytest.raises(BuildRefusedError, match="point_buy"):
         _sheet(
             classes={"fighter": 1},
             ability_scores={"strength": 17},
@@ -416,7 +554,7 @@ def test_expertise_needs_the_proficiency() -> None:
         selected_choices=("expertise:stealth", "expertise:sleight_of_hand"),
     )
     assert rogue.skill_expertise == frozenset({"stealth", "sleight_of_hand"})
-    with pytest.raises(ValueError, match="Expertise in arcana needs proficiency"):
+    with pytest.raises(BuildRefusedError, match="Expertise in arcana needs proficiency"):
         _sheet(classes={"rogue": 1}, selected_choices=("expertise:arcana",))
 
 
@@ -504,16 +642,16 @@ def test_an_explicit_mode_wins_but_must_be_wearable() -> None:
         ac_calc_mode="default",
     )
     assert (barbarian.ac, barbarian.ac_calc_mode) == (12, "default")
-    with pytest.raises(ValueError, match="unarmored_barbarian"):
+    with pytest.raises(BuildRefusedError, match="unarmored_barbarian"):
         _sheet(
             classes={"barbarian": 1}, equipment=("chain-mail",), ac_calc_mode="unarmored_barbarian"
         )
 
 
 def test_one_suit_of_armor_and_one_shield() -> None:
-    with pytest.raises(ValueError, match="more than one suit of armor"):
+    with pytest.raises(BuildRefusedError, match="more than one suit of armor"):
         _sheet(classes={"fighter": 1}, equipment=("chain-mail", "leather-armor"))
-    with pytest.raises(ValueError, match="more than one Shield"):
+    with pytest.raises(BuildRefusedError, match="more than one Shield"):
         _sheet(classes={"fighter": 1}, equipment=("shield", "sentinel-shield"))
 
 
@@ -544,6 +682,40 @@ def test_stealth_disadvantage_follows_the_worn_armor() -> None:
     assert _sheet(classes={"fighter": 1}).stealth_disadvantage is False
 
 
+@pytest.mark.parametrize(
+    ("level", "speed"),
+    [(1, 30), (2, 40), (5, 40), (6, 45), (10, 50), (14, 55), (18, 60), (20, 60)],
+)
+def test_unarmored_movement_follows_the_monk_table(level: int, speed: int) -> None:
+    assert _sheet(classes={"monk": level}).base_speed == speed
+
+
+@pytest.mark.parametrize("worn", ["leather-armor", "chain-mail", "shield"])
+def test_unarmored_movement_needs_no_armor_and_no_shield(worn: str) -> None:
+    fields = {"classes": {"monk": 6}, "ability_scores": {"strength": 15}}
+    assert _sheet(**fields).base_speed == 45
+    assert _sheet(**fields, equipment=(worn,)).base_speed == 30
+
+
+def test_unarmored_movement_reads_the_monk_level_of_a_multiclass_build() -> None:
+    assert _sheet(classes={"fighter": 9, "monk": 2}).base_speed == 40
+
+
+@pytest.mark.parametrize(
+    ("classes", "climb"), [({"barbarian": 5}, None), ({"ranger": 6}, 40)], ids=["fast", "roving"]
+)
+def test_heavy_armor_stops_fast_movement_and_roving(
+    classes: dict[str, int], climb: int | None
+) -> None:
+    fields = {"classes": classes, "ability_scores": {"strength": 15}}
+    for allowed in ((), ("scale-mail", "shield")):
+        sheet = _sheet(**fields, equipment=allowed)
+        assert (sheet.base_speed, sheet.movement_modes.climb) == (40, climb)
+    heavy = _sheet(**fields, equipment=("chain-mail",))
+    # Roving's Climb Speed has no armor condition: it stays, equal to the Speed.
+    assert (heavy.base_speed, heavy.movement_modes.climb) == (30, climb and 30)
+
+
 def test_the_strength_requirement_reads_the_final_strength() -> None:
     plate = {
         "classes": {"fighter": 4},
@@ -569,7 +741,7 @@ def test_the_strength_requirement_reads_the_final_strength() -> None:
 def test_attunement_rules(
     equipment: tuple[str, ...], attuned: tuple[str, ...], message: str
 ) -> None:
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(BuildRefusedError, match=message):
         _sheet(classes={"wizard": 1}, equipment=equipment, attuned_items=attuned)
 
 
@@ -586,7 +758,7 @@ def test_thief_use_magic_device_raises_the_attunement_limit_to_four() -> None:
         classes={"rogue": 13}, subclass_slug="thief", equipment=items, attuned_items=items
     )
     assert len(thief.weapon_proficiencies) > 0  # sanity: a full sheet derives
-    with pytest.raises(ValueError, match="no more than 4"):
+    with pytest.raises(BuildRefusedError, match="no more than 4"):
         _sheet(
             classes={"rogue": 13},
             subclass_slug="thief",
@@ -597,7 +769,7 @@ def test_thief_use_magic_device_raises_the_attunement_limit_to_four() -> None:
 
 def test_the_attunement_limit_is_three_without_use_magic_device() -> None:
     items = ("ring-of-protection", "cloak-of-protection", "amulet-of-health", "boots-of-speed")
-    with pytest.raises(ValueError, match="no more than 3"):
+    with pytest.raises(BuildRefusedError, match="no more than 3"):
         _sheet(classes={"wizard": 5}, equipment=items, attuned_items=items)
 
 

@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0]
+
+Lockstep release with `dnd5e-engine` 0.10.0 and `nat20-bridge` 0.10.0.
+
+### Added
+
+- `Weapon.base_weapon`: the kind of weapon each weapon is, as the slug of a
+  mundane one (`scimitar` for a Scimitar of Speed, its own slug for a Scimitar),
+  from upstream's `baseItem`. `None` where upstream names none, as for a Flame
+  Tongue.
+- `Feat.advancement`: the choices a feat gives, in the shape `Feature.advancement`
+  has. Grappler, the Epic Boons and Ability Score Improvement carry their ability
+  score increase, with the abilities it can raise and an Epic Boon's maximum of 30.
+
 ## [0.9.0]
 
 Lockstep release with `dnd5e-engine` 0.9.0 and `nat20-bridge` 0.9.0.

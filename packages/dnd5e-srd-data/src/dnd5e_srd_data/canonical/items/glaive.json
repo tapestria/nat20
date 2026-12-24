@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "glaive",
   "cost_gp": 20.0,
   "damage_parts": [
     {

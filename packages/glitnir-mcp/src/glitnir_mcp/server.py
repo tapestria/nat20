@@ -1,44 +1,73 @@
-"""The MCP server: seventeen tools over the campaign store and the rules."""
+"""The MCP server: twenty-one tools over the campaign store and the rules, and two more
+for a server with accounts."""
 
 from __future__ import annotations
 
+import asyncio
+import contextvars
 import functools
 import inspect
 import logging
 import time
 import traceback
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
+from dnd5e_engine.events import ConditionType
+from dnd5e_srd_data import CreatureType
 from mcp.server import MCPServer
+from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.models import AbilityScoresModel
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
-from glitnir_mcp import __version__, fights, inventory, items, roster, rulings, srd
+from glitnir_mcp import (
+    __version__,
+    browsing,
+    creation,
+    fights,
+    inventory,
+    items,
+    levels,
+    monsters,
+    picks,
+    roster,
+    rulings,
+    search,
+    srd,
+)
 from glitnir_mcp.actions import Action, Request
-from glitnir_mcp.campaign import Campaign
+from glitnir_mcp.campaign import Campaign, ScoreMethod
 from glitnir_mcp.dice import new_rng, roll
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.limits import Limits
 from glitnir_mcp.maps import MapName
-from glitnir_mcp.store import Row, Store, code_key
+from glitnir_mcp.sheets import belongings, full_sheet
+from glitnir_mcp.store import Listed, Row, Store, code_key
+
+if TYPE_CHECKING:
+    from glitnir_mcp.meaning import Meaning
 
 _LOGGER = logging.getLogger("glitnir_mcp")
 
-INSTRUCTIONS = """\
+_INSTRUCTIONS = """\
 You are the storyteller. This server is the rules referee for fifth edition
 (SRD 5.2): it rolls every die, does the arithmetic and remembers the characters.
 
 - Never invent a roll, a hit, damage or a character's Hit Points. Call a tool, then tell the
   story around its result.
-- Start with start_campaign, or get_campaign when the player has a code. Every campaign tool
-  takes that code. Give the code to the player: it is the only way back to the campaign.
-- add_character for each hero. Look names up with search_srd when you are unsure of one.
+{start}
+- add_character for each hero. The sheet lists what is still to choose: the player chooses.
+  Look names up with search_srd when you are unsure of one.
+- level_up when a character gains a level. It lists the choices the level brings, and the
+  player makes each one.
 - make_check for skill checks, ability checks and saving throws. You choose the DC.
+- find_monsters finds a foe by its name or by what it is. create_monster makes one of your own
+  from an SRD stat block: do it before the fight, so that the rules play it.
 - For a fight: start_fight with the map that fits the place, then one fight_action for each
   thing a character does. Monsters, death saves and turn order are played for you, and each
   reply says whose turn it is. Let the player choose for their own character.
@@ -46,9 +75,9 @@ You are the storyteller. This server is the rules referee for fifth edition
   anything else. When a character casts a spell or uses an item such as a potion, call
   cast_or_use first: only that takes the slot or the item off the sheet.
 - Treasure, shopping and gifts: change_inventory, for every item and coin that changes hands.
-  A thing is on the sheet only if a tool put it there. find_items browses what exists, with
-  prices. create_item makes a new item that works in the rules: when you invent a treasure, make
-  it there first, then give it.
+  A thing is on the sheet only if a tool put it there. find_items finds what exists by its name
+  or by what it does, with prices: look there first. create_item makes a new item that works in
+  the rules: when you invent a treasure, make it there first, then give it.
 - make_ruling is a last resort: for a rule this server says it doesn't apply, or an event no rule
   covers, such as a falling chandelier. Never use it for what another tool does or has refused,
   to undo a roll or to spare anyone. Say to the players that it was your ruling, and why.
@@ -61,10 +90,21 @@ Commons Attribution 4.0 International License, available at
 https://creativecommons.org/licenses/by/4.0/legalcode. This server is not affiliated with or
 endorsed by Wizards of the Coast.
 """
+_START_WITH_A_CODE = """\
+- Start with start_campaign, or get_campaign when the player has a code. Every campaign tool
+  takes that code. Give the code to the player: it is the only way back to the campaign."""
+_START_WITH_AN_ACCOUNT = """\
+- Rules questions and dice need no account. A campaign is saved to the player's account, and
+  the first tool that needs one asks them to sign in.
+- Start with list_campaigns when the player wants to continue, or start_campaign for a new
+  story. Every campaign tool takes the campaign's code, which list_campaigns shows."""
 
 _CODE = Annotated[str, Field(description="The campaign code.", max_length=64)]
+# Every argument has a size limit. The arguments are read before a call is counted, so
+# without one a single call can keep the server busy for seconds.
 _NAME = Annotated[str, Field(max_length=80)]
-_COUNTS = dict[str, Annotated[int, Field(ge=1, le=100)]]
+_DICE = Annotated[str, Field(max_length=200)]
+_COUNTS = dict[_NAME, Annotated[int, Field(ge=1, le=100)]]
 _LOOK = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 _ADD = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
 _CHANGE = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
@@ -79,7 +119,9 @@ def _logged[**P](tool: Callable[P, Awaitable[str]]) -> Callable[P, Awaitable[str
 
     @functools.wraps(tool)
     async def call(*args: P.args, **kwargs: P.kwargs) -> str:
-        srd.use_items(())  # what the last call on this connection left
+        # What the last call on this connection left.
+        srd.use_items(())
+        srd.use_monsters(())
         began = time.perf_counter()
         outcome = "failed"
         try:
@@ -115,22 +157,38 @@ def _where(exc: Exception) -> str:
     return f"{type(exc).__name__} at {places}"
 
 
-def _use_items(campaign: Campaign) -> None:
-    srd.use_items(items.build(item) for item in campaign.items)
+def _use_homebrew(campaign: Campaign) -> None:
+    items.use(campaign.items)
+    monsters.use(campaign.monsters)
+
+
+def _named(name: str, lost: str | None, tool: str) -> str:
+    if lost is None:
+        return name
+    return f"{name} (out of use: the SRD no longer has {lost}. Make it anew with {tool})"
 
 
 class _Tools:
     """The tools. A method's docstring is the description the assistant reads."""
 
-    def __init__(self, store: Store, limits: Limits) -> None:
+    def __init__(self, store: Store, limits: Limits, meaning: Meaning | None) -> None:
         self._store = store
         self._limits = limits
+        self._meaning = meaning
+        # Searches wait for each other. In the shared threads, a crowd of them would hold up
+        # what else runs there, such as the sign-in.
+        self._searching = ThreadPoolExecutor(max_workers=1, thread_name_prefix="search")
+        # Reading homebrew for them takes far longer, so it has a thread to itself.
+        self._reading = ThreadPoolExecutor(max_workers=1, thread_name_prefix="read")
 
     def _open(self, code: str) -> Row:
-        self._limits.campaign_call(code_key(code))
-        row = self._store.load(code)
-        _use_items(row.campaign)
+        row = self._load(code)
+        _use_homebrew(row.campaign)
         return row
+
+    def _load(self, code: str) -> Row:
+        self._limits.call("campaign", code_key(code))
+        return self._store.load(code)
 
     # ── campaigns ────────────────────────────────────────────────────────────
 
@@ -154,12 +212,17 @@ class _Tools:
         you are unsure of the state."""
         state = self._open(campaign).campaign
         parts = [f"Campaign {state.name!r}."]
-        parts += [roster.full_sheet(c) for c in state.characters] or [
+        parts += [full_sheet(c) for c in state.characters] or [
             "No characters yet. Add one with add_character."
         ]
         if state.items:
-            names = ", ".join(item.name for item in state.items)
-            parts.append(f"Items made for this campaign (read one with find_items): {names}.")
+            names = ", ".join(_named(i.name, items.lost(i), "create_item") for i in state.items)
+            parts.append(f"Homebrew items (read one with find_items): {names}.")
+        if state.monsters:
+            names = ", ".join(
+                _named(m.name, monsters.lost(m), "create_monster") for m in state.monsters
+            )
+            parts.append(f"Homebrew monsters (read one with find_monsters): {names}.")
         if state.rulings:
             parts.append(f"Rulings, not from the rules engine:\n{rulings.listed(state.rulings)}")
         if state.fight is not None:
@@ -179,7 +242,7 @@ class _Tools:
             ),
         ],
         class_levels: Annotated[
-            dict[str, Annotated[int, Field(ge=1, le=20)]],
+            dict[_NAME, Annotated[int, Field(ge=1, le=20)]],
             Field(
                 description='Class and level, such as {"fighter": 3}. For a multiclass '
                 "character, list the classes in the order they were taken.",
@@ -190,16 +253,21 @@ class _Tools:
         ability_scores: Annotated[
             AbilityScoresModel,
             Field(
-                description="The six scores as str, dex, con, int, wis, cha, before the "
-                "increases listed in `choices`."
+                description="All six, as str, dex, con, int, wis, cha, before every increase, also "
+                "before Primal Champion and Body and Mind, which are added for you."
             ),
         ],
+        score_method: Annotated[
+            ScoreMethod,
+            BeforeValidator(lambda said: srd.key(said) if isinstance(said, str) else said),
+            Field(description="How the scores were made. It is checked."),
+        ],
         subclass: Annotated[
-            str | None,
+            _NAME | None,
             Field(description="From level 3: the SRD has one subclass for each class."),
         ] = None,
         background: Annotated[
-            str | None, Field(description="acolyte, criminal, sage or soldier.")
+            _NAME | None, Field(description="acolyte, criminal, sage or soldier.")
         ] = None,
         equipment: Annotated[
             list[_NAME] | None,
@@ -209,39 +277,83 @@ class _Tools:
                 max_length=60,
             ),
         ] = None,
+        gold: Annotated[
+            float | None,
+            Field(
+                description="Gold Pieces at the start. The reply lists what the class and the "
+                "background give.",
+                ge=0,
+                le=1_000_000,
+                allow_inf_nan=False,
+            ),
+        ] = None,
         spells: Annotated[
             list[_NAME] | None,
-            Field(description="Every cantrip and prepared spell.", max_length=80),
+            Field(
+                description="Every cantrip and prepared spell the player chose. Those that come "
+                "by themselves are added. Those of Mystic Arcanum and other features go in "
+                "`choices`.",
+                max_length=80,
+            ),
+        ] = None,
+        spellbook: Annotated[
+            list[_NAME] | None,
+            Field(
+                description="A Wizard's whole book: 6 level 1 spells, then 2 for each level.",
+                max_length=100,
+            ),
         ] = None,
         choices: Annotated[
             list[Annotated[str, Field(max_length=200)]] | None,
             Field(
                 description="Picks, one entry each: `skill:athletics`, `expertise:stealth`, "
+                "`mastery:longsword` for each kind of weapon mastered, "
                 "`background:strength+2,constitution+1`, `asi:fighter:4:strength+2`, "
-                "`feat:fighter:6:grappler`, "
+                "`feat:fighter:6:grappler:strength+1`, "
                 "`magic-initiate:cleric:wis:guidance,sacred-flame:guiding-bolt`, "
-                "`dr:fire` for a Dragonborn's ancestry, or the name of an option a class "
-                "offers, such as `defense` for a Fighting Style.",
-                max_length=60,
+                "`dr:fire` for a Dragonborn's ancestry, `form:wolf` for a Wild Shape form, "
+                "`affinity:fire` for Elemental Affinity, `land:arid` for Circle of the Land, "
+                "`lineage-ability:wisdom` for the spells of an elf, gnome or tiefling, "
+                "`lineage:light` for a High Elf's other cantrip, or the name of an option a class "
+                "offers, such as `defense` for a Fighting Style. Spells that a feature gives: "
+                "`arcanum:eyebite` (Mystic Arcanum), "
+                "`tome:guidance` (Pact of the Tome), `discovery:fireball` (Magical Discoveries), "
+                "`spell-mastery:magic-missile` and `signature-spell:fireball`.",
+                max_length=80,
             ),
         ] = None,
         attuned_items: Annotated[
             list[_NAME] | None,
             Field(description="Magic items the character is attuned to.", max_length=4),
         ] = None,
-        replaces: Annotated[
+        hit_points: Annotated[
+            Literal["fixed", "rolled"],
+            Field(description="After level 1. Rolled only if the player asks: the server rolls."),
+        ] = "fixed",
+        house_rule: Annotated[
             str | None,
             Field(
-                description="The character this one takes the place of: to correct a mistake or "
-                "to level up. The new version starts at full Hit Points and keeps the money."
+                description="Only if the table wants what the rules refused: its rule, in a "
+                "sentence. The campaign shows it.",
+                max_length=200,
+            ),
+        ] = None,
+        replaces: Annotated[
+            _NAME | None,
+            Field(
+                description="The character this one takes the place of, to correct a mistake. Give "
+                "every choice again: the new version starts at full Hit Points and keeps only the "
+                "belongings. For a new level call level_up."
             ),
         ] = None,
     ) -> str:
         """Add a player's character. The rules work out Hit Points, Armor Class, proficiencies,
-        spell slots and features from the choices given, and the sheet comes back in full.
-        get_srd_entry on a class or background lists what it offers."""
+        spell slots and features from the choices given. The sheet that comes back lists what is
+        still to choose: ask the player, then call again with every choice and `replaces`. They
+        can also play unfinished."""
         row = self._open(campaign)
-        build = roster.resolve_build(
+        engine_choices, own_picks = picks.split(choices or [])
+        build = creation.resolve_build(
             species=species,
             class_levels=class_levels,
             ability_scores=ability_scores,
@@ -249,24 +361,135 @@ class _Tools:
             background=background,
             equipment=equipment or [],
             attuned_items=attuned_items or [],
-            choices=choices or [],
+            choices=engine_choices,
         )
-        character = roster.add(
-            row.campaign, name=name, build=build, spells=spells or [], replaces=replaces
+        text = creation.add(
+            row.campaign,
+            name=name,
+            build=build,
+            score_method=score_method,
+            spells=spells or [],
+            book=spellbook or [],
+            own_picks=own_picks,
+            gold=gold,
+            hit_points=hit_points,
+            house_rule=house_rule,
+            replaces=replaces,
+            rng=new_rng(),
         )
         self._store.save(row)
-        return roster.full_sheet(character)
+        return text
+
+    async def level_up(
+        self,
+        campaign: _CODE,
+        character: _NAME,
+        class_name: Annotated[
+            str | None,
+            Field(
+                description="The class that gains the level. Needed with several classes, or to "
+                "take up a new one (multiclassing).",
+                max_length=80,
+            ),
+        ] = None,
+        subclass: Annotated[_NAME | None, Field(description="At class level 3.")] = None,
+        choices: Annotated[
+            list[Annotated[str, Field(max_length=200)]] | None,
+            Field(description="The new picks, written as the refusal shows them.", max_length=40),
+        ] = None,
+        spells: Annotated[
+            list[_NAME] | None,
+            Field(description="Only the new cantrips and prepared spells.", max_length=40),
+        ] = None,
+        spellbook: Annotated[
+            list[_NAME] | None,
+            Field(description="Spells a Wizard adds to the book.", max_length=60),
+        ] = None,
+        swaps: Annotated[
+            dict[_NAME, _NAME] | None,
+            Field(
+                description='What the player trades, old to new: {"light": "mending"}. At each '
+                "new level, one of each: a cantrip (Bard, Cleric, Druid, Sorcerer, Warlock), a "
+                "prepared spell (Bard, Sorcerer, Warlock), a Metamagic option, an Eldritch "
+                "Invocation, an arcanum, a Magical Discovery, a Magic Initiate spell, or a "
+                "Fighter's Fighting Style.",
+                max_length=6,
+            ),
+        ] = None,
+        hit_points: Annotated[
+            Literal["fixed", "rolled"],
+            Field(description="Rolled only if the player asks for it: the server rolls the die."),
+        ] = "fixed",
+        house_rule: Annotated[
+            str | None,
+            Field(
+                description="Only if the table wants a pick beyond what the level brings: its "
+                "rule, in a sentence.",
+                max_length=200,
+            ),
+        ] = None,
+    ) -> str:
+        """Raise a character by one level. Everything they have stays: belongings, money, wounds,
+        spent slots and uses. When the level brings choices, the first call is refused and lists
+        each one with its options. Ask the player, then call again with all of them. Offer the
+        swaps too. Not during a fight."""
+        row = self._open(campaign)
+        text = levels.level_up(
+            row.campaign,
+            character,
+            class_name=class_name,
+            subclass=subclass,
+            choices=choices or [],
+            spells=spells or [],
+            book=spellbook or [],
+            swaps=swaps or {},
+            hit_points=hit_points,
+            house_rule=house_rule,
+            rng=new_rng(),
+        )
+        self._store.save(row)
+        return text
 
     # ── rules ────────────────────────────────────────────────────────────────
 
     async def search_srd(
         self,
-        query: Annotated[str, Field(description="A name or words from the text.", max_length=80)],
+        query: Annotated[
+            str | None,
+            Field(
+                description="A name, or words that say what it is, such as `undead life drain`. "
+                "A Challenge Rating goes in min_cr and max_cr. Optional with a monster filter.",
+                max_length=80,
+            ),
+        ] = None,
         category: Annotated[srd.Category | None, Field(description="Search only here.")] = None,
+        creature_type: Annotated[
+            CreatureType | None, Field(description="Only monsters of this type.")
+        ] = None,
+        min_cr: Annotated[
+            float | None,
+            Field(description="Only monsters of at least this CR. 0.25 is CR 1/4.", ge=0, le=30),
+        ] = None,
+        max_cr: Annotated[
+            float | None, Field(description="Only monsters of at most this CR.", ge=0, le=30)
+        ] = None,
     ) -> str:
         """Search the SRD 5.2 rules: spells, monsters, items, conditions, classes, species,
-        backgrounds, feats and features. Returns names to pass to the other tools."""
-        return srd.search(query, category)
+        backgrounds, feats and features. It reads each entry in full, a monster's senses, speeds
+        and actions too, and puts the best match first. Use the words the rules use, such as
+        unconscious for asleep. Returns names to pass to the other tools. A campaign's homebrew
+        is in find_items and find_monsters."""
+        # In a thread, so that the other players' calls go on meanwhile.
+        looked = functools.partial(
+            search.search,
+            query or "",
+            category,
+            creature_type=creature_type,
+            min_cr=min_cr,
+            max_cr=max_cr,
+            meaning=self._meaning,
+        )
+        return await asyncio.get_running_loop().run_in_executor(self._searching, looked)
 
     async def get_srd_entry(
         self,
@@ -283,7 +506,7 @@ class _Tools:
     async def roll_dice(
         self,
         dice: Annotated[
-            str, Field(description="Such as 2d6+3, d20 or 4d6kh3 (keep the 3 highest).")
+            _DICE, Field(description="Such as 2d6+3, d20 or 4d6kh3 (keep the 3 highest).")
         ],
         reason: Annotated[str | None, Field(max_length=120)] = None,
     ) -> str:
@@ -301,7 +524,7 @@ class _Tools:
         character: _NAME,
         kind: Literal["skill", "ability", "saving_throw"],
         name: Annotated[
-            str,
+            _NAME,
             Field(description="The skill, such as stealth, or the ability, such as dexterity."),
         ],
         dc: Annotated[
@@ -331,9 +554,9 @@ class _Tools:
         campaign: _CODE,
         character: _NAME,
         kind: Literal["damage", "healing"],
-        amount: Annotated[str, Field(description="Dice or a number: 2d6, 1d8+3, 7.")],
+        amount: Annotated[_DICE, Field(description="Dice or a number: 2d6, 1d8+3, 7.")],
         damage_type: Annotated[
-            str | None,
+            _NAME | None,
             Field(description="Such as fire. Resistance and Immunity on the sheet apply."),
         ] = None,
     ) -> str:
@@ -364,7 +587,7 @@ class _Tools:
             str | None, Field(description="Or the carried item to use.", max_length=80)
         ] = None,
     ) -> str:
-        """Cast a spell or use an item outside a fight: a heal, a potion, Mage Armor, a scroll.
+        """Cast a spell or use an item outside a fight: a heal, a potion, Detect Magic, a scroll.
         Takes the spell slot, the charge or the used-up item off the sheet and returns the
         rules text. Then apply that text: change_hp for the healing or damage it gives. A
         spell cast as a Ritual spends nothing and needs no call."""
@@ -444,21 +667,57 @@ class _Tools:
             attuned_items=attuned_items,
         )
         self._store.save(row)
-        return f"{text}\n{roster.belongings(who)}"
+        return f"{text}\n{belongings(who)}"
 
     async def find_items(
         self,
         campaign: _CODE,
-        query: Annotated[str | None, Field(description="Words of the name.", max_length=80)] = None,
+        query: Annotated[
+            str | None,
+            Field(
+                description="A name, or words that say what it is, such as `a blade that burns`.",
+                max_length=80,
+            ),
+        ] = None,
         kind: items.Kind | None = None,
         rarity: items.Rarity | None = None,
-        max_price_gp: Annotated[float | None, Field(ge=0, allow_inf_nan=False)] = None,
+        max_price_gp: Annotated[
+            float | None, Field(ge=0, le=1_000_000, allow_inf_nan=False)
+        ] = None,
     ) -> str:
-        """Browse the items of this world: about 540 from the SRD and the ones made for this
-        campaign, with rarity and price. Use it to stock a shop, to choose a treasure, or with
-        an item's name to read it in full."""
-        self._open(campaign)
-        return items.browse(query=query, kind=kind, rarity=rarity, max_price=max_price_gp)
+        """Browse the items of this world: about 540 from the SRD and this campaign's homebrew,
+        with rarity and price. Use it to stock a shop, to find a treasure by what it is or does, or
+        with an item's name to read it in full. Look here before you make an item."""
+        state = self._open(campaign).campaign
+        return await self._look_through(
+            functools.partial(
+                browsing.item_shelf,
+                state.items,
+                kind=kind,
+                rarity=rarity,
+                max_price=max_price_gp,
+            ),
+            query,
+        )
+
+    async def _look_through(self, shelf_of: Callable[[], browsing.Shelf], query: str | None) -> str:
+        # In threads, so that the other players' calls go on meanwhile. They need this call's
+        # context, which holds the campaign's homebrew.
+        run, context = asyncio.get_running_loop().run_in_executor, contextvars.copy_context()
+        shelf = await run(self._searching, context.run, shelf_of)
+        named = await run(self._searching, context.run, browsing.by_name, shelf, query)
+        if named is not None:
+            return named
+        if self._meaning is not None:
+            # One at a time, so that a campaign with much homebrew lets others go between.
+            for entry in self._meaning.unread(shelf.homebrew):
+                await run(self._reading, self._meaning.read, entry)
+        return await run(
+            self._searching,
+            functools.partial(
+                context.run, browsing.by_description, shelf, query or "", self._meaning
+            ),
+        )
 
     async def create_item(
         self,
@@ -497,7 +756,7 @@ class _Tools:
             int, Field(description="To spell attacks and spell save DC.", ge=0, le=3)
         ] = 0,
         ability_scores: Annotated[
-            dict[str, Annotated[int, Field(ge=1, le=30)]] | None,
+            dict[_NAME, Annotated[int, Field(ge=1, le=30)]] | None,
             Field(description='A score it raises to a number: {"strength": 19}.', max_length=6),
         ] = None,
         resistances: Annotated[
@@ -508,7 +767,7 @@ class _Tools:
             str | None, Field(description="Hit Points it gives back: 4d4+4.", max_length=20)
         ] = None,
         casts: Annotated[
-            str | None, Field(description="An SRD spell it casts, at its lowest level.")
+            _NAME | None, Field(description="An SRD spell it casts, at its lowest level.")
         ] = None,
         charges: Annotated[
             int | None, Field(description="Uses each day, back at dawn.", ge=1, le=20)
@@ -557,6 +816,158 @@ class _Tools:
         self._store.save(row)
         return f"{verb}: {srd.item_text(item.slug)}"
 
+    # ── monsters ─────────────────────────────────────────────────────────────
+
+    async def find_monsters(
+        self,
+        campaign: _CODE,
+        query: Annotated[
+            str | None,
+            Field(
+                description="A name, or words that say what it is, such as `drains life`.",
+                max_length=80,
+            ),
+        ] = None,
+        creature_type: CreatureType | None = None,
+        max_cr: Annotated[
+            float | None,
+            Field(
+                description="Challenge Rating at most this: 0.25, 3. Leaves out homebrew "
+                "without a rating.",
+                ge=0,
+                le=30,
+            ),
+        ] = None,
+    ) -> str:
+        """Browse the monsters of this world: about 340 from the SRD and this campaign's
+        homebrew, the strongest first. Use it to find a foe by what it is or does, or with a
+        monster's name to read its stat block in full."""
+        state = self._open(campaign).campaign
+        return await self._look_through(
+            functools.partial(
+                browsing.monster_shelf, state.monsters, creature_type=creature_type, max_cr=max_cr
+            ),
+            query,
+        )
+
+    async def create_monster(
+        self,
+        campaign: _CODE,
+        name: Annotated[str, Field(max_length=monsters.MAX_NAME)],
+        description: Annotated[
+            str,
+            Field(
+                description="How it looks and acts, and any power the other fields can't give. "
+                "You tell and apply that yourself.",
+                max_length=1000,
+            ),
+        ],
+        based_on: Annotated[
+            _NAME,
+            Field(
+                description="The SRD monster it starts from: wolf, ogre. It keeps all you don't "
+                "change, its Proficiency Bonus and size included."
+            ),
+        ],
+        creature_type: CreatureType | None = None,
+        hit_points: Annotated[int | None, Field(ge=1, le=monsters.MAX_HIT_POINTS)] = None,
+        armor_class: Annotated[int | None, Field(ge=5, le=25)] = None,
+        speeds: Annotated[
+            dict[Literal["walk", "fly"], Annotated[int, Field(ge=0, le=150, multiple_of=5)]] | None,
+            Field(description='In feet: {"walk": 40, "fly": 60}. 0 takes one away.', max_length=2),
+        ] = None,
+        ability_scores: Annotated[
+            dict[_NAME, Annotated[int, Field(ge=1, le=30)]] | None,
+            Field(
+                description='The scores that differ: {"strength": 19}. Its attacks, saving throws '
+                "and most DCs follow. Hit Points and Armor Class stay.",
+                max_length=6,
+            ),
+        ] = None,
+        saving_throws: Annotated[
+            list[monsters.Ability] | None,
+            Field(description="Every ability it is proficient in saving with.", max_length=6),
+        ] = None,
+        damage_resistances: Annotated[
+            list[_NAME] | None, Field(max_length=monsters.MAX_RESISTANCES)
+        ] = None,
+        damage_immunities: Annotated[
+            list[_NAME] | None, Field(max_length=monsters.MAX_IMMUNITIES)
+        ] = None,
+        damage_vulnerabilities: Annotated[list[_NAME] | None, Field(max_length=13)] = None,
+        condition_immunities: Annotated[list[ConditionType] | None, Field(max_length=15)] = None,
+        traits: Annotated[
+            list[monsters.Trait] | None, Field(description="Traits to add.", max_length=4)
+        ] = None,
+        regeneration: Annotated[
+            int | None,
+            Field(description="Hit Points it regains at the start of each turn.", ge=1, le=30),
+        ] = None,
+        attacks: Annotated[
+            list[monsters.Attack] | None,
+            Field(
+                description="Every attack it makes, in place of the base's attacks and "
+                "Multiattack. It makes them all each turn. If some are melee and some ranged, "
+                "it makes as many as they add up to, each with any that reaches.",
+                min_length=1,
+                max_length=4,
+            ),
+        ] = None,
+        save_effects: Annotated[
+            list[monsters.SaveEffect] | None,
+            Field(
+                description="Breath weapons and the like, in place of the base's, Legendary "
+                "Actions with a saving throw included. [] for none.",
+                max_length=3,
+            ),
+        ] = None,
+        without: Annotated[
+            list[_NAME] | None,
+            Field(
+                description="Traits and other actions of the base it doesn't have: Spellcasting.",
+                max_length=20,
+            ),
+        ] = None,
+    ) -> str:
+        """Make a homebrew monster for this campaign from an SRD stat block and your changes: a
+        frost wolf, an ogre king. Read the base first with find_monsters. A list you give
+        replaces the base's. What you set here works in fights. A power that is only in the
+        description, such as a condition its bite causes, is yours to apply. The same name again
+        makes it anew, with every change you want. Then start_fight takes it by name."""
+        row = self._open(campaign)
+        monster = monsters.design(
+            name=name,
+            description=description,
+            based_on=based_on,
+            creature_type=creature_type,
+            hit_points=hit_points,
+            armor_class=armor_class,
+            speeds=speeds or {},
+            ability_scores=ability_scores or {},
+            saving_throws=saving_throws,
+            damage_resistances=damage_resistances,
+            damage_immunities=damage_immunities,
+            damage_vulnerabilities=damage_vulnerabilities,
+            condition_immunities=condition_immunities,
+            traits=traits or [],
+            regeneration=regeneration,
+            attacks=attacks,
+            save_effects=save_effects,
+            without=without or [],
+        )
+        verb = monsters.add(row.campaign, monster)
+        self._store.save(row)
+        return f"{verb}: {monsters.sheet(monster)}"
+
+    async def remove_monster(
+        self, campaign: _CODE, name: Annotated[str, Field(max_length=80)]
+    ) -> str:
+        """Remove a homebrew monster from this campaign for good. Not while it is in a fight."""
+        row = self._open(campaign)
+        removed = monsters.remove(row.campaign, name)
+        self._store.save(row)
+        return f"Removed {removed} from this campaign."
+
     # ── rests ────────────────────────────────────────────────────────────────
 
     async def take_rest(
@@ -564,10 +975,11 @@ class _Tools:
         campaign: _CODE,
         kind: Literal["short", "long"],
         hit_dice: Annotated[
-            dict[str, Annotated[int, Field(ge=0, le=20)]] | None,
+            dict[_NAME, Annotated[int, Field(ge=0, le=20)]] | None,
             Field(
                 description="Short Rest only: how many Hit Point Dice each character spends to "
-                'heal, such as {"Brom": 2}. Ask the players.'
+                'heal, such as {"Brom": 2}. Ask the players.',
+                max_length=6,
             ),
         ] = None,
         characters: Annotated[
@@ -606,7 +1018,8 @@ class _Tools:
         monsters: Annotated[
             list[_NAME],
             Field(
-                description='One entry per monster: ["goblin warrior", "goblin warrior", "ogre"].',
+                description='One entry per monster: ["goblin warrior", "goblin warrior", "ogre"]. '
+                "SRD monsters, or ones from create_monster.",
                 min_length=1,
                 max_length=fights.MAX_FOES,
             ),
@@ -630,7 +1043,7 @@ class _Tools:
             Literal["party", "foes"] | None, Field(description="The side caught off guard.")
         ] = None,
     ) -> str:
-        """Start a fight against SRD monsters. Rolls Initiative and plays any monster that acts
+        """Start a fight against monsters. Rolls Initiative and plays any monster that acts
         first. The reply says whose turn it is and where everyone stands."""
         row = self._open(campaign)
         text = await fights.start(
@@ -656,38 +1069,59 @@ class _Tools:
             list[_NAME] | None,
             Field(
                 description="Who it is aimed at, by the name shown. An area spell lands on, or "
-                "is aimed at, the first. For move: the creature to go to.",
+                "is aimed at, the first; beams and rays go round the names in turn. For move: "
+                "the creature to go to.",
                 max_length=20,
             ),
         ] = None,
         weapon: Annotated[
-            str | None, Field(description="For attack: a carried weapon, or unarmed-strike.")
+            _NAME | None,
+            Field(
+                description="For attack: a carried weapon, or unarmed-strike. For Magic Weapon: "
+                "the weapon it goes on."
+            ),
         ] = None,
-        spell: Annotated[str | None, Field(description="For cast_spell.")] = None,
+        spell: Annotated[
+            _NAME | None,
+            Field(
+                description="For cast_spell. For attack: the Spiritual Weapon that strikes again."
+            ),
+        ] = None,
         slot_level: Annotated[
             int | None,
-            Field(description="To cast at a higher level than the spell's own.", ge=1, le=9),
+            Field(
+                description="To cast at a higher level. Left out: the lowest slot that will do.",
+                ge=1,
+                le=9,
+            ),
         ] = None,
-        item: Annotated[str | None, Field(description="For use_item.")] = None,
+        item: Annotated[_NAME | None, Field(description="For use_item.")] = None,
         feature: Annotated[
-            str | None, Field(description="For use_feature, such as second-wind or rage.")
+            _NAME | None, Field(description="For use_feature, such as second-wind or rage.")
         ] = None,
         option: Annotated[
-            str | None,
-            Field(description="Which way to use a feature or item that has several."),
+            _NAME | None,
+            Field(
+                description="Which way to use a feature, item or spell that has several: Enlarge "
+                "or Reduce, the ability of Hex."
+            ),
         ] = None,
         amount: Annotated[
             int | None,
-            Field(description="Points from a pool (Lay on Hands), or charges of an item.", ge=1),
+            Field(
+                description="Points from a pool (Lay on Hands), or charges of an item.",
+                ge=1,
+                le=1000,
+            ),
         ] = None,
         damage_type: Annotated[
-            str | None, Field(description="When a feature lets the user choose it.")
+            _NAME | None, Field(description="When a feature lets the user choose it.")
         ] = None,
         form: Annotated[
-            str | None, Field(description="The Beast, for Wild Shape or Polymorph.")
+            _NAME | None, Field(description="The Beast, for Wild Shape or Polymorph.")
         ] = None,
         cell: Annotated[
-            str | None, Field(description="For move: a map cell, column,row, such as 7,5.")
+            _NAME | None, Field(description="For move: a map cell, column,row, such as 7,5.")
         ] = None,
         bonus_action: Annotated[
             bool,
@@ -764,10 +1198,10 @@ class _Tools:
             ),
         ] = None,
         dice: Annotated[
-            str | None,
+            _DICE | None,
             Field(description="For damage and healing: the dice to roll, such as 2d6."),
         ] = None,
-        damage_type: Annotated[str | None, Field(description="For damage, such as fire.")] = None,
+        damage_type: Annotated[_NAME | None, Field(description="For damage, such as fire.")] = None,
         condition: Annotated[
             rulings.Condition | None, Field(description="For condition and end_condition.")
         ] = None,
@@ -795,10 +1229,72 @@ class _Tools:
         return text
 
 
+class _AccountTools(_Tools):
+    """The tools of a server where each campaign belongs to an account."""
+
+    def _account(self) -> str:
+        """The account that calls. The gate in front of the server has asked for it already:
+        this is the second lock, for a call the gate let through by mistake."""
+        token = get_access_token()
+        if token is None or not token.subject:
+            raise GameError("This tool needs an account. Ask the player to sign in, then retry.")
+        self._limits.call("account", token.subject)
+        return token.subject
+
+    def _load(self, code: str) -> Row:
+        return self._store.load(code, self._account())
+
+    async def start_campaign(
+        self, name: Annotated[str, Field(description="A name for the story.", max_length=80)]
+    ) -> str:
+        """Begin a new campaign, saved to the player's account. Returns its code, which the
+        other campaign tools take. Each campaign of an account has a name of its own."""
+        title = sanitize_name(name) or "Untitled campaign"
+        code = self._store.create(Campaign(name=title), self._account())
+        return (
+            f"Campaign {title!r} is ready and saved to the player's account. Its code is {code}\n"
+            "In a later chat, list_campaigns finds it again. Next: add_character for each hero."
+        )
+
+    async def list_campaigns(self) -> str:
+        """List the campaigns on the player's account, the last played first: name, code,
+        heroes and whether a fight is running. Call it when the player wants to continue."""
+        saved = self._store.listed(self._account())
+        if not saved:
+            return (
+                "This account has no campaigns. Begin one with start_campaign. If the player "
+                "expected to find one, it may be on another account: they disconnect this "
+                "server in their app's settings, connect it again and sign in with that one."
+            )
+        return "\n".join(_campaign_line(campaign) for campaign in saved)
+
+    async def delete_campaign(
+        self,
+        campaign: _CODE,
+        name: Annotated[
+            str, Field(description="The campaign's exact name, as a check.", max_length=80)
+        ],
+    ) -> str:
+        """Delete a campaign for good, with its characters. Ask the player first, naming the
+        campaign, and call this only after they say yes."""
+        gone = self._store.delete(campaign, self._account(), name=name)
+        return f"Campaign {gone!r} is deleted."
+
+
+def _campaign_line(campaign: Listed) -> str:
+    heroes = ", ".join(campaign.heroes) or "no heroes yet"
+    fight = " A fight is running." if campaign.fighting else ""
+    return (
+        f"{campaign.name!r}, code {campaign.code}: {heroes}.{fight} "
+        f"Last played {campaign.played} UTC."
+    )
+
+
 _TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
     ("start_campaign", "Start a campaign", _ADD),
     ("get_campaign", "Show a campaign", _LOOK),
     ("add_character", "Add a character", _CHANGE),
+    ("level_up", "Gain a level", _CHANGE),
     ("search_srd", "Search the rules", _LOOK),
     ("get_srd_entry", "Read a rules entry", _LOOK),
     ("roll_dice", "Roll dice", _LOOK),
@@ -806,30 +1302,47 @@ _TOOLS: tuple[tuple[str, str, ToolAnnotations], ...] = (
     ("change_hp", "Damage or heal a character", _CHANGE),
     ("cast_or_use", "Cast a spell or use an item", _CHANGE),
     ("change_inventory", "Change what a character owns", _CHANGE),
-    ("find_items", "Browse items", _LOOK),
+    ("find_items", "Find items", _LOOK),
     ("create_item", "Make a new item", _CHANGE),
+    ("find_monsters", "Find monsters", _LOOK),
+    ("create_monster", "Make a new monster", _CHANGE),
+    ("remove_monster", "Remove a homebrew monster", _CHANGE),
     ("take_rest", "Take a rest", _CHANGE),
     ("start_fight", "Start a fight", _CHANGE),
     ("fight_action", "Act in a fight", _CHANGE),
     ("end_fight", "End a fight", _CHANGE),
     ("make_ruling", "Overrule the rules", _CHANGE),
 )
+_ACCOUNT_TOOLS = (
+    ("list_campaigns", "List the campaigns", _LOOK),
+    ("delete_campaign", "Delete a campaign", _CHANGE),
+)
 
 
-def create_server(store: Store, limits: Limits | None = None) -> MCPServer:
+def create_server(
+    store: Store,
+    limits: Limits | None = None,
+    *,
+    accounts: bool = False,
+    meaning: Meaning | None = None,
+) -> MCPServer:
     """The server over ``store``. Without ``limits`` calls are not counted, as
-    suits one player's own machine."""
+    suits one player's own machine. With ``accounts`` a campaign opens only for the
+    account that began it, and ``signin.add_sign_in`` must say whose call it is. Without
+    ``meaning`` the searches go by words alone."""
     server = MCPServer(
         "glitnir",
         title="Glitnir",
         description="A fifth edition (SRD 5.2) rules referee: dice, checks, characters, fights.",
-        instructions=INSTRUCTIONS,
+        instructions=_INSTRUCTIONS.format(
+            start=_START_WITH_AN_ACCOUNT if accounts else _START_WITH_A_CODE
+        ),
         website_url="https://tapestria.github.io/nat20/mcp/",
         version=__version__,
         log_level=None,
     )
-    tools = _Tools(store, limits or Limits.none())
-    for name, title, hints in _TOOLS:
+    tools = (_AccountTools if accounts else _Tools)(store, limits or Limits.none(), meaning)
+    for name, title, hints in (*_TOOLS, *(_ACCOUNT_TOOLS if accounts else ())):
         method = getattr(tools, name)
         server.tool(
             name=name,
@@ -841,4 +1354,4 @@ def create_server(store: Store, limits: Limits | None = None) -> MCPServer:
     return server
 
 
-__all__ = ["INSTRUCTIONS", "create_server"]
+__all__ = ["create_server"]

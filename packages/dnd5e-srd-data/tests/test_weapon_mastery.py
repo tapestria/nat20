@@ -46,3 +46,15 @@ def test_weapon_without_mastery_is_none() -> None:
     # unarmed-strike ships ``mastery: ''`` → None.
     weapon = _translate("unarmed-strike.yml")
     assert weapon.mastery is None
+
+
+@pytest.mark.parametrize(
+    ("rel", "expected"),
+    [
+        ("martial-melee/longsword.yml", "longsword"),
+        ("martial-ranged/hand-crossbow.yml", "hand-crossbow"),
+        ("unarmed-strike.yml", None),
+    ],
+)
+def test_base_weapon_is_the_slug_of_the_kind(rel: str, expected: str | None) -> None:
+    assert _translate(rel).base_weapon == expected

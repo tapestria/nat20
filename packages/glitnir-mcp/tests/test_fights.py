@@ -307,9 +307,22 @@ async def test_a_druid_fights_in_beast_form(player: Player, dice: Dice) -> None:
         "fight_action", action="use_feature", feature="wild shape", form="wolf", bonus_action=True
     )
     assert "Attacks in this form: Bite." in text
+    assert "doesn't work out" not in text
     assert "Mira attacks Ogre 1" in await player.play(
         "fight_action", action="attack", targets=["ogre"]
     )
+
+
+async def test_wild_shape_takes_only_the_forms_picked(player: Player, dice: Dice) -> None:
+    dice(5)
+    picked = ["background:wisdom+2,constitution+1", "form:wolf", "form:rat"]
+    druid = MIRA | {"class_levels": {"druid": 5}, "subclass": "land", "spells": []}
+    await player.begin(druid | {"choices": picked})
+    await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+    shift = {"action": "use_feature", "feature": "wild shape", "bonus_action": True}
+    refused = await player.denied("fight_action", **shift, form="mastiff")
+    assert "Mira doesn't know the form mastiff. Known: wolf, rat." in refused
+    assert "Attacks in this form: Bite." in await player.play("fight_action", **shift, form="wolf")
 
 
 async def test_a_harmful_aura_does_not_fall_on_its_caster(player: Player, dice: Dice) -> None:

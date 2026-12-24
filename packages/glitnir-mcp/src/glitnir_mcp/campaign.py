@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal, Self
 
 from dnd5e_engine import Adjudication, EncounterMemberSpec, GridScene, PartyMemberSpec, PlayerIntent
 from dnd5e_engine.types.effects import ActiveEffect
 from nat20_bridge.models import BuildRequest
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, field_serializer, model_validator
 
+from glitnir_mcp import srd
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.items import CustomItem
+from glitnir_mcp.monsters import CustomMonster
+
+# How a character's ability scores were made, before increases.
+ScoreMethod = Literal["standard array", "point buy", "rolled", "house rule"]
 
 
 class Character(BaseModel):
@@ -19,7 +24,12 @@ class Character(BaseModel):
     id: str
     name: str
     build: BuildRequest
+    # The cantrips and prepared spells the player chose.
     spells: list[str]
+    # What a Wizard's book holds besides the prepared spells.
+    spellbook: list[str] = Field(default_factory=list)
+    # Choices the engine has no field for, such as ``form:wolf``.
+    picks: list[str] = Field(default_factory=list)
     hp: int
     dead: bool = False
     spell_slots: dict[int, int]
@@ -32,6 +42,30 @@ class Character(BaseModel):
     stowed: list[str] = Field(default_factory=list)
     # Money, in Copper Pieces.
     copper: int = 0
+    # Whether the starting equipment or gold is still to come. The server asks for
+    # neither in campaigns from before it did.
+    kit_due: bool = False
+    # Nothing in campaigns from before the server asked for it.
+    score_method: ScoreMethod | None = None
+    # The table's own rule that lets the character break those of the SRD, or "".
+    house_rule: str = ""
+
+    @model_validator(mode="after")
+    def _hand_over_masteries(self) -> Self:
+        """The kinds of weapons a character masters were kept among the picks before
+        the engine took them, and a Wooden Staff counted as a kind of its own."""
+        named = [pick for pick in self.picks if pick.startswith("mastery:")]
+        if named:
+            slugs = [pick.partition(":")[2] for pick in named]
+            weapons = [srd.library().get_weapon(slug) for slug in slugs]
+            kinds = [
+                f"mastery:{(weapon and weapon.base_weapon) or slug}"
+                for slug, weapon in zip(slugs, weapons, strict=True)
+            ]
+            choices = dict.fromkeys([*self.build.selected_choices, *kinds])
+            self.build = self.build.model_copy(update={"selected_choices": tuple(choices)})
+            self.picks = [pick for pick in self.picks if pick not in named]
+        return self
 
 
 class Command(BaseModel):
@@ -72,6 +106,8 @@ class RulingNote(BaseModel):
     text: str
     # The SRD entry the server didn't apply, or none for something no rule covers.
     rule: str | None = None
+    # The id of the character that a house rule allows, or none for a ruling in play.
+    allows: str | None = None
 
 
 class Campaign(BaseModel):
@@ -81,8 +117,9 @@ class Campaign(BaseModel):
     name: str
     characters: list[Character] = Field(default_factory=list)
     fight: Fight | None = None
-    # Items made up for this campaign.
+    # Items and monsters made up for this campaign.
     items: list[CustomItem] = Field(default_factory=list)
+    monsters: list[CustomMonster] = Field(default_factory=list)
     rulings: list[RulingNote] = Field(default_factory=list)
 
     def character(self, wanted: str) -> Character:
@@ -98,4 +135,4 @@ class Campaign(BaseModel):
         return [c for c in self.characters if not c.dead]
 
 
-__all__ = ["Campaign", "Character", "Command", "Fight", "RulingNote"]
+__all__ = ["Campaign", "Character", "Command", "Fight", "RulingNote", "ScoreMethod"]

@@ -109,7 +109,7 @@ async def test_nothing_changes_hands_in_a_fight(player: Player) -> None:
     assert "when it is over" in denied
 
 
-async def test_levelling_up_keeps_what_the_character_owns(player: Player) -> None:
+async def test_a_character_added_again_keeps_what_they_own(player: Player) -> None:
     await player.begin(BROM)
     await player.play(
         "change_inventory", character="Brom", gain={"plate armor": 1, "rope": 1}, gold=40
@@ -255,6 +255,15 @@ async def test_a_made_weapon_rolls_its_own_dice_and_survives_a_restart(
     assert re.search(r"takes \d+ fire damage|\d+ fire", story)
 
 
+async def test_an_item_is_named_in_any_language(player: Player) -> None:
+    await player.begin(BROM)
+    for name in ("Poção Ácida", "Poção Ácido", "霜の剣"):
+        made = await player.play("create_item", **EMBERFANG | {"name": name})
+        assert made.startswith(f"Made: {name} (")
+        gained = await player.play("change_inventory", character="Brom", gain={name: 1})
+        assert f"{name.casefold().replace(' ', '-')} (homebrew)" in gained
+
+
 async def test_a_made_ring_changes_the_sheet_and_the_fight(player: Player) -> None:
     await player.begin(BROM)
     await player.play(
@@ -305,7 +314,10 @@ async def test_a_made_potion_heals_and_is_gone(player: Player) -> None:
     assert "red-tonic" not in await player.play("get_campaign")
 
 
-async def test_a_made_rod_casts_and_recharges_at_dawn(player: Player) -> None:
+async def test_a_made_rod_casts_and_recharges_at_dawn(
+    player: Player, dice: Callable[[int], None]
+) -> None:
+    dice(1)
     await player.begin(BROM)
     await player.play(
         "create_item",
@@ -367,7 +379,7 @@ async def test_two_campaigns_keep_their_items_apart(player: Player) -> None:
     assert "2d8 cold" in await player.play("find_items", query="emberfang")
     player.code = first
     assert "1d6 fire" in await player.play("find_items", query="emberfang")
-    assert "no item called" in await player.refused(
+    assert "no entry called" in await player.refused(
         "get_srd_entry", name="emberfang", category="items"
     )
 
@@ -395,6 +407,7 @@ async def test_the_same_name_corrects_an_item(player: Player) -> None:
     [
         ({"name": "Longsword"}, "an SRD item already"),
         ({"name": "???"}, "letters"),
+        ({"name": "\u0338 \u0338"}, "letters"),
         ({"base": None}, "Name the ordinary weapon"),
         ({"base": "flame tongue"}, "not an ordinary weapon"),
         ({"base": "chain mail"}, "not an ordinary weapon"),

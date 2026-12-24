@@ -7,9 +7,9 @@ from dnd5e_engine.rest import ITEM_USE_COUNTER_PREFIX
 from glitnir_mcp import gear, srd
 from glitnir_mcp.campaign import Campaign, Character
 from glitnir_mcp.errors import GameError
-from glitnir_mcp.items import MAX_ITEMS, CustomItem, build
+from glitnir_mcp.items import MAX_ITEMS, CustomItem, use
 from glitnir_mcp.prose import coins
-from glitnir_mcp.roster import counted, sheet_of
+from glitnir_mcp.roster import counted, refusal, sheet_of
 
 MAX_CARRIED = 300
 
@@ -42,6 +42,8 @@ def change(
     if gold:
         notes.append(_pay(character, gold))
     _commit(character, worn, stowed, attuned_items)
+    if gain or gold:
+        character.kit_due = False
     if attuned_items is not None:
         notes.append(f"attuned to {counted(character.build.attuned_items) or 'nothing'}")
     return f"{character.name}: {'; '.join(notes)}."
@@ -55,20 +57,23 @@ def _commit(
         attuned = [slug for slug in character.build.attuned_items if slug in worn]
     else:
         attuned = [srd.find("items", name) for name in attuned_items]
+    refused_before = refusal(character) is not None
     character.stowed = stowed
     character.build = character.build.model_copy(
         update={"equipment": tuple(worn), "attuned_items": tuple(attuned)}
     )
-    _recheck(character)
+    _recheck(character, refused_before=refused_before)
 
 
-def _recheck(character: Character) -> None:
+def _recheck(character: Character, *, refused_before: bool = False) -> None:
     """Refuse what the rules don't allow the character to wear or attune to.
     Hit Points never stand above the new maximum."""
     try:
         character.hp = min(character.hp, sheet_of(character).hp_max)
-    except ValueError as exc:
-        raise GameError(f"The rules refuse this for {character.name}: {exc}.") from exc
+    except GameError as exc:
+        if refused_before:
+            raise  # the change isn't at fault
+        raise GameError(f"The rules refuse this for {character.name}: {exc.__cause__}.") from exc
 
 
 def _lose(character: Character, worn: list[str], stowed: list[str], slug: str, count: int) -> str:
@@ -114,7 +119,7 @@ def _take_off(character: Character, worn: list[str], stowed: list[str], slug: st
         raise GameError(f"{character.name} doesn't wear {slug} as armor or a Shield.")
     worn.remove(slug)
     stowed.append(slug)
-    return f"takes off {slug}"
+    return f"takes off {srd.marked(slug)}"
 
 
 def _wear(character: Character, worn: list[str], stowed: list[str], slug: str) -> str:
@@ -122,21 +127,15 @@ def _wear(character: Character, worn: list[str], stowed: list[str], slug: str) -
         raise GameError(f"{character.name} already has {slug} on or at hand.")
     if slug not in stowed:
         raise GameError(f"{character.name} doesn't have {slug}. Add it with `gain` first.")
-    note = f"puts on {slug}"
+    note = f"puts on {srd.marked(slug)}"
     for other in [other for other in worn if _slot(other) == _slot(slug)]:
         worn.remove(other)
         stowed.append(other)
-        note += f" in place of {other}"
+        note += f" in place of {srd.marked(other)}"
     stowed.remove(slug)
     worn.append(slug)
-    armor = srd.library().get_armor(slug)
-    if armor is not None and armor.armor_category not in sheet_of(character).armor_training:
-        note += (
-            " without training: apply Disadvantage on Strength and Dexterity rolls, and no "
-            "spellcasting"
-            if armor.armor_category != "shield"
-            else " without training, so it adds no Armor Class"
-        )
+    if lacking := gear.without_training(slug, sheet_of(character).armor_training):
+        note += f" {lacking}"
     return note
 
 
@@ -158,11 +157,12 @@ def add_item(campaign: Campaign, item: CustomItem) -> str:
         raise GameError(f"{item.name} can't change during a fight. Wait until it is over.")
     if len(others) >= MAX_ITEMS:
         raise GameError(f"A campaign holds {MAX_ITEMS} items of its own. Reuse one of them.")
+    # One the rules refuse already must not keep the item from everyone else.
+    owners = [c for c in campaign.characters if replaces and refusal(c) is None]
     campaign.items = [*others, item]
-    srd.use_items(build(own) for own in campaign.items)
-    if replaces:
-        for character in campaign.characters:
-            _recheck(character)
+    use(campaign.items)
+    for character in owners:
+        _recheck(character)
     return "Changed" if replaces else "Made"
 
 

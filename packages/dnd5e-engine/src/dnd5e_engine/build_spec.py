@@ -7,8 +7,9 @@ A host's character builder or a test fixture produces these. Resolution
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any, Final, cast
 
 from dnd5e_srd_data.loader import AssetLoader
@@ -22,10 +23,12 @@ from dnd5e_srd_data.schema.species import Species
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from dnd5e_engine.activities.passive_stats import (
+    MOVE_WALK_KEY,
     CombatantMovementModes,
     CombatantSenses,
     interpret_passive_stats,
 )
+from dnd5e_engine.activities.scale import build_scale_values
 from dnd5e_engine.events import Ability
 from dnd5e_engine.rules.character import (
     ABILITY_NAME_BY_CODE,
@@ -33,12 +36,15 @@ from dnd5e_engine.rules.character import (
     AbilityScoreMethod,
     AcCalcMode,
     ArmorTraining,
+    BuildRefusedError,
     HpMode,
     ProficiencyGrants,
     ability_score_improvement,
     ac_mode_eligible,
     ac_modes_from_changes,
     apply_ability_increases,
+    apply_chosen_increases,
+    apply_fixed_increases,
     armor_class,
     armor_speed_penalty,
     armor_training_from_changes,
@@ -50,14 +56,25 @@ from dnd5e_engine.rules.character import (
     hit_die_size,
     hit_point_bonus,
     hit_points_max,
-    leveled_feature_slugs,
+    leveled_feature_levels,
+    mastery_categories,
+    names_weapon,
     proficiency_grants,
+    score_requirement,
+    speed_increase_applies,
     subclass_gate_level,
     validate_ability_score_method,
     validate_increase_budget,
+    weapon_mastery_count,
     weapon_proficiencies_from_changes,
 )
-from dnd5e_engine.rules.choices import MagicInitiatePick, ParsedChoices, parse_selected_choices
+from dnd5e_engine.rules.choices import (
+    AsiPick,
+    FeatPick,
+    MagicInitiatePick,
+    ParsedChoices,
+    parse_selected_choices,
+)
 from dnd5e_engine.rules.dice import ability_modifier, proficiency_bonus
 from dnd5e_engine.rules.skills import SKILL_CODE_TO_SLUG, Skill, passive_perception
 from dnd5e_engine.spellcasting import (
@@ -202,7 +219,7 @@ def _normalize_abilities(raw: dict[str, int]) -> AbilityScores:
     for k, v in raw.items():
         key = _ABILITY_ALIASES.get(k, k)
         if key not in _LONG:
-            raise ValueError(f"unknown ability key: {k!r}")
+            raise BuildRefusedError(f"unknown ability key: {k!r}")
         out[key] = int(v)
     return AbilityScores(**out)
 
@@ -253,7 +270,7 @@ def _progressions(
     for slug, lvl in classes.items():
         cls = loader.get_class(slug)
         if cls is None:
-            raise ValueError(f"unknown class: {slug!r}")
+            raise BuildRefusedError(f"unknown class: {slug!r}")
         out[slug] = (cast(SpellcastingProgression, str(cls.spellcasting.progression)), lvl)
     return out
 
@@ -322,6 +339,11 @@ class DerivedSheet(BaseModel):
     skill_proficiencies: frozenset[Skill]
     skill_expertise: frozenset[Skill]
     weapon_proficiencies: frozenset[str]
+    # SRD 5.2 Weapon Mastery: the kinds of weapons the ``mastery:`` tokens chose,
+    # and how many the build's class levels let it choose. Fewer picks than the
+    # count means some are still to choose.
+    weapon_masteries: tuple[str, ...] = ()
+    weapon_mastery_count: int = 0
     armor_training: frozenset[ArmorTraining]
     passive_perception: int
     jack_of_all_trades: bool
@@ -352,7 +374,7 @@ def _class_docs(classes: Mapping[str, int], loader: AssetLoader) -> dict[str, Cl
     for slug in classes:
         cls = loader.get_class(slug)
         if cls is None:
-            raise ValueError(f"unknown class: {slug!r}")
+            raise BuildRefusedError(f"unknown class: {slug!r}")
         docs[slug] = cls
     return docs
 
@@ -360,7 +382,7 @@ def _class_docs(classes: Mapping[str, int], loader: AssetLoader) -> dict[str, Cl
 def _species(slug: str, loader: AssetLoader) -> Species:
     species = loader.get_species(slug)
     if species is None:
-        raise ValueError(f"unknown species: {slug!r}")
+        raise BuildRefusedError(f"unknown species: {slug!r}")
     return species
 
 
@@ -374,26 +396,28 @@ def _subclass(
         return None, 0
     sub = loader.get_subclass(spec.subclass_slug)
     if sub is None:
-        raise ValueError(f"unknown subclass: {spec.subclass_slug!r}")
+        raise BuildRefusedError(f"unknown subclass: {spec.subclass_slug!r}")
     owner = sub.class_identifier
     if owner not in spec.classes:
-        raise ValueError(
+        raise BuildRefusedError(
             f"subclass {spec.subclass_slug!r} is not a subclass of any of {sorted(spec.classes)}"
         )
     gate = subclass_gate_level(class_docs[owner])
     level = spec.classes[owner]
     if gate is not None and level < gate:
-        raise ValueError(
+        raise BuildRefusedError(
             f"subclass {spec.subclass_slug!r} needs {owner} level {gate}; the build has {level}"
         )
     return sub, level
 
 
-def _always_on_changes(features: Sequence[str], loader: AssetLoader) -> list[PassiveEffectChange]:
+def _always_on_changes(
+    features: Sequence[str], loader: AssetLoader
+) -> list[tuple[str, PassiveEffectChange]]:
     """Changes of every always-on passive effect (``transfer`` and not
-    ``disabled``) on the character's features. An unresolved slug is logged and
-    skipped: a dataset gap must not block a sheet."""
-    changes: list[PassiveEffectChange] = []
+    ``disabled``) on the character's features, each with its feature. An
+    unresolved slug is logged and skipped: a dataset gap must not block a sheet."""
+    changes: list[tuple[str, PassiveEffectChange]] = []
     for slug in features:
         feature = loader.get_feature(slug)
         if feature is None:
@@ -405,7 +429,7 @@ def _always_on_changes(features: Sequence[str], loader: AssetLoader) -> list[Pas
             continue
         for passive in feature.passive_effects:
             if passive.transfer and not passive.disabled:
-                changes.extend(passive.changes)
+                changes.extend((slug, change) for change in passive.changes)
     return changes
 
 
@@ -416,7 +440,9 @@ def _hit_points(
     changes: Sequence[PassiveEffectChange],
 ) -> int:
     if spec.hp_mode == "fixed" and spec.hp_rolls:
-        raise ValueError("hp_rolls given with hp_mode='fixed'; set hp_mode='rolled' to use them")
+        raise BuildRefusedError(
+            "hp_rolls given with hp_mode='fixed'; set hp_mode='rolled' to use them"
+        )
     rolls = spec.hp_rolls if spec.hp_mode == "rolled" else None
     return hit_points_max(spec.classes, die_sizes, con_modifier, rolls=rolls) + hit_point_bonus(
         changes, total_level=spec.level, classes=spec.classes
@@ -428,7 +454,7 @@ def _background(slug: str | None, loader: AssetLoader) -> Background | None:
         return None
     background = loader.get_background(slug)
     if background is None:
-        raise ValueError(f"unknown background: {slug!r}")
+        raise BuildRefusedError(f"unknown background: {slug!r}")
     return background
 
 
@@ -454,8 +480,55 @@ def _skills(
         }
     for skill in choices.expertise:
         if skill not in skills:
-            raise ValueError(f"Expertise in {skill} needs proficiency in {skill}")
+            raise BuildRefusedError(f"Expertise in {skill} needs proficiency in {skill}")
     return frozenset(skills), frozenset(choices.expertise)
+
+
+def _mastery_count(
+    picks: Sequence[str],
+    spec: CharacterBuildSpec,
+    class_docs: Mapping[str, Class],
+    proficiencies: frozenset[str],
+    loader: AssetLoader,
+) -> int:
+    """How many kinds of weapons the build may choose for Weapon Mastery, after
+    checking the kinds it chose. SRD 5.2: "Your training with weapons allows you
+    to use the mastery properties of two kinds of weapons of your choice with
+    which you have proficiency". Each class with the feature adds its own kinds."""
+    counts = {
+        slug: count
+        for slug, level in spec.classes.items()
+        if (count := weapon_mastery_count(class_docs[slug], level))
+    }
+    chosen_for: dict[str, set[str]] = {}
+    for slug in picks:
+        weapon = loader.get_weapon(slug)
+        if weapon is None or weapon.mastery is None:
+            raise BuildRefusedError(
+                f"mastery:{slug}: {slug!r} is not a weapon with a mastery property"
+            )
+        if weapon.base_weapon not in (None, slug):
+            raise BuildRefusedError(
+                f"mastery:{slug}: name the kind of weapon, mastery:{weapon.base_weapon}"
+            )
+        if counts and not names_weapon(proficiencies, weapon):
+            raise BuildRefusedError(f"mastery:{slug}: the build has no proficiency with {slug!r}")
+        chosen_for[slug] = {c for c in counts if weapon.weapon_category in mastery_categories(c)}
+        if not chosen_for[slug]:
+            raise BuildRefusedError(
+                f"mastery:{slug}: no Weapon Mastery feature of the build covers {slug!r}"
+            )
+    # A pick only some of the classes can make counts against those alone.
+    for size in range(1, len(counts) + 1):
+        for classes in combinations(counts, size):
+            theirs = [slug for slug in picks if chosen_for[slug] <= set(classes)]
+            allowed = sum(counts[c] for c in classes)
+            if len(theirs) > allowed:
+                raise BuildRefusedError(
+                    f"mastery: picks {theirs}; {' and '.join(classes)} may choose {allowed} "
+                    "kinds of weapons at this level"
+                )
+    return sum(counts.values())
 
 
 def _choice_options(level_sources: Sequence[_LeveledSource]) -> dict[str, str]:
@@ -472,6 +545,22 @@ def _choice_options(level_sources: Sequence[_LeveledSource]) -> dict[str, str]:
     return options
 
 
+#: SRD 5.2 Lessons of the First Ones: "gain one Origin feat of your choice". The
+#: dataset gives the invocation no pool of its own.
+_LESSONS: Final = "lessons-of-the-first-ones"
+
+
+def _lesson_feats(
+    picks: Sequence[str], options: Mapping[str, str], loader: AssetLoader
+) -> dict[str, str]:
+    """The Origin feats Lessons of the First Ones opens to a build that picks
+    it, as ``_choice_options`` gives a pool."""
+    if _LESSONS not in picks or _LESSONS not in options:
+        return {}
+    feats = (loader.get_feat(slug) for slug in loader.list_slugs("feats"))
+    return {f.slug: "feat" for f in feats if f is not None and f.category == FeatCategory.ORIGIN}
+
+
 def _trait_choices(tokens: Sequence[str], species: Species) -> tuple[str, ...]:
     """The trait choices ``tokens`` pick, checked against the species' trait
     choice pools (SRD 5.2 Dragonborn, Damage Resistance: "You have Resistance to
@@ -485,13 +574,15 @@ def _trait_choices(tokens: Sequence[str], species: Species) -> tuple[str, ...]:
     ]
     for token in tokens:
         if not any(token in pool for _, pool in pools):
-            raise ValueError(
+            raise BuildRefusedError(
                 f"selected_choices token {token!r} is not a trait choice of the species"
             )
     for count, pool in pools:
         picked = [t for t in tokens if t in pool]
         if len(picked) > count:
-            raise ValueError(f"selected_choices picks {picked} where the species allows {count}")
+            raise BuildRefusedError(
+                f"selected_choices picks {picked} where the species allows {count}"
+            )
     return tuple(tokens)
 
 
@@ -501,7 +592,7 @@ def _split_picks(picks: Sequence[str], options: Mapping[str, str]) -> tuple[list
     for slug in picks:
         ref_type = options.get(slug)
         if ref_type is None:
-            raise ValueError(
+            raise BuildRefusedError(
                 f"selected_choices pick {slug!r} is not an option of any feature choice "
                 "this build has reached"
             )
@@ -519,66 +610,112 @@ def _asi_slot(
 ) -> AdvancementEntry:
     token = f"{kind}:{class_slug}:{level}"
     if class_slug not in spec.classes:
-        raise ValueError(
+        raise BuildRefusedError(
             f"{token}: {class_slug!r} is not one of the build's classes {sorted(spec.classes)}"
         )
     if level > spec.classes[class_slug]:
-        raise ValueError(
+        raise BuildRefusedError(
             f"{token} needs {class_slug} level {level}; the build has {spec.classes[class_slug]}"
         )
     entry = ability_score_improvement(class_docs[class_slug], level)
     if entry is None:
-        raise ValueError(
+        raise BuildRefusedError(
             f"{token}: there is no Ability Score Improvement at {class_slug} level {level}"
         )
     if (class_slug, level) in used:
-        raise ValueError(
+        raise BuildRefusedError(
             f"the Ability Score Improvement at {class_slug} level {level} is already used"
         )
     used.add((class_slug, level))
     return entry
 
 
-def _ability_scores(
-    spec: CharacterBuildSpec,
-    choices: ParsedChoices,
-    class_docs: Mapping[str, Class],
-    background: Background | None,
-    used: set[tuple[str, int]],
+def _starting_scores(
+    spec: CharacterBuildSpec, choices: ParsedChoices, background: Background | None
 ) -> dict[AbilityName, int]:
-    """Base scores, the background adjustment, then each ASI in token order."""
+    """Base scores and the background adjustment: the scores at level 1."""
     scores = cast(dict[AbilityName, int], spec.ability_scores.model_dump())
     if spec.ability_score_method is not None:
         validate_ability_score_method(scores, spec.ability_score_method)
-    if choices.background is not None:
-        if background is None:
-            raise ValueError("a background: choice needs background_slug")
-        options = background.ability_options
-        source = f"background {background.slug!r}"
-        validate_increase_budget(
-            choices.background,
-            allowed={ABILITY_NAME_BY_CODE[code] for code in options.options},
-            points=options.points,
-            cap=options.cap,
-            source=source,
-        )
-        scores = apply_ability_increases(scores, choices.background, source=source)
-    all_names = set(ABILITY_NAME_BY_CODE.values())
+    if choices.background is None:
+        return scores
+    if background is None:
+        raise BuildRefusedError("a background: choice needs background_slug")
+    options = background.ability_options
+    source = f"background {background.slug!r}"
+    validate_increase_budget(
+        choices.background,
+        allowed={ABILITY_NAME_BY_CODE[code] for code in options.options},
+        points=options.points,
+        cap=options.cap,
+        source=source,
+    )
+    return apply_ability_increases(scores, choices.background, source=source)
+
+
+def _asi_scores(
+    scores: Mapping[AbilityName, int],
+    spec: CharacterBuildSpec,
+    choices: ParsedChoices,
+    class_docs: Mapping[str, Class],
+    used: set[tuple[str, int]],
+) -> dict[AbilityName, int]:
+    """``scores`` after each Ability Score Improvement, in token order."""
+    raised = dict(scores)
     for pick in choices.asis:
-        config = _asi_slot("asi", pick.class_slug, pick.level, spec, class_docs, used).configuration
-        locked = {
-            ABILITY_NAME_BY_CODE[c] for c in config.get("locked") or () if c in ABILITY_NAME_BY_CODE
-        }
-        source = f"asi:{pick.class_slug}:{pick.level}"
-        validate_increase_budget(
-            pick.increases,
-            allowed=all_names - locked,
-            points=int(config.get("points") or 0),
-            cap=int(config.get("cap") or 2),
-            source=source,
+        entry = _asi_slot("asi", pick.class_slug, pick.level, spec, class_docs, used)
+        raised = apply_chosen_increases(
+            raised, pick.increases, entry, source=f"asi:{pick.class_slug}:{pick.level}"
         )
-        scores = apply_ability_increases(scores, pick.increases, source=source)
-    return scores
+    return raised
+
+
+def _feat_scores(
+    scores: Mapping[AbilityName, int], picks: Sequence[FeatPick], loader: AssetLoader
+) -> dict[AbilityName, int]:
+    """``scores`` (the ASIs applied) after the increase each feat names. The
+    lowest maximum comes first: an Epic Boon goes past 20, and an increase that
+    stops at 20 can only have come before it. A feat that raises a score but
+    names no increase has none chosen yet."""
+    chosen: list[tuple[AdvancementEntry, FeatPick]] = []
+    for pick in picks:
+        if not pick.increases:
+            continue
+        feat = loader.get_feat(pick.feat_slug)
+        entry = None if feat is None else ability_score_improvement(feat)
+        if entry is None:
+            raise BuildRefusedError(f"feat {pick.feat_slug!r} does not raise an ability score")
+        chosen.append((entry, pick))
+    raised = dict(scores)
+    for entry, pick in sorted(chosen, key=lambda c: c[0].configuration.get("max") or 0):
+        raised = apply_chosen_increases(
+            raised, pick.increases, entry, source=f"feat {pick.feat_slug!r}"
+        )
+    return raised
+
+
+def _check_score_requirement(
+    pick: FeatPick, requirement: str, scores: Mapping[AbilityName, int], choices: ParsedChoices
+) -> None:
+    """A feat's ability score prerequisite, against the highest score the build
+    can have had when it took the feat: ``scores`` (at level 1) and every increase
+    but those of the same class at this level or later."""
+    needed = score_requirement(requirement)
+    if needed is None:
+        return
+    names, minimum = needed
+    picks: list[AsiPick | FeatPick] = [*choices.asis, *choices.feats]
+    earlier = [
+        other.increases
+        for other in picks
+        if other.class_slug != pick.class_slug or other.level < pick.level
+    ]
+    had = {name: scores[name] + sum(i.get(name, 0) for i in earlier) for name in names}
+    if max(had.values()) < minimum:
+        raise BuildRefusedError(
+            f"feat {pick.feat_slug!r} needs {requirement}; at {pick.class_slug} level "
+            f"{pick.level} the build has {had} at most"
+        )
 
 
 def _asi_level_feats(
@@ -587,39 +724,41 @@ def _asi_level_feats(
     class_docs: Mapping[str, Class],
     used: set[tuple[str, int]],
     owned: set[str],
+    starting_scores: Mapping[AbilityName, int],
     loader: AssetLoader,
 ) -> list[str]:
     feats: list[str] = []
     for pick in choices.feats:
         _asi_slot("feat", pick.class_slug, pick.level, spec, class_docs, used)
         if pick.feat_slug == "ability-score-improvement":
-            raise ValueError(
+            raise BuildRefusedError(
                 f"feat:{pick.class_slug}:{pick.level}:ability-score-improvement: use an "
                 "asi:<class>:<level>:<ability>+<n> token to take Ability Score Improvement, "
                 "not a feat: token"
             )
         feat = loader.get_feat(pick.feat_slug)
         if feat is None:
-            raise ValueError(f"unknown feat: {pick.feat_slug!r}")
+            raise BuildRefusedError(f"unknown feat: {pick.feat_slug!r}")
         # The highest character level the build can have had when it reached
         # this class level: every level it took afterwards was in another class.
         taken_at = spec.level - (spec.classes[pick.class_slug] - pick.level)
         if feat.category is FeatCategory.EPIC_BOON and taken_at < _EPIC_BOON_LEVEL:
-            raise ValueError(
+            raise BuildRefusedError(
                 f"feat {feat.slug!r} is an Epic Boon and needs character level "
                 f"{_EPIC_BOON_LEVEL}; feat:{pick.class_slug}:{pick.level} is taken at "
                 f"character level {taken_at} at most"
             )
         for prerequisite in feat.prerequisites:
             if prerequisite.level is not None and taken_at < prerequisite.level:
-                raise ValueError(
+                raise BuildRefusedError(
                     f"feat {feat.slug!r} needs character level {prerequisite.level}; "
                     f"feat:{pick.class_slug}:{pick.level} is taken at character level "
                     f"{taken_at} at most"
                 )
             missing = sorted(set(prerequisite.feats) - owned)
             if missing:
-                raise ValueError(f"feat {feat.slug!r} needs {missing}")
+                raise BuildRefusedError(f"feat {feat.slug!r} needs {missing}")
+            _check_score_requirement(pick, prerequisite.requirement, starting_scores, choices)
         feats.append(feat.slug)
     return feats
 
@@ -630,7 +769,7 @@ def _check_repeats(feats: Sequence[str], loader: AssetLoader) -> None:
     for slug in sorted({slug for slug in feats if feats.count(slug) > 1}):
         feat = loader.get_feat(slug)
         if feat is None or not feat.repeatable:
-            raise ValueError(
+            raise BuildRefusedError(
                 f"feat {slug!r} is not repeatable; the build takes it {feats.count(slug)} times"
             )
 
@@ -647,7 +786,7 @@ def _magic_initiate_spells(
     spell is on is not checked: no corpus entry carries spell lists."""
     taken = feats.count(_MAGIC_INITIATE)
     if len(picks) > taken:
-        raise ValueError(
+        raise BuildRefusedError(
             f"selected_choices has {len(picks)} magic-initiate: tokens but the build "
             f"takes Magic Initiate {taken} times"
         )
@@ -656,11 +795,11 @@ def _magic_initiate_spells(
         for slug, level in ((pick.cantrips[0], 0), (pick.cantrips[1], 0), (pick.spell, 1)):
             spell = loader.get_spell(slug)
             if spell is None:
-                raise ValueError(f"unknown spell: {slug!r}")
+                raise BuildRefusedError(f"unknown spell: {slug!r}")
             if spell.level != level:
                 want = "a cantrip" if level == 0 else "a level 1 spell"
                 got = "a cantrip" if spell.level == 0 else f"a level {spell.level} spell"
-                raise ValueError(f"Magic Initiate: {slug!r} is {got}, not {want}")
+                raise BuildRefusedError(f"Magic Initiate: {slug!r} is {got}, not {want}")
             abilities[slug] = pick.ability
     return abilities, tuple(pick.spell for pick in picks)
 
@@ -678,20 +817,20 @@ def _attuned(
 ) -> frozenset[str]:
     attuned = spec.attuned_items
     if len(set(attuned)) != len(attuned):
-        raise ValueError(f"attuned_items repeats an item: {sorted(attuned)}")
+        raise BuildRefusedError(f"attuned_items repeats an item: {sorted(attuned)}")
     limit = attunement_limit(changes)
     if len(attuned) > limit:
-        raise ValueError(
+        raise BuildRefusedError(
             f"attuned_items has {len(attuned)} items; SRD 5.2 allows no more than {limit}"
         )
     for slug in attuned:
         if slug not in spec.equipment:
-            raise ValueError(f"attuned item {slug!r} is not in equipment")
+            raise BuildRefusedError(f"attuned item {slug!r} is not in equipment")
         item = loader.get_item(slug)
         if item is None:
-            raise ValueError(f"unknown item: {slug!r}")
+            raise BuildRefusedError(f"unknown item: {slug!r}")
         if not item.requires_attunement:
-            raise ValueError(f"{slug!r} does not require attunement")
+            raise BuildRefusedError(f"{slug!r} does not require attunement")
     return frozenset(attuned)
 
 
@@ -713,9 +852,13 @@ def _worn(
         if armor is not None:
             (shields if armor.armor_category == "shield" else body).append(armor)
     if len(body) > 1:
-        raise ValueError(f"equipment wears more than one suit of armor: {[a.slug for a in body]}")
+        raise BuildRefusedError(
+            f"equipment wears more than one suit of armor: {[a.slug for a in body]}"
+        )
     if len(shields) > 1:
-        raise ValueError(f"equipment wields more than one Shield: {[a.slug for a in shields]}")
+        raise BuildRefusedError(
+            f"equipment wields more than one Shield: {[a.slug for a in shields]}"
+        )
 
     def bonus(armor: Armor) -> int:
         active = not armor.requires_attunement or armor.slug in attuned
@@ -727,6 +870,29 @@ def _worn(
     return _Worn(worn_body, bonus(worn_body) if worn_body else 0, shield, shield_bonus)
 
 
+def _worn_changes(
+    feature_changes: Sequence[tuple[str, PassiveEffectChange]], worn: _Worn
+) -> list[PassiveEffectChange]:
+    """The features' changes without the walking-Speed increases the worn armor
+    or Shield rules out. Roving's Climb and Swim Speeds have no such condition."""
+    return [
+        change
+        for slug, change in feature_changes
+        if change.key != MOVE_WALK_KEY
+        or speed_increase_applies(
+            slug, body_armor=worn.body, wielding_shield=worn.shield is not None
+        )
+    ]
+
+
+def _senses(senses: CombatantSenses, feats: Collection[str]) -> CombatantSenses:
+    """SRD 5.2 Boon of Truesight: "You have Truesight with a range of 60 feet." The
+    dataset has it as text alone."""
+    if "boon-of-truesight" not in feats:
+        return senses
+    return senses.model_copy(update={"truesight": max(60, senses.truesight or 0)})
+
+
 def _ac_mode(
     explicit: AcCalcMode | None,
     changes: Sequence[PassiveEffectChange],
@@ -736,7 +902,7 @@ def _ac_mode(
     wearing, shielded = worn.body is not None, worn.shield is not None
     if explicit is not None:
         if not ac_mode_eligible(explicit, wearing_armor=wearing, wielding_shield=shielded):
-            raise ValueError(
+            raise BuildRefusedError(
                 f"ac_calc_mode {explicit!r} does not apply with the worn equipment "
                 f"({[a.slug for a in (worn.body, worn.shield) if a]})"
             )
@@ -762,8 +928,8 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
     """Derive the character sheet a ``CharacterBuildSpec`` describes (SRD 5.2
     Character Creation, Level Advancement and Multiclassing).
 
-    Pure apart from ``loader`` reads; draws no dice. Raises ``ValueError`` for an
-    unknown slug or a build the SRD forbids.
+    Pure apart from ``loader`` reads; draws no dice. Raises ``BuildRefusedError``
+    for an unknown slug or a build the SRD forbids.
     """
     choices = parse_selected_choices(spec.selected_choices)
     class_docs = _class_docs(spec.classes, loader)
@@ -775,20 +941,37 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
         (subclass, subclass_level),
         (species, spec.level),
     ]
-    picked_features, picked_feats = _split_picks(choices.picks, _choice_options(level_sources))
+    granted = leveled_feature_levels(level_sources)
+    options = _choice_options(level_sources)
+    options |= _lesson_feats(choices.picks, options, loader)
+    picked_features, picked_feats = _split_picks(choices.picks, options)
     traits = _trait_choices(choices.traits, species)
-    features = list(dict.fromkeys([*leveled_feature_slugs(level_sources), *picked_features]))
-    changes = _always_on_changes(features, loader)
+    features = list(dict.fromkeys([*granted, *picked_features]))
+    feature_changes = _always_on_changes(features, loader)
+    changes = [change for _, change in feature_changes]
     used_asi_slots: set[tuple[str, int]] = set()
-    scores = _ability_scores(spec, choices, class_docs, background, used_asi_slots)
+    starting_scores = _starting_scores(spec, choices, background)
+    scores = _asi_scores(starting_scores, spec, choices, class_docs, used_asi_slots)
     origin_feats = [*_background_feats(background, loader), *picked_feats]
     feats = [
         *origin_feats,
         *_asi_level_feats(
-            spec, choices, class_docs, used_asi_slots, {*features, *origin_feats}, loader
+            spec,
+            choices,
+            class_docs,
+            used_asi_slots,
+            {*features, *origin_feats},
+            starting_scores,
+            loader,
         ),
     ]
     _check_repeats(feats, loader)
+    scores = _feat_scores(scores, choices.feats, loader)
+    # The capstones come at class level 20, after every increase a build chose.
+    scores = apply_fixed_increases(
+        scores,
+        [*level_sources, *((loader.get_feature(slug), level) for slug, level in granted.items())],
+    )
     spell_abilities, slotless_casts = _magic_initiate_spells(choices.magic_initiate, feats, loader)
     modifiers = {name: ability_modifier(score) for name, score in scores.items()}
     pb = proficiency_bonus(spec.level)
@@ -806,6 +989,7 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
     worn = _worn(spec, loader, training, changes)
     mode = _ac_mode(spec.ac_calc_mode, changes, modifiers, worn)
     skills, expertise = _skills(grants, background, choices)
+    weapon_proficiencies = grants.weapons | weapon_proficiencies_from_changes(changes)
     jack = has_flag(changes, "flags.dnd5e.jackOfAllTrades")
     # Disciplined Survivor (Monk 14): "Your physical and mental discipline
     # grant you proficiency in all saving throws."
@@ -817,10 +1001,18 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
     die_sizes = {slug: hit_die_size(str(cls.hit_die)) for slug, cls in class_docs.items()}
     walk = species.movement.walk or 30
     passive = interpret_passive_stats(
-        changes=changes,
+        changes=_worn_changes(feature_changes, worn),
         trait_grants=species.trait_grants,
         species_senses=species.senses,
         species_base_speed=walk,
+        scale_values=build_scale_values(
+            class_slug=spec.class_slug,
+            subclass_slug=spec.subclass_slug,
+            species_slug=spec.species_slug,
+            level=spec.level,
+            loader=loader,
+            classes=spec.classes,
+        ),
     )
     if passive.skipped_keys:
         _log.debug(
@@ -835,7 +1027,7 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
             walk + passive.walk_speed_bonus - armor_speed_penalty(worn.body, scores["strength"])
         ),
         movement_modes=passive.movement_modes,
-        senses=passive.senses,
+        senses=_senses(passive.senses, feats),
         damage_resistances=tuple(
             dict.fromkeys([*passive.resistances, *(t.partition(":")[2] for t in traits)])
         ),
@@ -844,7 +1036,11 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
         save_proficiencies=save_proficiencies,
         skill_proficiencies=skills,
         skill_expertise=expertise,
-        weapon_proficiencies=grants.weapons | weapon_proficiencies_from_changes(changes),
+        weapon_proficiencies=weapon_proficiencies,
+        weapon_masteries=choices.masteries,
+        weapon_mastery_count=_mastery_count(
+            choices.masteries, spec, class_docs, weapon_proficiencies, loader
+        ),
         armor_training=training,
         passive_perception=passive_perception(
             scores["wisdom"],
@@ -881,6 +1077,7 @@ def derive_sheet(spec: CharacterBuildSpec, *, loader: AssetLoader) -> DerivedShe
 
 __all__ = [
     "AbilityScores",
+    "BuildRefusedError",
     "CharacterBuildSpec",
     "CombatInstance",
     "DerivedSheet",
