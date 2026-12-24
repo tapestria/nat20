@@ -6,7 +6,11 @@ A 5e SRD 5.2 rules referee for AI chat apps, over the
 This server rolls the dice, does the arithmetic, runs the fights and remembers the
 characters between chats.
 
-Not on PyPI yet. It runs from a checkout of this repository:
+**Play now, with nothing to install:** add `https://mcp.tapestria.quest/mcp` to Claude as a connector.
+[Play with Claude](https://glitnir.tapestria.quest/play/) shows how, and has prompts to begin with.
+It is free. Campaigns need an account, rules questions and dice don't.
+
+**To run it yourself:** it isn't on PyPI yet. It runs from a checkout of this repository:
 
 ```bash
 uv run --package glitnir-mcp glitnir-mcp          # one app on this machine, over stdio
@@ -21,7 +25,7 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp --fetch-model   # once
 uv run --package glitnir-mcp --extra meaning glitnir-mcp
 ```
 
-[The documentation](https://tapestria.github.io/nat20/mcp/) covers connecting an app,
+[The documentation](https://glitnir.tapestria.quest/mcp/) covers connecting an app,
 the twenty-one tools, two more for a public server with accounts, how fights are saved and what
 isn't covered.
 

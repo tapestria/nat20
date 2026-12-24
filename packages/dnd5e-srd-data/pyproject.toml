@@ -21,7 +21,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/tapestria/nat20"
-Documentation = "https://tapestria.github.io/nat20/"
+Documentation = "https://glitnir.tapestria.quest/"
 Repository = "https://github.com/tapestria/nat20"
 Issues = "https://github.com/tapestria/nat20/issues"
 Changelog = "https://github.com/tapestria/nat20/releases"

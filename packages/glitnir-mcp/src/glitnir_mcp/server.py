@@ -1337,7 +1337,7 @@ def create_server(
         instructions=_INSTRUCTIONS.format(
             start=_START_WITH_AN_ACCOUNT if accounts else _START_WITH_A_CODE
         ),
-        website_url="https://tapestria.github.io/nat20/mcp/",
+        website_url="https://glitnir.tapestria.quest/play/",
         version=__version__,
         log_level=None,
     )

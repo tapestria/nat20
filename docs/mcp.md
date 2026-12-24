@@ -5,6 +5,9 @@
 The server rolls the dice, does the arithmetic, runs the fights and remembers the
 characters between chats.
 
+This page is for running the server yourself. To play without installing anything, see
+[Play with Claude](play.md).
+
 It is not on PyPI yet, so it runs from a checkout of this repository. Install
 [uv](https://docs.astral.sh/uv/) first.
 

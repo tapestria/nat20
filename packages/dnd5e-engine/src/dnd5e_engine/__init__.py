@@ -12,7 +12,7 @@ Rules content is never bundled with the engine. It is read at runtime from the
 companion ``dnd5e-srd-data`` package; call ``configure_lib_loader`` to
 substitute your own typed corpus.
 
-See the ``docs/`` tree (published at https://tapestria.github.io/nat20/) for the
+See the ``docs/`` tree (published at https://glitnir.tapestria.quest/) for the
 combat model, the activity corpus, and a per-mechanic capability matrix
 describing exactly which SRD rules this engine resolves today.
 """

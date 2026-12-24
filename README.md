@@ -22,7 +22,8 @@ no database, no game host required. Formerly called Nat20.
 - **SillyTavern roleplay with real 5e mechanics**, through `nat20-bridge` and the
   [SillyTavern-nat20](https://github.com/tapestria/SillyTavern-nat20) extension.
 - **Playing 5e in an AI chat app** such as Claude, through
-  [`glitnir-mcp`](docs/mcp.md): the assistant narrates and the server rolls.
+  [`glitnir-mcp`](docs/mcp.md): the assistant narrates and the server rolls. To
+  [play now with Claude](https://glitnir.tapestria.quest/play/), install nothing: it is online and free.
 - **A Discord bot, a virtual tabletop or a solo-play tool** that needs 5e combat and
   checks without writing them.
 - **A typed SRD 5.2 lookup** for monsters, spells, items, classes and feats.
@@ -43,7 +44,7 @@ install your own loader with `set_asset_loader` to drive it from a different cor
 The shipped dataset is the 2024 SRD (5.2) corpus.
 
 Glitnir implements much, but not all, of SRD 5.2. The
-**[capability matrix](https://tapestria.github.io/nat20/capabilities/)** is the
+**[capability matrix](https://glitnir.tapestria.quest/capabilities/)** is the
 honest per-mechanic inventory of what resolves and what does not; read it before
 depending on a specific rule.
 
@@ -157,8 +158,8 @@ logic — the demo is a plain ASGI app any host can run.
 
 ## Documentation
 
-📖 **[tapestria.github.io/nat20](https://tapestria.github.io/nat20/)** — concepts, the
-[capability matrix](https://tapestria.github.io/nat20/capabilities/), the public API
+📖 **[glitnir.tapestria.quest](https://glitnir.tapestria.quest/)** — concepts, the
+[capability matrix](https://glitnir.tapestria.quest/capabilities/), the public API
 reference, and a feature comparison.
 
 The site is built with MkDocs from [`docs/`](docs/). Build and browse it locally:

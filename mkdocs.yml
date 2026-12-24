@@ -1,5 +1,5 @@
 site_name: Glitnir — D&D 5e SRD Rules Engine
-site_url: https://tapestria.github.io/nat20/
+site_url: https://glitnir.tapestria.quest/
 site_description: >-
   Glitnir is an open-source, pure-Python D&D 5e SRD 5.2 rules engine and dataset
   (CC-BY-4.0). Deterministic combat, skill checks, effects, and grid movement.
@@ -14,6 +14,8 @@ theme:
     - content.code.annotate
 markdown_extensions:
   - admonition
+  - attr_list
+  - def_list
   - pymdownx.highlight
   - pymdownx.superfences
   - pymdownx.snippets:
@@ -29,6 +31,7 @@ plugins:
             docstring_style: google
 nav:
   - Home: index.md
+  - Play with Claude: play.md
   - Quickstart: quickstart.md
   - Concepts:
       - Combat model: concepts/combat.md
@@ -42,12 +45,13 @@ nav:
   - Hosting:
       - Character-sheet contract: hosting/character-sheet-contract.md
   - nat20-bridge (SillyTavern): bridge.md
-  - glitnir-mcp (AI chat apps): mcp.md
+  - Run your own server (glitnir-mcp): mcp.md
   - Comparison: comparison.md
   - Design notes:
       - Reaction queue: dev/reaction-queue.md
       - Passive-stat projection: dev/passive-projection.md
       - Spatial geometry: dev/spatial-geometry.md
+  - Privacy policy: privacy.md
   - Migration guide (0.1→0.2): migration/v0.1-to-v0.2.md
   - Migration guide (0.2→0.3): migration/v0.2-to-v0.3.md
   - Migration guide (0.3→0.4): migration/v0.3-to-v0.4.md

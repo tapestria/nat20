@@ -12,8 +12,8 @@ gives the same dice.
 pip install dnd5e-engine   # brings the SRD 5.2 dataset, dnd5e-srd-data
 ```
 
-Documentation: <https://tapestria.github.io/nat20/>. The
-[capability matrix](https://tapestria.github.io/nat20/capabilities/) lists what
+Documentation: <https://glitnir.tapestria.quest/>. The
+[capability matrix](https://glitnir.tapestria.quest/capabilities/) lists what
 resolves and what does not.
 
 ## Status
