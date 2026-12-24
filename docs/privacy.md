@@ -8,7 +8,7 @@ someone else runs, or our game, which has [its own privacy notice](https://tapes
 ## What we collect
 
 You can look up rules and roll dice without an account. To save a campaign you sign in with a
-Tapestria account, the same one that opens our game. The server never sees your password, name or
+[Tapestria](https://tapestria.quest) account, the same one that opens our game. The server never sees your password, name or
 email: it gets only the account's id. Your AI app sends us what each tool needs, never your
 whole conversation. We save:
 
