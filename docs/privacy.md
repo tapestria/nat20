@@ -42,9 +42,8 @@ We share it with no one else, unless the law requires it.
 
 ## How long we keep it
 
-- **Campaigns, and the items and monsters made in them:** until you delete them or ask us to, or until
-  the service closes. Items and monsters you made can stay on your account after their campaign is
-  deleted, so that you can use them again.
+- **Campaigns, with the items and monsters made in them:** until you delete them or ask us to, or until
+  the service closes. Deleting a campaign deletes them too.
 - **Backups:** 30 days. What you deleted can stay in them for that long.
 - **The technical log:** until newer entries replace it. It has a fixed size.
 - **Messages to us:** as long as we need them to answer you, or until you ask us to delete them.
