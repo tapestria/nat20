@@ -7,12 +7,12 @@ into the same kind of entry the dataset ships, so the engine resolves both alike
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from functools import lru_cache
 from typing import Any, Literal, get_args
 
 from dnd5e_engine.events import DamageType
 from dnd5e_srd_data.schema.item import Armor, Item, MagicItem, Weapon
-from nat20_bridge.encounter import sanitize_name
 from nat20_bridge.forge import forge_item
 from nat20_bridge.models import ABILITY_ALIASES, full_ability
 from pydantic import BaseModel
@@ -26,7 +26,6 @@ Kind = Literal[
 Rarity = Literal["common", "uncommon", "rare", "very_rare", "legendary", "artifact"]
 
 MAX_ITEMS = 100
-MAX_SHOWN = 25
 
 _DICE = re.compile(r"(\d{1,2})d(4|6|8|10|12)(?:\+(\d{1,2}))?")
 _DAMAGE = re.compile(rf"({_DICE.pattern})[\s:]+([a-z]+)")
@@ -80,9 +79,9 @@ class CustomItem(BaseModel, frozen=True):
 
 def design(**choices: Any) -> CustomItem:
     """The choices for a new item, checked and with every name resolved."""
-    shown = sanitize_name(choices["name"])
+    shown = srd.clean_name(choices["name"])
     slug = srd.key(shown).replace(" ", "-")
-    if not slug:
+    if not any(map(str.isalnum, slug)):  # accents alone are no name
         raise GameError("Give the item a name with letters in it.")
     if srd.has("items", shown):
         raise GameError(
@@ -94,11 +93,11 @@ def design(**choices: Any) -> CustomItem:
         | {
             "slug": slug,
             "name": shown,
-            "description": sanitize_name(choices["description"], 1000),
+            "description": srd.clean_name(choices["description"], 1000),
             "base": _base(kind, base),
             "extra_damage": _extra_damage(choices["extra_damage"]),
-            "ability_scores": _abilities(choices["ability_scores"]),
-            "resistances": tuple(dict.fromkeys(map(_damage_type, choices["resistances"]))),
+            "ability_scores": abilities(choices["ability_scores"]),
+            "resistances": tuple(dict.fromkeys(map(damage_type, choices["resistances"]))),
             "heals": _healing(choices["heals"]),
             "casts": srd.find("spells", choices["casts"]) if choices["casts"] else None,
         }
@@ -144,7 +143,7 @@ def _base(kind: Kind, name: str | None) -> str | None:
     return slug
 
 
-def _damage_type(name: str) -> str:
+def damage_type(name: str) -> str:
     wanted = name.strip().lower()
     if wanted not in get_args(DamageType):
         raise GameError(
@@ -159,7 +158,7 @@ def _extra_damage(text: str | None) -> str | None:
     found = _DAMAGE.fullmatch(text.strip().lower())
     if found is None:
         raise GameError("Write extra_damage as dice and a damage type, such as 1d6 fire.")
-    return f"{found[1]}:{_damage_type(found[5])}"
+    return f"{found[1]}:{damage_type(found[5])}"
 
 
 def _healing(text: str | None) -> str | None:
@@ -171,7 +170,7 @@ def _healing(text: str | None) -> str | None:
     return dice
 
 
-def _abilities(scores: dict[str, int]) -> dict[str, int]:
+def abilities(scores: dict[str, int]) -> dict[str, int]:
     for name in scores:
         if name.strip().lower() not in {*ABILITY_ALIASES, *ABILITY_ALIASES.values()}:
             raise GameError(f"{name[:40]!r} is no ability. Use strength, dexterity and so on.")
@@ -187,7 +186,7 @@ def _built(item_json: str) -> Item:
     raw: dict[str, Any]
     if item.kind == "weapon":
         raw = forge_item(
-            name=item.name,
+            name=str(item.base),  # replaced below; the forge takes a-z only
             base=str(item.base),
             loader=srd.library(),
             bonus=item.bonus,
@@ -224,6 +223,23 @@ def _built(item_json: str) -> Item:
 
 def build(item: CustomItem) -> Item:
     return _built(item.model_dump_json())
+
+
+def lost(item: CustomItem) -> str | None:
+    """What the item is made from and the SRD no longer has: it can't be built."""
+    if item.base is not None:
+        base = srd.lookup("items", item.base)
+        if base is None or base.item_kind != item.kind:
+            return item.base
+    if item.casts is not None and srd.lookup("spells", item.casts) is None:
+        return item.casts
+    return None
+
+
+def use(items: Iterable[CustomItem]) -> None:
+    """Make these the campaign's own items for the rest of this call. A lost one is
+    left out, as an item the SRD never had."""
+    srd.use_items(build(item) for item in items if lost(item) is None)
 
 
 def _price(item: CustomItem, base: float) -> float | None:
@@ -327,7 +343,7 @@ def _description(item: CustomItem) -> str:
     return "\n\n".join(filter(None, parts))
 
 
-# ── finding one ──────────────────────────────────────────────────────────────
+# ── reading one ──────────────────────────────────────────────────────────────
 
 
 def kind_of(entry: Any) -> Kind:
@@ -344,42 +360,16 @@ def kind_of(entry: Any) -> Kind:
     return "gear" if entry.item_kind == "item" else "wondrous"
 
 
-def browse(
-    *,
-    query: str | None,
-    kind: Kind | None,
-    rarity: Rarity | None,
-    max_price: float | None,
-) -> str:
-    """The items that fit, the campaign's own first. A single match in full."""
-    own = srd.own_items()
-    entries = [*own.values(), *(srd.lookup("items", s) for s in srd.library().list_slugs("items"))]
-    words = srd.key(query or "").split()
-    fitting = [
-        entry
-        for entry in entries
-        if all(word in srd.key(f"{entry.name} {entry.slug}") for word in words)
-        and kind in (None, kind_of(entry))
-        and rarity in (None, str(entry.rarity))
-        and (max_price is None or (entry.cost_gp or max_price + 1) <= max_price)
-    ]
-    whole = " ".join(words)
-    exact = [e for e in fitting if words and whole == srd.key(e.slug)] or [
-        e for e in fitting if words and whole == srd.key(e.name)
-    ]
-    if not fitting:
-        return "No item fits. Try fewer filters, or make one with create_item."
-    if len(fitting) == 1 or exact:
-        return srd.item_text((exact or fitting)[0].slug)
-    lines = [
-        f"- {entry.name}: {kind_of(entry)}, {srd.item_facts(entry)}"
-        f"{' (made for this campaign)' if entry.slug in own else ''}"
-        for entry in fitting[:MAX_SHOWN]
-    ]
-    more = len(fitting) - MAX_SHOWN
-    if more > 0:
-        lines.append(f"{more} more fit. Narrow it down with a filter.")
-    return "\n".join([*lines, srd.SOURCE])
-
-
-__all__ = ["MAX_ITEMS", "CustomItem", "Kind", "Rarity", "browse", "build", "design", "kind_of"]
+__all__ = [
+    "MAX_ITEMS",
+    "CustomItem",
+    "Kind",
+    "Rarity",
+    "abilities",
+    "build",
+    "damage_type",
+    "design",
+    "kind_of",
+    "lost",
+    "use",
+]

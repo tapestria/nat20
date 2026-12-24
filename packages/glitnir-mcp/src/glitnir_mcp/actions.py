@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any, Literal, cast, get_args
 
 from dnd5e_engine import (
+    CastOption,
     GridScene,
     LiveCombatView,
     PlayerIntent,
+    cast_options,
     cell_id,
     parse_cell,
     resolved_feature_activities,
 )
+from dnd5e_engine.activities.conjuration import CONSTRUCTS
 from dnd5e_engine.events import DamageType, IntentType
+from dnd5e_engine.rest import SLOTLESS_CAST_COUNTER_PREFIX
 from dnd5e_engine.spatial import GridTopology
+from dnd5e_engine.spellcasting import attack_count
 from dnd5e_engine.types.combat import Combatant
 
-from glitnir_mcp import srd
+from glitnir_mcp import picks, srd
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.items import kind_of
 
@@ -43,6 +48,22 @@ Action = Literal[
 
 UNARMED = "unarmed-strike"
 _TOO_LONG = frozenset({"minute", "hour", "day"})
+# Reactions the engine resolves as the action of the caster's next turn.
+_ANSWERS = frozenset({"hellish-rebuke"})
+# Spells whose choice is the shape of the area alone: the numbers are the same,
+# and the first will do when the player says nothing.
+_SHAPES = frozenset(
+    {
+        "blade-barrier",
+        "freezing-sphere",
+        "prismatic-wall",
+        "wall-of-fire",
+        "wall-of-ice",
+        "wall-of-thorns",
+        "wind-wall",
+    }
+)
+_ENCHANTS_A_WEAPON = "magic-weapon"
 _AIMED_KINDS = frozenset({"attack", "damage", "heal", "save"})
 _CREATURES = frozenset({"ally", "any", "creature", "creatureOrObject", "enemy", "willing"})
 
@@ -79,6 +100,20 @@ class Scene:
     actor: Combatant
     equipment: tuple[str, ...]
     spells: tuple[str, ...]
+    # The Beasts picked for Wild Shape. An older character has none recorded.
+    forms: tuple[str, ...]
+    # The spells a feature lets the character cast without a slot on themself alone.
+    on_oneself: frozenset[str]
+    features: tuple[str, ...]
+
+    def casts_free(self, spell: str) -> bool:
+        """Whether the one whose turn it is can cast ``spell`` without a slot now."""
+        counters = self.view.custom_counters_by_entity.get(self.actor.entity_id, {})
+        spent = counters.get(f"{SLOTLESS_CAST_COUNTER_PREFIX}{spell}", {}).get("spent", 0)
+        return spell in self.actor.at_will_casts or spent < self.actor.slotless_casts.count(spell)
+
+    def casts_on_oneself(self, spell: str) -> bool:
+        return spell in self.on_oneself and spell in self.actor.at_will_casts
 
 
 def build_intent(request: Request, scene: Scene) -> PlayerIntent:
@@ -128,11 +163,31 @@ def _damage_type(name: str | None) -> str | None:
 def _attack(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str, Any]:
     if not targets:
         raise GameError("Name the target of the attack.")
+    if request.spell is not None:
+        return _strike_again(request.spell, scene, targets[0])
     fields: dict[str, Any] = {"two_handed": request.two_handed, "knock_out": request.knock_out}
     block = stat_block_of(scene.view, scene.actor.entity_id)
     if block is not None:
         return fields | {"stat_block_action_id": _block_attack(request.weapon, block)}
     return fields | {"weapon_id": _carried_weapon(request.weapon, scene)}
+
+
+def _strike_again(spell: str, scene: Scene, target: str) -> dict[str, Any]:
+    """SRD 5.2 Spiritual Weapon: "As a Bonus Action on your later turns, you can move
+    the force up to 20 feet and repeat the attack"."""
+    slug, me = srd.find("spells", spell), scene.actor.entity_id
+    force = next(
+        (f for f in scene.view.constructs.values() if (f.owner_id, f.spell_id) == (me, slug)), None
+    )
+    if force is None:
+        raise GameError(f"{slug} isn't there to attack with. Use cast_spell to cast a spell.")
+    there = scene.view.actor_zone[target]
+    near = distance_ft(force.zone_id, there) <= 5
+    return {
+        "spell_id": slug,
+        "target_zone_id": force.zone_id if near else there,
+        "use_bonus_action": True,
+    }
 
 
 def stat_block_of(view: LiveCombatView, entity_id: str) -> str | None:
@@ -175,9 +230,13 @@ def _carried_weapon(weapon: str | None, scene: Scene) -> str:
     elif (slug := srd.find("items", weapon)) in (*carried, UNARMED):
         return slug
     raise GameError(
-        f"{scene.actor.name} can attack with: {', '.join([*carried, UNARMED])}. "
+        f"{scene.actor.name} can attack with: {_listed(map(srd.marked, [*carried, UNARMED]))}. "
         "Name one as `weapon`."
     )
+
+
+#: The engine heals who is named, and with these the caster is nobody's to name.
+_HEALS_THE_CASTER = frozenset({"arcane-vigor", "false-life"})
 
 
 def _cast(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str, Any]:
@@ -188,23 +247,92 @@ def _cast(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str,
         raise GameError(
             f"{scene.actor.name} doesn't have {slug} prepared. Known: {_listed(scene.spells)}."
         )
-    casting = srd.lookup("spells", slug).casting_time
+    spell = srd.lookup("spells", slug)
+    _check_castable(spell)
+    fields: dict[str, Any] = {"form_id": _form(request)}
+    if slug == _ENCHANTS_A_WEAPON:
+        targets = targets or (scene.actor.entity_id,)
+        fields |= {"weapon_id": _carried_weapon(request.weapon, scene), "target_id": targets[0]}
+    if slug in CONSTRUCTS and not targets:
+        raise GameError(f"Name in `targets` who {slug} attacks as it appears.")
+    options = cast_options(spell)
+    choice = _choice(request, options) if options and slug not in _SHAPES else request.option
+    if choice is not None:
+        fields |= {"activity_id": _option(choice, {o.id: o.name for o in options})}
+    slot = _slot(request, spell.level, slug, scene)
+    freely = slot in (None, spell.level) and scene.casts_on_oneself(slug)
+    if freely or slug in _HEALS_THE_CASTER:
+        if targets not in ((), (scene.actor.entity_id,)):
+            without = " without a slot" if freely else ""
+            raise GameError(
+                f"{scene.actor.name} casts {slug}{without} on themself only. Leave `targets` out."
+            )
+        targets = (scene.actor.entity_id,)
+        fields |= {"target_id": targets[0]}
+    _aim("spells", slug, targets)
+    _check_rays(spell, slot or spell.level, scene, targets)
+    return fields | {"spell_id": slug, "slot_level": slot}
+
+
+def _check_castable(spell: Any) -> None:
+    casting = spell.casting_time
     if str(casting.unit) in _TOO_LONG:
         raise GameError(
-            f"{slug} takes {casting.value} {casting.unit} to cast: too long for a fight."
+            f"{spell.slug} takes {casting.value} {casting.unit} to cast: too long for a fight."
         )
-    _aim("spells", slug, targets)
-    form = srd.find("monsters", request.form) if request.form else None
-    return {"spell_id": slug, "slot_level": request.slot_level, "form_id": form}
+    if str(casting.unit) == "reaction" and spell.slug not in _ANSWERS:
+        raise GameError(
+            f"{spell.slug} is a Reaction: it answers something that happens. These fights play no "
+            "Reactions by choice, and on one's own turn it would only waste the slot."
+        )
+    if spell.slug == "true-strike":
+        raise GameError(
+            "The rules engine doesn't play true-strike, and nothing was spent. Use attack with "
+            "the weapon instead, or let the caster choose another spell."
+        )
+
+
+def _check_rays(spell: Any, level: int, scene: Scene, targets: tuple[str, ...]) -> None:
+    rays = attack_count(spell, cast_level=level, caster_level=scene.actor.character_level)
+    if rays is not None and len(targets) > rays:
+        raise GameError(
+            f"{spell.slug} makes {rays} attacks here. Name at most {rays} in `targets`: the same "
+            "name twice sends two there."
+        )
+
+
+def _choice(request: Request, options: tuple[CastOption, ...]) -> str:
+    """The option asked for. A spell that offers several does one of them, and
+    which is the player's to say."""
+    if request.option is None:
+        raise GameError(
+            f"The caster chooses one. Say which, as `option`: {_listed(o.name for o in options)}."
+        )
+    return request.option
+
+
+def _slot(request: Request, level: int, slug: str, scene: Scene) -> int | None:
+    """The slot to spend: the one asked for, else the lowest that will do. A
+    Warlock's slots are all of one level, above most spells' own."""
+    me = scene.actor.entity_id
+    if request.slot_level is not None or level == 0 or scene.casts_free(slug):
+        return request.slot_level
+    pools = (scene.view.spell_slots_by_entity, scene.view.pact_slots_by_entity)
+    open_slots = [at for pool in pools for at, left in pool.get(me, {}).items() if left > 0]
+    return min((at for at in open_slots if at >= level), default=None)
+
+
+def _form(request: Request) -> str | None:
+    return None if request.form is None else picks.form(request.form)
 
 
 def _use_item(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str, Any]:
     if request.item is None:
-        raise GameError(f"Name the item. {scene.actor.name} carries: {_listed(scene.equipment)}.")
+        raise GameError(f"Name the item. {scene.actor.name} carries: {_belongings(scene)}.")
     slug = srd.find("items", request.item)
     if slug not in scene.equipment:
         raise GameError(
-            f"{scene.actor.name} doesn't carry {slug}. They carry: {_listed(scene.equipment)}."
+            f"{scene.actor.name} doesn't carry {slug}. They carry: {_belongings(scene)}."
         )
     entry = srd.lookup("items", slug)
     # Swinging a weapon is an attack, not a use of it.
@@ -221,20 +349,42 @@ def _use_item(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[
 def _use_feature(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str, Any]:
     if request.feature is None:
         raise GameError("Name the feature, such as second-wind.")
-    slug = srd.find("features", request.feature)
+    slug, option = _feature_named(request.feature, scene)
+    request = replace(request, option=request.option or option)
     usable = {activity for feature, activity in resolved_feature_activities() if feature == slug}
     feature = srd.lookup("features", slug)
     options = {a.id: a.name or feature.name for a in feature.activities if a.id in usable}
     activity = _option(request.option, options)
-    if options:
-        _aim("features", slug, targets, activity or next(iter(options)))
-    form = srd.find("monsters", request.form) if request.form else None
+    used = activity or next(iter(options), None)
+    if used and not targets and _needs_target("features", slug, used):
+        raise GameError(
+            f"{slug} is used here for {options[used]}. Name in `targets` who it is aimed at."
+        )
+    form = _form(request)
+    if slug == "wild-shape" and form and scene.forms and form not in scene.forms:
+        raise GameError(
+            f"{scene.actor.name} doesn't know the form {form}. Known: {_listed(scene.forms)}."
+        )
     return {
         "feature_id": slug,
         "activity_id": activity,
         "pool_points": request.amount,
         "form_id": form,
     }
+
+
+def _feature_named(name: str, scene: Scene) -> tuple[str, str | None]:
+    """The feature, and the option of it when ``name`` is one: Flurry of Blows is a
+    way to use a Monk's Focus."""
+    try:
+        return srd.find("features", name), None
+    except GameError:
+        wanted = srd.key(name)
+        for slug in scene.features:
+            for activity in srd.lookup("features", slug).activities:
+                if wanted and wanted == srd.key(activity.name):
+                    return slug, activity.name
+        raise
 
 
 def _option(option: str | None, options: dict[str, str]) -> str | None:
@@ -285,6 +435,10 @@ def _needs_target(category: srd.Category, slug: str, activity_id: str | None) ->
         if activity.kind in ("check", "utility") and affects in _CREATURES:
             return True
     return False
+
+
+def _belongings(scene: Scene) -> str:
+    return _listed(map(srd.marked, scene.equipment))
 
 
 def _listed(values: Any) -> str:

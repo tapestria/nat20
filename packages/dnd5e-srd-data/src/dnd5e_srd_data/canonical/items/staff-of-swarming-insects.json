@@ -389,6 +389,7 @@
     }
   ],
   "attunement_constraint": "by a Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard",
+  "base_weapon": "quarterstaff",
   "cost_gp": 4000.0,
   "damage_parts": [
     {

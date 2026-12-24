@@ -177,7 +177,7 @@ def damage_text(activity: Any, who: Speaker, *, average: bool = True) -> str:
 
 
 def _part(part: Any, activity: Any, who: Speaker, *, average: bool, adds_modifier: bool) -> str:
-    kinds = " or ".join(kind.title() for kind in part.types)
+    kinds = " or ".join(kind.title() for kind in part.types if kind != "healing")
     if part.custom is not None and part.custom.enabled:
         return f"{_numbers(part.custom.formula, activity, who)} {kinds}".strip()
     dice = f"{part.number}d{part.denomination}" if part.number else ""

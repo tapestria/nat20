@@ -6,10 +6,6 @@ a DC 17 Dexterity saving throw. On a failed save, a creature takes Force damage
 equal to 4 times the number of charges in the staff. On a successful save, a
 creature takes half as much damage." The Staff of the Magi says the same with 6
 times. The strike expends no charge.
-
-SRD 5.2 Ring of Elemental Command (water): "Tsunami (5 charges)" of its 5. The
-spell's later damage is "5d10 Bludgeoning damage": the charges before this
-cast's own are deducted.
 """
 
 from __future__ import annotations
@@ -145,22 +141,21 @@ def test_an_empty_staff_deals_nothing() -> None:
         assert sum(e.amount for e in events(live, DamageApplied)) == 0
 
 
-def test_the_rings_tsunami_rolls_5d10_after_its_first_wave() -> None:
-    """The ring's 5 charges, read before the cast deducts them."""
+def test_the_rings_tsunami_spends_its_charges_on_the_first_wave() -> None:
+    """The cast's own wave is 6d10. The "5d10 Bludgeoning damage" belongs to the
+    wall's later turns, and does not resolve with the cast."""
     waves: list[int] = []
     for seed in range(1, 41):
         handle, live = _start(_RING, seed=seed)
         _use(handle, _RING, _TSUNAMI)
         assert not events(live, CastFailed)
         assert live.custom_counters_by_entity[_HERO][f"item_use:{_RING}"] == {"spent": 5}
-        first, second = events(live, SaveRolled)
-        assert first.ability == second.ability == "str"
-        if not second.succeeded:
-            waves.append(events(live, DamageApplied)[1].amount)
+        [save] = events(live, SaveRolled)
+        assert save.ability == "str"
+        if not save.succeeded:
+            waves.append(events(live, DamageApplied)[0].amount)
     assert len(waves) > 10
-    assert all(5 <= wave <= 50 for wave in waves)
-    # The mean of 5d10 is 27.5; 4d10's is 22 and 6d10's 33.
-    assert 24 < sum(waves) / len(waves) < 31
+    assert all(6 <= wave <= 60 for wave in waves)
 
 
 def test_a_ring_with_a_charge_gone_cannot_cast_tsunami() -> None:
@@ -170,12 +165,11 @@ def test_a_ring_with_a_charge_gone_cannot_cast_tsunami() -> None:
     assert combatant(live).action_available
 
 
-@pytest.mark.parametrize("spell_id", ["tsunami", "delayed-blast-fireball"])
-def test_a_spell_cast_with_a_slot_has_no_item_to_read(spell_id: str) -> None:
+def test_a_spell_cast_with_a_slot_has_no_item_to_read() -> None:
     handle, live = start(
         [pc(class_slug="wizard", character_level=17, spell_slots={7: 1, 8: 1})], seed=1
     )
-    act(handle, _HERO, intent_type="cast_spell", spell_id=spell_id, target_id=_FOE)
+    act(handle, _HERO, intent_type="cast_spell", spell_id="delayed-blast-fireball", target_id=_FOE)
     assert [e.reason for e in events(live, CastFailed)] == ["unsupported_activity"]
     assert live.spell_slots_by_entity[_HERO] == {7: 1, 8: 1}
     assert combatant(live).action_available

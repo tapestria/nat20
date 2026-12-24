@@ -37,4 +37,4 @@ format:
 	$(MAKE) -C packages/dnd5e-engine format
 	cd packages/dnd5e-srd-data && uv run ruff format src tests tools
 	cd packages/nat20-bridge && uv run ruff format src tests
-	cd packages/glitnir-mcp && uv run ruff format src tests
+	cd packages/glitnir-mcp && uv run ruff format src tests scripts

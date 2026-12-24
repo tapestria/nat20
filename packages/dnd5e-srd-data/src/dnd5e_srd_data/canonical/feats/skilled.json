@@ -1,5 +1,30 @@
 {
   "activities": [],
+  "advancement": [
+    {
+      "class_restriction": "",
+      "configuration": {
+        "allowReplacements": false,
+        "choices": [
+          {
+            "count": 3,
+            "pool": [
+              "skills:*",
+              "tool:*"
+            ]
+          }
+        ],
+        "grants": [],
+        "mode": "default"
+      },
+      "hint": "",
+      "id": "Mm4MAeZK89zGqmyH",
+      "level": 0,
+      "title": "",
+      "type": "Trait",
+      "value": {}
+    }
+  ],
   "category": "origin",
   "description": "You gain proficiency in any combination of three skills or tools of your choice.\n\nRepeatable. You can take this feat more than once.",
   "entry_kind": "feat",

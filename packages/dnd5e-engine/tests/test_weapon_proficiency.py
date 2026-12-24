@@ -84,6 +84,12 @@ def test_helper_wrong_category_means_not_proficient():
     assert _is_proficient_with_weapon(combatant, LONGSWORD) is False
 
 
+def test_a_magic_weapon_is_proficient_as_the_kind_it_is() -> None:
+    scimitar_of_speed = get_lib_loader().get_weapon("scimitar-of-speed")
+    assert _is_proficient_with_weapon(_hero(weapon_proficiencies=["scimitar"]), scimitar_of_speed)
+    assert not _is_proficient_with_weapon(_hero(weapon_proficiencies=["rapier"]), scimitar_of_speed)
+
+
 # ── Unset-sentinel threading: PartyMemberSpec -> Combatant ──────────────
 
 

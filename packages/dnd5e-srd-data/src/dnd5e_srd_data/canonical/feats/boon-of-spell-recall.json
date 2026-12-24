@@ -83,6 +83,35 @@
       }
     }
   ],
+  "advancement": [
+    {
+      "class_restriction": "",
+      "configuration": {
+        "cap": 1,
+        "fixed": {
+          "cha": 0,
+          "con": 0,
+          "dex": 0,
+          "int": 0,
+          "str": 0,
+          "wis": 0
+        },
+        "locked": [
+          "str",
+          "dex",
+          "con"
+        ],
+        "max": 30,
+        "points": 1
+      },
+      "hint": "",
+      "id": "zNqJRAI2ON8SRu40",
+      "level": 0,
+      "title": "",
+      "type": "AbilityScoreImprovement",
+      "value": {}
+    }
+  ],
   "category": "epic_boon",
   "description": "You gain the following benefits.\n\nAbility Score Increase. Increase your Intelligence, Wisdom, or Charisma score by 1, to a maximum of 30.\n\nFree Casting. Whenever you cast a spell with a level 1\u20134 spell slot, roll [[/r 1d4]]. If the number you roll is the same as the slot's level, the slot isn't expended.\n\nFoundry Note\n\nIf the number is the same, uncheck the Consumption option when using the spell.",
   "entry_kind": "feat",

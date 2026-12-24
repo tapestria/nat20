@@ -14,6 +14,8 @@ from dnd5e_engine.orchestrator import _get_live
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.specs import EncounterMemberSpec, GridScene, PartyMemberSpec
 
+from .c20_support import act, combatant, foe, start
+
 LOADER = BundledAssetLoader()
 
 
@@ -123,6 +125,14 @@ def test_multiclass_passive_projection_is_per_class() -> None:
     # Fast Movement is Barbarian level 5; a Barbarian 1 / Fighter 4 must not get it.
     member = _member({"class_slug": None, "classes": {"barbarian": 1, "fighter": 4}, "level": None})
     assert member.base_speed == 30
+
+
+def test_a_monk_walks_its_unarmored_movement_in_a_fight() -> None:
+    member = _member({"class_slug": "monk", "level": 6}, initiative=20)
+    handle, live = start([member], seed=1, encounter=[foe(zone_id=cell_id(0, 5))])
+    act(handle, "char:hero", intent_type="move", target_zone_id=cell_id(9, 0))
+    assert live.actor_zone["char:hero"] == cell_id(9, 0)  # 45 feet
+    assert combatant(live).movement_remaining == 0
 
 
 def test_live_combat_reads_the_derived_sheet() -> None:

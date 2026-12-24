@@ -192,6 +192,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "mace",
   "cost_gp": 4000.0,
   "damage_parts": [
     {

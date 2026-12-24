@@ -197,6 +197,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "trident",
   "cost_gp": 400.0,
   "damage_parts": [
     {

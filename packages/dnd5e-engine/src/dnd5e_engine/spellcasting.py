@@ -32,7 +32,7 @@ import ast
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import Activity, DamagePartBlock
@@ -193,10 +193,216 @@ def on_hit_extra_damage(spell: Spell) -> tuple[DamagePartBlock, ...]:
     )
 
 
-def cast_activities(spell: Spell) -> list[Activity]:
-    """The activities of ``spell`` a cast of it resolves: all but those that
-    repeat the cast on a later turn and the damage later hits deal
-    (``on_hit_extra_damage``).
+#: The spells whose cast carries no harm of its own in the data, only a free
+#: activity for what the spell then does: that first use resolves with the cast.
+#: SRD 5.2 Spirit Guardians: "whenever the Emanation enters a creature's space
+#: ..., the creature must make a Wisdom saving throw". Delayed Blast Fireball is
+#: here so that its cast stays refused: its damage counts turns no one tracks.
+_FIRST_USE_AT_CAST = frozenset(
+    {
+        "conjure-celestial",
+        "delayed-blast-fireball",
+        "dragons-breath",
+        "flame-blade",
+        "heat-metal",
+        "spirit-guardians",
+        "stinking-cloud",
+    }
+)
+_HARMFUL_KINDS = frozenset({"attack", "damage", "save"})
+
+#: Activities only a later turn or event calls for that nothing in the data
+#: marks as such, by id. SRD 5.2 Haste: "When the spell ends, the target is
+#: Incapacitated"; Heat Metal's Bonus Action "on each of your later turns";
+#: Call Lightning's fourth die "if you're outdoors in a storm"; Detect
+#: Thoughts' probe "on your next turn"; Meld into Stone's damage on expulsion;
+#: Shillelagh's and Freezing Sphere's other uses; Aura of Life's Hit Point "when an
+#: ally with 0 Hit Points starts its turn in the aura"; Dimension Door's damage "if
+#: you, the other creature, or both would arrive in a space occupied by a creature".
+_LATER_ACTIVITIES: Final = {
+    "aura-of-life": ("heal",),
+    "call-lightning": ("damage",),
+    "detect-thoughts": ("Probe Deeper",),
+    "dimension-door": ("damage",),
+    "freezing-sphere": ("Freeze Water",),
+    "haste": ("Apply Lethargy",),
+    "heat-metal": ("Reheat",),
+    "meld-into-stone": ("damage",),
+    "shillelagh": ("Spellcasting Attack",),
+}
+
+#: The activities of which one cast does exactly one, by name, the first being
+#: what a cast that names none does. SRD 5.2 Wall of Fire: "a wall up to 60 feet
+#: long ... or a ringed wall"; Bestow Curse: "Choose one of the following".
+_ALTERNATIVES: Final = {
+    "alter-self": ("Aquatic Adaptation", "Change Appearance", "Natural Weapons"),
+    "arcane-vigor": (
+        "Expend d6 Hit Dice",
+        "Expend d8 Hit Dice",
+        "Expend d10 Hit Dice",
+        "Expend d12 Hit Dice",
+    ),
+    "bestow-curse": ("Curse Ability", "Curse Attacks", "Curse Actions", "Curse Resilience"),
+    "blade-barrier": ("Blade Wall", "Blade Ring"),
+    "conjure-celestial": ("Searing Light", "Healing Light"),
+    "control-water": ("Create Whirlpool", "Flood, Part, or Redirect"),
+    "divine-smite": ("Cast", "Unholy Creature Damage"),
+    "freezing-sphere": ("Cast and Fire", "Cast and Hold"),
+    "prismatic-wall": ("Create Wall", "Create Globe"),
+    "wall-of-fire": ("Create Wall", "Create Ring"),
+    "wall-of-ice": ("Create Globe", "Create Panels"),
+    "wall-of-thorns": ("Create Wall", "Create Circle"),
+    "wind-wall": ("Create Single Wall", "Create Segmented Wall"),
+}
+#: SRD 5.2 Divine Smite: "The damage increases by 1d8 if the target is a Fiend
+#: or an Undead."
+_UNHOLY = frozenset({"fiend", "undead"})
+
+
+#: The spells whose activity offers one of its effects, not all of them. SRD 5.2
+#: Hex: "choose one ability"; Enlarge/Reduce: "one of the options"; Protection
+#: from Energy: "choose one of the following damage types".
+_EFFECT_CHOICES = frozenset(
+    {
+        "bestow-curse",
+        "blindness-deafness",
+        "calm-emotions",
+        "contagion",
+        "enhance-ability",
+        "enlarge-reduce",
+        "eyebite",
+        "fire-shield",
+        "guidance",
+        "hex",
+        "protection-from-energy",
+        "resistance",
+    }
+)
+
+
+class CastOption(NamedTuple):
+    """One of the things a cast chooses between: ``id`` is what
+    ``PlayerIntent.activity_id`` takes, the id of an activity or of an effect."""
+
+    id: str
+    name: str
+
+
+def cast_options(spell: Spell) -> tuple[CastOption, ...]:
+    """What the caster of ``spell`` chooses between when casting it, the first
+    being what a cast that names none does; empty for a spell with nothing to
+    choose. Divine Smite's two amounts are the target's kind, not a choice."""
+    if spell.slug == "divine-smite":
+        return ()
+    options: list[CastOption] = []
+    for activity in _alternatives(spell) or _with_effect_choice(spell):
+        offered = _offered_effects(spell, activity)
+        options.extend(offered or [CastOption(activity.id, activity.name)])
+    return tuple(options)
+
+
+def _alternatives(spell: Spell) -> tuple[Activity, ...]:
+    by_name: dict[str, Activity] = {}
+    for activity in spell.activities:
+        by_name.setdefault(activity.name, activity)
+    return tuple(by_name[name] for name in _ALTERNATIVES.get(spell.slug, ()) if name in by_name)
+
+
+def _with_effect_choice(spell: Spell) -> tuple[Activity, ...]:
+    """The cast's activity, when the caster picks one of its effects."""
+    return tuple(
+        a for a in spell.activities if a.consumption.spell_slot and _offered_effects(spell, a)
+    )
+
+
+def _offered_effects(spell: Spell, activity: Activity) -> list[CastOption]:
+    landed = _landed_effect_ids(activity)
+    if spell.slug not in _EFFECT_CHOICES or len(landed) < 2:
+        return []
+    return [CastOption(e.id, e.name) for e in spell.passive_effects if e.id in landed]
+
+
+def later_activities(spell: Spell) -> tuple[Activity, ...]:
+    """The activities of ``spell`` that belong to a later turn or event (a wall's
+    damage at the end of a turn, Haste's lethargy) and that nothing in a combat
+    resolves: a host applies them. The damage later hits deal
+    (``on_hit_extra_damage``) and Hunter's Mark's move (``move_mark``) are not
+    among them, being resolved."""
+    if spell.slug in _ON_HIT_DAMAGE_SPELLS:
+        return ()
+    return tuple(a for a in spell.activities if _is_later(spell, a) or _is_repeat(spell, a))
+
+
+def cast_activities(
+    spell: Spell, option_id: str | None = None, *, target_type: str | None = None
+) -> list[Activity]:
+    """The activities of ``spell`` a cast of it resolves.
+
+    Left out are the damage later hits deal (``on_hit_extra_damage``), what
+    belongs to a later turn (``later_activities``), and all but one of the
+    things a cast chooses between: the one ``option_id`` names
+    (``cast_options``), else the first. A cast naming something that is not
+    such a choice resolves nothing. ``target_type`` is the target's creature
+    type, which Divine Smite's extra die against a Fiend or an Undead reads.
+    """
+    options = cast_options(spell)
+    if option_id is not None and option_id not in {o.id for o in options}:
+        return []
+    chosen = option_id or (options[0].id if options else None)
+    alternatives = _alternatives(spell)
+    if spell.slug == "divine-smite":
+        unholy = (target_type or "").lower() in _UNHOLY
+        chosen = alternatives[1 if unholy else 0].id
+    names = {a.name for a in alternatives}
+    return [
+        _as_chosen(spell, activity, chosen)
+        for activity in spell.activities
+        if not (spell.slug in _ON_HIT_DAMAGE_SPELLS and activity.kind == "damage")
+        and not _is_later(spell, activity)
+        and not _is_repeat(spell, activity)
+        and (activity.name not in names or _holds(spell, activity, chosen))
+    ]
+
+
+def _holds(spell: Spell, activity: Activity, chosen: str | None) -> bool:
+    return chosen == activity.id or any(o.id == chosen for o in _offered_effects(spell, activity))
+
+
+def _as_chosen(spell: Spell, activity: Activity, chosen: str | None) -> Activity:
+    """``activity`` with the one effect chosen, and as its text has it at the
+    cast. SRD 5.2 Ensnaring Strike: "While Restrained, the target takes 1d6
+    Piercing damage at the start of each of its turns", so none yet; Call
+    Lightning strikes "each creature within 5 feet of that point", where the
+    data gives the cloud's 60."""
+    if _offered_effects(spell, activity):
+        kept = [e for e in getattr(activity, "effects", ()) if e.id == chosen]
+        return activity.model_copy(update={"effects": kept})
+    if spell.slug == "ensnaring-strike" and activity.kind == "save":
+        return activity.model_copy(
+            update={"damage": activity.damage.model_copy(update={"parts": []})}
+        )
+    if spell.slug == "call-lightning" and activity.kind == "save":
+        bolt = activity.target.template.model_copy(update={"size": "5"})
+        return activity.model_copy(
+            update={"target": activity.target.model_copy(update={"template": bolt})}
+        )
+    return activity
+
+
+def _is_later(spell: Spell, activity: Activity) -> bool:
+    named = _LATER_ACTIVITIES.get(spell.slug, ())
+    if activity.name in named or (not activity.name and activity.kind in named):
+        return True
+    return (
+        activity.kind in _HARMFUL_KINDS
+        and not activity.consumption.spell_slot
+        and spell.slug not in _FIRST_USE_AT_CAST
+        and spell.slug not in _ON_HIT_DAMAGE_SPELLS
+    )
+
+
+def _is_repeat(spell: Spell, activity: Activity) -> bool:
+    """Whether ``activity`` repeats the cast on a later turn.
 
     A spell the caster can aim again while it lasts carries the cast and the
     repeat as two activities landing the same effects, and only the cast
@@ -204,29 +410,37 @@ def cast_activities(spell: Spell) -> list[Activity]:
     Creature" and "Move Mark" ("If the target drops to 0 Hit Points before this
     spell ends, you can take a Bonus Action to move the mark"), Hex's "Curse New
     Creature", Eyebite's "While Concentrating", Sunbeam's "Create New Sunbeam".
-    Resolving both at the cast would land every effect twice. A slot-free
-    activity that lands no effect of the cast's is not a repeat, and stays.
     """
+    repeated = _landed_effect_ids(activity)
+    if activity.consumption.spell_slot or not repeated:
+        return False
     landed: set[str] = set()
-    for activity in spell.activities:
-        if activity.consumption.spell_slot:
-            landed |= _landed_effect_ids(activity)
-    return [
-        activity
-        for activity in spell.activities
-        if not (spell.slug in _ON_HIT_DAMAGE_SPELLS and activity.kind == "damage")
-        and (
-            activity.consumption.spell_slot
-            or not (repeated := _landed_effect_ids(activity))
-            or not repeated <= landed
-        )
-    ]
+    for other in spell.activities:
+        if other.consumption.spell_slot:
+            landed |= _landed_effect_ids(other)
+    return repeated <= landed
 
 
 def _landed_effect_ids(activity: Activity) -> set[str]:
     """The ids of the effects ``activity`` lands (a ``cast`` activity has none
     of its own: the spell it casts lands them)."""
     return {effect.id for effect in getattr(activity, "effects", ())}
+
+
+def attack_count(spell: Spell, *, cast_level: int, caster_level: int) -> int | None:
+    """The attack rolls one cast of ``spell`` makes when it makes several, each
+    at a target of the caster's choice; ``None`` for every other spell. The
+    dataset holds the number as text only.
+
+    SRD 5.2 Eldritch Blast: "The spell creates two beams at level 5, three beams
+    at level 11, and four beams at level 17." Scorching Ray: "You hurl three
+    fiery rays", and "one additional ray for each spell slot level above 2".
+    """
+    if spell.slug == "eldritch-blast":
+        return 1 + sum(caster_level >= level for level in (5, 11, 17))
+    if spell.slug == "scorching-ray":
+        return 1 + max(2, cast_level)
+    return None
 
 
 def resolve_target_count(count_formula: str, *, cast_level: int) -> int | None:
@@ -352,13 +566,17 @@ def resolve_ritual_cast(spell: Spell, *, prepared: bool, ritual_adept: bool = Fa
 __all__ = [
     "PACT_SLOT_TABLE",
     "SPELL_SLOT_TABLE",
+    "CastOption",
     "RitualCast",
     "SpellcastingProgression",
+    "attack_count",
     "cast_activities",
+    "cast_options",
     "count_scales_with_cast_level",
     "derive_pact_slots",
     "derive_spell_slots",
     "effective_caster_level",
+    "later_activities",
     "multiclass_caster_level",
     "on_hit_extra_damage",
     "resolve_ritual_cast",

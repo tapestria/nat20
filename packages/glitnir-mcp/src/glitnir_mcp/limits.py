@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections import deque
 from collections.abc import Callable
+from typing import Literal
 
 from glitnir_mcp.errors import GameError
 
@@ -32,8 +33,8 @@ class _Window:
 
 
 class Limits:
-    """Counts in memory, for one server process: calls for each campaign, and
-    new campaigns for everyone together."""
+    """Counts in memory, for one server process: calls for each account, or for each
+    campaign without accounts, and new campaigns for everyone together."""
 
     def __init__(
         self,
@@ -44,7 +45,7 @@ class Limits:
     ) -> None:
         self._calls_per_minute = calls_per_minute
         self._clock = clock
-        self._campaigns: dict[str, _Window] = {}
+        self._callers: dict[str, _Window] = {}
         self._new = (
             _Window(campaigns_per_minute, _MINUTE) if campaigns_per_minute is not None else None
         )
@@ -57,22 +58,22 @@ class Limits:
         if self._new is not None and not self._new.take(self._clock()):
             raise GameError("Too many new campaigns right now. Try again in a minute.")
 
-    def campaign_call(self, key: str) -> None:
+    def call(self, kind: Literal["account", "campaign"], key: str) -> None:
         if self._calls_per_minute is None:
             return
         now = self._clock()
-        if key not in self._campaigns:
+        if key not in self._callers:
             self._drop_quiet(now)
-            self._campaigns[key] = _Window(self._calls_per_minute, _MINUTE)
-        if not self._campaigns[key].take(now):
-            raise GameError("Too many calls for this campaign. Try again in a minute.")
+            self._callers[key] = _Window(self._calls_per_minute, _MINUTE)
+        if not self._callers[key].take(now):
+            raise GameError(f"Too many calls for this {kind}. Try again in a minute.")
 
     def _drop_quiet(self, now: float) -> None:
-        """Forget campaigns with no call in the last minute."""
-        for key, window in list(self._campaigns.items()):
+        """Forget those with no call in the last minute."""
+        for key, window in list(self._callers.items()):
             window.forget(now)
             if not window.calls:
-                del self._campaigns[key]
+                del self._callers[key]
 
 
 __all__ = ["Limits"]

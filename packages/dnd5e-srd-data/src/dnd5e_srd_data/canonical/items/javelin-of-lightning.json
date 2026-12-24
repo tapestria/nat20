@@ -221,6 +221,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "javelin",
   "cost_gp": 400.5,
   "damage_parts": [
     {

@@ -24,6 +24,12 @@ Attribution:
 - Original source: System Reference Document 5.1 and 5.2 by Wizards of the
   Coast LLC, CC-BY-4.0.
 
+glitnir-mcp, also in this workspace, ships entry_vectors.npz: numbers computed from the
+rules text of dnd5e-srd-data, under CC-BY-4.0 like that text. They were made with
+snowflake-arctic-embed-m-v1.5 by Snowflake Inc. (Apache-2.0). Servers can download
+mdbr-leaf-ir by MongoDB (Apache-2.0) to search with them. Neither model is part of this
+repository.
+
 See each package's NOTICE and LICENSE for the license texts. The pinned upstream
 sources are recorded in packages/dnd5e-srd-data/raw_sources/PINS.json and
 raw_sources/README.md; the raw upstream snapshots themselves are regenerated locally

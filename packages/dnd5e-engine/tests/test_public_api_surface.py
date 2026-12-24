@@ -11,6 +11,7 @@ TOP_LEVEL = {
     "AdvantageSource",
     "AreaPreview",
     "BonusAttack",
+    "BuildRefusedError",
     "CharacterBuildSpec",
     "CheckKind",
     "CheckResult",
@@ -32,6 +33,7 @@ TOP_LEVEL = {
     "LiveCombatView",
     "LootDrop",
     "PartyMemberSpec",
+    "CastOption",
     "PlayerIntent",
     "RecoveryPeriod",
     "RestOutcome",
@@ -42,6 +44,8 @@ TOP_LEVEL = {
     "advance_monster_turn",
     "adjudicate",
     "build_party_member",
+    "can_use_mastery",
+    "cast_options",
     "cell_id",
     "configure_lib_loader",
     "derive_multiclass_slots",
@@ -52,6 +56,7 @@ TOP_LEVEL = {
     "end_combat",
     "get_actor_active_effects",
     "get_live",
+    "later_activities",
     "make_build_spec",
     "narration_events",
     "open_bonus_attacks",
@@ -69,6 +74,7 @@ TOP_LEVEL = {
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",
+    "unread_changes",
 }
 
 PUBLIC_MODULES = [

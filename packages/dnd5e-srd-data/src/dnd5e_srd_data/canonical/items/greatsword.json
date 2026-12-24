@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "greatsword",
   "cost_gp": 50.0,
   "damage_parts": [
     {

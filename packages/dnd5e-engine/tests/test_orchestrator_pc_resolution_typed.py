@@ -522,15 +522,15 @@ def test_use_item_potion_of_healing_heals_drinker():
     assert live.tracked_hp["char:hero"] <= 20
 
 
-def test_detect_thoughts_stays_single_target_despite_large_aoe():
-    """Detect Thoughts — its TYPED targeting SaveActivity is
+def test_phantasmal_force_stays_single_target_despite_its_cube():
+    """Phantasmal Force — its TYPED targeting SaveActivity is
     ``target.affects.count`` == "1" (explicit single-target). It must probe
     exactly the named target, never every creature nearby (a regression guard
     against over-expansion)."""
-    live = _run_aoe_cast("detect-thoughts")
+    live = _run_aoe_cast("phantasmal-force")
     saved = {e.target_id for e in _events_of(live, SaveRolled)}
     assert saved == {"mon:foe"}, (
-        f"detect-thoughts is single-target (affects.count=='1'); "
+        f"phantasmal-force is single-target (affects.count=='1'); "
         f"it must not expand to every creature nearby, got {saved}"
     )
 

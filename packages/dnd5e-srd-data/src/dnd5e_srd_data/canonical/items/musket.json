@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "musket",
   "cost_gp": 500.0,
   "damage_parts": [
     {

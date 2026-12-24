@@ -7,10 +7,10 @@ of Ogre Power's Strength) it leaves to its host, which is this module.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from typing import Any, get_args
 
-from dnd5e_engine import DerivedSheet
+from dnd5e_engine import BuildRefusedError, DerivedSheet
 from dnd5e_engine.activities.passive_stats import DerivedPassiveStats, interpret_passive_stats
 from dnd5e_engine.rules.character import AbilityName, armor_class, armor_speed_penalty
 from dnd5e_engine.rules.dice import ability_modifier
@@ -53,7 +53,12 @@ _ONLY_UNARMORED = frozenset({"bracers-of-defense"})
 
 def _worn(build: BuildRequest) -> Iterator[tuple[Any, list[PassiveEffectChange]]]:
     """Each different item whose lasting effects count now, with those effects."""
-    entries = [srd.lookup("items", slug) for slug in dict.fromkeys(build.equipment)]
+    entries = []
+    for slug in dict.fromkeys(build.equipment):
+        entry = srd.lookup("items", slug)
+        if entry is None:
+            raise BuildRefusedError(f"unknown item: {slug!r}")
+        entries.append(entry)
     armored = any(entry.item_kind == "armor" for entry in entries)
     for entry in entries:
         if entry.slug in _BY_HAND or (armored and entry.slug in _ONLY_UNARMORED):
@@ -79,6 +84,18 @@ def needs_a_hand(slug: str) -> bool:
     here = (*_ABILITIES, _AC, _HP_PER_LEVEL, _ROLLS)
     skipped = _traits(_lasting(srd.lookup("items", slug)), base_speed=30).skipped_keys
     return slug in _BY_HAND or any(not key.startswith(here) for key in skipped)
+
+
+def without_training(slug: str, training: Collection[str]) -> str:
+    """What armor or a Shield does to a wearer who isn't trained with it, or ""."""
+    armor = srd.library().get_armor(slug)
+    if armor is None or armor.armor_category in training:
+        return ""
+    if armor.armor_category == "shield":
+        return "without training, so it adds no Armor Class"
+    return (
+        "without training: apply Disadvantage on Strength and Dexterity rolls, and no spellcasting"
+    )
 
 
 def _traits(changes: list[PassiveEffectChange], base_speed: int) -> DerivedPassiveStats:

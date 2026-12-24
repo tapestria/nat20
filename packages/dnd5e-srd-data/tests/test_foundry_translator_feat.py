@@ -86,3 +86,20 @@ def test_translates_epic_boon_with_activity() -> None:
     assert activity.kind == "utility"
     assert activity.name == "Improve Fate"
     assert activity.roll.formula == "2d4"
+
+
+@pytest.mark.parametrize(
+    ("subdir", "name", "expected"),
+    [
+        ("general-feats", "grappler.yml", (1, None, ["con", "int", "wis", "cha"])),
+        ("epic-boon-feats", "boon-of-fate.yml", (1, 30, [])),
+        ("epic-boon-feats", "boon-of-spell-recall.yml", (1, 30, ["str", "dex", "con"])),
+    ],
+)
+def test_translates_a_feats_ability_score_increase(
+    subdir: str, name: str, expected: tuple[int, int | None, list[str]]
+) -> None:
+    (entry,) = _translate(subdir, name).advancement
+    config = entry.configuration
+    assert entry.type == "AbilityScoreImprovement"
+    assert (config["points"], config.get("max"), config["locked"]) == expected

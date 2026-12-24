@@ -5,11 +5,13 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 import pytest
-from mcp import Client
+from mcp import Client, StdioServerParameters
+from mcp.server import MCPServer
 
 from glitnir_mcp import fights
 from glitnir_mcp.server import create_server
@@ -21,6 +23,7 @@ BROM: dict[str, Any] = {
     "class_levels": {"fighter": 5},
     "subclass": "champion",
     "background": "soldier",
+    "score_method": "standard array",
     "ability_scores": {"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
     "equipment": [
         "chain mail",
@@ -38,6 +41,7 @@ MIRA: dict[str, Any] = {
     "class_levels": {"wizard": 5},
     "subclass": "evoker",
     "background": "sage",
+    "score_method": "standard array",
     "ability_scores": {"str": 8, "dex": 14, "con": 13, "int": 15, "wis": 12, "cha": 10},
     "equipment": ["quarterstaff"],
     "spells": ["fire bolt", "fireball", "minor illusion", "alarm", "magic missile"],
@@ -102,15 +106,15 @@ def database(tmp_path: Path) -> Path:
     return tmp_path / "campaigns.db"
 
 
-@pytest.fixture
-async def player(database: Path) -> AsyncIterator[Player]:
+@asynccontextmanager
+async def playing(server: MCPServer | StdioServerParameters) -> AsyncIterator[Player]:
     """The client opens and closes in a task of its own: pytest runs a fixture's
     two halves in different ones, which the client doesn't allow."""
     ready: asyncio.Future[Client] = asyncio.get_running_loop().create_future()
     done = asyncio.Event()
 
     async def hold() -> None:
-        async with Client(create_server(Store(database))) as client:
+        async with Client(server) as client:
             ready.set_result(client)
             await done.wait()
 
@@ -118,6 +122,12 @@ async def player(database: Path) -> AsyncIterator[Player]:
     yield Player(await ready)
     done.set()
     await holding
+
+
+@pytest.fixture
+async def player(database: Path) -> AsyncIterator[Player]:
+    async with playing(create_server(Store(database))) as player:
+        yield player
 
 
 @pytest.fixture

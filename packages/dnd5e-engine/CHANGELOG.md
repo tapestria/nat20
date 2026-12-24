@@ -5,6 +5,94 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0]
+
+Lockstep release with `dnd5e-srd-data` 0.10.0 and `nat20-bridge` 0.10.0. The floors
+between the three rise to `>=0.10.0`: upgrade them together. Builds that the rules
+never allowed are refused, casts do what the spell does at that moment, and a stored
+seed can replay differently. `docs/migration/v0.9-to-v0.10.md` has a checklist.
+
+### Added
+
+- `mastery:<weapon>` choice tokens name the kinds of weapons a character chose for
+  Weapon Mastery, checked against its class's features, its proficiencies and the
+  number in the class table. `DerivedSheet.weapon_masteries` lists them and
+  `weapon_mastery_count` says how many the build may choose.
+  `PartyMemberSpec.weapon_masteries` carries them into a fight.
+- A `feat:` token may name the ability score the feat raises:
+  `feat:fighter:4:grappler:strength+1`, `feat:fighter:19:boon-of-fate:charisma+1`.
+  `derive_sheet` checks it against what the feat allows and stops at the feat's
+  maximum, 20 for Grappler and 30 for an Epic Boon. A token without it stays
+  valid and raises nothing. Needs the dataset's new `Feat.advancement`.
+- A cast chooses between what its spell offers: `cast_options(spell)` lists the
+  choices and `PlayerIntent.activity_id` names one. Hex's ability, Enlarge or
+  Reduce, Blindness or Deafness, the damage type of Protection from Energy, a wall
+  or a ring. A cast that names none takes the first; every effect used to land at
+  once.
+- `later_activities(spell)` and `unread_changes(effect)` say what a fight does not
+  resolve, so a host can tell its table: what a spell does on later turns, and the
+  changes of an effect that no number reads.
+- `PartyMemberSpec.at_will_casts`: spells cast without a slot any number of times
+  (Armor of Shadows). A spell named twice in `slotless_casts` is cast so twice
+  (Favored Enemy).
+- `can_use_mastery(combatant, weapon)` says whether a weapon's mastery property
+  works for the creature that swings it.
+- A build that picks Lessons of the First Ones may pick an Origin feat for it.
+- `BuildRefusedError`, a `ValueError`: `derive_sheet` and `build_party_member` raise
+  it for a build the rules refuse. A host that catches it, not `ValueError`, no
+  longer takes a rules data file it can't read for a mistake in the character.
+
+### Fixed
+
+- A cast resolves what the spell does then, and not what it does on later turns.
+  Haste made its target Incapacitated at once; Acid Arrow, Searing Smite and a
+  dozen others dealt the damage of a later turn with the cast; Call Lightning
+  struck twice, in 60 feet instead of 5; Freezing Sphere and every wall that can be
+  a ring dealt their damage twice; Alter Self attacked its target three times.
+  Divine Smite deals 2d8, and 3d8 to a Fiend or an Undead. Tsunami can be cast.
+  Dimension Door hurt the creature it named, and Aura of Life healed at the cast.
+  True Strike, whose attack needs a weapon a cast does not name, is refused with
+  `unsupported_activity`; it rolled two attacks for no damage.
+- Eldritch Blast makes two, three and four attack rolls at character levels 5, 11
+  and 17, and Scorching Ray three and one more for each slot level above 2, for a
+  monster and an item that casts it too. `target_ids` may name several creatures;
+  the attacks go round them in order. Both made one roll.
+- Mage Armor and Barkskin set the target's Armor Class, a spell's change to a
+  walking Speed counts (Haste, Slow, Longstrider, Ray of Frost), and Advantage or
+  Disadvantage an effect gives on one ability's saving throws is rolled (Haste,
+  Enlarge/Reduce, Bestow Curse). None of them did anything.
+- `derive_sheet` gives Truesight to a character with the Boon of Truesight.
+- A weapon's mastery property works only for a character whose class has the Weapon
+  Mastery feature, and only for the kinds of weapons it chose. Every character
+  used every weapon's: a Wizard's Quarterstaff could Topple. A build that names no
+  kinds keeps the mastery of every weapon it could have chosen, so a saved
+  character keeps what it is owed with every weapon in the dataset; one whose
+  class lacks the feature loses what it never had. A `PartyMemberSpec` with no
+  class is not restricted. A magic weapon your host stored as whole JSON, such as
+  one `nat20-bridge` forged, doesn't say which kind it is and can lose its
+  mastery: forge it again, or add `base_weapon` to it.
+- A magic weapon counts as the kind it is made from: a Rogue or a Monk adds its
+  Proficiency Bonus with a Scimitar of Speed. Needs the dataset's new
+  `Weapon.base_weapon`.
+- `derive_sheet` checks a feat's ability score prerequisite, Grappler's "Strength
+  or Dexterity 13+", against the highest score the build can have had when it took
+  the feat. A build that never qualified is now refused with a
+  `BuildRefusedError`, a saved one too, so a host must catch it when it derives a
+  stored character.
+- A Monk gets Unarmored Movement: +10 feet of Speed at Monk level 2, up to +30
+  at level 18, while it wears no armor and wields no Shield. The dataset writes
+  the bonus as a value from the class table, which `derive_sheet` skipped, so
+  every Monk moved 30 feet, in a fight too. `interpret_passive_stats` takes that
+  table as its optional `scale_values`.
+- Fast Movement (Barbarian) and Roving (Ranger) no longer raise the Speed of a
+  character in Heavy armor. Roving's Climb and Swim Speeds stay, equal to the
+  Speed.
+- The level 20 capstones raise ability scores: a Barbarian's Primal Champion adds
+  4 to Strength and Constitution, a Monk's Body and Mind 4 to Dexterity and
+  Wisdom, each to a maximum of 25, and Hit Points, Armor Class and every other
+  number follow. `derive_sheet` adds them after the increases a build chose. A
+  host that added the 4 to `ability_scores` itself must stop.
+
 ## [0.9.0]
 
 Lockstep release with `dnd5e-srd-data` 0.9.0 and `nat20-bridge` 0.9.0. The floors

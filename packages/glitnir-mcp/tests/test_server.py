@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import socket
 import sqlite3
 import subprocess
@@ -10,11 +11,15 @@ import sys
 import time
 from collections.abc import Iterator
 from contextlib import closing
+from importlib.metadata import requires, version
 from pathlib import Path
+from typing import Any
 
+import httpx2
 import pytest
 from mcp import Client, StdioServerParameters
 
+from glitnir_mcp import picks
 from glitnir_mcp.limits import Limits
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store, code_key
@@ -29,6 +34,7 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "start_campaign",
         "get_campaign",
         "add_character",
+        "level_up",
         "search_srd",
         "get_srd_entry",
         "roll_dice",
@@ -37,6 +43,9 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "change_inventory",
         "create_item",
         "find_items",
+        "create_monster",
+        "find_monsters",
+        "remove_monster",
         "change_hp",
         "take_rest",
         "start_fight",
@@ -55,9 +64,57 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "search_srd",
         "get_srd_entry",
         "find_items",
+        "find_monsters",
         "roll_dice",
         "make_check",
     }
+
+
+async def test_add_character_names_every_kind_of_pick(player: Player) -> None:
+    tools = {tool.name: tool for tool in (await player.client.list_tools()).tools}
+    fields = tools["add_character"].input_schema["properties"]
+    for kind in picks.TITLES:
+        assert f"`{kind}:" in fields["choices"]["description"]
+    assert "Mystic Arcanum" in fields["spells"]["description"]
+
+
+def _without_limit(schema: dict[str, Any], defs: dict[str, Any], path: str) -> Iterator[str]:
+    """The texts, numbers, lists and objects in a tool's arguments that may be of any size."""
+    schema = defs[schema["$ref"].rpartition("/")[2]] if "$ref" in schema else schema
+    for option in schema.get("anyOf", ()):
+        yield from _without_limit(option, defs, path)
+    for name, part in schema.get("properties", {}).items():
+        yield from _without_limit(part, defs, f"{path}.{name}")
+    kind = schema.get("type")
+    if kind == "string" and not schema.keys() & {"maxLength", "enum", "const"}:
+        yield path
+    if kind in ("integer", "number") and not schema.keys() & {"maximum", "enum"}:
+        yield path
+    if kind == "array":
+        if "maxItems" not in schema:
+            yield path
+        yield from _without_limit(schema["items"], defs, f"{path}[]")
+    if isinstance(values := schema.get("additionalProperties"), dict):
+        if "maxProperties" not in schema:
+            yield path
+        names = {"type": "string"} | schema.get("propertyNames", {})
+        yield from _without_limit(names, defs, f"{path} key")
+        yield from _without_limit(values, defs, f"{path} value")
+
+
+async def test_every_argument_has_a_size_limit(database: Path) -> None:
+    async with Client(create_server(Store(database), accounts=True)) as client:
+        tools = (await client.list_tools()).tools
+    schemas = {tool.name: tool.input_schema for tool in tools}
+    assert len(schemas) == 23
+    unlimited = [
+        path
+        for name, schema in schemas.items()
+        for path in _without_limit(schema, schema.get("$defs", {}), name)
+        # add_character refuses a score that isn't 3 to 20 itself.
+        if ".ability_scores." not in path
+    ]
+    assert unlimited == []
 
 
 async def test_the_instructions_credit_the_srd(player: Player) -> None:
@@ -152,3 +209,17 @@ async def test_over_http_two_apps_share_a_campaign(http_server: str) -> None:
         second.code = first.code
         await second.play("change_hp", character="Brom", kind="damage", amount="3")
         assert await first.hp("Brom") == await second.hp("Brom")
+
+
+async def test_over_http_a_huge_request_is_refused(http_server: str) -> None:
+    async with httpx2.AsyncClient() as web:
+        answer = await web.post(http_server, content=b" " * 300_000)
+    assert answer.status_code == 413
+
+
+@pytest.mark.parametrize("package", ["glitnir-mcp", "nat20-bridge", "dnd5e-engine"])
+def test_a_package_asks_for_the_minor_of_its_neighbors_it_was_written_with(package: str) -> None:
+    ours = "dnd5e-engine|dnd5e-srd-data|nat20-bridge"
+    floors = re.findall(rf"^({ours})>=(\d+\.\d+)", "\n".join(requires(package) or []), re.M)
+    assert floors
+    assert floors == [(name, version(name).rpartition(".")[0]) for name, _ in floors]

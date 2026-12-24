@@ -97,6 +97,7 @@
     }
   ],
   "attunement_constraint": null,
+  "base_weapon": "longsword",
   "cost_gp": 15.0,
   "damage_parts": [
     {

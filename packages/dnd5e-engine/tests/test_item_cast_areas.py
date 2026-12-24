@@ -35,7 +35,7 @@ from dnd5e_srd_data.loader import BundledAssetLoader
 
 from dnd5e_engine import PlayerIntent, preview_area
 from dnd5e_engine.areas import area_activity
-from dnd5e_engine.events import AreaTargeted, CastFailed, DamageApplied, SaveRolled
+from dnd5e_engine.events import AreaTargeted, AttackRolled, CastFailed, DamageApplied, SaveRolled
 from dnd5e_engine.orchestrator import _area_plan, _item_charges_spent
 from dnd5e_engine.spatial import cell_id
 from tests.c20_support import act, combatant, events, foe, pc, start
@@ -189,9 +189,8 @@ def test_a_chosen_fireball_on_a_multi_activity_item_places_its_sphere() -> None:
     _fireball_lands_on_a_and_b(live, "hat-of-many-spells")
 
 
-def test_a_single_target_item_cast_resolves_as_before() -> None:
-    """The Circlet of Blasting's Scorching Ray is an attack: one creature,
-    the same seeded log as before item casts placed areas."""
+def test_an_item_that_casts_a_spell_of_rays_hurls_them_all_at_its_target() -> None:
+    """The Circlet of Blasting's Scorching Ray is three attacks and no area."""
     handle, live = start(
         [pc()],
         seed=5,
@@ -200,63 +199,11 @@ def test_a_single_target_item_cast_resolves_as_before() -> None:
             foe(entity_id="mon:b", zone_id=cell_id(4, 0), initiative=2),
         ],
     )
-    before = len(live.event_log)
     _use(handle, "circlet-of-blasting", target_id="mon:a")
-    assert [e.model_dump() for e in live.event_log[before:]] == [
-        {
-            "type": "intent_submitted",
-            "actor_id": "char:hero",
-            "intent_type": "use_item",
-            "spell_id": None,
-            "target_id": "mon:a",
-            "item_id": "circlet-of-blasting",
-            "feature_id": None,
-        },
-        {
-            "type": "attack_rolled",
-            "attacker_id": "char:hero",
-            "target_id": "mon:a",
-            "roll_total": 25,
-            "advantage": "normal",
-            "is_crit": True,
-            "is_hit": True,
-            "is_opportunity_attack": False,
-            "natural": 20,
-            "dice": [20],
-            "modifier": 5,
-            "sources": [],
-            "advantage_sources": [],
-            "disadvantage_sources": [],
-        },
-        {
-            "type": "damage_applied",
-            "target_id": "mon:a",
-            "amount": 18,
-            "damage_type": "fire",
-            "is_overkill": False,
-            "source_id": None,
-            "is_crit": True,
-            "knock_out": False,
-            "hit_continues": False,
-            "roll": {
-                "dice": (
-                    {
-                        "die_size": 6,
-                        "faces": (3, 6, 3, 6),
-                        "role": "damage",
-                        "minimum": 1,
-                        "multiplier": 1,
-                    },
-                ),
-                "flat_bonus": 0,
-                "total": 18,
-            },
-        },
-        {"type": "turn_phase", "actor_id": "char:hero", "phase": "turn_end", "round_number": 1},
-        {"type": "turn_ended", "actor_id": "char:hero"},
-        {"type": "turn_started", "actor_id": "mon:b"},
-        {"type": "turn_phase", "actor_id": "mon:b", "phase": "turn_start", "round_number": 1},
-    ]
+    rolls = events(live, AttackRolled)
+    assert [roll.target_id for roll in rolls] == ["mon:a"] * 3
+    assert {roll.modifier for roll in rolls} == {5}
+    assert events(live, AreaTargeted) == []
 
 
 # ── an area the item states for the spell it casts ───────────────────────────

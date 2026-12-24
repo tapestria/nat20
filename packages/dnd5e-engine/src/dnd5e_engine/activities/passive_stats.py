@@ -19,7 +19,9 @@ log them — the interpreter itself has no side effects.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from types import MappingProxyType
+from typing import Final
 
 from dnd5e_srd_data.schema.common import PassiveEffectChange, Senses
 from pydantic import BaseModel, ConfigDict
@@ -45,7 +47,7 @@ _CI_KEY = "system.traits.ci.value"
 # ``@attributes.movement.walk`` token (Roving's "equal to your Speed") resolves
 # to the boosted walk speed — the single formula token this seam handles (no
 # general formula engine).
-_MOVE_WALK_KEY = "system.attributes.movement.walk"
+MOVE_WALK_KEY = "system.attributes.movement.walk"
 _MOVE_MODE_KEYS = {
     "system.attributes.movement.climb": "climb",
     "system.attributes.movement.swim": "swim",
@@ -53,6 +55,8 @@ _MOVE_MODE_KEYS = {
     "system.attributes.movement.burrow": "burrow",
 }
 _MOVE_WALK_REF = "@attributes.movement.walk"
+_SCALE_PREFIX = "@scale."
+_NO_SCALES: Final[Mapping[str, int | str]] = MappingProxyType({})
 
 # Foundry's condition-immunity (``ci``) trait uses the damage-type-style token
 # ``"poison"`` for the Poisoned condition; every other SRD condition's ``ci``
@@ -161,12 +165,15 @@ def interpret_passive_stats(
     trait_grants: Sequence[str],
     species_senses: Senses | None,
     species_base_speed: int = 30,
+    scale_values: Mapping[str, int | str] = _NO_SCALES,
 ) -> DerivedPassiveStats:
     """Interpret always-on passive changes + species data into typed deltas.
 
     ``species_base_speed`` is the creature's unmodified walking speed (feet); the
     symbolic ``@attributes.movement.walk`` token on a non-walk mode resolves
     against the *boosted* walk speed (``species_base_speed + walk_speed_bonus``).
+    ``scale_values`` (``scale.build_scale_values``) gives a walk-speed change
+    written as ``@scale.<owner>.<key>`` its number, as Unarmored Movement's is.
 
     PURE: no I/O, no logging, never raises. Unknown / deferred keys and
     non-literal numeric values are returned in ``skipped_keys``.
@@ -217,11 +224,14 @@ def interpret_passive_stats(
             else:
                 # other modes (override/multiply/downgrade/custom) not modeled
                 skipped.append(key)
-        elif key == _MOVE_WALK_KEY:
-            # Flat walk-speed change (Roving's +10). Only the additive mode is
-            # modeled; a literal int folds into walk_speed_bonus, anything else
-            # (symbolic / non-add mode) is deferred.
-            literal = _parse_literal_int(change.value)
+        elif key == MOVE_WALK_KEY:
+            # Flat walk-speed change (Roving's +10, Unarmored Movement's
+            # ``@scale`` value). Only the additive mode is modeled; an int folds
+            # into walk_speed_bonus, anything else is deferred.
+            value = change.value.strip()
+            literal = _parse_literal_int(
+                str(scale_values.get(value.removeprefix(_SCALE_PREFIX), value))
+            )
             if literal is not None and change.mode == _MODE_ADD:
                 walk_speed_bonus += literal
             else:

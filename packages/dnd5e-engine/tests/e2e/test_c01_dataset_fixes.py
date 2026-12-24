@@ -9,8 +9,9 @@ from dnd5e_engine.specs import EncounterMemberSpec, PartyMemberSpec
 from tests.e2e.harness import cell, events_of, grid_scene, run_async
 
 
-def test_c01_s01_call_lightning_repeat_bolt_applies_lightning_damage(caplog):
-    """C01-S01: Call Lightning's repeat-bolt activity applies lightning-typed damage.
+def test_c01_s01_call_lightning_strikes_once_with_lightning_damage(caplog):
+    """C01-S01: Call Lightning's cast is one bolt of lightning-typed damage. The
+    4d10 activity beside it belongs to a caster "outdoors in a storm".
 
     SRD 5.2 §Spell Descriptions (Call Lightning: "taking 3d10 Lightning damage
     on a failed save... you can take a Magic action to call down lightning in
@@ -71,11 +72,8 @@ def test_c01_s01_call_lightning_repeat_bolt_applies_lightning_damage(caplog):
         for e in events_of(live, DamageApplied)
         if e.target_id == "mon:foe" and e.damage_type == "lightning"
     ]
-    assert len(lightning_hits) == 2
-    amounts = sorted(e.amount for e in lightning_hits)
-    initial_bolt, repeat_bolt = amounts
-    assert 3 <= initial_bolt <= 30
-    assert 4 <= repeat_bolt <= 40
+    [bolt] = lightning_hits
+    assert 3 // 2 <= bolt.amount <= 30
 
 
 def test_c01_s02_freezing_sphere_damage_parts_apply_cold_damage(caplog):

@@ -8,7 +8,7 @@ from glitnir_mcp import srd
 from tests.conftest import BROM, Player
 from tests.test_fights import foes, turn
 
-MONSTERS = sorted(slug for category, slug, _ in srd._index() if category == "monsters")
+MONSTERS = sorted(slug for category, slug, _ in srd.index() if category == "monsters")
 CHAMPION = BROM | {
     "class_levels": {"fighter": 20},
     "equipment": ["plate armor", "longsword", "shield", "longbow"],

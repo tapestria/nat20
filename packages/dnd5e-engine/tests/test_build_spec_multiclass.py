@@ -6,7 +6,14 @@ from __future__ import annotations
 import pytest
 from dnd5e_srd_data.loader import BundledAssetLoader
 
-from dnd5e_engine import CharacterBuildSpec, CombatInstance, build_party_member, make_build_spec
+from dnd5e_engine import (
+    BuildRefusedError,
+    CharacterBuildSpec,
+    CombatInstance,
+    build_party_member,
+    derive_sheet,
+    make_build_spec,
+)
 from dnd5e_engine.build_spec import derive_multiclass_pact_slots, derive_multiclass_slots
 from dnd5e_engine.lib_loader import set_lib_loader_for_tests
 
@@ -98,3 +105,34 @@ def test_build_party_member_keeps_host_supplied_slots():
         loader=BundledAssetLoader(),
     )
     assert member.spell_slots == {9: 1}
+
+
+_LESSONS = "lessons-of-the-first-ones"
+
+
+def test_lessons_of_the_first_ones_opens_the_origin_feats():
+    """SRD 5.2: "allowing you to gain one Origin feat of your choice"."""
+
+    def feats(*choices):
+        spec = make_build_spec(
+            species_slug="dwarf", class_slug="warlock", level=2, selected_choices=choices
+        )
+        return derive_sheet(spec, loader=BundledAssetLoader()).feats
+
+    assert "alert" in feats(_LESSONS, "alert")
+    for refused in (("alert",), (_LESSONS, "grappler")):
+        with pytest.raises(BuildRefusedError):
+            feats(*refused)
+
+
+def test_the_boon_of_truesight_gives_truesight():
+    """SRD 5.2: "You have Truesight with a range of 60 feet"."""
+
+    def truesight(*choices):
+        spec = make_build_spec(
+            species_slug="dwarf", class_slug="druid", level=19, selected_choices=choices
+        )
+        return derive_sheet(spec, loader=BundledAssetLoader()).senses.truesight
+
+    assert truesight() is None
+    assert truesight("feat:druid:19:boon-of-truesight:wisdom+1") == 60

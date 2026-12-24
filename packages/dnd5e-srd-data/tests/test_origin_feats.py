@@ -8,6 +8,8 @@ states otherwise in a "Repeatable" subsection."
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from dnd5e_srd_data import BundledAssetLoader, FeatCategory
@@ -47,3 +49,26 @@ def test_exactly_the_feats_with_a_repeatable_subsection_are_repeatable() -> None
     for feat in feats:
         assert feat is not None
         assert feat.repeatable == ("Repeatable." in feat.description), feat.slug
+
+
+def test_a_feat_carries_the_ability_score_increase_its_text_grants() -> None:
+    """An Epic Boon's own maximum ("to a maximum of 30") is on its entry;
+    Grappler's, the usual 20, is not."""
+    found = {}
+    for slug in LOADER.list_slugs("feats"):
+        feat = LOADER.get_feat(slug)
+        assert feat is not None
+        entries = [e for e in feat.advancement if e.type == "AbilityScoreImprovement"]
+        assert len(entries) == int(re.search(r"Increase .*\bscore\b", feat.description) is not None)
+        for config in (entry.configuration for entry in entries):
+            found[slug] = (config["points"], config.get("max"), len(config["locked"]))
+    boons = {slug: value for slug, value in found.items() if slug.startswith("boon-of-")}
+    assert len(boons) == 7
+    assert {(points, maximum) for points, maximum, _ in boons.values()} == {(1, 30)}
+    assert {slug for slug, (_, _, locked) in found.items() if locked} == {
+        "grappler",
+        "boon-of-irresistible-offense",
+        "boon-of-spell-recall",
+    }
+    assert found["grappler"] == (1, None, 4)
+    assert found["ability-score-improvement"] == (2, None, 0)
