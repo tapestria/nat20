@@ -104,12 +104,9 @@ from dnd5e_engine.activities.actor_stats import (
 )
 from dnd5e_engine.activities.apply import apply_damage
 from dnd5e_engine.activities.attack import (
-    attacker_advantage_flags,
     expected_weapon_damage,
     is_melee_attack,
     is_monk_weapon,
-    sneak_attack_dice,
-    sneak_attack_triggers,
 )
 from dnd5e_engine.activities.build_context import build_activity_context, spell_attack_magnitudes
 from dnd5e_engine.activities.conjuration import (
@@ -2037,52 +2034,15 @@ def _apply_forced_movement_riders(
 
 
 def _record_sneak_attack_spent(
-    live: _LiveCombat,
-    caster: Combatant,
-    weapon: Weapon | None,
-    targets: Sequence[Combatant],
-    actx: ActivityResolutionContext,
-    pre_event_count: int,
+    live: _LiveCombat, caster: Combatant, actx: ActivityResolutionContext
 ) -> None:
     """SRD §Sneak Attack, "Once per turn" — flip the caster's per-turn
-    ``sneak_attack_spent_this_turn`` flag once a rider has actually fired.
-
-    The rider folds inside the pure resolver; recording the actor-state is the
-    orchestrator's job. A rider fired iff this was a weapon attack, the caster
-    has Sneak Attack dice, was not already spent, and at least one damaged
-    target satisfied the trigger (``sneak_attack_triggers`` — the SAME predicate
-    the resolver gated the fold on, reused here so the two never diverge).
-
-    ``weapon`` is the swung weapon — ``None`` for anything but a weapon
-    attack, which spends nothing. The flag clears at every ``TurnStarted``
+    ``sneak_attack_spent_this_turn`` once the resolver added its dice (it marks
+    ``actx.sneak_attack_spent``). The flag clears at every ``TurnStarted``
     (``_emit_apply_turn_started``), so an opportunity attack on another
-    creature's turn can deal Sneak Attack again.
-    """
-    if weapon is None:
-        return
-    if caster.sneak_attack_spent_this_turn or sneak_attack_dice(actx) is None:
-        return
-    has_advantage, has_disadvantage = attacker_advantage_flags(actx)
-    damaged_ids = {
-        e.target_id for e in live.event_log[pre_event_count:] if isinstance(e, DamageApplied)
-    }
-    fired = any(
-        target.entity_id in damaged_ids
-        and sneak_attack_triggers(
-            actx,
-            weapon,
-            target,
-            attacker_has_advantage=has_advantage,
-            attacker_has_disadvantage=has_disadvantage,
-        )
-        for target in targets
-    )
-    if not fired:
-        return
-    for idx, c in enumerate(live.initiative):
-        if c.entity_id == caster.entity_id:
-            live.initiative[idx] = c.model_copy(update={"sneak_attack_spent_this_turn": True})
-            break
+    creature's turn can deal Sneak Attack again."""
+    if actx.sneak_attack_spent.get(caster.entity_id):
+        _update_combatant(live, caster.entity_id, sneak_attack_spent_this_turn=True)
 
 
 def _record_savage_attacker_spent(
@@ -16779,13 +16739,9 @@ async def _resolve_player_intent(
         # fold already applied) — this only affects the NEXT action.
         _break_hide_on_attack_or_verbal_cast(live, current, intent, cast_spell)
 
-        # SRD §Sneak Attack, "Once per turn" — record that the rider fired so a
-        # (future) second qualifying attack this turn is capped. The rider folds
-        # inside the pure resolver; the orchestrator owns the actor-state write.
-        # A rider fired iff the caster was sneak-eligible for a hit target this
-        # resolution (finesse/ranged weapon + Advantage or an adjacent ally),
-        # was not already spent, and at least one target took damage.
-        _record_sneak_attack_spent(live, current, fetched_weapon, targets, actx, pre_event_count)
+        # "Once per turn": the resolver marks the use, the orchestrator owns the
+        # actor-state write.
+        _record_sneak_attack_spent(live, current, actx)
         _record_savage_attacker_spent(live, current, actx)
 
         # SRD 5.2 §Spell Descriptions — typed forced-movement riders (e.g.
@@ -17259,7 +17215,7 @@ def _resolve_opportunity_attack(live: _LiveCombat, reactor: Combatant, mover: Co
     _consume_attack_roll_grants(live, reactor, targets, pre_event_count)
     _fold_mastery_procs(live, reactor.entity_id, actx)
     _break_hide(live, reactor.entity_id)
-    _record_sneak_attack_spent(live, reactor, weapon, targets, actx, pre_event_count)
+    _record_sneak_attack_spent(live, reactor, actx)
     _record_savage_attacker_spent(live, reactor, actx)
     _fold_resolution_outcome(live, reactor, spell=None, actx=actx, pre_event_count=pre_event_count)
     _sync_legendary_resistance(live, pre_event_count)

@@ -1210,9 +1210,10 @@ def _apply_on_hit_damage(
         # 09_rules_glossary.md; the rider is part of the attack's damage dice) —
         # via the SAME ``_double_dice`` count-doubling idiom the base-weapon
         # crit path (``rolled_damage_part(crit=...)``) uses.
-        # The once-per-turn cap gates the FOLD itself (``sneak_attack_spent``);
-        # recording "spent" is an orchestrator-side concern (a per-turn
-        # ``Combatant`` flag cleared at ``TurnStarted``).
+        # The once-per-turn cap gates the FOLD itself (``sneak_attack_spent``)
+        # and is marked here, so a Cleave's second hit sees it; the orchestrator
+        # copies the mark to a per-turn ``Combatant`` flag cleared at
+        # ``TurnStarted``.
         sneak_attack_type: str | None = None
         if (
             first_type is not None
@@ -1231,6 +1232,7 @@ def _apply_on_hit_damage(
             if sneak_dice:
                 by_type[first_type] += rolled_expr(sneak_dice, ctx.rng, crit=is_crit)
                 sneak_attack_type = first_type
+                ctx.sneak_attack_spent[ctx.caster.entity_id] = True
 
         on_hit = () if half_on_miss else ctx.on_hit_extra_damage.get(target.entity_id, ())
         for part in on_hit:

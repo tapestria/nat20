@@ -408,7 +408,8 @@ class ActivityResolutionContext:
     # ``True`` means the caster has ALREADY landed a Sneak Attack rider this
     # turn, so the injection point in ``attack.py:_apply_on_hit_damage`` skips
     # the fold. The orchestrator populates it per intent from the live
-    # ``Combatant.sneak_attack_spent_this_turn`` flag and clears that flag at
+    # ``Combatant.sneak_attack_spent_this_turn`` flag, reads the mark
+    # ``attack.py`` sets on a fold back into it, and clears that flag at
     # ``TurnStarted``. Absent caster ⇒ not spent (rider may fire). Empty default
     # keeps the golden corpus identical.
     sneak_attack_spent: dict[str, bool] = field(default_factory=dict)
