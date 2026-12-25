@@ -7,10 +7,17 @@ from typing import Any
 
 import pytest
 
-from dnd5e_engine import CombatHandle
-from dnd5e_engine.events import AttackRolled, DamageApplied, HealingApplied, SaveRolled
+from dnd5e_engine import CombatHandle, adjudicate
+from dnd5e_engine.events import (
+    AttackRolled,
+    CheckRolled,
+    DamageApplied,
+    HealingApplied,
+    SaveRolled,
+)
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
+from dnd5e_engine.specs import Adjudication
 from dnd5e_engine.types.effects import ActiveEffect, ActiveEffectChange
 from tests.c20_support import act, events, foe, monster_turn, pc, start, wizard
 
@@ -108,6 +115,17 @@ def test_a_penalty_comes_before_resistance_and_resistance_before_vulnerability(
     assert hit.roll is not None
     assert hit.roll.total == rolled - 5
     assert hit.amount == taken
+
+
+def test_an_items_check_names_what_gave_it_disadvantage() -> None:
+    handle, live = start([pc(HERO)], seed=1)
+    adjudicate(
+        handle,
+        Adjudication(target_id=HERO, kind="condition", condition="poisoned", reason="bad ale"),
+    )
+    act(handle, HERO, intent_type="use_item", item_id="rope", activity_id="rYGOWDRcT5jBKvzq")
+    [check] = events(live, CheckRolled)
+    assert (check.advantage, check.causes) == ("disadvantage", ["Poisoned"])
 
 
 def test_a_roll_names_what_gave_it_advantage_or_disadvantage() -> None:
