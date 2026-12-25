@@ -11,6 +11,8 @@ never forever.
 from __future__ import annotations
 
 import asyncio
+import gc
+import weakref
 from collections.abc import Iterator
 
 import pytest
@@ -25,6 +27,7 @@ from dnd5e_engine import (
     get_live,
     narration_events,
     orchestrator,
+    release_combat,
     start_combat,
 )
 from dnd5e_engine.events import CombatEnded
@@ -134,4 +137,43 @@ def test_a_reused_handle_id_keeps_its_new_combat(monkeypatch: pytest.MonkeyPatch
 def test_many_closed_combats_leave_a_bounded_registry() -> None:
     for n in range(orchestrator._ENDED_COMBATS_KEPT + 10):
         _end(_start(f"retention-bulk-{n}"))
+    assert len(registry) == orchestrator._ENDED_COMBATS_KEPT
+
+
+def test_a_released_combat_is_gone_at_once() -> None:
+    running, ended = _start("retention-released-live"), _start("retention-released-ended")
+    _end(ended)
+    memory = [weakref.ref(registry[handle.handle_id]) for handle in (running, ended)]
+    for handle in (running, ended):
+        release_combat(handle)
+        release_combat(handle)
+        with pytest.raises(UnknownHandleError):
+            get_live(handle)
+    gc.collect()
+    assert [live() for live in memory] == [None, None]
+
+
+def test_a_released_combat_ends_its_narration() -> None:
+    handle = _start("retention-released-narration")
+
+    async def _heard() -> list[str]:
+        stream = narration_events(handle)
+        first = await anext(stream)
+        release_combat(handle)
+        return [first.type, *[event.type async for event in stream]]
+
+    heard = asyncio.run(asyncio.wait_for(_heard(), timeout=5))
+    assert "combat_ended" not in heard
+    assert heard[0] == "round_started"
+
+
+def test_releasing_a_reused_handle_id_leaves_the_ended_combat_to_its_turn() -> None:
+    first = _start("retention-released-reuse")
+    _end(first)
+    second = _start("retention-released-reuse")
+    release_combat(second)
+    with pytest.raises(UnknownHandleError):
+        get_live(first)
+    for n in range(orchestrator._ENDED_COMBATS_KEPT + 1):
+        _end(_start(f"retention-after-release-{n}"))
     assert len(registry) == orchestrator._ENDED_COMBATS_KEPT

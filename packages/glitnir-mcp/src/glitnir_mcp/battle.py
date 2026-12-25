@@ -28,8 +28,8 @@ from dnd5e_engine import (
     adjudicate,
     advance_monster_turn,
     drain_pending_events,
-    end_combat,
     get_live,
+    release_combat,
     resolve_legendary_resistance,
     start_combat,
     submit_player_intent,
@@ -274,7 +274,7 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
             raise ReplayError(str(exc)) from exc
         yield battle
     finally:
-        await end_combat(started.handle)
+        release_combat(started.handle)
 
 
 __all__ = [

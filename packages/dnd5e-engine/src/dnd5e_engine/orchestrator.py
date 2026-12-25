@@ -17703,9 +17703,8 @@ async def narration_events(
 ) -> AsyncIterator[CombatEvent]:
     """Stream the combat's events to the narrator.
 
-    The iterator terminates when ``end_combat`` is called — the closer
-    drains a sentinel ``None`` onto the queue and we stop iteration on
-    receiving it.
+    The iterator terminates when ``end_combat`` or ``release_combat`` is called:
+    either puts a sentinel ``None`` on the queue, and we stop on receiving it.
     """
     live = _get_live(handle)
     while True:
@@ -17860,6 +17859,24 @@ def _keep_ended(live: _LiveCombat) -> None:
             del _REGISTRY[handle_id]
 
 
+def release_combat(handle: CombatHandle) -> None:
+    """Let go of a combat at once, live or ended: its handle is unknown from now on.
+
+    For a host that needs no outcome, or has read it. No event is emitted, and no
+    memory stays taken, as an ended combat's does (``_ENDED_COMBATS_KEPT``). A
+    running ``narration_events`` stream ends. An unknown handle is no error.
+    """
+    live = _REGISTRY.pop(handle.handle_id, None)
+    if live is None:
+        return
+    if live.ended:
+        kept = [entry for entry in _ENDED if entry[1] is not live]
+        _ENDED.clear()
+        _ENDED.extend(kept)
+    else:
+        live.event_queue.put_nowait(None)
+
+
 def _reset_registry_for_tests() -> None:
     """Wipe the in-memory registry. Test-only — no production caller.
 
@@ -17896,6 +17913,7 @@ __all__ = [
     "narration_events",
     "open_bonus_attacks",
     "preview_area",
+    "release_combat",
     "resolved_feature_activities",
     "start_combat",
     "submit_player_intent",

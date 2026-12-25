@@ -130,7 +130,8 @@ All exported names live in `__all__` in `src/dnd5e_engine/__init__.py`. The key 
 - `advance_monster_turn(handle)` — resolve the active monster's turn via its typed action
   repertoire + behavior gambits.
 - `end_combat(handle)` — close a combat and return an `EndCombatResult` (`.outcome`,
-  `.events`, `.final_active_effects`).
+  `.events`, `.final_active_effects`). It stays readable until 64 later combats have ended.
+- `release_combat(handle)`: let go of a combat at once, live or ended, without an outcome.
 - `narration_events(handle)` — async iterator streaming the `CombatEvent` union for the
   narrator.
 - `get_actor_active_effects(handle, entity_id)` — read-only snapshot of one combatant's

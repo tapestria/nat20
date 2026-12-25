@@ -66,6 +66,7 @@ TOP_LEVEL = {
     "recover_feature_uses",
     "recover_item_uses",
     "recover_slotless_casts",
+    "release_combat",
     "resolve_check",
     "resolve_legendary_resistance",
     "resolve_long_rest",

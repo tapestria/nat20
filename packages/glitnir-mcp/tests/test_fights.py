@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from dnd5e_engine import GridScene, WallSegment
 from dnd5e_engine.spatial import GridTopology
+from dnd5e_engine.testing import registry
 from mcp import Client
 
 from glitnir_mcp import battle, fights
@@ -301,6 +302,16 @@ async def test_more_than_a_dozen_monsters_are_refused(player: Player) -> None:
     await player.begin(BROM)
     await player.denied("start_fight", monsters=["rat"] * 13)
     assert "goblin-warrior" in await player.denied("start_fight", monsters=["goblin"])
+
+
+async def test_no_fight_stays_in_the_engine_after_a_call(player: Player, dice: Dice) -> None:
+    dice(4)
+    await player.begin(BROM)
+    await player.play("start_fight", monsters=["ogre"], distance_ft=60)
+    await player.play("fight_action", action="dodge")
+    await player.denied("fight_action", action="attack", targets=["Nobody"])
+    await player.play("get_campaign")
+    assert not registry
 
 
 async def test_an_opening_is_told_once(player: Player, dice: Dice) -> None:
