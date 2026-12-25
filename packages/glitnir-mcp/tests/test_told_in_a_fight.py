@@ -588,7 +588,7 @@ async def test_a_preview_is_refused_when_the_cast_would_be(player: Player) -> No
     assert "nothing was spent" in text
 
 
-async def test_a_raging_caster_is_told_why_there_is_no_spell(player: Player) -> None:
+async def test_a_raging_caster_is_told_why_there_is_no_spell(player: Player, dice: Dice) -> None:
     grim = {
         **MIRA,
         "name": "Grim",
@@ -598,6 +598,7 @@ async def test_a_raging_caster_is_told_why_there_is_no_spell(player: Player) -> 
         "spells": ["fire bolt"],
     }
     await player.begin(grim)
+    dice(1)
     await player.play("start_fight", monsters=["ogre"], distance_ft=60)
     await player.play("fight_action", action="use_feature", feature="rage")
     assert "Nobody casts spells while raging" in await no_cast(player, "fire bolt", "Ogre")
