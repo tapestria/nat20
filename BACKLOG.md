@@ -1455,7 +1455,8 @@ zone + apply logic:
   its table. Conjure Celestial, Spirit Guardians and Stinking Cloud, whose cast
   is their first use, still resolve it at the cast and never again, Stinking Cloud
   on a named creature only: it has no save for who stands in the cloud around a
-  cell. Web's save happens at the cast too, where SRD 5.2 has it when a creature
+  cell, and its Poisoned, "can't take an action or a Bonus Action", costs neither.
+  Web's save happens at the cast too, where SRD 5.2 has it when a creature
   "enters the webs" or "starts its turn there"; and nothing in a fight burns
   it. Silence at a cell deafens nobody. Needs a
   per-activity timing signal and a turn-boundary producer (see "No

@@ -379,6 +379,19 @@ def _two(spell: str) -> tuple[CombatHandle, _LiveCombat, Dice]:
     return _cast(spell, *pair, target_ids=[FOE, "mon:other"])
 
 
+def test_stinking_cloud_poisons_for_one_turn_and_lingers() -> None:
+    """SRD 5.2: "Each creature that starts its turn in the Sphere must succeed on a
+    Constitution saving throw or have the Poisoned condition until the end of the current
+    turn", while "the cloud lingers in the air for the duration"."""
+    handle, live, _ = _cast("stinking-cloud")
+    assert "poisoned" in live.active_conditions[FOE]
+    monster_turn(handle)
+    assert "poisoned" not in live.active_conditions[FOE]
+    assert _repeats(live) == []
+    assert events(live, ConcentrationDropped) == []
+    assert combatant(live, WIZ).concentration_effect_id == "effect:stinking-cloud"
+
+
 def test_concentration_ends_with_the_last_creature_held() -> None:
     """SRD 5.2 Hold Person: "ending the spell on itself on a success"; with nobody left the
     spell has ended, and there is nothing to concentrate on."""

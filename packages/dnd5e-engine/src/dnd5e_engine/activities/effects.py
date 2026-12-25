@@ -78,6 +78,10 @@ _MOMENT_BY_SOURCE: dict[str, tuple[str, str]] = {
     "holy-aura": ("end", "its"),
     "ring-of-elemental-command": ("start", "your"),
     "staff-of-thunder-and-lightning": ("end", "your"),
+    # "Each creature that starts its turn in the Sphere must succeed ... or have the
+    # Poisoned condition until the end of the current turn": the save rolled at the cast
+    # stands for the one at the start of the creature's next turn.
+    "stinking-cloud": ("end", "its"),
 }
 
 

@@ -777,6 +777,8 @@ _UNSAID = {
         ("blade-barrier", "wall-of-fire", "wall-of-thorns", "wind-wall"),
         "the saves of the others in its area, and what it does after this turn",
     ),
+    "stinking-cloud": "the saves of the others in its area and of whoever starts a later turn "
+    "there, and that a creature Poisoned by it can't take an action or a Bonus Action",
     "haste": "the extra action it gives each turn, and the lethargy when it ends",
     **dict.fromkeys(
         ("black-tentacles", "cloudkill", "insect-plague", "moonbeam"),

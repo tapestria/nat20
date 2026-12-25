@@ -483,6 +483,45 @@ async def test_help_shakes_a_hero_out_of_a_stupor(player: Player, dice: Dice) ->
     assert "Mira loses concentration on Hypnotic Pattern." in text
 
 
+async def test_a_stinking_cloud_poisons_for_a_turn(player: Player, dice: Dice) -> None:
+    await player.begin(caster("stinking cloud"), BROM)
+    await _hold_brom(player, dice, "stinking cloud", "poisoned")
+    assert ", poisoned" in await turn_of(player, "Brom")
+    text = await player.play("fight_action", action="end_turn")
+    assert "Stinking Poison on Brom ends" in text
+    assert ", poisoned" not in text
+    assert "loses concentration" not in text
+
+
+async def test_a_stinking_cloud_leaves_later_turns_to_the_text(player: Player, dice: Dice) -> None:
+    dice(3)
+    await player.begin(caster("stinking cloud"))
+    await player.play("start_fight", monsters=["ogre"], distance_ft=60)
+    await turn_of(player, "Mira")
+    text = await cast(player, "stinking cloud", "Ogre 1")
+    assert (
+        "doesn't work out the saves of the others in its area and of whoever starts a later turn "
+        "there, and that a creature Poisoned by it can't take an action or a Bonus Action."
+    ) in text
+
+
+async def test_a_bolt_from_the_caster_ends_her_suggestion(player: Player, dice: Dice) -> None:
+    await player.begin(caster("suggestion", "magic missile"))
+    for seed in range(1, 40):
+        dice(seed)
+        await player.play("start_fight", monsters=["ogre"], distance_ft=60)
+        await turn_of(player, "Mira")
+        if "Ogre 1 is now charmed." in await cast(player, "suggestion", "Ogre 1"):
+            await turn_of(player, "Mira")
+            text = await cast(player, "magic missile", "Ogre 1")
+            assert "Ogre 1 is no longer charmed." in text
+            assert "Mira loses concentration on Suggestion." in text
+            return
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    pytest.fail("the ogre never listened")
+
+
 async def _hold_brom(player: Player, dice: Dice, spell: str, condition: str) -> None:
     """Mira casts ``spell`` on Brom, far from a foe, until he fails his save and she
     doesn't."""

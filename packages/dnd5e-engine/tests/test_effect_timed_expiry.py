@@ -160,9 +160,9 @@ def test_turns_exempt_for_concentration_effects() -> None:
 
     async def _run() -> Any:
         eff = ActiveEffect(
-            id="effect:stinking-poison",
-            name="Stinking Poison",
-            origin="cast:stinking-cloud:char:hero",
+            id="effect:held",
+            name="Held",
+            origin="cast:held:char:hero",
             target_id="mon:foe",
             duration=ActiveEffectDuration(turns=1),
             flags={"concentration": True},
