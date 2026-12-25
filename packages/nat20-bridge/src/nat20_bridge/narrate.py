@@ -317,7 +317,9 @@ def _concentration_label(e: Any, names: dict[str, str]) -> str:
 def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.effect.target_id, names)
     if e.effect.flags.get("concentration_anchor"):
-        return f"{who} concentrates on {e.effect.name}."
+        # Of a spell that goes on once its last creature is free of it, such as Web.
+        still = "still " if e.effect.flags.get("concentration_goes_on") else ""
+        return f"{who} {still}concentrates on {e.effect.name}."
     concentration = " (concentration)" if e.effect.flags.get("concentration") else ""
     return f"{e.effect.name} takes effect on {who}{concentration}."
 

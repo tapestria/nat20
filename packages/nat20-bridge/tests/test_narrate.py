@@ -559,3 +559,18 @@ def test_an_act_is_called_what_its_stat_block_calls_it() -> None:
     assert refused("captains-charm", names) == "Goblin 1 can't use Captain's Charm (no slot)."
     assert refused("captains-charm", {}) == "Goblin 1 can't use Captains Charm (no slot)."
     assert not any("(" in name for name in names.values())
+
+
+def test_a_spell_that_goes_on_is_not_told_as_a_new_one() -> None:
+    def told(**flags: bool) -> str:
+        anchor = ActiveEffect(
+            id="effect:web",
+            name="Web",
+            origin="cast:web:char:elara",
+            target_id="char:elara",
+            flags={"concentration": True, "concentration_anchor": True} | flags,
+        )
+        return narrate([EffectApplied(effect=anchor)], NAMES)
+
+    assert told() == "Elara concentrates on Web."
+    assert told(concentration_goes_on=True) == "Elara still concentrates on Web."
