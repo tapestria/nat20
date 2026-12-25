@@ -17,7 +17,7 @@ from tests.test_accounts import Glitnir, _cli, _free_port, _sign_in_service
 _PAGE = "https://rules.example.com/limits"
 _PIP = BROM | {"name": "Pip"}
 _ADA = BROM | {"name": "Ada"}
-_PLAN = "This campaign can have 2 living characters, companions who fight included"
+_PLAN = "This campaign can have 2 living characters played by the players"
 
 
 @contextmanager
@@ -153,6 +153,18 @@ async def test_the_refusals_say_what_stands_in_the_way(tmp_path: Path, unlimited
             assert "Ada" not in await player.play("get_campaign")
 
 
+async def test_a_full_account_hears_it_before_the_first_question_and_can_finish_its_heroes(
+    tmp_path: Path, unlimited: Path
+) -> None:
+    with _server(tmp_path, *_limits(unlimited)) as glitnir:
+        async with glitnir.player("user_full") as player:
+            await player.begin(BROM, _PIP)
+            assert "can have 2 living characters" in await player.denied("add_character")
+            for name in ("Brom", "Pip"):
+                reply = await player.play("add_character", replaces=name, gold=5)
+                assert "5 GP" in reply or "Saved, and can play now." in reply
+
+
 async def test_the_dead_free_a_place_and_replacing_and_reviving_go_on(
     tmp_path: Path, unlimited: Path
 ) -> None:
@@ -286,7 +298,7 @@ async def test_one_limit_alone_without_a_page(tmp_path: Path) -> None:
     with _server(tmp_path, "--living-per-campaign=1") as glitnir:
         async with glitnir.player("user_alone") as player:
             text = await player.call("start_campaign", name="Solo")
-            assert "can have 1 living character, companions" in text
+            assert "can have 1 living character played by" in text
             player.code = code_in(text)
             await player.play("add_character", **BROM)
             assert await player.denied("add_character", **_PIP) == (
@@ -321,3 +333,23 @@ def test_limits_half_set_never_start(tmp_path: Path, options: tuple[str, ...], r
     stopped = _cli(tmp_path, *options)
     assert stopped.returncode == 2
     assert reason in stopped.stderr
+
+
+async def test_npcs_do_not_count_and_joining_the_party_does(
+    tmp_path: Path, unlimited: Path
+) -> None:
+    with _server(tmp_path, *_limits(unlimited)) as glitnir:
+        async with glitnir.player("user_crowd") as player:
+            await player.begin(BROM, _PIP)
+            for name in ("Vero", "Maren", "Tomas"):
+                await player.play("save_npc", name=name, stat_block="commoner")
+            # A foe that hurts nobody: a commoner would fall to most others.
+            harmless = {"monsters": ["shrieker fungus"], "distance_ft": 60}
+            await player.play("start_fight", **harmless, allies=["Vero"])
+            await player.play("end_fight")
+            joining = BROM | {"name": "Vero", "replaces": "Vero"}
+            refusal = await player.denied("add_character", **joining)
+            assert "can have 2 living characters" in refusal
+            assert "- Vero: " in await player.play("get_campaign")
+            _write(unlimited, "user_crowd\n")
+            assert "joins the party" in await player.play("add_character", **joining)

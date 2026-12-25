@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from typing import Any, Literal, cast, get_args
@@ -21,13 +22,22 @@ from dnd5e_engine.activities.teleport import TELEPORT_FEATURES, TELEPORT_SPELLS,
 from dnd5e_engine.areas import area_activity, area_template, creature_count
 from dnd5e_engine.events import DamageType, IntentType
 from dnd5e_engine.rest import SLOTLESS_CAST_COUNTER_PREFIX
+from dnd5e_engine.rules.conditions import conditions_block_actions
 from dnd5e_engine.spatial import GridTopology
-from dnd5e_engine.spellcasting import attack_count, resolve_target_count
+from dnd5e_engine.spellcasting import (
+    attack_count,
+    counted_activity,
+    creatures_affected,
+    follows_a_hit,
+    only_on_its_caster,
+)
 from dnd5e_engine.types.combat import Combatant
 
 from glitnir_mcp import picks, srd
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.items import kind_of
+from glitnir_mcp.names import matching, several
+from glitnir_mcp.srd import key
 
 Action = Literal[
     "attack",
@@ -86,12 +96,39 @@ _ONLY_ON = {
     "hold-person": ("humanoid",),
 }
 # Spells that fill an area, of which the engine plays the save of one creature.
-ONE_OF_ITS_AREA = frozenset({"conjure-celestial", "spirit-guardians", "stinking-cloud"})
+ONE_OF_ITS_AREA = frozenset(
+    {
+        "blade-barrier",
+        "confusion",
+        "conjure-celestial",
+        "spirit-guardians",
+        "stinking-cloud",
+        "wall-of-fire",
+        "wall-of-thorns",
+        "wind-wall",
+    }
+)
 _NAMES_ITS_TARGET = {
     "grapple": "who to grapple",
-    "help": "the foe next to the hero that an ally will attack",
+    "help": "the foe next to the hero that an ally will attack, or who is dying there, to "
+    "stabilize them",
     "shove": "who to shove",
 }
+# Features that change a roll, an attack or the turn itself, for which the engine has no rule
+# and no other tool a place.
+_NO_PLACE = frozenset(
+    {
+        "brutal-strike",
+        "frenzy",
+        "patient-defense",
+        "quickened-spell",
+        "reckless-attack",
+        "sacred-weapon",
+        "steady-aim",
+        "step-of-the-wind",
+        "stunning-strike",
+    }
+)
 # What the engine does by itself with a feature that a player may want to use.
 _BY_ITSELF = {
     "sneak-attack": "It counts by itself, once a turn, on a hit that qualifies: with a Finesse or "
@@ -140,6 +177,7 @@ class Scene:
 
     view: LiveCombatView
     grid: GridScene
+    ground: GridTopology
     names: dict[str, str]
     actor: Combatant
     equipment: tuple[str, ...]
@@ -165,6 +203,35 @@ class Scene:
         view, me = self.view, self.actor.entity_id
         side = view.party_ids if me in view.party_ids else view.encounter_ids
         return side | {i for i, summon in view.summons.items() if summon.owner_id in side}
+
+    def level_ground(self) -> GridTopology:
+        """The same map with all of its ground at one height."""
+        return GridTopology(self.grid.model_copy(update={"elevation_ft": {}, "stairs": []}))
+
+    def behind(self, there: str, places: Mapping[str, str]) -> dict[str, list[str]]:
+        """The names of the ``places`` that nobody sees from ``there``, by what hides them."""
+        hidden = {n: at for n, at in places.items() if not self.ground.has_line_of_sight(there, at)}
+        if not hidden or not self.ground.has_heights:
+            return {"a wall": [*hidden]} if hidden else {}
+        level = self.level_ground()
+        by: dict[str, list[str]] = {}
+        for name, at in hidden.items():
+            what = "higher ground" if level.has_line_of_sight(there, at) else "a wall"
+            by.setdefault(what, []).append(name)
+        return by
+
+    def in_the_way(self) -> tuple[set[str], set[str]]:
+        """The cells of enemies, which the engine walks round, and of those who can't act,
+        which it walks over as over rough ground. It walks through friends."""
+        view, me = self.view, self.actor.entity_id
+        side = view.party_ids if me in view.party_ids else view.encounter_ids
+        enemies: set[str] = set()
+        slow: set[str] = set()
+        for other in view.initiative:
+            if other.is_alive and other.entity_id not in side:
+                down = conditions_block_actions([c.condition for c in other.conditions])
+                (slow if down else enemies).add(view.actor_zone[other.entity_id])
+        return enemies, slow
 
 
 def build_intent(request: Request, scene: Scene) -> PlayerIntent:
@@ -203,7 +270,9 @@ def _check_wanted_dead(request: Request, dead: list[str]) -> None:
             return
         if not {a.kind for a in spell.activities} & {"attack", "damage", "save"}:
             return
-    elif request.action not in _STRIKES:
+    elif request.action not in _STRIKES and "flurry" not in srd.key(
+        f"{request.feature} {request.option}"
+    ):
         return
     raise GameError(f"{_listed(dead)}: dead already. Name someone who still stands.")
 
@@ -223,20 +292,19 @@ def _willing(request: Request, scene: Scene) -> tuple[str, ...]:
 
 def find_creature(name: str, view: LiveCombatView, names: dict[str, str]) -> str:
     """The id of the creature called ``name``; "goblin" will do when only one
-    goblin still stands."""
-    wanted = " ".join(name.split()).casefold()
+    goblin still stands. Whoever stands comes before the fallen, but for a full name."""
     here = {c.entity_id: names.get(c.entity_id, c.name) for c in view.initiative}
-    for entity_id, title in here.items():
-        if wanted in (entity_id.casefold(), title.casefold()):
-            return entity_id
     out = view.dead_ids | view.knocked_out_ids
-    partial = [i for i, title in here.items() if wanted in title.casefold() and i not in out]
-    if wanted and len(partial) == 1:
-        return partial[0]
-    raise GameError(
-        f"{'More than one creature is' if partial else 'Nobody here is'} called {name[:60]!r}. "
-        f"In this fight: {', '.join(here.values())}."
-    )
+    standing = {i: title for i, title in here.items() if i not in out}
+    exact = [i for i, title in here.items() if key(name) in (key(title), key(i))]
+    found = exact or matching(name, standing) or matching(name, here)
+    if len(found) > 1:
+        raise several(name, [here[i] for i in found])
+    if not found:
+        raise GameError(
+            f"Nobody here is called {name[:60]!r}. In this fight: {', '.join(here.values())}."
+        )
+    return found[0]
 
 
 def _damage_type(name: str | None) -> str | None:
@@ -273,7 +341,7 @@ def _strike_again(spell: str, scene: Scene, target: str) -> dict[str, Any]:
             "spell."
         )
     there = scene.view.actor_zone[target]
-    near = distance_ft(force.zone_id, there) <= 5
+    near = scene.ground.within_range(force.zone_id, there, 5)
     return {
         "spell_id": slug,
         "target_zone_id": force.zone_id if near else there,
@@ -356,8 +424,7 @@ def _cast(request: Request, scene: Scene, targets: tuple[str, ...]) -> dict[str,
         fields |= {"activity_id": _option(choice, {o.id: o.name for o in options})}
     slot = _slot(request, spell.level, slug, scene)
     freely = slot in (None, spell.level) and scene.casts_on_oneself(slug)
-    # False Life's Temporary Hit Points are the caster's, and nobody's to name.
-    if freely or slug == "false-life":
+    if freely or only_on_its_caster(spell):
         if targets not in ((), (scene.actor.entity_id,)):
             without = " without a slot" if freely else ""
             raise GameError(
@@ -394,6 +461,19 @@ def why_not_in_a_fight(spell: Any) -> str:
     return ""
 
 
+def what_a_smite_needs(slug: str | None) -> str:
+    """What comes before a spell that goes with a hit, or "" for any other."""
+    spell = srd.library().get_spell(slug or "")
+    needed = follows_a_hit(spell) if spell else None
+    if spell is None or needed is None:
+        return ""
+    weapon = "a Melee weapon or an Unarmed Strike" if needed == "melee" else "a weapon"
+    return (
+        f"{spell.name} goes with a hit: attack with {weapon} first, and once that hits, cast it "
+        "on the creature hit, before anything else."
+    )
+
+
 def _instead_of(spell: Any) -> str:
     if spell.slug == "true-strike":
         return "Use attack with the weapon instead, or let the caster choose another spell."
@@ -424,6 +504,11 @@ def _check_count(
 ) -> None:
     """The engine would leave out who is named beyond what the spell affects."""
     _check_rays(spell, level, scene, targets)
+    if len(targets) > 1 and spell.slug in ONE_OF_ITS_AREA:
+        raise GameError(
+            f"The rules engine plays {spell.name} for one creature. Name that one in `targets`. "
+            "The reply gives the text to apply to the others."
+        )
     activities = [a for a in spell.activities if activity_id in (None, a.id)]
     if (
         len(targets) <= 1
@@ -433,27 +518,22 @@ def _check_count(
         or spell.slug in TELEPORT_SPELLS
     ):
         return
-    if spell.slug in ONE_OF_ITS_AREA:
-        raise GameError(
-            f"The rules engine plays {spell.name} for one creature. Name that one in `targets`. "
-            "The reply gives the text to apply to the others."
-        )
-    formula = activities[0].target.affects.count
-    most = resolve_target_count(formula, cast_level=level) or 1
+    counted = counted_activity(spell, activities)
+
+    def most_at(cast_level: int) -> int:
+        return creatures_affected(spell, counted, cast_level=cast_level) if counted else 1
+
+    most = most_at(level)
     if len(targets) <= most:
+        if counted and counted.kind != "damage" and len(set(targets)) < len(targets):
+            raise GameError(f"{spell.name} affects each creature once. Name nobody twice.")
         return
-    enough = next(
-        (at for at in range(level + 1, 10) if len(targets) <= (_most(formula, at) or 0)), None
-    )
+    enough = next((at for at in range(level + 1, 10) if len(targets) <= most_at(at)), None)
     higher = f", or cast it with `slot_level` {enough}" if enough and spell.level else ""
     raise GameError(
         f"{spell.name} affects {most} creature{'s' if most > 1 else ''} here. Name at most "
         f"{most} in `targets`{higher}."
     )
-
-
-def _most(formula: str, level: int) -> int | None:
-    return resolve_target_count(formula, cast_level=level)
 
 
 def _check_rays(spell: Any, level: int, scene: Scene, targets: tuple[str, ...]) -> None:
@@ -524,6 +604,8 @@ def _use_feature(request: Request, scene: Scene, targets: tuple[str, ...]) -> di
     feature = srd.lookup("features", slug)
     options = {a.id: a.name or feature.name for a in feature.activities if a.id in usable}
     activity = _option(request.option, options)
+    if slug == "monks-focus" and activity is None:
+        raise GameError(f"Say which way to use it, as `option`: {_listed(options.values())}.")
     aim: dict[str, Any] = {}
     if used := activity or next(iter(options), None):
         _check_damage_type(slug, used, request)
@@ -549,6 +631,14 @@ def _check_usable(slug: str, request: Request, scene: Scene) -> None:
     if slug not in scene.features:
         return  # the engine says that the character doesn't have it
     feature = srd.lookup("features", slug)
+    called = feature.name
+    if len(feature.activities) > 1 and request.option:
+        called = request.option.partition(" (")[0]
+    if srd.key(called).replace(" ", "-") in _NO_PLACE:
+        raise GameError(
+            f"These fights don't play {called}, and no other tool can. Nothing was spent: say so, "
+            "and let the player choose something else."
+        )
     if slug in _BY_ITSELF:
         raise GameError(f"{feature.name} is no action. {_BY_ITSELF[slug]}.")
     if not feature.activities:
@@ -582,10 +672,13 @@ def _check_damage_type(slug: str, activity_id: str, request: Request) -> None:
 def _feature_named(name: str, scene: Scene) -> tuple[str, str | None]:
     """The feature, and the option of it when ``name`` is one: Flurry of Blows is a
     way to use a Monk's Focus."""
+    wanted = srd.key(name)
     try:
-        return srd.find("features", name), None
+        found = srd.find("features", name)
+        # Two classes have a Channel Divinity.
+        own = (s for s in scene.features if srd.key(srd.name_of("features", s)) == wanted)
+        return found if found in scene.features else next(own, found), None
     except GameError:
-        wanted = srd.key(name)
         for slug in scene.features:
             for activity in srd.lookup("features", slug).activities:
                 if wanted and wanted == srd.key(activity.name):
@@ -679,7 +772,7 @@ def _check_teleport(
     if len(others) > 1 or any(
         other not in scene.friends
         or other in view.dead_ids
-        or distance_ft(here, view.actor_zone[other]) > 5
+        or not scene.ground.within_range(here, view.actor_zone[other], 5)
         for other in others
     ):
         raise GameError(
@@ -735,6 +828,8 @@ def _lands_on_a_cell(category: srd.Category, slug: str, activity_id: str | None)
 
 def _needs_target(category: srd.Category, slug: str, activity_id: str | None) -> bool:
     entry = srd.lookup(category, slug)
+    if slug == "monks-focus":
+        return False  # Its strikes come after, each an attack of its own.
     if entry.activities and entry.activities[0].kind == "attack":
         return True
     on_the_user = category == "spells" and str(entry.range.units) == "self"
@@ -793,25 +888,16 @@ def _named_cell(cell: str, grid: GridScene) -> str:
     return named
 
 
-def distance_ft(a: str, b: str) -> int:
-    """Five feet a cell, diagonals included."""
-    (ax, ay), (bx, by) = parse_cell(a), parse_cell(b)
-    return max(abs(ax - bx), abs(ay - by)) * 5
-
-
 def _cell_toward(target: str, scene: Scene) -> str:
     """How far this turn's movement goes on the cheapest way to a free cell next
     to the target."""
     view, me = scene.view, scene.actor.entity_id
     here, there = view.actor_zone[me], view.actor_zone[target]
-    ground = GridTopology(scene.grid)
-    if distance_ft(here, there) <= 5 and ground.has_line_of_sight(here, there):
+    ground = scene.ground
+    if ground.within_range(here, there, 5) and ground.has_line_of_sight(here, there):
         raise GameError(f"{scene.actor.name} is already next to {scene.names[target]}.")
-    side = view.party_ids if me in view.party_ids else view.encounter_ids
-    standing = {c.entity_id: view.actor_zone[c.entity_id] for c in view.initiative if c.is_alive}
-    taken = set(standing.values())
-    # The engine walks round enemies and through friends, and so must this.
-    enemies = {cell for i, cell in standing.items() if i not in side}
+    taken = {view.actor_zone[c.entity_id] for c in view.initiative if c.is_alive}
+    enemies, slow = scene.in_the_way()
     column, row = parse_cell(there)
     around = [cell_id(column + x, row + y) for x in (-1, 0, 1) for y in (-1, 0, 1)]
     beside = [
@@ -819,24 +905,89 @@ def _cell_toward(target: str, scene: Scene) -> str:
         for cell in around
         if ground.is_adjacent(there, cell) and ground.has_line_of_sight(there, cell)
     ]
-    ways = [ground.shortest_path(here, cell, avoid=enemies) for cell in beside if cell not in taken]
-    found = list(filter(None, ways)) or [ground.shortest_path(here, there, avoid=enemies - {there})]
-    route = min(found, key=lambda way: _cost(way, ground))
+    ways = [
+        ground.shortest_path(here, cell, avoid=enemies, slow=slow)
+        for cell in beside
+        if cell not in taken
+    ]
+    found = list(filter(None, ways)) or [
+        ground.shortest_path(here, there, avoid=enemies - {there}, slow=slow)
+    ]
+    route = min(found, key=lambda way: _cost(way, ground, slow))
     if not route:
-        raise GameError(f"No way leads to {scene.names[target]} now.")
+        steps = _no_steps_to(there, scene) if ground.has_heights else ""
+        raise GameError(f"No way leads to {scene.names[target]} now.{steps}")
     budget = scene.actor.movement_remaining
     reached = [
         cell
         for steps, cell in enumerate(route[1:], start=2)
-        if cell not in taken and _cost(route[:steps], ground) <= budget
+        if cell not in taken and _cost(route[:steps], ground, slow) <= budget
     ]
     if not reached:
         raise GameError(f"{scene.actor.name} can't get closer: {budget} ft of movement left.")
     return reached[-1]
 
 
-def _cost(way: list[str], ground: GridTopology) -> int:
-    return sum(ground.edge_distance(a, b) or 0 for a, b in pairwise(way))
+def over_an_edge(cell: str, scene: Scene) -> str:
+    """The edge between two heights that a walk to ``cell`` would lead over, and the way
+    round by the steps, or "" when no edge is in the way."""
+    ground, here = scene.ground, scene.view.actor_zone[scene.actor.entity_id]
+    enemies, slow = scene.in_the_way()
+    straight = scene.level_ground().shortest_path(here, cell, avoid=enemies, slow=slow)
+    edges = [
+        _edge_on(*two, scene) for two in pairwise(straight) if ground.edge_distance(*two) is None
+    ]
+    if not edges:
+        return ""
+    a, b, rise = next((edge for edge in edges if edge[:2] in pairwise(straight)), edges[0])
+    way = ground.shortest_path(here, cell, avoid=enemies, slow=slow)
+    if way and _cost(straight, scene.level_ground(), slow) > scene.actor.movement_remaining:
+        # Too far without the edge too.
+        return f"The way there takes {_cost(way, ground, slow)} ft{_steps_on(way, scene)}."
+    said = f"There is an edge {abs(rise)} ft {'up' if rise > 0 else 'down'} between {a} and {b}."
+    if not way:
+        return said + _no_steps_to(cell, scene)
+    return f"{said} The way there takes {_cost(way, ground, slow)} ft{_steps_on(way, scene)}."
+
+
+def _edge_on(a: str, b: str, scene: Scene) -> tuple[str, str, int]:
+    """The two cells at the edge that keeps a step from ``a`` to ``b``, and how much higher
+    the second lies. A diagonal step between two cells of one height can lead past the end of
+    an edge beside it."""
+    (ax, ay), (bx, by) = parse_cell(a), parse_cell(b)
+    corners = cell_id(bx, ay), cell_id(ax, by)
+    feet = scene.ground.elevation_ft
+    stairs = {frozenset(pair) for pair in scene.grid.stairs}
+    beside = [two for corner in corners for two in ((a, corner), (corner, b))]
+    for low, high in ((a, b), *(two for two in beside if frozenset(two) not in stairs)):
+        if feet(low) != feet(high):
+            return low, high, feet(high) - feet(low)
+    return a, b, 0
+
+
+def _steps_on(way: list[str], scene: Scene) -> str:
+    """The flights of steps on a way, each by the cell of its first step, or "" without."""
+    pairs = {frozenset(pair) for pair in scene.grid.stairs}
+    taken = [frozenset(two) in pairs for two in pairwise(way)]
+    first = [
+        min(two, key=scene.ground.elevation_ft)
+        for before, now, two in zip([False, *taken], taken, pairwise(way), strict=False)
+        if now and not before
+    ]
+    return f", by the steps at {', then '.join(first)}" if first else ""
+
+
+def _no_steps_to(cell: str, scene: Scene) -> str:
+    """Why nobody can walk to ``cell``: no steps lead there, or enemies bar them."""
+    here = scene.view.actor_zone[scene.actor.entity_id]
+    way = scene.ground.shortest_path(here, cell)
+    if not way:
+        return " No steps lead there."
+    return f" Enemies bar the way{_steps_on(way, scene).removeprefix(',')}."
+
+
+def _cost(way: list[str], ground: GridTopology, slow: set[str]) -> int:
+    return sum(ground.edge_distance(a, b, slow=slow) or 0 for a, b in pairwise(way))
 
 
 _FIELDS = {
@@ -858,8 +1009,8 @@ __all__ = [
     "Scene",
     "block_attacks",
     "build_intent",
-    "distance_ft",
     "find_creature",
+    "over_an_edge",
     "spell_cast_by",
     "stat_block_of",
     "weapons_of",

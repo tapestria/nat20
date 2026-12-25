@@ -96,7 +96,7 @@ async def test_homebrew_works_in_every_campaign_of_its_account(glitnir: Glitnir)
 
         await _another_story(player, "Third")
         ready = BROM | {"equipment": ["emberfang", "chain mail"]}
-        text = await player.play("add_character", **ready)
+        text = await player.sheet(**ready)
         assert "emberfang (homebrew)" in text
         assert "Ask the player whether it belongs in this story." in text
 
@@ -120,8 +120,8 @@ async def test_nobody_else_sees_homebrew(glitnir: Glitnir) -> None:  # noqa: F81
             await other.denied(
                 "make_check", character="frost wolf", kind="skill", name="stealth", dc=10
             ),
-            await other.denied("remove_item", name="emberfang"),
-            await other.denied("remove_monster", name="frost wolf"),
+            await other.denied("remove_creation", kind="item", name="emberfang"),
+            await other.denied("remove_creation", kind="monster", name="frost wolf"),
             await other.call("search_srd", query="emberfang"),
             await maker.call("search_srd", query="emberfang"),
             await maker.refused("get_srd_entry", name="frost wolf"),
@@ -133,7 +133,7 @@ async def test_nobody_else_sees_homebrew(glitnir: Glitnir) -> None:  # noqa: F81
         # The same names are free for the other account, and stay two things.
         assert (await other.play("create_item", **EMBERFANG | {"bonus": 3})).startswith("Made")
         assert "+1 to attack" in await maker.play("find_items", query="emberfang")
-        assert "Removed" in await other.play("remove_item", name="emberfang")
+        assert "Removed" in await other.play("remove_creation", kind="item", name="emberfang")
         kept = json.loads(_cli(glitnir.data, "--export-account", "user_makes").stdout)["homebrew"]
         assert [made["name"] for made in kept["items"]] == ["Emberfang"]
 
@@ -261,16 +261,17 @@ async def test_two_versions_of_one_thing_never_replace_each_other(glitnir: Glitn
         await player.call("delete_campaign", campaign=first, name="The Sunken Keep")
         player.code = second
         await player.play("change_inventory", character="Brom", lose={"dusk mail": 1})
-        text = await player.play("remove_item", name="dusk mail")
+        text = await player.play("remove_creation", kind="item", name="dusk mail")
         assert "keeps a different Dusk Mail, from another campaign: find_items shows it" in text
-        text = await player.play("remove_monster", name="frost wolf")
+        text = await player.play("remove_creation", kind="monster", name="frost wolf")
         assert "keeps a different Frost Wolf, from another campaign: find_monsters" in text
         assert "AC 19" in await player.play("find_items", query="dusk mail")
         assert "HP 70" in await player.play("find_monsters", query="frost wolf")
 
         # Once more takes the account's.
-        for tool, name in (("remove_item", "dusk mail"), ("remove_monster", "frost wolf")):
-            assert "and the player's account" in await player.play(tool, name=name)
+        for kind, name in (("item", "dusk mail"), ("monster", "frost wolf")):
+            removed = await player.play("remove_creation", kind=kind, name=name)
+            assert "from the player's account. This campaign didn't have it." in removed
         for tool in ("find_items", "find_monsters"):
             assert " fits. " in await player.play(tool, source="homebrew")
 
@@ -299,11 +300,11 @@ async def test_an_item_and_a_monster_may_share_a_name(glitnir: Glitnir) -> None:
         await player.begin()
         await player.play("create_item", **EMBERFANG)
         await player.play("create_monster", **FROST_WOLF | {"name": "Emberfang"})
-        await player.play("remove_item", name="emberfang")
+        await player.play("remove_creation", kind="item", name="emberfang")
         await _another_story(player, "Second")
         assert "Emberfang" in await player.play("find_monsters", source="homebrew")
         assert "No item fits" in await player.play("find_items", source="homebrew")
-        await player.play("remove_monster", name="emberfang")
+        await player.play("remove_creation", kind="monster", name="emberfang")
         assert "No monster fits" in await player.play("find_monsters", source="homebrew")
 
 
@@ -315,9 +316,11 @@ async def test_armor_in_the_pack_is_owned_too(glitnir: Glitnir) -> None:  # noqa
         second = await _another_story(player, "Second", BROM)
         await player.play("change_inventory", character="Brom", gain={"dusk mail": 1})
         player.code = first
-        await player.play("remove_item", name="dusk mail")
+        await player.play("remove_creation", kind="item", name="dusk mail")
         player.code = second
-        assert "Brom has Dusk Mail" in await player.denied("remove_item", name="dusk mail")
+        assert "Brom has Dusk Mail" in await player.denied(
+            "remove_creation", kind="item", name="dusk mail"
+        )
         worn = await player.play("change_inventory", character="Brom", wear=["dusk mail"])
         assert "puts on dusk-mail (homebrew)" in worn
 
@@ -373,8 +376,8 @@ async def test_a_change_elsewhere_leaves_a_hero_and_a_fight_as_they_were(tmp_pat
                 assert await player.play("get_campaign") == before
 
                 player.code = first
-                await player.play("remove_item", name="dusk mail")
-                removed = await player.play("remove_monster", name="frost wolf")
+                await player.play("remove_creation", kind="item", name="dusk mail")
+                removed = await player.play("remove_creation", kind="monster", name="frost wolf")
                 assert "Another campaign that has it keeps it." in removed
                 assert "No item fits" in await player.play("find_items", source="homebrew")
         with server.running():
@@ -400,7 +403,7 @@ async def test_a_name_from_another_campaign_is_not_overwritten(glitnir: Glitnir)
         assert "To use it here, call start_fight." in text
         assert "1d6 fire" in await player.play("find_items", query="emberfang")
 
-        await player.play("remove_item", name="emberfang")
+        await player.play("remove_creation", kind="item", name="emberfang")
         assert "no item called" in await player.denied(
             "change_inventory", character="Brom", gain={"emberfang": 1}
         )
@@ -420,7 +423,9 @@ async def test_homebrew_outlives_its_campaign(glitnir: Glitnir) -> None:  # noqa
         await player.play("change_inventory", character="Brom", gain={"emberfang": 1})
         # The dead still have what they had.
         await player.play("change_hp", character="Brom", kind="damage", amount="500")
-        assert "Brom has Emberfang" in await player.denied("remove_item", name="emberfang")
+        assert "Brom has Emberfang" in await player.denied(
+            "remove_creation", kind="item", name="emberfang"
+        )
 
 
 async def test_an_account_and_a_campaign_keep_a_hundred_items(glitnir: Glitnir) -> None:  # noqa: F811
@@ -445,7 +450,7 @@ async def test_an_account_and_a_campaign_keep_a_hundred_items(glitnir: Glitnir) 
         full = [text for text in texts if "Nothing was made" in text]
         assert len(full) == 3
         assert "This account has 100 homebrew items, and the most is 100." in full[0]
-        assert "find_items with source homebrew lists them, and remove_item removes" in full[0]
+        assert "find_items with source homebrew lists them, and remove_creation removes" in full[0]
 
         listed = await player.play("find_items", source="homebrew")
         assert "75 more fit" in listed
@@ -454,7 +459,7 @@ async def test_an_account_and_a_campaign_keep_a_hundred_items(glitnir: Glitnir) 
         changed = await player.play("create_item", **_BELL | {"rarity": "rare"}, name="Bell 60")
         assert changed.startswith("Changed")
         await player.play("create_monster", **FROST_WOLF)
-        await player.play("remove_item", name="Bell 0")
+        await player.play("remove_creation", kind="item", name="Bell 0")
         await player.play("create_item", name="Gong", **_BELL)
 
         # The second campaign takes in the 59 bells of the first that are left, and is full.
@@ -462,7 +467,7 @@ async def test_an_account_and_a_campaign_keep_a_hundred_items(glitnir: Glitnir) 
             gain = {f"Bell {number}": 1 for number in some}
             await player.play("change_inventory", character="Brom", gain=gain)
         player.code = first
-        await player.play("remove_item", name="Bell 1")
+        await player.play("remove_creation", kind="item", name="Bell 1")
         await player.play("create_item", name="Tocsin", **_BELL)
         player.code = second
         denied = await player.denied("change_inventory", character="Brom", gain={"Tocsin": 1})
@@ -494,7 +499,7 @@ async def test_a_fight_brings_no_monster_into_a_full_campaign(glitnir: Glitnir) 
             await player.play("start_fight", monsters=foes, distance_ft=60)
             await player.play("end_fight")
         player.code = first
-        await player.play("remove_monster", name="wolf 0")
+        await player.play("remove_creation", kind="monster", name="wolf 0")
         await player.play("create_monster", **FROST_WOLF)
         player.code = second
         text = await player.denied("start_fight", monsters=["frost wolf"])
@@ -616,7 +621,7 @@ async def test_an_account_begins_with_its_newest_hundred(tmp_path: Path) -> None
                     "create_item", **_BELL | {"description": "Cracked."}, name="Bell 0"
                 )
                 assert "The player's account is full, so it is changed in this campaign" in changed
-                removed = await player.play("remove_item", name="Bell 0")
+                removed = await player.play("remove_creation", kind="item", name="Bell 0")
                 assert removed == "Removed Bell 0 from this campaign."
 
 

@@ -244,7 +244,7 @@ async def test_a_challenge_rating_shows_only_while_it_holds(player: Player) -> N
     made = await player.play("create_monster", **same, **wolf, speeds={"walk": 40})
     assert "\nCR 1/4, Proficiency Bonus +2" in made
     assert "HP 11 (2d8 + 2)" in made
-    await player.play("remove_monster", name="same wolf")
+    await player.play("remove_creation", kind="monster", name="same wolf")
     tough = FROST_WOLF | {"name": "Old Wolf", "hit_points": 12}
     assert "\nNo CR (its base was CR 1/4)" in await player.play("create_monster", **tough)
 
@@ -351,14 +351,20 @@ async def test_a_monster_is_corrected_and_removed_between_fights(player: Player)
     await player.play("create_monster", **FROST_WOLF | {"name": "Spare Wolf"})
     await player.play("start_fight", monsters=["frost wolf"])
     assert "in the fight" in await player.denied("create_monster", **FROST_WOLF)
-    assert "in the fight" in await player.denied("remove_monster", name="frost wolf")
-    assert "Removed Spare Wolf" in await player.play("remove_monster", name="spare wolf")
+    assert "in the fight" in await player.denied(
+        "remove_creation", kind="monster", name="frost wolf"
+    )
+    assert "Removed Spare Wolf" in await player.play(
+        "remove_creation", kind="monster", name="spare wolf"
+    )
     await player.play("end_fight")
 
-    assert "Removed Frost Wolf" in await player.play("remove_monster", name="Frost Wolf")
+    assert "Removed Frost Wolf" in await player.play(
+        "remove_creation", kind="monster", name="Frost Wolf"
+    )
     assert "Homebrew" not in await player.play("get_campaign")
     assert "no monster called" in await player.denied("start_fight", monsters=["frost wolf"])
-    assert "SRD monster" in await player.denied("remove_monster", name="wolf")
+    assert "SRD monster" in await player.denied("remove_creation", kind="monster", name="wolf")
 
 
 async def test_homebrew_items_are_marked_wherever_they_show(player: Player, dice: Dice) -> None:
@@ -454,7 +460,7 @@ async def test_save_effects_replace_the_legendary_ones_too(player: Player, dice:
     await player.play("start_fight", monsters=["quiet wyrm"], surprised="foes")
     text = await player.play("fight_action", action="end_turn")
     assert "Quiet Wyrm 1 uses legendary action Frightful Presence" in text
-    assert "Cloud Of Insects" not in text
+    assert "cloud of insects" not in text.lower()
 
 
 async def test_nothing_kept_names_an_action_that_is_gone(player: Player) -> None:
@@ -517,7 +523,7 @@ async def test_names_in_any_language(player: Player, dice: Dice, name: str) -> N
     )
     assert f"Brom attacks {name} 1" in text
     await player.play("end_fight")
-    assert f"Removed {name}" in await player.play("remove_monster", name=name)
+    assert f"Removed {name}" in await player.play("remove_creation", kind="monster", name=name)
 
 
 async def test_the_longest_name_still_has_its_number_in_a_fight(player: Player, dice: Dice) -> None:
@@ -572,10 +578,10 @@ async def test_a_name_that_the_srd_has_since_got_can_be_given_up(
     assert "Werewolf" not in listed
     reason = await player.denied("create_monster", **FROST_WOLF | {"name": "Werewolf"})
     assert "The SRD has a Werewolf now" in reason
-    assert "remove_monster" in reason
-    await player.play("remove_monster", name="Werewolf")
+    assert "remove_creation" in reason
+    await player.play("remove_creation", kind="monster", name="Werewolf")
     assert "Initiative +4 (14), HP 71" in await player.play("find_monsters", query="werewolf")
-    reason = await player.denied("remove_monster", name="werewolf")
+    reason = await player.denied("remove_creation", kind="monster", name="werewolf")
     assert reason.endswith("Werewolf is an SRD monster. Only homebrew can be removed.")
 
 

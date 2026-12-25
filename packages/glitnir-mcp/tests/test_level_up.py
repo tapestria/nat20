@@ -75,7 +75,8 @@ async def test_a_climb_to_20_matches_a_character_built_at_each_level(
             assert _asked(refusal) == given, refusal
         raised = await player.play("level_up", character="Vala", **picks)
         built = _with(built, level, picks)
-        sheet = await player.call("add_character", campaign=code, replaces="Vala", **built)
+        await player.call("add_character", campaign=code, replaces="Vala", **built)
+        sheet = await player.call("get_campaign", campaign=code)
         assert _sheet(raised) == _sheet(sheet)
         if level == 19:
             assert await player.hp("Vala") == _HIT_POINTS[class_name]
@@ -685,7 +686,7 @@ async def test_an_arcanum_is_cast_once_between_long_rests(player: Player) -> Non
     cast = await player.play(
         "fight_action", action="cast_spell", spell="circle of death", targets=["Ogre 1"]
     )
-    assert "casts Circle Of Death." in cast
+    assert "casts Circle of Death." in cast
     assert "Circle of Death was cast without a slot, once until a Long Rest." in cast
     await player.play("end_fight")
     assert "slot" in await player.denied("cast_or_use", character="Vala", spell="circle of death")

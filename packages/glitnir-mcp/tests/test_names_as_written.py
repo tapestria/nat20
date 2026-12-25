@@ -75,7 +75,7 @@ async def test_a_backgrounds_magic_initiate_keeps_to_its_list(
     await player.begin()
     sage: dict[str, Any] = {**MIRA, "choices": [*MIRA["choices"], initiate]}
     if fits:
-        text = await player.play("add_character", **sage)
+        text = await player.sheet(**sage)
         assert "magic-initiate:wizard:int:light,ray-of-frost:shield" in text
         assert "Magic Initiate spells" not in text
         return

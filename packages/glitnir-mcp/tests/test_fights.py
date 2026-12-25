@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
+import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from dnd5e_engine import GridScene, WallSegment
@@ -163,6 +166,8 @@ async def test_each_potion_is_drunk_once(player: Player, dice: Dice) -> None:
     # A new one works: the empty bottles don't count against it.
     refilled = BROM | {"replaces": "Brom", "equipment": ["potion of healing"]}
     await player.play("add_character", **refilled)
+    # A correction heals nobody, so the wounds of the fight are healed by hand.
+    await player.play("change_hp", character="Brom", kind="healing", amount="100")
     await player.play("change_hp", character="Brom", kind="damage", amount="40")
     await player.play("start_fight", monsters=["commoner"], distance_ft=60)
     assert "Brom heals" in await player.play("fight_action", **drink)
@@ -252,12 +257,16 @@ async def test_a_rules_update_closes_the_fight_and_keeps_the_characters(
     await player.begin(BROM)
     await player.play("change_hp", character="Brom", kind="damage", amount="11")
     hurt = await player.hp("Brom")
-    await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+    foes = ["commoner", "ogre"]
+    await player.play("start_fight", monsters=foes, distance_ft=60)
     for module in (battle, fights):
         monkeypatch.setattr(module, "rules_version", lambda: "99.0")
-    assert "Close it with end_fight" in await player.play("get_campaign")
+    # Whoever starts it again needs to know against whom.
+    foes_named = "It began against Commoner 1, Ogre 2. Which of them have fallen can't be told"
+    shown = await player.play("get_campaign")
+    assert "Close it with end_fight" in shown and foes_named in shown
     text = await player.play("fight_action", action="end_turn")
-    assert "the rules were updated since it began" in text
+    assert "the rules were updated since it began" in text and foes_named in text
     assert await player.hp("Brom") == hurt
     assert "A fight is" not in await player.play("get_campaign")
 
@@ -470,6 +479,38 @@ async def test_a_foe_diagonally_past_a_rock_can_be_walked_up_to_and_struck(
         assert "Brom attacks Commoner 1" in await player.play("fight_action", **strike)
 
 
+async def test_the_walk_up_to_a_foe_leads_over_one_who_sleeps_in_the_way(
+    database: Path, dice: Dice
+) -> None:
+    dice(5)  # Brom goes first, so the fight has no turn that the changes below would undo.
+    store = Store(database)
+    async with Client(create_server(store)) as client:
+        player = Player(client)
+        await player.begin(BROM)
+        await player.play("start_fight", monsters=["commoner", "commoner"])
+        row = store.load(player.code)
+        fight = row.campaign.fight
+        assert fight is not None
+        fight.scene = GridScene(width=8, height=1)
+        fight.party[0].zone_id, fight.party[0].initiative = "0,0", 20
+        for foe, cell in zip(fight.foes, ("1,0", "4,0"), strict=True):
+            foe.zone_id, foe.initiative = cell, 1
+        store.save(row)
+
+        walk = {"action": "move", "targets": ["Commoner 2"]}
+        assert "No way leads to Commoner 2" in await player.denied("fight_action", **walk)
+        await player.play(
+            "make_ruling",
+            kind="condition",
+            target="Commoner 1",
+            condition="unconscious",
+            reason="A dart from the dark.",
+        )
+        text = await player.play("fight_action", **walk)
+        assert "at 3,0" in text
+        assert "10 ft of movement" in text  # 30 ft less 10 over the sleeper, 5 and 5
+
+
 async def test_the_list_says_who_stands_on_the_rough_ground_a_letter_hides(
     database: Path, dice: Dice
 ) -> None:
@@ -491,3 +532,101 @@ async def test_the_list_says_who_stands_on_the_rough_ground_a_letter_hides(
         assert ashore.endswith("at 7,0")
         assert "- Commoner 1 (a): unhurt" in text
         assert "rough ground" not in text.rsplit("- Commoner 1", 1)[-1]
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("start_fight", {"monsters": ["commoner"]}),
+        ("fight_action", {"action": "dodge"}),
+        ("get_campaign", {}),
+        ("make_check", {"character": "Brom", "kind": "skill", "name": "athletics", "dc": 10}),
+        (
+            "make_ruling",
+            {
+                "target": "Brom",
+                "kind": "healing",
+                "dice": "1d4",
+                "reason": "Warm rain falls on him.",
+            },
+        ),
+        ("end_fight", {}),
+    ],
+)
+async def test_a_long_fight_holds_up_nobody_elses_dice(
+    player: Player, monkeypatch: pytest.MonkeyPatch, tool: str, arguments: dict[str, Any]
+) -> None:
+    """A fight is played again from its start for each action, which can take a second."""
+    await player.begin(BROM)
+    if tool != "start_fight":
+        await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+    playing, others_answered = threading.Event(), threading.Event()
+    in_time: list[bool] = []
+    version = battle.rules_version()
+
+    def slowly() -> str:
+        if not in_time:
+            playing.set()
+            in_time.append(others_answered.wait(timeout=5))
+        return version
+
+    monkeypatch.setattr(fights, "rules_version", slowly)
+    fighting = asyncio.create_task(player.play(tool, **arguments))
+    assert await asyncio.to_thread(playing.wait, 20)
+    assert "1d20" in await player.call("roll_dice", dice="1d20")
+    others_answered.set()
+    await fighting
+    assert in_time == [True]
+
+
+async def test_actions_of_one_fight_sent_together_follow_each_other(player: Player) -> None:
+    await player.begin(BROM)
+    await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+    ruling = {"target": "Brom", "kind": "damage", "dice": "1d4", "damage_type": "cold"}
+    await asyncio.gather(
+        *(
+            player.play("make_ruling", **ruling, reason=f"Hail falls, for the {n}. time.")
+            for n in range(4)
+        )
+    )
+    text = await player.play("end_fight")
+    assert all(f"Hail falls, for the {n}. time." in text for n in range(4))
+
+
+async def test_a_fight_and_another_tool_sent_together_both_work(player: Player) -> None:
+    """The campaign is saved by whoever is done first, and the other call is made anew. Its
+    loss would go unseen: the assistant sent both."""
+    await player.begin(BROM)
+    await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+    for n in range(6):
+        await asyncio.gather(
+            player.play(
+                "make_ruling",
+                target="Commoner 1",
+                kind="healing",
+                dice="1d4",
+                reason=f"Warm rain, for the {n}. time.",
+            ),
+            player.play("save_npc", name=f"Tomas {n}", stat_block="guard"),
+            player.play("save_npc", name=f"Edda {n}", stat_block="commoner"),
+        )
+        shown = await player.play("get_campaign")
+        assert all(name in shown for name in (f"Tomas {n}", f"Edda {n}", f"rain, for the {n}."))
+        await player.play("end_fight")
+        await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+
+
+async def test_nobody_fills_the_queue_of_all_fights(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await player.begin(BROM)
+    await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+    go_on, version = threading.Event(), battle.rules_version()
+    monkeypatch.setattr(fights, "rules_version", lambda: go_on.wait(20) and version)
+    first = [asyncio.create_task(player.play("get_campaign")) for _ in range(5)]
+    await asyncio.sleep(0.5)
+    text = await player.denied("fight_action", action="dodge")
+    assert "5 calls about a fight are still under way here, so this one did nothing" in text
+    go_on.set()
+    await asyncio.gather(*first)
+    await player.play("fight_action", action="end_turn")

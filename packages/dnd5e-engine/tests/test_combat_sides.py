@@ -261,7 +261,8 @@ def _assert_reproduces(log: list[BaseModel], stored: list[dict[str, object]]) ->
         assert dice is None or old["natural"] in dice
         assert roll is None or roll["total"] >= old["amount"]
         assert added.pop("weapon_id", None) in (None, "greatsword")
-        assert added == {key: type(event).model_fields[key].default for key in added}
+        fields = type(event).model_fields
+        assert added == {key: fields[key].get_default(call_default_factory=True) for key in added}
         assert dumped == old
 
 

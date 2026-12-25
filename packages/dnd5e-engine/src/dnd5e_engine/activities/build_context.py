@@ -479,6 +479,7 @@ def build_activity_context(
     passive_save_dis: dict[str, list[str]] = {}
     passive_save_auto_fail: dict[str, list[str]] = {}
     save_adv_against: dict[str, list[str]] = {}
+    save_mode_causes: dict[str, dict[str, list[str]]] = {}
     # Per-target flat AC bonus (Shield's +5). The orchestrator fold lands it on
     # ``save_modifiers[id]["passive_ac_bonus"]`` as a signed numeric/dice
     # STRING (mirroring the other passive_* sidecar keys on this same wide
@@ -506,6 +507,8 @@ def build_activity_context(
             codes = entry.get(src_key)
             if isinstance(codes, list) and codes:
                 dest[entity_id] = [str(c) for c in codes]
+        if causes := entry.get("save_mode_causes"):
+            save_mode_causes[entity_id] = causes
 
     item_cast = (
         _item_cast_magnitudes(caster_abilities, caster_proficiency_bonus, item_user_abilities)
@@ -582,6 +585,7 @@ def build_activity_context(
         passive_save_dis=passive_save_dis,
         passive_save_auto_fail=passive_save_auto_fail,
         save_adv_against=save_adv_against,
+        save_mode_causes=save_mode_causes,
         passive_ac_bonus=passive_ac_bonus,
         target_cover=target_cover or {},
         # C16b — SRD 5.2 "Unseen Attackers and Targets": the two PRE-RESOLVED

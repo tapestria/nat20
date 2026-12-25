@@ -3,7 +3,7 @@ room for. The rooms are the ones that ``level_up`` fills one level at a time."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from dnd5e_engine.rules.character import subclass_gate_level
 
@@ -62,10 +62,18 @@ def audit(character: Character) -> Audit:
             "picks": [],
         }
     )
-    found = [room for room in rooms(bare, who) if room.total]
+    found = [room for room in map(_within_the_list, rooms(bare, who)) if room.total]
     given = by_kind((*chosen, *who.picks), who.spells, who.spellbook)
     counts, left = fill([(room, room.total) for room in found], given)
     return Audit(tuple(zip(found, counts, strict=True)), left)
+
+
+def _within_the_list(room: Room) -> Room:
+    """The room with no more places than the class's list has spells for: a high-level Cleric
+    who has some of the few Cleric cantrips from a feat can run out of them."""
+    if not room.lists or room.grows or room.options is None:
+        return room
+    return replace(room, total=min(room.total, len(room.options)))
 
 
 def still_to_choose(character: Character) -> list[str]:

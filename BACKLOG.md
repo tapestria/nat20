@@ -80,19 +80,12 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
 
 ## Monster action economy (2026-08-22)
 
-- **Monster-side ranged-in-melee/Vex/Sap threading is wired but inert
-  (2026-09-02, C15).** `orchestrator.py`'s monster attack site
-  passes `attacker_ranged_in_melee`, `attacker_vex_advantage`, and
-  `attacker_sapped` into the activity context and pops vex grants/sap marks
-  after resolution, mirroring the PC site exactly — but a monster attack
-  carries its damage on the `AttackActivity` itself, not a separate typed
-  `Weapon` (`resolve_activity(activity, actx, weapon=None)`), so
-  `attack.py`'s weapon-gated "effectively ranged" check and mastery-proc
-  fold never fire for a monster attacker. A monster can still be the
-  RECEIVING end of a vex grant or sap mark from a prior PC weapon hit
-  (that half is live). Needs a monster weapon-mastery/property model;
-  confirmed still open after C18 (2026-09-03), which left it out of scope.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py`)
+- **Monsters have no weapon masteries (2026-09-02, C15; amended 2026-12-25).** A monster's
+  attack carries its damage on the `AttackActivity` itself, not a separate typed `Weapon`
+  (`resolve_activity(activity, actx, weapon=None)`), so `attack.py`'s mastery-proc fold never
+  fires for it. A monster can still be the RECEIVING end of a vex grant or sap mark from a PC's
+  weapon hit. Needs a monster weapon-mastery/property model.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/attack.py`)
 - **The Clay Golem's third Slam is not modelled (amended 2026-12-24).** SRD 5.2:
   "makes two Slam attacks, or it makes three Slam attacks if it used Hasten this turn."
   The AI doesn't use Hasten, a Bonus Action with nothing for an enemy in it, so it makes two.
@@ -101,8 +94,15 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   2026-12-24).** It chooses once more where its walk ends, so a dragon that walks
   toward its foe breathes from there. The walk itself aims at the reach of an attack:
   a creature whose attacks are all out of a walk's reach Dashes, also when its breath
-  would reach after a walk.
+  would reach after a walk. In 13,760 random fights of every stat block that was the one
+  turn lost beside an enemy the monster could have harmed: a Harpy that Dashed toward the
+  weaker hero, and could have walked and sung.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_plan_monster_act`)
+- **A monster may spend its breath on a friend and a foe alike (2026-12-25).** Such an area
+  is worth nothing to it, and it still uses it when it can harm nobody else this turn, in
+  place of a walk: 7 of 19,298 monster turns in random fights, all in a corridor behind
+  the friend.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_choose_monster_act`)
 - **A Troll dies at 0 Hit Points (2026-12-24).** SRD 5.2 Troll and Troll Limb:
   "The troll dies only if it starts its turn with 0 Hit Points and doesn't
   regenerate." The engine kills every monster the instant it drops to 0. Playing
@@ -272,6 +272,24 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   grapple in place, where the same effect applied during the combat ends
   them (C20).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_seed_active_effects`)
+- **Resistance and Vulnerability to one type apply in the wrong order (2026-12-25).** SRD 5.2:
+  "Resistance is applied second; and Vulnerability is applied third". `_apply_modifiers` doubles
+  first, so 13 damage stays 13 where the SRD gives 12. No SRD monster has both for a type; an
+  effect or homebrew can bring it about.
+  (`packages/dnd5e-engine/src/dnd5e_engine/activities/apply.py::_apply_modifiers`)
+- **Half cover from creatures in the way can differ between the two ends (2026-12-25).** The line
+  is walked from the attacker's cell, so A can have cover from B and B none from A. Total Cover is the
+  same both ways.
+  (`packages/dnd5e-engine/src/dnd5e_engine/spatial.py::GridTopology`)
+- **Whom Etherealness, Pass without Trace and Holy Aura reach (2026-12-25).** SRD 5.2 Etherealness:
+  "You step" at level 7, and at a higher level "up to three willing creatures (including yourself)
+  for each spell slot level above 7" within 10 feet; the data's count is `1 + 3 * (level - 7)`, and a
+  Range of Self is not measured for it. Pass without Trace is a 30-foot Emanation and has no limit
+  here either. Holy Aura takes one creature, where the SRD has those of your choice in its Emanation.
+  (`packages/dnd5e-engine/src/dnd5e_engine/spellcasting.py::creatures_affected`)
+- **The Boon of Irresistible Offense does nothing (2026-12-25).** SRD 5.2: the Bludgeoning, Piercing
+  and Slashing damage you deal "always ignores Resistance".
+  (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/feats/boon-of-irresistible-offense.json`)
 - **Grapple's/Shove's size gate and free-hand gate are not modelled**
   (2026-09-01). SRD 5.2 Grapple/Shove require "a hand free" (Grapple only) and
   cap the actor at one size larger than the target. `_size_of` reads a creature's
@@ -426,8 +444,19 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
 
 ## Movement (2026-08-22)
 
-- **No elevation.** The grid is strictly 2-D, so flying creatures have no
-  altitude and `movement_modes` beyond walk speed do not affect positioning.
+- **No flying altitude (amended 2026-12-24).** The ground can lie at different
+  heights (`GridScene.elevation_ft`), but every creature stands on it: a flying one
+  takes the stairs, and `movement_modes` beyond walk speed do not affect positioning.
+- **Nobody climbs, jumps or falls (2026-12-24).** The edge between two heights stops
+  every step without a stair, and a push ends there. SRD 5.2 Climbing: "each foot of
+  movement costs 1 extra foot"; Falling: "1d6 Bludgeoning damage at the end of the
+  fall for every 10 feet it fell".
+  (`packages/dnd5e-engine/src/dnd5e_engine/spatial.py::GridTopology._crosses_ledge`)
+- **Height is left out of cover and of an area's shape (2026-12-24).** An edge or a
+  battlement gives no cover, a low obstacle gives it from any angle, a wall can't be
+  looked over from above, and a Cone, Cube or Line has one outline for every height.
+  (`packages/dnd5e-engine/src/dnd5e_engine/spatial.py::GridTopology.cover_between`,
+  `packages/dnd5e-engine/src/dnd5e_engine/spatial.py::GridTopology.cells_in_template`)
 - **No multi-tile creature footprints (amended 2026-09-26, C21b; amended
   2026-10-04, C26b).** Every creature occupies one cell regardless of size, a
   Large summoned Draconic Spirit included: its placement needs one free cell.
@@ -509,8 +538,8 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Initiative Swap ("Immediately after you roll Initiative, you can swap your
   Initiative with the Initiative of one willing ally" — the choice follows the
   rolls, so it needs a host decision point); Grappler's Punch and Grab (a
-  Grapple riding an Unarmed Strike hit; the engine's Grapple takes the Action
-  and ends the turn) and Fast Wrestler (see Grappled's "Movable");
+  Grapple riding an Unarmed Strike hit; the engine's Grapple takes an attack
+  of its own) and Fast Wrestler (see Grappled's "Movable");
   Skilled's three proficiencies (the `skill:` tokens are uncapped); and every
   Epic Boon's benefits but its ability score increase and the Boon of
   Truesight's sense: Boon of the Night Spirit's activity can't be
@@ -776,7 +805,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Point to make two Unarmed Strikes as a Bonus Action." The Focus Point and
   the Bonus Action are paid when the Flurry is committed, and the strikes are
   the monk's next Unarmed Strike attacks. They keep the turn open after the
-  Attack action, but a Dodge, Help, Grapple or Shove still ends the turn at
+  Attack action, but a Dodge or Help still ends the turn at
   once, so the paid strikes lapse unmade.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_end_action`)
 - **A Monk's Grapple or Shove can't be its Bonus Unarmed Strike or a Flurry
@@ -785,8 +814,9 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Bonus Action." An Unarmed Strike is "a melee attack that involves you using
   your body to damage, grapple, or shove a target within 5 feet of you", and
   Flurry of Blows makes "two Unarmed Strikes". The `grapple` and `shove`
-  intents always take the Action, even with `use_bonus_action=True` or Flurry
-  strikes owed; the flag is silently ignored rather than refused.
+  intents always take an attack of the Attack action, even with
+  `use_bonus_action=True` or Flurry strikes owed; the flag is silently ignored
+  rather than refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_grapple`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_shove`)
 - **Action Surge: a refused cast still ends the turn, and the extra action
@@ -1332,10 +1362,11 @@ zone + apply logic:
   Action item already spends the Bonus Action.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_classify_action_cost`)
 - **`search`/`study`/`influence`/`utilize` do not exist as `IntentType`
-  values at all, and neither does stabilising a creature (amended
+  values at all (amended
   2026-12-04: Fast Hands' Sleight of Hand check resolves through
   `use_feature`; its Thieves' Tools and Use an Object activities are refused)** (`dodge`, `help`'s assist-an-attack-roll flavor and `hide`
-  closed in C14, 2026-09-01; Help's ability-check flavor is still open, no
+  closed in C14, 2026-09-01, and `help` on a dying creature makes the DC 10
+  Medicine check that stabilizes it; Help's ability-check flavor is still open, no
   check-advantage producer exists). Deliberately deferred from C14 in full:
   none of the four has an agreed intent shape or acceptance scenario yet.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py`)
@@ -1364,7 +1395,9 @@ zone + apply logic:
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_dispatch_simple_turn_ending_intent`)
 - **Monster AI never selects Dodge, Hide, Help, Grapple, or Shove.**
   `advance_monster_turn` has no branch that chooses any of the five C14
-  actions; a monster only ever attacks, casts, moves, or flees.
+  actions; a monster only ever attacks, casts, moves, flees, or tries to escape a
+  grapple. It can't act to end a Restrained condition with an escape in its text (a net,
+  a web): with nobody in reach it passes.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::advance_monster_turn`)
 - **No ongoing-damage producer.** (2026-08-26, narrowed 2026-09-03 C18) F3a
   gave it a place to land — `turn_lifecycle.py` runs `round_start` /
@@ -1387,12 +1420,11 @@ zone + apply logic:
   Standing from Prone (half Speed, rounded down) closed in C14
   (2026-09-01) via the `stand_up` `IntentType`
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_stand_up`).
-  Occupancy (C16) treats every enemy space as
-  impassable — the SRD's Tiny / two-sizes-larger pass-through and the "another
-  creature's space is Difficult Terrain" cost both need creature size, which is
-  not modelled; the forced-Prone consequence of ending a turn in a shared space
+  An enemy's space can be passed, as Difficult Terrain, only while that enemy is
+  Incapacitated (2026-12-24): the SRD's Tiny and two-sizes pass-through needs creature
+  size, which the grid doesn't model. The forced Prone of ending a turn in a shared space
   is not applied either.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_move`)
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_spaces_in_the_way`)
 
 ## Audit 2026-08-26 — spellcasting & concentration
 
@@ -1565,11 +1597,17 @@ now calls the engine rather than standing in for it. Residual gaps:
   resolves on a build that could not have it; the conformance test builds
   each pick at the level its pool opens.
   (`packages/dnd5e-engine/src/dnd5e_engine/build_spec.py::_split_picks`)
-- **Divine Smite is prose-only in the corpus (amended 2026-12-04).** Nothing
-  ties a Divine Smite cast to the Melee weapon or Unarmed Strike hit it rides,
-  and Paladin's Smite's free cast ("you can cast it without expending a spell
+- **A smite is a cast after the hit, not a part of it (2026-12-25).** Divine
+  Smite, Searing Smite, Shining Smite and Ensnaring Strike are refused with
+  `target_invalid` unless their caster's last attack this turn hit the named
+  target, and their dice double after a Critical Hit. The damage is still its
+  own event, so a Resistance rounds it apart from the weapon's, and a foe that
+  the weapon's own damage kills leaves nothing to smite.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_lacks_its_hit`)
+- **Paladin's Smite is prose-only in the corpus (amended 2026-12-25).** Its
+  free cast ("you can cast it without expending a spell
   slot, but you must finish a Long Rest before you can cast it in this way
-  again") has no activity. The Metamagic options and the Eldritch Invocations
+  again") has no activity: a host passes it in `slotless_casts`. The Metamagic options and the Eldritch Invocations
   are picks with activities that `use_feature` reaches and refuses (see the
   feature groups above). None of these has an approved scenario.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_feature_activity_cost`,
@@ -1622,19 +1660,27 @@ now calls the engine rather than standing in for it. Residual gaps:
   skill modifiers lose its stat block's Expertise" is the same loss for a
   form.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::start_combat`)
-- **Target selection is hard-coded lowest-HP living enemy** (a PC or a
-  party-side summon since C21b), with no reach/LoS/threat
-  consideration — the monster AI never consults
-  `_combatant_can_see` or a Frightened monster's own line-of-sight/
-  no-approach rule when choosing a target or walking; confirmed still open
-  after C18 (2026-09-03) — a rule card scoped it out as not an SRD rule, so
-  this stands as a deliberate scope cut, not an oversight.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_select_monster_targets`)
-- **`PartyMemberSpec` has no `physical_resistances_nonmagical_only`
-  counterpart** (2026-08-30). PCs are pinned to the nonmagical-only reading of
-  host-authored B/P/S resistances; a PC whose resistance should be
-  unconditional cannot express it.
+- **The monster AI picks the enemy with the fewest Hit Points (amended 2026-12-24).** Of
+  those it can harm this turn, else of those it can walk to: a character, a party-side
+  ally or a summon. It weighs no threat, never consults `_combatant_can_see`, and a
+  Frightened monster still walks toward the source of its fear, which SRD 5.2 forbids ("You
+  can't willingly move closer to the source of fear"); a `move` intent keeps to that.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_choose_monster_act`,
+  `::_plan_closing_route`)
+- **The default of `physical_resistances_nonmagical_only` is the 2014 rule**
+  (2026-08-30; amended 2026-12-25). In SRD 5.2 a magic weapon or a spell gets
+  past no Resistance. Both specs take `False`, and `build_party_member` and the
+  bridge's `monster_member` pass it, but the default stays `True` for hosts that rely on it.
   (`packages/dnd5e-engine/src/dnd5e_engine/specs.py`)
+- **All rays and leaps of a spell are aimed before the first is rolled
+  (2026-12-25).** Rays left over when their target dies hit the dead creature.
+  SRD 5.2 lets a caster aim each Scorching Ray after seeing the last.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::submit_player_intent`)
+- **A stat block's creature doesn't look after itself on the party's side
+  (2026-12-25).** An allied Commoner with 1 Hit Point walks up to its foes, and
+  a wounded Priest takes an Opportunity Attack to reach another one: the AI
+  weighs what it can harm, and flees only under its profile's threshold.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_monster_is_fleeing`)
 - **Bridge does not serve the `conditions` / `traits` / `rules` categories**
   (2026-08-27) — `routes_content._CATEGORIES` predates C22.
   (`packages/nat20-bridge/src/nat20_bridge/routes_content.py`)
@@ -1659,7 +1705,7 @@ now calls the engine rather than standing in for it. Residual gaps:
 
 Hiding vs passive
 Perception, falling, suffocation/drowning, underwater, extreme weather,
-hazards/traps, objects as targets, mounted combat, elevation, multi-tile
+hazards/traps, objects as targets, mounted combat, flying altitude, multi-tile
 footprints. Exploration-tier; revisit only if a host asks. Mounted combat
 covers the steeds Find Steed and Phantom Steed summon (SRD 5.2 Find Steed:
 the steed "functions as a controlled mount while you ride it"), so both
@@ -2118,11 +2164,10 @@ pool entries.
   `advance_monster_turn`, but no action.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/monster_choice.py`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_measure_uses`)
-- **A monster's ranged attack has no Disadvantage beside an enemy, and never uses its long
-  range (2026-12-24).** The AI prefers melee there, as if it had it, but the roll is a normal one
-  (see "Monster-side ranged-in-melee/Vex/Sap threading"). A Longbow's "range 150/600 ft." reaches
-  150 feet, though the dataset has the 600 (`RangeBlock.long`), and a Spear's reach beside its
-  range (`RangeBlock.reach`) isn't read either.
+- **A monster's ranged attack never uses its long range (2026-12-24).** A Longbow's "range
+  150/600 ft." reaches 150 feet, though the dataset has the 600 (`RangeBlock.long`). A "Melee or
+  Ranged" attack is aimed by its range alone; its reach (`RangeBlock.reach`) says only when it has
+  the Disadvantage of a ranged attack beside an enemy.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_monster_attack_range_ft`)
 - **The Sphinx of Valor's second and third Roar are its first (2026-12-24).** SRD 5.2: "Whenever
   it roars, the roar has a different effect". The engine resolves the First Roar each time.

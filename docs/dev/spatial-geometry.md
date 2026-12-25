@@ -1,7 +1,8 @@
 # Spatial geometry
 
 How the grid backend models space: wall geometry and real line-of-sight, the
-SRD 5.2 cover model, Chebyshev AoE templates, and difficult-terrain path costs.
+SRD 5.2 cover model, Chebyshev AoE templates, difficult-terrain path costs, and
+ground at different heights.
 
 All additions are **additive** on `GridScene` / `GridTopology` — the call
 sites (`orchestrator.py`, `activities/attack.py`, `activities/save.py`) read
@@ -41,7 +42,7 @@ degree it grants a creature standing behind it.
 `SpatialTopology.cover_between(a, b) -> Literal["none", "half", "three_quarters", "total"]`
 is a new Protocol method. `GridTopology`'s implementation walks the cells a
 Bresenham line from `a`'s to `b`'s cell traverses (excluding the two
-endpoints) and returns the HIGHEST cover degree tagged on any intervening
+endpoints), or from `b`'s to `a`'s when a blocked cell stands on the first, and returns the HIGHEST cover degree tagged on any intervening
 cell (`none < half < three_quarters < total`).
 
 Consumers:
@@ -105,10 +106,9 @@ relitigated): `radius_cells = size_ft // cell_size_ft`.
   "anywhere on a face of the Cube"; the engine takes the face on the ground, so the
   block stands around the origin cell, which is in the area. A block of an even
   `n` has no middle cell and reaches one cell further toward column 0 and row 0.
-- **`"cylinder"`** — the grid is strictly 2-D, so a cylinder's height carries no
-  geometry: its footprint is exactly its `"sphere"` disc of the same radius,
-  origin included. This is a deliberate collapse, not an omission; modelling it
-  properly needs elevation, which is a separate recorded gap.
+- **`"cylinder"`**: its footprint is the `"sphere"` disc of the same radius, origin
+  included, on ground at every height. Its own height is left out: the dataset has
+  it only in the text of spells such as Moonbeam ("40-foot-high").
 - **`"cone"`**: a `direction` unit vector is
   required. A cell at grid offset `(dx, dy)` is in the cone iff its
   projection onto `direction` (`forward = dx*dir.x + dy*dir.y`) is within
@@ -120,6 +120,9 @@ relitigated): `radius_cells = size_ft // cell_size_ft`.
   single canonical grid rasterization; this definition is monotonic, cheap,
   and consistent with the Chebyshev metric governing every other spatial
   query.
+
+Every shape but the cylinder leaves out ground more than `size_ft` above or below its
+origin ([Heights](#heights)).
 
 **Line of effect.** `cells_in_template` itself is pure geometry and does no
 obstruction filtering — trimming happens one level up, in
@@ -146,7 +149,8 @@ range centred on
 each enemy cell the caller offers (foes it can see within range). Each
 candidate's affected creatures come from `area_cells` and `select_affected`;
 it scores enemies minus allies, rejects a candidate that affects the creature
-itself or no enemy, and breaks ties by fewer allies, then by the smallest sum
+itself, one of the creatures in `never` (for a harmful area, the characters on its own
+side) or no enemy, and breaks ties by fewer allies, then by the smallest sum
 of the enemies' `lateral` offsets from the template's axis (the cone's own
 measure) or of their Chebyshev distances from a Sphere's or Emanation's origin,
 then by candidate order.
@@ -157,20 +161,67 @@ then by candidate order.
 it returns `None` when the step is illegal and the cost in feet otherwise.
 A step is illegal when `b` is not Chebyshev-adjacent to `a`, `b` is off the map,
 `b` is in `blocked_cells`, the centre-to-centre segment `a → b` crosses (or
-touches) a `wall_segments` entry, or — for a **diagonal** — when either of the
-two orthogonal cells the step passes between is blocked. That last clause is the
+touches) a `wall_segments` entry, it leads over a ledge ([Heights](#heights)), or, for a
+**diagonal**, when either of the two orthogonal cells the step passes between is blocked. That last clause is the
 **corner rule** (SRD 5.2 §Playing on a Grid, "Corners"): a diagonal move may not
 cut the corner of an obstruction, even though the two cell centres are not
 themselves separated. Walls therefore block movement as well as sight, which was
 not true before C16.
 
-`shortest_path(a, b, *, avoid=(), never_nearer_to=None)` is Dijkstra over legal steps
-priced by `edge_distance`, skipping every cell in `avoid` (the caller passes
-enemy-occupied cells) and every step that shortens the distance to `never_nearer_to`
+`shortest_path(a, b, *, avoid=(), slow=(), never_nearer_to=None)` is Dijkstra over legal steps
+priced by `edge_distance`, skipping every cell in `avoid` and counting those in `slow` as
+Difficult Terrain (the orchestrator's `_spaces_in_the_way` passes the cells of enemies, and of
+Incapacitated ones, SRD 5.2 "Moving Around Other Creatures"), and every step that shortens the distance to `never_nearer_to`
 (the source of a Frightened mover's fear). The tie-break is part of the determinism contract,
 because seeded walks depend on it: between paths of one price the fewest cells win, then the path whose
 cells come first by `(column, row)`. That is the path the breadth-first search
 before v0.10 found, so a walk changes only where that one was not the cheapest.
+
+## Heights
+
+`GridScene.elevation_ft: dict[str, int] = {}` gives a cell the height of its ground, and
+`GridScene.stairs: list[tuple[str, str]] = []` names the pairs of neighbouring cells between
+which one walks up or down. The scene refuses a height that is no multiple of
+`cell_size_ft`, a cell off the grid, and a pair that is not side by side or not exactly
+one `cell_size_ft` apart in height. A scene without heights takes none of the paths below.
+
+- **Distance.** `_chebyshev` is the most of columns, rows and height in cells. The SRD
+  counts squares "by the shortest route" and says nothing of height on a grid: counting it
+  as a third direction is the engine's reading. Everything that measures follows: reach,
+  range, Pack Tactics, senses, the Sphere, Opportunity Attacks.
+- **Steps.** The edge between two heights is a *ledge* unless the pair is in `stairs`.
+  `_crosses_ledge` refuses a step over one, and a diagonal step when any of the four edges
+  around its corner is one. That is stricter than the SRD's "Corners" beside a drop, which
+  fills no space, and keeps one rule for the end of a wall and the end of a ledge. A stair
+  costs what level ground does; the SRD has no rule for stairs.
+- **Sight.** `_ground_hides`: ground between two cells hides them from each other when it
+  rises above the straight line between the tops of their two spaces, each `cell_size_ft`
+  high. The SRD gives no method for this either. From the foot of a plateau 10 ft up one
+  sees the two nearest squares of it and no farther. Where the line runs between two cells,
+  both are looked at, so sight is mutual.
+- **Creature cover.** `_rises_to`: an occupied cell counts in `cover_between` when the top of
+  its space lies above the line between the middles of the two spaces, which on level
+  ground it always does. That is the engine's reading of "covers at least half of the
+  target" too.
+- **Pushes.** `push_path` asks `edge_distance`, so a push stops at a ledge, up or down.
+- **Areas.** A Sphere follows from the distance. A Cone, Cube and Line have one outline at
+  every height, cut off `size_ft` above and below their origin.
+- **The monster AI's walk.** On level ground the way to a target always leads through the
+  cells it can be attacked from. With heights it needn't: the stair can be on the far side
+  of a ledge that a bite reaches over, or missing. So when no cell in range can be reached
+  this turn, `_plan_closing_route` walks toward the cheapest one on the map.
+- **The monster AI's choice.** For the same reason an enemy in plain sight can be out of
+  reach for good, as one behind a held door is on level ground. `_choose_monster_act` asks
+  for each enemy, the one with the fewest Hit Points first, what can be done to it this
+  turn; when nothing can to anybody, what can later (`_has_a_way`: whether any cell on the
+  map from which an act reaches the target can be walked to); and last, what could if no
+  enemy stood in the way. `_has_a_way` floods the map with `cells_from`, which prices
+  nothing and stops at the first such cell.
+- **Cost.** `_neighbors` keeps the steps from each cell. Without that a monster's turn on a
+  40 by 40 map with a plateau takes several times as long.
+
+Not modelled: climbing, jumping, falling, altitude in the air, cover by an edge, and the
+height of walls, blocked cells and things that give cover.
 
 ## Wall index
 

@@ -93,6 +93,8 @@ class Use:
     #: How near its target must be; ``None`` for one that is placed from here.
     reach_ft: int | None = None
     in_reach: bool = True
+    #: Whether it affects the target. An area may catch only others.
+    on_target: bool = True
 
     def worth(self, turn_damage: float, given: Collection[str] = ()) -> float:
         """In turns; ``given`` are the effects the same turn has given already."""
@@ -111,6 +113,11 @@ class Act:
     def reach_ft(self) -> int | None:
         """How near all of it needs the target."""
         return min((u.reach_ft for u in self.uses if u.reach_ft is not None), default=None)
+
+    @property
+    def gains(self) -> bool:
+        """Whether it does the target something it hasn't suffered already."""
+        return self.worth > 0 and any(use.on_target for use in self.uses)
 
 
 def best_act(

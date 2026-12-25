@@ -56,6 +56,8 @@ def monster_member(
         monster_template_slug=monster.slug,
         creature_type=str(monster.creature_type),
         damage_resistances=list(monster.damage_resistances),
+        # An SRD 5.2 stat block's Resistance holds against magic weapons and spells too.
+        physical_resistances_nonmagical_only=False,
         damage_immunities=list(monster.damage_immunities),
         damage_vulnerabilities=list(monster.damage_vulnerabilities),
         condition_immunities=list(monster.condition_immunities),

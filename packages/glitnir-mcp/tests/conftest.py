@@ -75,6 +75,17 @@ class Player:
     async def play(self, tool: str, **arguments: Any) -> str:
         return await self.call(tool, campaign=self.code, **arguments)
 
+    async def sheet(self, **character: Any) -> str:
+        """The reply to add_character, and the sheet after it: for an unfinished character the
+        reply asks the next question, and get_campaign shows the rest."""
+        reply = await self.play("add_character", **character)
+        if "Saved, and can play now." not in reply:
+            return reply
+        name = character.get("name") or character["replaces"]
+        shown = await self.play("get_campaign")
+        own = next(part for part in shown.split("\n\n") if part.startswith(f"{name}: "))
+        return f"{reply}\n{own}"
+
     async def denied(self, tool: str, **arguments: Any) -> str:
         return await self.refused(tool, campaign=self.code, **arguments)
 

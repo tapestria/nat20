@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 import typing
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, get_args
@@ -64,6 +65,20 @@ _MODE_MAP: dict[int, ChangeMode] = {
 }
 
 _DEFAULT_CHANGE_PRIORITY = 20
+_SECONDS_PER_ROUND = 6
+
+# SRD 5.2 Ray of Frost: "until the start of your next turn". Shocking Grasp: "until
+# the start of its next turn".
+_MOMENT = re.compile(r"\b(start|end) of (your|its) next turn", re.IGNORECASE)
+# The same for effects whose own description leaves it to the text of their entry, and
+# whose counters say another moment.
+_MOMENT_BY_SOURCE: dict[str, tuple[str, str]] = {
+    "blink": ("start", "your"),
+    "caltrops": ("start", "its"),
+    "holy-aura": ("end", "its"),
+    "ring-of-elemental-command": ("start", "your"),
+    "staff-of-thunder-and-lightning": ("end", "your"),
+}
 
 
 def is_condition_immune(target: Combatant, condition: str, *, imposed: Iterable[str] = ()) -> bool:
@@ -161,8 +176,29 @@ def _duration_from_passive(duration: dict[str, typing.Any] | None) -> ActiveEffe
         return ActiveEffectDuration()
     rounds, seconds = duration.get("rounds"), duration.get("seconds")
     if rounds is not None and seconds is not None:
-        rounds = max(rounds, math.ceil(seconds / 6))
+        rounds = max(rounds, math.ceil(seconds / _SECONDS_PER_ROUND))
     return ActiveEffectDuration(rounds=rounds, turns=duration.get("turns"), seconds=seconds)
+
+
+def _ends_on_a_turn(
+    pe: PassiveEffect, ctx: ActivityResolutionContext | None, *, target_id: str, caster_id: str
+) -> dict[str, str]:
+    """The flag that names the turn a one-round effect ends on
+    (``types.effects.ActiveEffect``), or nothing. The data counts a round or a turn,
+    which says neither whose turn it is nor whether its start or its end; the text does."""
+    duration = pe.duration or {}
+    counted = {duration.get("rounds"), duration.get("turns")} - {None}
+    if counted != {1} or (duration.get("seconds") or 0) > _SECONDS_PER_ROUND:
+        return {}
+    said = _MOMENT.search(pe.description)
+    source = ctx.effect_source if ctx is not None else None
+    if said:
+        moment, whose = said[1].lower(), said[2].lower()
+    elif source is not None and source.id in _MOMENT_BY_SOURCE:
+        moment, whose = _MOMENT_BY_SOURCE[source.id]
+    else:
+        return {}
+    return {f"until_{moment}_of_next_turn_of": caster_id if whose == "your" else target_id}
 
 
 def passive_effect_to_active_effect(
@@ -180,7 +216,10 @@ def passive_effect_to_active_effect(
     ``id``/``origin`` follow the ieffect2 slug conventions so the orchestrator
     can parse them back. ``flags`` carries ``{"concentration": True}``
     only when the caster's cast is concentration-gated, then ``extra_flags``
-    (an allowlisted conjuration's keys, e.g. the enchanted weapon's slug).
+    (an allowlisted conjuration's keys, e.g. the enchanted weapon's slug). An
+    effect that ends on a certain turn (``_ends_on_a_turn``) carries that instead,
+    with no counter and no concentration: Sunbeam's Blinded ends while the caster
+    goes on concentrating.
 
     ``ctx`` (when supplied) resolves level-scaled roll-data tokens in each
     change value at apply-time (Rage's ``@scale.barbarian.rage-damage`` → the
@@ -189,6 +228,7 @@ def passive_effect_to_active_effect(
     ``effect_target`` is the creature ``target_id`` names, whose own roll data
     a change value such as ``@attributes.movement.walk`` reads.
     """
+    ends = _ends_on_a_turn(pe, ctx, target_id=target_id, caster_id=caster_id)
     return ActiveEffect(
         id=_effect_id_from_name(pe.name),
         name=pe.name,
@@ -196,10 +236,13 @@ def passive_effect_to_active_effect(
         target_id=target_id,
         disabled=pe.disabled,
         transfer=pe.transfer,
-        duration=_duration_from_passive(pe.duration),
+        duration=ActiveEffectDuration() if ends else _duration_from_passive(pe.duration),
         changes=[_passive_change_to_active(ch, ctx, effect_target) for ch in pe.changes],
         statuses=set(pe.statuses),
-        flags={**({"concentration": True} if concentration else {}), **(extra_flags or {})},
+        flags={
+            **(ends or ({"concentration": True} if concentration else {})),
+            **(extra_flags or {}),
+        },
         source=ctx.effect_source if ctx is not None else None,
     )
 

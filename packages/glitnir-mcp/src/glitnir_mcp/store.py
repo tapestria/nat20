@@ -132,6 +132,10 @@ class FullError(Exception):
         self.names = names  # the last played first
 
 
+class ChangedMeanwhileError(GameError):
+    """Another call saved the campaign after this one read it. Nothing was saved."""
+
+
 def code_key(code: str) -> str:
     """The stored form of a campaign code, however it was typed."""
     return hashlib.sha256(_plain(code).encode()).hexdigest()
@@ -331,7 +335,7 @@ class Store:
                 (row.campaign.model_dump_json(), row.key, row.version),
             ).rowcount
             if not written:
-                raise GameError(
+                raise ChangedMeanwhileError(
                     "Another call changed this campaign first, so this one did nothing. "
                     "Call get_campaign to see where things stand, then try again."
                 )
@@ -413,7 +417,7 @@ def _shelve(
         raise GameError(
             f"Nothing was made. This account has {there} homebrew {kind}, and the most is {MOST}. "
             f"Ask the player which one to give up: find_{kind} with source homebrew lists them, "
-            f"and remove_{kind.removesuffix('s')} removes one."
+            "and remove_creation removes one."
         )
     db.execute(
         "INSERT INTO homebrew (owner, kind, slug, state) VALUES (?, ?, ?, ?)",
@@ -492,6 +496,7 @@ def _as_json(kept: dict[str, Any]) -> str:
 
 __all__ = [
     "MOST_CAMPAIGNS",
+    "ChangedMeanwhileError",
     "FullError",
     "Listed",
     "OnAccount",

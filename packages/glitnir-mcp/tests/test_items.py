@@ -66,6 +66,13 @@ async def test_paying_and_losing_stop_at_what_is_there(player: Player) -> None:
     assert "Money: 0 GP" in text
 
 
+async def test_armor_put_on_at_once_is_not_said_to_be_in_the_pack(player: Player) -> None:
+    await player.begin(BROM)
+    new = {"gain": {"plate armor": 1}, "wear": ["plate armor"]}
+    text = await player.play("change_inventory", character="Brom", **new)
+    assert "Brom: gains plate-armor; puts on plate-armor in place of chain-mail" in text
+
+
 async def test_a_refused_change_changes_nothing(player: Player) -> None:
     await player.begin(BROM)
     before = await player.play("get_campaign")
@@ -120,7 +127,7 @@ async def test_a_character_added_again_keeps_what_they_own(player: Player) -> No
         "replaces": "Brom",
     }
 
-    sheet = await player.play("add_character", **level_six)
+    sheet = await player.sheet(**level_six)
 
     assert "rope" in sheet
     assert "not worn: plate-armor" in sheet
@@ -389,13 +396,15 @@ async def test_an_item_nobody_has_can_be_removed(player: Player) -> None:
     await player.begin(BROM)
     await player.play("create_item", **EMBERFANG)
     await player.play("change_inventory", character="Brom", gain={"emberfang": 1})
-    denied = await player.denied("remove_item", name="Emberfang")
+    denied = await player.denied("remove_creation", kind="item", name="Emberfang")
     assert "Brom has Emberfang. Take it from them with change_inventory first" in denied
     await player.play("change_inventory", character="Brom", lose={"emberfang": 1})
-    removed = await player.play("remove_item", name="Emberfang (homebrew)")
+    removed = await player.play("remove_creation", kind="item", name="Emberfang (homebrew)")
     assert removed == "Removed Emberfang from this campaign."
-    assert "no item called" in await player.denied("remove_item", name="emberfang")
-    assert "Longsword is an SRD item" in await player.denied("remove_item", name="longsword")
+    assert "no item called" in await player.denied("remove_creation", kind="item", name="emberfang")
+    assert "Longsword is an SRD item" in await player.denied(
+        "remove_creation", kind="item", name="longsword"
+    )
     assert "Homebrew" not in await player.play("get_campaign")
 
 

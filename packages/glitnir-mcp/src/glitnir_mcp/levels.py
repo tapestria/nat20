@@ -116,7 +116,8 @@ def level_up(
         repeated = options & {*swapped.build.selected_choices}
         once = " This server keeps each option once, also one the SRD lets a character take again."
         raise GameError(
-            f"The rules refuse this: {exc}.{once if repeated else ''} Nothing was changed.\n"
+            f"The rules refuse this: {roster.why(exc)}.{once if repeated else ''} Nothing was "
+            "changed.\n"
             f"{_ask(who, level, _openings(who, swapped, bare, level))}"
         ) from exc
     freed = {*swapped.spells} - {*settled.spells}
@@ -145,7 +146,7 @@ def level_up(
     before = roster.sheet_of(who)
     gained = _add_hit_points(who, raised, level, hit_points, rng)
     after = roster.sheet_of(raised)
-    _carry_over(raised, before, after)
+    carry_over(raised, before, after)
     # The level was the chance to choose again. What is still open is asked for below.
     raised.taken_off = []
     text = _announce(who, raised, level, before, after, gained)
@@ -741,7 +742,7 @@ def _results(build: BuildRequest) -> dict[str, list[int]]:
     }
 
 
-def _carry_over(raised: Character, before: DerivedSheet, after: DerivedSheet) -> None:
+def carry_over(raised: Character, before: DerivedSheet, after: DerivedSheet) -> None:
     """Wounds stay, and what was spent stays spent: only the new comes on top."""
     if raised.hp:
         raised.hp += after.hp_max - before.hp_max

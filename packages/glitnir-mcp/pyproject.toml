@@ -1,6 +1,6 @@
 [project]
 name = "glitnir-mcp"
-version = "0.11.0"
+version = "0.12.0"
 description = "Glitnir: 5e Game Master Tools. An MCP connector for AI chat apps: SRD 5.2 rules lookup, dice, characters, campaigns, items, monsters and fights."
 readme = "README.md"
 keywords = ["glitnir", "doomring", "nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
@@ -16,10 +16,12 @@ classifiers = [
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
 dependencies = [
-    "dnd5e-engine>=0.10.0",
-    "dnd5e-srd-data>=0.10.0",
-    "nat20-bridge>=0.10.0",
+    "dnd5e-engine>=0.11.0",
+    "dnd5e-srd-data>=0.11.0",
+    "nat20-bridge>=0.11.0",
     "mcp>=2.4,<3",
+    # Comes with mcp. It reaches a map server.
+    "httpx2>=2.10",
     "pydantic>=2.12",
     # Earlier ones fetch the issuer's keys again for every token with a made-up key id.
     "pyjwt[crypto]>=2.14",

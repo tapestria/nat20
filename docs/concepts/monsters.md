@@ -58,15 +58,22 @@ host can command one attack from a creature's current stat block with
 
 The built-in AI is deliberately simple and predictable:
 
-1. **Target** the lowest-HP enemy still in the fight — a character, a
+1. **Target** the enemy with the fewest Hit Points of those it can harm this turn. When
+   it can harm none, it goes for the one with the fewest that it can walk to, and when
+   enemies bar every way, it comes up to the one in front. An enemy is a character, a
    [party-side ally](combat.md#sides) or a party-side summon, never a
-   [knocked-out](combat.md#knocking-a-creature-out) creature — unless the host
-   names one with `target_id`.
-2. **Flee** when badly hurt, unless the creature is `DEFENSIVE`.
+   [knocked-out](combat.md#knocking-a-creature-out) creature. The host can name one with
+   `target_id` instead. An area harms those it catches, whoever is weaker elsewhere. A
+   legendary action and a Bonus Action are chosen the same way, against those they reach
+   from where the monster stands.
+2. **Flee** when badly hurt, unless the creature is `DEFENSIVE`. One that can get no
+   farther from an enemy beside it turns and fights.
 3. **Take the act worth most** among those it can use this turn, walking into
    reach first if needed: its Multiattack, another action or a spell. See
    [Monster action economy](#monster-action-economy).
 4. **Dash** when nothing reaches this turn.
+5. **Escape** the grapple that holds it when it can harm nobody from there, or wants to
+   flee: the check costs its action, and what is left of its movement takes it on.
 
 An area of effect — a breath, a spell, a legendary action — the AI places
 itself. From the cell the monster stands in, it takes the placement that
@@ -92,7 +99,8 @@ and not its charmer. Any other id, and any id on a summon's turn, raises
 rolled, nothing is spent and no event is emitted; there is no fallback to the
 engine's own pick. On a character's turn `not_actor_turn` is raised first. A
 fleeing or Incapacitated monster still checks the id, then takes its turn as
-it would without one. An area
+it would without one. A monster that can't get to the named creature comes as near as it
+can and leaves the others alone. An area
 action keeps the engine's own aim, whether or not the area covers `target_id`.
 With `legendary=True` the same keyword names the legendary action's target,
 checked before `LegendaryActionUsed`.

@@ -36,6 +36,7 @@ from dnd5e_engine import (
 )
 from dnd5e_engine.death_saves import DeathSaveState
 from dnd5e_engine.events import CombatantJoined
+from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.types.combat import Combatant
 from nat20_bridge.encounter import sanitize_name
 
@@ -66,7 +67,7 @@ class _AskedError(Exception):
 
 # Raise it with any change to how a fight plays that no version number shows, so that
 # a fight recorded before the change is closed and not played on differently.
-_PLAYS = "2"
+_PLAYS = "3"
 
 
 def rules_version() -> str:
@@ -85,6 +86,7 @@ class Battle:
     handle: CombatHandle
     characters: frozenset[str]
     names: dict[str, str]
+    ground: GridTopology
     # What the last action brought about, and everything since the fight began.
     events: list[CombatEvent] = field(default_factory=list)
     log: list[CombatEvent] = field(default_factory=list)
@@ -107,6 +109,12 @@ class Battle:
         summon = view.summons.get(entity_id)
         return (summon.owner_id if summon else entity_id) in self.characters
 
+    def with_the_party(self, view: LiveCombatView, entity_id: str) -> bool:
+        """Whether this creature is on the players' side: a character, an ally, or what
+        one of them summoned."""
+        summon = view.summons.get(entity_id)
+        return (summon.owner_id if summon else entity_id) in view.party_ids
+
     def decision(self) -> Decision | None:
         """How the fight ended, or ``None`` while it goes on."""
         view = self.view
@@ -119,7 +127,7 @@ class Battle:
             if view.tracked_hp.get(c.entity_id, 0) <= 0
             and DeathSaveState.from_dict(c.death_saves).is_stable
         }
-        if self.characters <= out | fallen:
+        if view.party_ids <= out | fallen:
             return "defeat"
         return "stalled" if self.stalled else None
 
@@ -206,8 +214,11 @@ def _can_act(view: LiveCombatView, actor: Combatant) -> bool:
 
 def _ready_legendary_resistance(battle: Battle) -> None:
     """A monster with Legendary Resistance uses it on each save it fails, while
-    uses last. The engine takes that decision ahead of the save."""
+    uses last. The engine takes that decision ahead of the save, and gives it to foes
+    alone."""
     for monster_id, uses in battle.view.legendary_resistances_by_entity.items():
+        if monster_id not in battle.view.encounter_ids:
+            continue
         for _ in range(uses):
             resolve_legendary_resistance(battle.handle, monster_id)
 
@@ -241,6 +252,7 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
         characters=frozenset(member.entity_id for member in fight.party),
         names={member.entity_id: member.name for member in fight.party}
         | {foe.entity_id: foe.name for foe in fight.foes},
+        ground=GridTopology(fight.scene),
     )
     try:
         # The engine hands the opening events back and queues them as well.

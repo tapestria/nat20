@@ -17,6 +17,7 @@ from glitnir_mcp.allowance import Allowance
 from glitnir_mcp.campaign import MAX_LIVING
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.limits import Limits
+from glitnir_mcp.map_server import LEAST_KEY, MapServer
 from glitnir_mcp.search_model import SEARCH_MODEL, ModelError, check_extra, fetch, load
 from glitnir_mcp.server import create_server
 from glitnir_mcp.signin import add_sign_in, address
@@ -29,6 +30,8 @@ _LOGGER = logging.getLogger("glitnir_mcp")
 # The longest call the tools take, a new character with every pick, is far below it. The
 # SDK would read 4 MB, and a few such requests at once fill a small server's memory.
 _MOST_BYTES = 256 * 1024
+# From the environment: other programs can read a command line.
+_MAPS_KEY = "GLITNIR_MCP_MAPS_KEY"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -77,6 +80,13 @@ def _parser() -> argparse.ArgumentParser:
         metavar="URL",
         help="HTTP: the full address players connect to, such as https://rules.example.com/mcp. "
         "Needs --sign-in-issuer",
+    )
+    parser.add_argument(
+        "--maps-url",
+        metavar="URL",
+        help="HTTP with sign-in: the address of a map server on a private network. Its tools are "
+        "offered beside this server's, and a fight can take place on its maps. Its key is in "
+        "GLITNIR_MCP_MAPS_KEY",
     )
     parser.add_argument(
         "--calls-per-minute",
@@ -195,7 +205,12 @@ def _serve(store: Store, args: argparse.Namespace, meaning: Meaning | None) -> N
         unlimited=args.unlimited_accounts,
         page=args.limits_page,
     )
-    server = create_server(store, limits, accounts=sign_in, meaning=meaning, allowance=allowance)
+    maps = None
+    if args.maps_url is not None:
+        maps = MapServer(args.maps_url, os.environ[_MAPS_KEY])
+    server = create_server(
+        store, limits, accounts=sign_in, meaning=meaning, allowance=allowance, maps=maps
+    )
     app = server.streamable_http_app(
         stateless_http=True,
         json_response=True,
@@ -212,14 +227,22 @@ def _serve(store: Store, args: argparse.Namespace, meaning: Meaning | None) -> N
     uvicorn.run(app, host=args.host, port=args.port, log_config=None)
 
 
-def main() -> None:
-    parser = _parser()
-    args = parser.parse_args()
+def _check_maps(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.sign_in_issuer is None:
+        parser.error("--maps-url needs --sign-in-issuer")
+    if len(os.environ.get(_MAPS_KEY, "")) < LEAST_KEY:
+        parser.error(f"--maps-url needs a key of {LEAST_KEY} characters or more in {_MAPS_KEY}")
+
+
+def _check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Refuse options that are half set."""
     # Half set, the server would be open to everyone by accident.
     if (args.sign_in_issuer is None) != (args.public_url is None):
         parser.error("--sign-in-issuer and --public-url go together: give both or neither")
     if args.sign_in_issuer is not None and not args.http:
         parser.error("--sign-in-issuer and --public-url need --http")
+    if args.maps_url is not None:
+        _check_maps(parser, args)
     limited = (args.campaigns_per_account, args.living_per_campaign) != (None, None)
     if limited and args.sign_in_issuer is None:
         parser.error("--campaigns-per-account and --living-per-campaign need --sign-in-issuer")
@@ -228,6 +251,12 @@ def main() -> None:
             "--unlimited-accounts and --limits-page need --campaigns-per-account or "
             "--living-per-campaign"
         )
+
+
+def main() -> None:
+    parser = _parser()
+    args = parser.parse_args()
+    _check(parser, args)
     # Standard output belongs to the protocol; the log goes to standard error.
     # Only this package's own lines: the SDK's name what a call was given, and
     # the engine repeats its notes on every replay of a fight.

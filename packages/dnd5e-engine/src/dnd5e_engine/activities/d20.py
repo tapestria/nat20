@@ -29,10 +29,12 @@ from dnd5e_engine.events import AdvantageMode, AdvantageSource
 @dataclass(frozen=True)
 class AdvantageSources:
     """The typed provenance of every advantage/disadvantage contribution
-    feeding a single D20 Test. Order is not meaningful; presence is."""
+    feeding a single D20 Test. Order is not meaningful; presence is. ``causes``
+    names them for a reader (``AttackRolled.causes``)."""
 
     advantage: tuple[AdvantageSource, ...] = ()
     disadvantage: tuple[AdvantageSource, ...] = ()
+    causes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,7 @@ class D20Result:
     mode: AdvantageMode
     sources: tuple[AdvantageSource, ...]
     dice: tuple[int, ...] = ()
+    causes: tuple[str, ...] = ()
 
 
 def resolve_mode(s: AdvantageSources) -> AdvantageMode:
@@ -100,4 +103,5 @@ def roll_d20_test(
         first, second = rng.randint(1, 20), rng.randint(1, 20)
         kept = max(first, second) if mode == "advantage" else min(first, second)
         dice = (first, second)
-    return D20Result(first, kept, modifier, kept + modifier, mode, applied, dice)
+    total = kept + modifier
+    return D20Result(first, kept, modifier, total, mode, applied, dice, sources.causes)

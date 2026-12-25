@@ -67,7 +67,7 @@ async def test_a_level_offers_the_spells_of_the_class_and_no_others(
     for reached, top in TOPS[class_name].items():
         for at in (reached, reached - 1):
             vala = hero(class_name, at, subclass=subclass if at > 2 else None)
-            text = await player.play("add_character", **vala, replaces="Vala")
+            text = await player.sheet(**vala, replaces="Vala")
             if at == reached:
                 always = line(text, "Always prepared").split(", ")
         refused = await player.denied("level_up", character="Vala")
@@ -114,7 +114,7 @@ async def test_a_spell_of_another_list_is_refused_with_the_reason(player: Player
     refused = await player.denied("add_character", **wrong)
     assert "no room for magic-missile" in refused
     assert "magic-missile is on the Sorcerer and Wizard spell lists, not the Cleric's." in refused
-    allowed = await player.play("add_character", **wrong, house_rule=ANYTHING_GOES)
+    allowed = await player.sheet(**wrong, house_rule=ANYTHING_GOES)
     assert "magic-missile" in line(allowed, "Spells")
     # The spell of the house rule has the place it was chosen for.
     assert "Cleric spell to prepare" not in line(allowed, "Still to choose")

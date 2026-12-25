@@ -46,6 +46,10 @@ at about 6 seconds, which is the whole conversion:
 `flags["until_end_of_next_turn_of"] = "<entity_id>"` expresses SRD's "until the
 end of your next turn": the effect expires at that actor's next turn end, with
 a one-turn grace if it was applied during that actor's own turn.
+`flags["until_start_of_next_turn_of"] = "<entity_id>"` expresses "until the start of
+your next turn": the effect expires as that actor's next turn starts. The engine sets
+these flags on a spell's or an item's one-round effect whose text names such a moment,
+in place of a counter.
 
 Concentration-flagged effects are exempt from all of the above — the
 concentration cascade and the per-turn repeat save own their lifetime, and the

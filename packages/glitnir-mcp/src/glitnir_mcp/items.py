@@ -345,6 +345,8 @@ def _description(item: CustomItem) -> str:
     elif item.single_use:
         uses += " Used up after one use."
     kind = {"gear": "", "wondrous": "Wondrous Item"}.get(item.kind, item.kind.title())
+    if item.base and (base := srd.lookup("items", item.base)):
+        kind = f"{kind} ({srd.shown(base.name)})"  # as the SRD says it: "Weapon (Longsword)"
     parts = [kind, item.description, f"{'; '.join(does)}." if does else "", uses.strip()]
     return "\n\n".join(filter(None, parts))
 

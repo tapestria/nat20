@@ -5,10 +5,10 @@ from __future__ import annotations
 from dnd5e_engine.rest import ITEM_USE_COUNTER_PREFIX
 
 from glitnir_mcp import gear, srd
-from glitnir_mcp.campaign import Character
+from glitnir_mcp.campaign import Character, Npc
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.prose import coins
-from glitnir_mcp.roster import counted, refusal, sheet_of
+from glitnir_mcp.roster import counted, refusal, sheet_of, why
 
 MAX_CARRIED = 300
 
@@ -28,16 +28,18 @@ def change(
         raise GameError("Say what changes: gain, lose, gold, wear, take_off or attuned_items.")
     notes: list[str] = []
     worn, stowed = list(character.build.equipment), list(character.stowed)
+    to_wear = srd.find_all("items", wear)
     for name, count in lose.items():
         notes.append(_lose(character, worn, stowed, srd.find("items", name), count))
     for name, count in gain.items():
-        notes.append(_gain(worn, stowed, srd.find("items", name), count))
+        slug = srd.find("items", name)
+        notes.append(_gain(worn, stowed, slug, count, worn_now=slug in to_wear))
     if len(worn) + len(stowed) > MAX_CARRIED:
         raise GameError(f"A character carries up to {MAX_CARRIED} things.")
     for name in take_off:
         notes.append(_take_off(character, worn, stowed, srd.find("items", name)))
-    for name in wear:
-        notes.append(_wear(character, worn, stowed, srd.find("items", name)))
+    for slug in to_wear:
+        notes.append(_wear(character, worn, stowed, slug))
     if gold:
         notes.append(_pay(character, gold))
     _commit(character, worn, stowed, attuned_items)
@@ -46,6 +48,42 @@ def change(
     if attuned_items is not None:
         notes.append(f"attuned to {counted(character.build.attuned_items) or 'nothing'}")
     return f"{character.name}: {'; '.join(notes)}."
+
+
+def change_npc(npc: Npc, *, gain: dict[str, int], lose: dict[str, int], gold: float) -> str:
+    """The same for an NPC, who only carries: the stat block says what they wear."""
+    if not (gain or lose or gold):
+        raise GameError("Say what changes: gain, lose or gold.")
+    notes: list[str] = []
+    carried = list(npc.belongings)
+    for name, count in lose.items():
+        slug = srd.find("items", name)
+        _check_owned(npc.name, carried, slug, count)
+        for _ in range(count):
+            carried.remove(slug)
+        notes.append(f"loses {counted([slug] * count)}")
+    for name, count in gain.items():
+        slug = srd.find("items", name)
+        carried += [slug] * count
+        notes.append(f"gains {counted([slug] * count)}")
+    if len(carried) > MAX_CARRIED:
+        raise GameError(f"An NPC carries up to {MAX_CARRIED} things.")
+    if gold:
+        notes.append(_pay(npc, gold))
+    npc.belongings = carried
+    return (
+        f"{npc.name}: {'; '.join(notes)}.\n"
+        f"{npc.name} carries: {counted(carried) or 'nothing'}. Money: {coins(npc.copper)}."
+    )
+
+
+def _check_owned(name: str, owned: list[str], slug: str, count: int) -> None:
+    there = owned.count(slug)
+    if there < count:
+        raise GameError(
+            f"{name} has {there or 'no'} {srd.shown(slug)}. "
+            f"They have: {counted(owned) or 'nothing'}."
+        )
 
 
 def _commit(
@@ -72,16 +110,13 @@ def recheck(character: Character, *, refused_before: bool = False) -> None:
     except GameError as exc:
         if refused_before:
             raise  # the change isn't at fault
-        raise GameError(f"The rules refuse this for {character.name}: {exc.__cause__}.") from exc
+        said = why(exc.__cause__)
+        raise GameError(f"The rules refuse this for {character.name}: {said}.") from exc
 
 
 def _lose(character: Character, worn: list[str], stowed: list[str], slug: str, count: int) -> str:
     owned = worn.count(slug) + stowed.count(slug)
-    if owned < count:
-        have = counted([*worn, *stowed]) or "nothing"
-        raise GameError(
-            f"{character.name} has {owned or 'no'} {srd.shown(slug)}. They have: {have}."
-        )
+    _check_owned(character.name, [*worn, *stowed], slug, count)
     for _ in range(count):
         (stowed if slug in stowed else worn).remove(slug)
     if owned == count:
@@ -89,12 +124,15 @@ def _lose(character: Character, worn: list[str], stowed: list[str], slug: str, c
     return f"loses {counted([slug] * count)}"
 
 
-def _gain(worn: list[str], stowed: list[str], slug: str, count: int) -> str:
+def _gain(
+    worn: list[str], stowed: list[str], slug: str, count: int, *, worn_now: bool = False
+) -> str:
     entry = srd.lookup("items", slug)
     note = f"gains {counted([slug] * count)}"
     if entry.item_kind == "armor":
         stowed += [slug] * count
-        note += " (in the pack; `wear` puts it on)"
+        if not worn_now:
+            note += " (in the pack; `wear` puts it on)"
     else:
         worn += [slug] * count
     if entry.requires_attunement:
@@ -144,7 +182,7 @@ def _wear(character: Character, worn: list[str], stowed: list[str], slug: str) -
     return note
 
 
-def _pay(character: Character, gold: float) -> str:
+def _pay(character: Character | Npc, gold: float) -> str:
     copper = round(gold * 100)
     if character.copper + copper < 0:
         raise GameError(
@@ -154,4 +192,4 @@ def _pay(character: Character, gold: float) -> str:
     return f"{'gains' if copper > 0 else 'pays'} {coins(abs(copper))}"
 
 
-__all__ = ["change", "recheck"]
+__all__ = ["change", "change_npc", "recheck"]

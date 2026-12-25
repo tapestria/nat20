@@ -62,6 +62,7 @@ import logging
 import re
 from collections import defaultdict
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from dnd5e_srd_data.schema.item import WeaponProperty
@@ -212,6 +213,7 @@ def resolve_attack(
     for index, target in enumerate(ctx.targets):
         distance_ft = ctx.target_distance_ft.get(target.entity_id)
         sources, target_vex_advantage = _attack_roll_sources(
+            activity,
             ctx,
             target,
             weapon,
@@ -297,6 +299,7 @@ def resolve_attack(
                 dice=list(roll.dice),
                 advantage_sources=list(sources.advantage),
                 disadvantage_sources=list(sources.disadvantage),
+                causes=list(roll.causes),
             )
         )
 
@@ -417,6 +420,7 @@ def _resolve_cleave_chain(
         candidate.conditions
     )
     sources, _vex = _attack_roll_sources(
+        activity,
         ctx,
         candidate,
         weapon,
@@ -460,6 +464,7 @@ def _resolve_cleave_chain(
             dice=list(roll.dice),
             advantage_sources=list(sources.advantage),
             disadvantage_sources=list(sources.disadvantage),
+            causes=list(roll.causes),
         )
     )
     ctx.mastery_procs.append(("cleave", cid))
@@ -478,6 +483,7 @@ def _resolve_cleave_chain(
 
 
 def _attack_roll_sources(
+    activity: AttackActivity,
     ctx: ActivityResolutionContext,
     target: Combatant,
     weapon: Weapon | None,
@@ -506,9 +512,9 @@ def _attack_roll_sources(
     # disadvantage, and a Restrained attacker takes disadvantage while a
     # Restrained TARGET grants advantage. Every row in the helper reads
     # exactly one of its two arguments, so the split is exact.
-    attacker_cond_adv, attacker_cond_dis = conditions_grant_advantage_on_attack(
-        ctx.attacker_conditions,
-        [],
+    attacker_rows = partial(
+        conditions_grant_advantage_on_attack,
+        target_conditions=[],
         grappler_id=ctx.attacker_grappler_id,
         target_id=target.entity_id,
         # C16b — SRD 5.2 Invisible "can somehow see you" carve-out: does THIS
@@ -523,16 +529,32 @@ def _attack_roll_sources(
         # perception.
         fear_source_in_sight=ctx.attacker_fear_source_in_sight,
     )
-    target_cond_adv, target_cond_dis = conditions_grant_advantage_on_attack(
+    attacker_cond_adv, attacker_cond_dis = attacker_rows(ctx.attacker_conditions)
+    target_rows = partial(
+        conditions_grant_advantage_on_attack,
         [],
-        target_conditions,
         distance_ft=distance_ft,
         # C16b — the reverse: does the ATTACKER's own Blindsight/Truesight
         # pierce THIS target's Invisible condition?
         target_invisibility_pierced=ctx.target_invisibility_pierced.get(target.entity_id, False),
     )
+    target_cond_adv, target_cond_dis = target_rows(target_conditions)
     adv_sources: list[AdvantageSource] = []
     dis_sources: list[AdvantageSource] = []
+    # The same by name (``AttackRolled.causes``).
+    causes: list[str] = []
+    if attacker_has_advantage or attacker_has_disadvantage:
+        causes += _attack_mode_effects(ctx)
+    causes += [
+        f"attacker {condition.title()}"
+        for condition in ctx.attacker_conditions
+        if any(attacker_rows([condition]))
+    ]
+    causes += [
+        f"target {condition.title()}"
+        for condition in target_conditions
+        if any(target_rows([condition]))
+    ]
     if attacker_has_advantage:
         adv_sources.append("flag")
     if attacker_cond_adv:
@@ -551,8 +573,10 @@ def _attack_roll_sources(
     # against it." Both present cancel to normal in ``resolve_mode``.
     if ctx.attacker_unseen_by.get(target.entity_id):
         adv_sources.append("unseen")
+        causes.append("attacker unseen")
     if ctx.target_unseen.get(target.entity_id):
         dis_sources.append("unseen")
+        causes.append("target unseen")
     # SRD 5.2 §Actions in Combat — Dodge: "any attack roll made against
     # you has Disadvantage if you can see the attacker". The "can see
     # the attacker" conjunct now lives in ``target_dodging`` itself —
@@ -561,6 +585,7 @@ def _attack_roll_sources(
     # attacker)`` before this resolver ever sees the flag (C16b).
     if ctx.target_dodging.get(target.entity_id):
         dis_sources.append("dodge")
+        causes.append("Dodge")
     # SRD 5.2 §Range — "Your attack roll has Disadvantage when your
     # target is beyond normal range" (a target beyond a weapon's LONG
     # range is illegal and never reaches this resolver at all — gated
@@ -568,6 +593,7 @@ def _attack_roll_sources(
     # the orchestrator (``_target_beyond_normal_range_map``).
     if ctx.target_beyond_normal_range.get(target.entity_id):
         dis_sources.append("range:long")
+        causes.append("long range")
     # SRD 5.2 "Ranged Attacks in Close Combat": "you have
     # Disadvantage on the roll if you are within 5 feet of an enemy who
     # can see you and doesn't have the Incapacitated condition." The
@@ -576,13 +602,17 @@ def _attack_roll_sources(
     # ``ctx.attacker_ranged_in_melee`` flag; this pure resolver only
     # gates it on the attack itself being effectively ranged (a melee
     # swing, even with a hostile adjacent, is never penalized).
-    if ctx.attacker_ranged_in_melee and _attack_is_effectively_ranged(weapon, distance_ft):
+    if ctx.attacker_ranged_in_melee and _attack_is_effectively_ranged(
+        activity, weapon, distance_ft
+    ):
         dis_sources.append("ranged_in_melee")
+        causes.append("ranged attack next to an enemy")
     # SRD 5.2 Heavy — no dedicated ``AdvantageSource`` exists, so it
     # reuses ``"trait"``. Ability-invariant
     # per attack, computed once above.
     if heavy_disadvantage:
         dis_sources.append("trait")
+        causes.append("Heavy weapon")
     # SRD 5.2 §Actions in Combat — Help, Assist an Attack Roll: "giving
     # Advantage to the next attack roll by one of your allies against
     # that enemy". ``target_help_advantage`` is already gated to an
@@ -591,6 +621,7 @@ def _attack_roll_sources(
     # ``target_help_advantage`` docstring.
     if ctx.target_help_advantage.get(target.entity_id):
         adv_sources.append("help")
+        causes.append("Help")
     # SRD 5.2 §Weapon Mastery — Vex: "you have Advantage on
     # your next attack roll against that creature". No dedicated
     # ``AdvantageSource`` exists for mastery riders (the same "trait"
@@ -601,11 +632,13 @@ def _attack_roll_sources(
     target_vex_advantage = bool(ctx.attacker_vex_advantage.get(target.entity_id))
     if target_vex_advantage:
         adv_sources.append("trait")
+        causes.append("Vex")
     # SRD 5.2 §Weapon Mastery — Sap: "that creature has
     # Disadvantage on its next attack roll". Per-ATTACKER (the acting
     # caster may itself be sapped); reuses the SAME "trait" token.
     if ctx.attacker_sapped:
         dis_sources.append("trait")
+        causes.append("Sap")
     # C18 §Monster action economy — SRD 5.2 stat-block trait "Pack
     # Tactics": "Advantage on an attack roll against a creature if at
     # least one of the [monster]'s allies is within 5 feet of the
@@ -620,6 +653,7 @@ def _attack_roll_sources(
         and ctx.pack_tactics_ally_adjacent.get(target.entity_id)
     ):
         adv_sources.append("trait")
+        causes.append("Pack Tactics")
     # SRD 5.2 Grappler: "You have Advantage on attack rolls against a creature
     # Grappled by you." Who grapples the target is PRE-RESOLVED in
     # ``orchestrator.py`` (``target_grappled_by_attacker``); the feat gates it
@@ -627,6 +661,7 @@ def _attack_roll_sources(
     # Reuses the SAME "trait" token (the ``AdvantageSource`` Literal is closed).
     if _GRAPPLER in ctx.caster.feats and ctx.target_grappled_by_attacker.get(target.entity_id):
         adv_sources.append("trait")
+        causes.append("Grappler")
     # C18 §Monster action economy — SRD 5.2 stat-block trait "Sunlight
     # Sensitivity" (bundled corpus text): "While in sunlight, the monster
     # has Disadvantage on ability checks and attack rolls." This is the
@@ -638,6 +673,7 @@ def _attack_roll_sources(
         and ctx.attacker_in_sunlight
     ):
         dis_sources.append("trait")
+        causes.append("Sunlight Sensitivity")
     # F3 — Heavy and Sap (and, on the advantage side, Vex) all reuse the
     # SAME "trait" token (no dedicated ``AdvantageSource`` exists for any
     # of the three). When two of them are simultaneously active on one
@@ -648,6 +684,7 @@ def _attack_roll_sources(
         AdvantageSources(
             advantage=tuple(_dedupe_preserve_order(adv_sources)),
             disadvantage=tuple(_dedupe_preserve_order(dis_sources)),
+            causes=tuple(causes),
         ),
         target_vex_advantage,
     )
@@ -696,6 +733,20 @@ def attacker_advantage_flags(ctx: ActivityResolutionContext) -> tuple[bool, bool
     if has_advantage and has_disadvantage:
         return False, False
     return has_advantage, has_disadvantage
+
+
+def _attack_mode_effects(ctx: ActivityResolutionContext) -> list[str]:
+    """The names of the effects ``attacker_advantage_flags`` reads."""
+    keys = {"flags.advantage.attack", "flags.disadvantage.attack"}
+    return [
+        effect.name
+        for effect in ctx.active_effects
+        if effect.target_id == ctx.caster.entity_id
+        and any(
+            change.key in keys and change.mode == "override" and change.value is True
+            for change in effect.changes
+        )
+    ]
 
 
 def sneak_attack_dice(ctx: ActivityResolutionContext) -> str | None:
@@ -839,7 +890,9 @@ def _is_ranged_weapon(weapon: Weapon | None) -> bool:
     return weapon is not None and weapon.weapon_category in _RANGED_CATEGORIES
 
 
-def _attack_is_effectively_ranged(weapon: Weapon | None, distance_ft: int | None) -> bool:
+def _attack_is_effectively_ranged(
+    activity: AttackActivity, weapon: Weapon | None, distance_ft: int | None
+) -> bool:
     """SRD 5.2 "Ranged Attacks in Close Combat" — is THIS attack, against
     THIS target, a ranged attack?
 
@@ -850,12 +903,16 @@ def _attack_is_effectively_ranged(weapon: Weapon | None, distance_ft: int | None
     orchestrator's range-tier split (``_weapon_attack_range_ft``): within
     reach it's an ordinary melee swing (never penalized here), beyond reach
     it's a thrown ranged attack. An ordinary melee-only weapon (no Thrown)
-    is never ranged, and a spell attack (no weapon) never triggers this
-    weapon-keyed gate — see the migration note on the monster attack ctx
-    site (``orchestrator.py``) for why.
+    is never ranged. A spell or a stat block's attack has no weapon and says
+    itself what it is; "Melee or Ranged" in a stat block, which the dataset
+    leaves without a type, is ranged beyond its reach.
     """
     if weapon is None:
-        return False
+        kind = activity.attack.type.value
+        if kind != "":
+            return kind == "ranged"
+        reach = int(activity.range.reach or 5)
+        return distance_ft is not None and distance_ft > reach
     if weapon.weapon_category in _RANGED_CATEGORIES:
         return True
     if WeaponProperty.THROWN not in weapon.properties:
@@ -894,7 +951,7 @@ def is_melee_attack(
     this rule; a save-based rider after the hit is not pulled."""
     attack_type = activity.attack.type.value
     melee = _is_melee_weapon(weapon) if attack_type == "" else attack_type == "melee"
-    return melee and not _attack_is_effectively_ranged(weapon, distance_ft)
+    return melee and not _attack_is_effectively_ranged(activity, weapon, distance_ft)
 
 
 def _weapon_heavy_disadvantage(weapon: Weapon | None, caster: Combatant) -> bool:

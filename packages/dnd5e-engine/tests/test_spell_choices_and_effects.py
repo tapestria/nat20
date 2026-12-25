@@ -17,6 +17,7 @@ from dnd5e_engine.events import (
     EffectApplied,
     SaveRolled,
     SpellCast,
+    TurnEnded,
 )
 from dnd5e_engine.orchestrator import _effective_speed, _LiveCombat
 from dnd5e_engine.spatial import cell_id
@@ -49,6 +50,27 @@ def _cast(
     handle, live = start([pc(**_caster(spell, **(hero or {})))], seed=seed, encounter=foes)
     act(handle, HERO, intent_type="cast_spell", spell_id=spell, target_id=target, **intent)
     return handle, live
+
+
+def _smite(
+    spell: str,
+    *,
+    weapon: str = "longsword",
+    crit: bool = False,
+    foes: Any = None,
+    hero: Any = None,
+    **cast: Any,
+) -> tuple[Any, _LiveCombat]:
+    """A cast right after a hit with ``weapon``, a Critical Hit or not."""
+    for seed in range(1, 200):
+        fields = _caster(spell, weapon_proficiencies=["simple", "martial"], strength=18)
+        handle, live = start([pc(**fields | (hero or {}))], seed=seed, encounter=foes)
+        act(handle, HERO, intent_type="attack", weapon_id=weapon, target_id=FOE)
+        [swing] = events(live, AttackRolled)
+        if swing.is_hit and swing.is_crit == crit:
+            act(handle, HERO, intent_type="cast_spell", spell_id=spell, target_id=FOE, **cast)
+            return handle, live
+    raise AssertionError("no such hit")
 
 
 def _option(spell: str, name: str) -> str:
@@ -101,10 +123,83 @@ def test_divine_smite_adds_a_die_against_a_fiend_or_an_undead(kind: str | None, 
     """SRD 5.2 Divine Smite: "The target takes an extra 2d8 Radiant damage from
     the attack. The damage increases by 1d8 if the target is a Fiend or an
     Undead." """
-    _, live = _cast("divine-smite", foes=[foe(creature_type=kind)])
-    [hit] = events(live, DamageApplied)
+    _, live = _smite("divine-smite", foes=[foe(creature_type=kind)])
+    [_, hit] = events(live, DamageApplied)
     assert hit.roll is not None
     assert sum(len(group.faces) for group in hit.roll.dice) == dice
+
+
+@pytest.mark.parametrize(
+    ("spell", "dice"), [("divine-smite", 2), ("searing-smite", 1), ("shining-smite", 2)]
+)
+def test_a_smite_on_a_critical_hit_rolls_its_dice_twice(spell: str, dice: int) -> None:
+    """SRD 5.2 Critical Hits: "If the attack involves other damage dice, ... you also
+    roll those dice twice"; the smites deal "an extra ... damage from the attack"."""
+    for crit in (False, True):
+        _, live = _smite(spell, crit=crit)
+        roll = events(live, DamageApplied)[-1].roll
+        assert roll is not None
+        assert sum(len(group.faces) for group in roll.dice) == dice * (2 if crit else 1)
+
+
+# Whose turn a miss doesn't end.
+FIGHTER = {"class_slug": "fighter"}
+SMITES = ["divine-smite", "searing-smite", "shining-smite", "ensnaring-strike"]
+
+
+@pytest.mark.parametrize("spell", SMITES)
+def test_a_smite_needs_a_hit_on_its_target_this_turn(spell: str) -> None:
+    """SRD 5.2 Divine Smite: "Bonus Action, which you take immediately after hitting a
+    target with a Melee weapon or an Unarmed Strike"."""
+    _, live = _cast(spell)
+    assert [e.reason for e in events(live, CastFailed)] == ["target_invalid"]
+    assert live.spell_slots_by_entity[HERO][1] == 3
+
+    other = foe(entity_id="mon:other", name="Other", zone_id=cell_id(0, 1))
+    handle, live = _smite(spell, foes=[foe(), other])
+    assert events(live, CastFailed) == []
+
+    for seed in range(1, 60):
+        fields = _caster(spell, weapon_proficiencies=["martial"], strength=18, **FIGHTER)
+        handle, live = start([pc(**fields)], seed=seed, encounter=[foe(ac=25), other])
+        act(handle, HERO, intent_type="attack", weapon_id="longsword", target_id=FOE)
+        [swing] = events(live, AttackRolled)
+        victim = "mon:other" if swing.is_hit else FOE
+        act(handle, HERO, intent_type="cast_spell", spell_id=spell, target_id=victim)
+        assert [e.reason for e in events(live, CastFailed)] == ["target_invalid"]
+
+
+@pytest.mark.parametrize("spell", SMITES)
+def test_only_ensnaring_strike_follows_an_arrow(spell: str) -> None:
+    _, live = _smite(spell, weapon="longbow", hero=FIGHTER)
+    assert bool(events(live, CastFailed)) == (spell != "ensnaring-strike")
+
+
+def test_a_hit_that_a_smite_can_follow_leaves_the_turn_open() -> None:
+    """The one attack of a level 1 Paladin ends the turn when nothing can follow it."""
+    ends = []
+    for slots in ({1: 1}, {}):
+        for seed in range(1, 60):
+            fields = {
+                "weapon_proficiencies": ["martial"],
+                "class_slug": "paladin",
+                "spells_known": ["divine-smite"],
+                "spell_slots": slots,
+            }
+            handle, live = start([pc(**fields)], seed=seed)
+            act(handle, HERO, intent_type="attack", weapon_id="longsword", target_id=FOE)
+            if events(live, AttackRolled)[0].is_hit:
+                ends.append(len(events(live, TurnEnded)))
+                break
+    assert ends == [0, 1]
+
+
+def test_a_smite_waits_for_nobody_elses_turn() -> None:
+    handle, live = _smite("divine-smite", crit=False)
+    act(handle, HERO, intent_type="pass")
+    monster_turn(handle)
+    act(handle, HERO, intent_type="cast_spell", spell_id="divine-smite", target_id=FOE)
+    assert [e.reason for e in events(live, CastFailed)] == ["target_invalid"]
 
 
 def test_a_bolt_of_call_lightning_strikes_once_and_near_its_point() -> None:
@@ -117,9 +212,9 @@ def test_a_bolt_of_call_lightning_strikes_once_and_near_its_point() -> None:
 def test_ensnaring_strike_deals_its_damage_on_later_turns() -> None:
     """SRD 5.2: "While Restrained, the target takes 1d6 Piercing damage at the
     start of each of its turns." """
-    for seed in range(1, 8):
-        _, live = _cast("ensnaring-strike", seed=seed)
-        assert events(live, DamageApplied) == []
+    _, live = _smite("ensnaring-strike")
+    assert len(events(live, SaveRolled)) == 1
+    assert len(events(live, DamageApplied)) == 1  # the weapon's
     spell = _SRD.get_spell("ensnaring-strike")
     assert spell is not None
     assert [a.name for a in later_activities(spell)] == ["Start of Turn Damage"]

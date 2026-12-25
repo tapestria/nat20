@@ -51,7 +51,7 @@ from dnd5e_engine.activities.d20 import AdvantageSources, D20Result, roll_d20_te
 from dnd5e_engine.activities.dice import roll_expr
 from dnd5e_engine.activities.effects import apply_activity_effects
 from dnd5e_engine.activities.formula import MissingSpellcastingAbilityError, resolve_roll_data
-from dnd5e_engine.events import Ability, AdvantageSource, CheckRolled
+from dnd5e_engine.events import Ability, CheckRolled
 from dnd5e_engine.rules.skills import SKILL_CODE_TO_SLUG
 
 if TYPE_CHECKING:
@@ -133,6 +133,7 @@ def resolve_check(activity: CheckActivity, ctx: ActivityResolutionContext) -> No
             natural=roll.kept,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            causes=list(roll.causes),
             dice=list(roll.dice),
         )
     )
@@ -244,12 +245,12 @@ def _roll_d20(ctx: ActivityResolutionContext, actor: Combatant, modifier: int) -
     """
     forced = ctx.variables.get(FORCE_CHECK_D20)
     forced_natural = int(forced) if forced is not None else None
-    dis: tuple[AdvantageSource, ...] = ()
-    if ctx.check_modifiers.get(actor.entity_id, {}).get("disadvantage"):
-        dis = ("condition:attacker",)
-    return roll_d20_test(
-        ctx.rng, modifier, AdvantageSources(disadvantage=dis), forced_natural=forced_natural
-    )
+    entry = ctx.check_modifiers.get(actor.entity_id, {})
+    sources = AdvantageSources()
+    if entry.get("disadvantage"):
+        causes = tuple(entry.get("disadvantage_causes", ()))
+        sources = AdvantageSources(disadvantage=("condition:attacker",), causes=causes)
+    return roll_d20_test(ctx.rng, modifier, sources, forced_natural=forced_natural)
 
 
 def _check_modifier(
