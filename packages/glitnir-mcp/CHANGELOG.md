@@ -37,6 +37,7 @@ It runs on `dnd5e-engine`, `dnd5e-srd-data` and `nat20-bridge` 0.11.0, whose cha
 - `make_map` draws a map from a setting or a description, with a picture, a code and a link.
   `change_map` changes it, `get_map` shows it again, and `save_map`, `find_maps` and `delete_map` keep
   a library. They need an account. No map is saved under the name of a built-in one.
+  They need a map server, which the hosted service doesn't have yet.
 - `start_fight` takes the code or link of such a map. Everyone starts where the picture shows their
   letter, and the fight keeps the map even when it is deleted.
 - Fights draw thin walls between two cells, and low cover that stands on rough ground.
@@ -118,7 +119,7 @@ It runs on `dnd5e-engine`, `dnd5e-srd-data` and `nat20-bridge` 0.11.0, whose cha
 ### Fixed
 
 - Resistance to Bludgeoning, Piercing or Slashing damage holds against magic weapons and spells. A magic
-  sword used to get past a Treant's.
+  mace used to get past a Treant's.
 - A spell on several creatures reaches everyone named: Aid, Mass Healing Word, Fly, Water Breathing and
   others affected only the first. Mass Heal, Beacon of Hope, Seeming and Jump with a higher slot no
   longer refuse them. Chain Lightning leaps to three more.

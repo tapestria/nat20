@@ -46,7 +46,7 @@ Notes on working on the code are under [Development](#development).
 | `end_fight` | Closes a fight that the foes flee or give up |
 | `make_ruling` | Changes a creature by the assistant's own decision. A last resort: see [Rulings](#rulings) |
 
-Six more are for battle maps:
+Six more are for battle maps. The hosted service doesn't offer them yet:
 
 | Tool | What it does |
 |------|--------------|
