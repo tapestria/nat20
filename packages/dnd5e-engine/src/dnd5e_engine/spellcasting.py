@@ -387,11 +387,18 @@ def later_activities(spell: Spell) -> tuple[Activity, ...]:
     """The activities of ``spell`` that belong to a later turn or event (a wall's
     damage at the end of a turn, Haste's lethargy) and that nothing in a combat
     resolves: a host applies them. The damage later hits deal
-    (``on_hit_extra_damage``) and Hunter's Mark's move (``move_mark``) are not
-    among them, being resolved."""
+    (``on_hit_extra_damage``), Hunter's Mark's move (``move_mark``) and what a
+    repeated save deals (``Spell.ending``: Weird) are not among them, being
+    resolved."""
     if spell.slug in _ON_HIT_DAMAGE_SPELLS:
         return ()
-    return tuple(a for a in spell.activities if _is_later(spell, a) or _is_repeat(spell, a))
+    save = spell.ending.save if spell.ending is not None else None
+    return tuple(
+        a
+        for a in spell.activities
+        if (_is_later(spell, a) or _is_repeat(spell, a))
+        and (save is None or a.id != save.failure_damage_activity)
+    )
 
 
 def cast_activities(
