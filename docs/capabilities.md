@@ -188,8 +188,8 @@ carry the roll breakdown: `natural` (the die kept after advantage/disadvantage),
 normal roll and is empty when none was drawn (an automatic failure). `causes`, on the
 first three, names what gave the Advantage or Disadvantage, such as "target Prone". When
 it isn't empty and `advantage` is `"normal"`, the two cancelled each other out.
-`DamageApplied.adjustments` lists what of the target's own changed the amount:
-`"vulnerability"`, `"resistance"`, `"immunity"`. Two residual limits:
+`DamageApplied.adjustments` lists what of the target's own changed the amount, in the
+order it was applied: `"resistance"`, `"vulnerability"`, `"immunity"`. Two residual limits:
 
 - The target's effective AC is not reported, so a miss cannot be explained as
   "vs AC 16"; and `modifier` excludes Bless/Bane-style bonus DICE, which must be

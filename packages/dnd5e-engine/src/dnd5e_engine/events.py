@@ -501,8 +501,8 @@ class DamageApplied(BaseModel):
     # SRD 5.2 Sneak Attack: whether its dice are among this damage's. The engine
     # adds them by itself, once a turn, to a hit that qualifies.
     sneak_attack: bool = False
-    # What of the target's own changed ``amount``, in the order it was applied: doubled
-    # by Vulnerability, halved by Resistance, nothing left by Immunity.
+    # What of the target's own changed ``amount``, in the order it was applied: halved
+    # by Resistance, doubled by Vulnerability, nothing left by Immunity.
     adjustments: list[DamageAdjustment] = Field(default_factory=list)
 
 

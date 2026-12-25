@@ -11,6 +11,7 @@ from dnd5e_engine import CombatHandle
 from dnd5e_engine.events import AttackRolled, DamageApplied, HealingApplied, SaveRolled
 from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
+from dnd5e_engine.types.effects import ActiveEffect, ActiveEffectChange
 from tests.c20_support import act, events, foe, monster_turn, pc, start, wizard
 
 HERO, ALLY, FOE = "char:hero", "char:ally", "mon:foe"
@@ -71,7 +72,7 @@ def test_healing_says_how_many_hit_points_came_back(missing: int) -> None:
         ({"damage_immunities": ["fire"]}, ["immunity"]),
         (
             {"damage_vulnerabilities": ["fire"], "damage_resistances": ["fire"]},
-            ["vulnerability", "resistance"],
+            ["resistance", "vulnerability"],
         ),
         ({"damage_resistances": ["cold"]}, []),
     ],
@@ -85,6 +86,28 @@ def test_damage_says_what_of_the_target_changed_it(
     [hit] = events(live, DamageApplied)
     assert hit.adjustments == adjustments
     assert (hit.amount == 0) == ("immunity" in adjustments)
+
+
+@pytest.mark.parametrize(("seed", "rolled", "taken"), [(7, 10, 4), (8, 6, 0), (13, 12, 6)])
+def test_a_penalty_comes_before_resistance_and_resistance_before_vulnerability(
+    seed: int, rolled: int, taken: int
+) -> None:
+    # SRD 5.2 Order of Application: "adjustments such as bonuses, penalties, or multipliers
+    # are applied first; Resistance is applied second; and Vulnerability is applied third."
+    aura = ActiveEffect(
+        id="effect:aura",
+        name="Aura",
+        origin="test",
+        target_id=HERO,
+        changes=[ActiveEffectChange(key="damage.bonus", mode="add", value=-5)],
+    )
+    tough = foe(damage_resistances=["slashing"], damage_vulnerabilities=["slashing"])
+    handle, live = start([pc(HERO)], seed=seed, encounter=[tough], active_effects=(aura,))
+    act(handle, HERO, intent_type="attack", weapon_id="greatsword", target_id=FOE)
+    [hit] = events(live, DamageApplied)
+    assert hit.roll is not None
+    assert hit.roll.total == rolled - 5
+    assert hit.amount == taken
 
 
 def test_a_roll_names_what_gave_it_advantage_or_disadvantage() -> None:

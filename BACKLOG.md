@@ -272,11 +272,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   grapple in place, where the same effect applied during the combat ends
   them (C20).
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_seed_active_effects`)
-- **Resistance and Vulnerability to one type apply in the wrong order (2026-12-25).** SRD 5.2:
-  "Resistance is applied second; and Vulnerability is applied third". `_apply_modifiers` doubles
-  first, so 13 damage stays 13 where the SRD gives 12. No SRD monster has both for a type; an
-  effect or homebrew can bring it about.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/apply.py::_apply_modifiers`)
 - **Half cover from creatures in the way can differ between the two ends (2026-12-25).** The line
   is walked from the attacker's cell, so A can have cover from B and B none from A. Total Cover is the
   same both ways.
