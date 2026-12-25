@@ -115,6 +115,20 @@
     "units": "minute",
     "value": 10
   },
+  "ending": {
+    "by_others": false,
+    "check": {
+      "ability": "int",
+      "dc": 20,
+      "skill": "inv"
+    },
+    "effects": [
+      "y7cYsJ0DCzXt4Tvy"
+    ],
+    "ends_on_damage": false,
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplMaze000000",
   "level": 8,

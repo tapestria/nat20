@@ -94,6 +94,7 @@ from dnd5e_srd_data import (
 from dnd5e_srd_data.schema.common import ReactionCondition, ReactionTriggerKind
 from tools.translators.action_outcome import action_outcome, action_target
 from tools.translators.prose_cleanup import cleanup_prose
+from tools.translators.spell_ending import spell_ending
 from tools.translators.srd_gate import ONLY_IN_5_2_1, document_name
 from tools.translators.srd_text import srd_document
 from tools.translators.srd_words import TRANSCRIPTION, not_in_the_srd, passage
@@ -2616,6 +2617,41 @@ def _apply_spell_save_cover_overrides(slug: str, activities: list[Activity]) -> 
     return out
 
 
+#: Spells whose SRD 5.2 duration is "Concentration, up to 1 minute", which upstream's
+#: properties leave out. The pin lives in ``tests/test_spell_endings.py``.
+_CONCENTRATION_CORRECTIONS = frozenset({"hypnotic-pattern", "resilient-sphere"})
+
+#: The save upstream leaves unnamed. SRD 5.2 Phantasmal Killer: "The target makes a
+#: Wisdom saving throw."
+_SAVE_ABILITY_CORRECTIONS: dict[tuple[str, str], str] = {
+    ("phantasmal-killer", "dnd5eactivity000"): "wis",
+}
+
+
+def _apply_save_ability_corrections(slug: str, activities: list[Activity]) -> list[Activity]:
+    """Name the save of ``_SAVE_ABILITY_CORRECTIONS``' activities while upstream doesn't.
+    Copy-on-write like ``_apply_spell_damage_type_corrections``."""
+    out: list[Activity] = []
+    for act in activities:
+        ability = _SAVE_ABILITY_CORRECTIONS.get((slug, act.id))
+        if ability is not None and isinstance(act, SaveActivity) and not act.save.ability:
+            act = act.model_copy(
+                update={"save": act.save.model_copy(update={"ability": [ability]})}
+            )
+        out.append(act)
+    return out
+
+
+def _with_ending(spell: Spell) -> Spell:
+    ending = spell_ending(
+        spell.description,
+        spell.activities,
+        spell.passive_effects,
+        concentration=spell.concentration,
+    )
+    return spell.model_copy(update={"ending": ending})
+
+
 def _apply_web_correction(spell: Spell) -> Spell:
     """Web's one activity ships the damage of burning webs ("dealing 2d4 Fire damage to
     any creature that starts its turn in the fire") on the save against being caught,
@@ -2673,7 +2709,7 @@ def translate_spell_yaml(
         school=school,
         components=components,
         ritual=ritual,
-        concentration=concentration,
+        concentration=concentration or slug in _CONCENTRATION_CORRECTIONS,
         casting_time=_casting_time(system.get("activation") or {}),
         range=_spell_range(system.get("range") or {}),
         duration=_spell_duration(system.get("duration") or {}),
@@ -2682,7 +2718,10 @@ def translate_spell_yaml(
         activities=_apply_affects_corrections(
             slug,
             _apply_spell_save_cover_overrides(
-                slug, _apply_spell_damage_type_corrections(slug, _translate_activities(system))
+                slug,
+                _apply_save_ability_corrections(
+                    slug, _apply_spell_damage_type_corrections(slug, _translate_activities(system))
+                ),
             ),
         ),
         passive_effects=_passive_effects(doc),
@@ -2690,7 +2729,7 @@ def translate_spell_yaml(
         review=ReviewState(),
         foundry_uuid=_spell_foundry_uuid(yaml_path, doc),
     )
-    return _apply_web_correction(spell)
+    return _with_ending(_apply_web_correction(spell))
 
 
 # --- advancement (shared by class/subclass/race) ---

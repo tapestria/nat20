@@ -129,6 +129,16 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "cb3KFq1j9UkOUV2l"
+    ],
+    "ends_on_damage": true,
+    "save": null,
+    "spell_goes_on": true
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplCalmEmotio",
   "level": 2,

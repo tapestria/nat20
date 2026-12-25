@@ -11,7 +11,15 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field, NonNegativeInt, field_serializer
+from pydantic import (
+    BaseModel,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    SerializerFunctionWrapHandler,
+    field_serializer,
+    model_serializer,
+)
 
 from dnd5e_srd_data.schema.common import (
     Activity,
@@ -120,6 +128,55 @@ class SpellPreparation(BaseModel, frozen=True):
     prepared: bool = False
 
 
+RepeatMoment = Literal["turn_end", "next_turn_end", "turn_end_out_of_sight", "damage", "action"]
+
+
+class RepeatedSave(BaseModel, frozen=True):
+    """The save a creature under a spell makes again. A success ends the spell on it."""
+
+    ability: str
+    when: list[RepeatMoment]
+    """``turn_end``: at the end of each of its turns. ``next_turn_end``: once, at the end
+    of its next turn. ``turn_end_out_of_sight``: when it ends its turn without line of
+    sight to the caster. ``damage``: each time it takes damage. ``action``: when it takes
+    an action to make it."""
+    advantage_on_damage: bool = False
+    """It has Advantage on the save that damage triggers."""
+    of_three: bool = False
+    """It takes three successes to end the spell; three failures end the saves."""
+    failure_damage_activity: str | None = None
+    """The activity whose damage a failure deals."""
+    failure_condition: str | None = None
+    """The condition a failure, or the third one, gives instead of what it had."""
+
+
+class EscapeCheck(BaseModel, frozen=True):
+    """The ability check a creature can take an action to make to get free."""
+
+    ability: str
+    skill: str
+    """The skill's three-letter code, as in an activity's ``check.associated``."""
+    dc: PositiveInt | None = None
+    """``None``: the caster's spell save DC."""
+
+
+class SpellEnding(BaseModel, frozen=True):
+    """How a creature gets free, before the duration is over, of the effects a spell left
+    on it. Read from the spell's text."""
+
+    effects: list[str]
+    """The ids of the ``passive_effects`` that end together."""
+    save: RepeatedSave | None = None
+    check: EscapeCheck | None = None
+    ends_on_damage: bool = False
+    by_others: bool = False
+    """Another creature beside it can take an action to end it: to make ``check``, or to
+    shake it awake where there is none."""
+    spell_goes_on: bool = False
+    """The caster still concentrates on the spell once nobody is held any more: only the
+    hold ended, not the spell (Entangle's plants stay)."""
+
+
 class Spell(BaseModel):
     """One canonical spell entry. Slug matches the Foundry filename stem.
 
@@ -151,6 +208,8 @@ class Spell(BaseModel):
     passive_effects: list[PassiveEffect] = Field(default_factory=list)
     """Top-level Foundry ``effects[]`` entries — currently empty for SRD
     spells but preserved structurally so future packs round-trip."""
+    ending: SpellEnding | None = None
+    """``None``, and left out of the JSON, when the text gives no such way."""
     provenance: Provenance
     review: ReviewState
 
@@ -165,3 +224,12 @@ class Spell(BaseModel):
         # stable run-over-run. Same pattern as Provenance.srd_version /
         # Class.saving_throws / Weapon.properties.
         return sorted(value)
+
+    # No return annotation: one would replace the model's serialization JSON
+    # schema with a bare object.
+    @model_serializer(mode="wrap")
+    def _omit_absent(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        data = handler(self)
+        if self.ending is None:
+            data.pop("ending", None)
+        return data

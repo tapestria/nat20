@@ -72,7 +72,9 @@
         "value": null
       },
       "save": {
-        "ability": [],
+        "ability": [
+          "wis"
+        ],
         "dc": {
           "calculation": "spellcasting",
           "formula": ""
@@ -135,6 +137,25 @@
   "duration": {
     "units": "minute",
     "value": 1
+  },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "4k92Sjfpcm5bnguO"
+    ],
+    "ends_on_damage": false,
+    "save": {
+      "ability": "wis",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": "dnd5eactivity000",
+      "of_three": false,
+      "when": [
+        "turn_end"
+      ]
+    },
+    "spell_goes_on": false
   },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplPhantasmal",

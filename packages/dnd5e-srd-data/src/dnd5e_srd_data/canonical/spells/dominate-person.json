@@ -121,6 +121,25 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "Edq07kTLIVkuDjtn"
+    ],
+    "ends_on_damage": false,
+    "save": {
+      "ability": "wis",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": null,
+      "of_three": false,
+      "when": [
+        "damage"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplDominatePe",
   "level": 5,
