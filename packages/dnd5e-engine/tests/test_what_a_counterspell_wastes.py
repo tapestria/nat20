@@ -148,6 +148,22 @@ def test_a_countered_reaction_spell_leaves_the_action_and_bonus_action() -> None
     assert live.current_actor_id == HERO
 
 
+def test_a_reaction_spell_that_works_leaves_the_turn_too() -> None:
+    handle, live = _begin(
+        _hero(class_slug="warlock", spells_known=["hellish-rebuke"]),
+        encounter=foe(initiative=30, monster_template_slug="magma-mephit", hp_current=90),
+    )
+    monster_turn(handle)  # Its breath harms the hero, who answers it.
+    act(handle, HERO, intent_type="cast_spell", spell_id="hellish-rebuke", target_id=FOE)
+    assert [e.spell_id for e in events(live, SpellCast)][-1] == "hellish-rebuke"
+    hero = combatant(live)
+    assert (hero.reaction_available, hero.action_available) == (False, True)
+    assert live.current_actor_id == HERO
+    act(handle, HERO, intent_type="attack", weapon_id="longsword", target_id=FOE)
+    assert events(live, AttackRolled)[-1].attacker_id == HERO
+    assert live.current_actor_id == FOE
+
+
 def test_a_countered_action_spell_leaves_the_action_surge() -> None:
     """SRD 5.2 Action Surge: "you can take one additional action, except the Magic
     action"."""

@@ -17059,7 +17059,7 @@ async def _resolve_player_intent(
     # swing would reach ``_attack_action_is_spent`` below and end the turn,
     # discarding the movement it still owes. A free ``special`` activation
     # (Action Surge) is part of the turn rather than an action, so it keeps
-    # the turn too.
+    # the turn too, and so does a spell cast with the Reaction.
     #
     # The one exception: a Bonus Unarmed Strike made AFTER a one-attack Monk's
     # Attack action is what the turn was held open for
@@ -17068,7 +17068,12 @@ async def _resolve_player_intent(
     if funding == "martial_arts_bonus" and _attack_action_is_spent(live, current):
         _end_action(live, actor_id, intent)
         return
-    if is_bonus_action or action_cost.is_free_action or funding != "action":
+    if (
+        is_bonus_action
+        or action_cost.is_reaction_cast
+        or action_cost.is_free_action
+        or funding != "action"
+    ):
         _keep_turn(live)
         return
     # SRD §Extra Attack — a main-hand attack keeps the turn while

@@ -248,7 +248,7 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   *after* its `IntentSubmitted`, with its casting time spent: the Action, the
   Bonus Action or the Reaction, and neither the others nor a spell slot. After a
   Bonus Action or a Reaction the caster keeps its turn; after an Action the turn
-  ends as it does when the spell works.
+  ends. Both are as when the spell works.
 
 A hit emits one `DamageApplied` per damage type, all but the last with
 `hit_continues`, and is followed at once by what it causes, a `Death` included,
