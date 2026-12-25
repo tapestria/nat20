@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0]
+
+Lockstep release with `dnd5e-engine` 0.12.0 and `nat20-bridge` 0.12.0.
+
+### Added
+
+- `Spell.ending`: how a creature gets free of a spell before its duration is over, read from the
+  spell's own text. It holds the repeated save and when it comes (`save`), the check that an action
+  allows (`check`, with its DC where the text prints one), whether damage ends it (`ends_on_damage`),
+  whether somebody within 5 feet can end it (`by_others`), and whether the spell goes on without the
+  creature (`spell_goes_on`). 32 spells carry it. `None` where the text gives no such way out, or one
+  the field can't say.
+
+### Changed
+
+- A `BundledAssetLoader` reads each entry from disk once and hands out the same object every time.
+  Treat an entry as read-only, and change a copy of it: `entry.model_copy(deep=True)`.
+
+### Fixed
+
+- Phantasmal Killer's save names its ability, Wisdom.
+- Hypnotic Pattern and Resilient Sphere need Concentration, as in the SRD.
+
 ## [0.11.0]
 
 Lockstep release with `dnd5e-engine` 0.11.0 and `nat20-bridge` 0.11.0. The data is the same as in

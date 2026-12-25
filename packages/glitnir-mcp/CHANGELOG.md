@@ -5,6 +5,47 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0]
+
+Two things stand out. A long fight answers nearly as quickly as a short one. And whoever a spell holds
+gets free as the spell's text says: with an action against Web or Entangle, with a companion's help
+from Sleep, with a saving throw where the spell asks for one.
+
+A fight that is open during the update is closed once, because it can't be played on by other rules.
+The characters keep the Hit Points, spell slots and items they had after the last action.
+
+It runs on `dnd5e-engine`, `dnd5e-srd-data` and `nat20-bridge` 0.12.0, whose changelogs have the rest.
+
+### Added
+
+- A character held by a spell can get free: `escape_grapple` in `fight_action` makes the check against
+  Web, Entangle, Black Tentacles and the others with one. The turn says what holds the character, the
+  check and the DC, and a refused move says what to do first.
+- `help` wakes a companion from Sleep, Eyebite or Hypnotic Pattern, and the turn says when somebody
+  needs it.
+- Monsters and allies held by a spell try to get free when they can harm nobody.
+
+### Changed
+
+- A long fight answers nearly as quickly as a short one. The server keeps the fights played last in
+  memory, up to 16 MB, and goes on from there instead of playing the whole fight again at every call.
+  After a restart the first call plays the fight from its start once, as before.
+
+### Fixed
+
+- Spells ask for another saving throw when their text says so: Web and Entangle no longer let go by
+  themselves at the end of a turn, Blindness/Deafness can now be shaken off, and Dominate Person's
+  target saves when it takes damage.
+- Hypnotic Pattern and Resilient Sphere take Concentration.
+- Sneak Attack counts whenever the attack roll has Advantage, such as against a Restrained or Prone
+  target, and no longer counts with Disadvantage. With Vex it counts once a turn. Trying to use it as
+  an action tells the whole rule.
+- A creature with both Resistance and Vulnerability to a type of damage takes the right amount: halved
+  first, then doubled.
+- The check to break or escape a rope, manacles and the like tells why it had Disadvantage.
+- The memory of the server no longer grows with every call about a fight: the engine kept the last 64
+  fights it had played.
+
 ## [0.12.0]
 
 Four things stand out. A campaign keeps the people the players don't play, and they fight on either

@@ -5,6 +5,97 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0]
+
+Lockstep release with `dnd5e-srd-data` 0.12.0 and `nat20-bridge` 0.12.0. The floors
+between the three rise to `>=0.12.0`: upgrade them together.
+`docs/migration/v0.11-to-v0.12.md` has a checklist.
+
+A creature gets free of a spell when and how the spell's own text says, and with an action where the
+text gives one. Sneak Attack, Counterspell and Resistance follow the SRD where they strayed. Fights
+are much faster, and a host can hold one in memory between two calls. **Recorded fights replay
+differently:** when saves are repeated, when Sneak Attack is dealt, what a countered spell costs and
+the order of some conditions have changed.
+
+### Added
+
+- `escape_grapple` also takes the action that a spell's text gives against it: the check against Web,
+  Entangle, Black Tentacles, Ensnaring Strike, Freezing Sphere, Phantasmal Force, Earthquake or Maze,
+  and Irresistible Dance's save. A grapple comes first, then the spells in the order they caught the
+  creature. `IntentSubmitted.spell_id` names the spell. Creatures the engine plays try it when they
+  can harm nobody from where they are.
+- `help` on a creature on the same side within 5 feet shakes it out of Sleep, Eyebite, Hypnotic
+  Pattern or Symbol, and makes the check against Ensnaring Strike for it.
+- `LiveCombatView.ways_out_by_entity`: each way out of what holds a creature, as a `WayOut` with the
+  check or save and its DC.
+- `release_combat(handle)` lets go of a combat at once, live or ended. No event is emitted and nothing
+  of it stays in memory. `end_combat` still keeps the last 64 ended combats readable.
+- `freeze_combat(handle)` and `thaw_combat(frozen, choose_reaction=...)` hold a combat as bytes between
+  two acts and go on from them with the same dice. The bytes are for the memory of the process that
+  made them. They are no save format, and bytes from anywhere else could run code.
+- Phantasmal Killer resolves, for the Night Hag too.
+- `scripts/fight_check.py` plays 60 seeded fights and tells which of them a change altered.
+  `CONTRIBUTING.md` says how to use it.
+
+### Changed
+
+- Fights are much faster, because `dnd5e-srd-data` now reads each entry once.
+
+### Fixed
+
+**Getting free of a spell**
+
+- A spell's save is repeated when its text says so, and only then. Web, Entangle, Hypnotic Pattern
+  and Charm Person no longer give a save at the end of each turn. Blindness/Deafness, Sunburst,
+  Contagion and Power Word Stun now do, without Concentration. Dominate Beast, Person and Monster
+  give it on damage, Hideous Laughter then too and with Advantage, Fear only out of the caster's
+  sight, Sleep once.
+- One spell gives one save, not one for each of its conditions, and a success ends everything the
+  spell put on the creature.
+- What a failed or a third save does: Phantasmal Killer and Weird deal their damage, Flesh to Stone
+  petrifies, Sleep makes Unconscious. Contagion and Flesh to Stone count to three.
+- Damage wakes a creature from Sleep, Eyebite, Hypnotic Pattern and the other spells that say so.
+- The caster's Concentration ends when the last creature a spell holds is free, unless the spell goes
+  on without one (Web, Entangle, Black Tentacles, Eyebite, Earthquake, Calm Emotions).
+- Maze asks for its check on the target's own turn, not at the cast.
+- `later_activities` no longer names Weird's damage, which its repeated save deals.
+
+**Attacks and damage**
+
+- Sneak Attack goes by the Advantage or Disadvantage of the attack roll itself. It read only effects on
+  the attacker, and Vex. A Restrained or Prone target, or an Invisible rogue, gave Advantage but no
+  Sneak Attack, and a rogue with Disadvantage from Poisoned or from shooting next to an enemy still
+  got it beside an ally. When the sources cancel out, only an ally within 5 feet of the target gives
+  it. Cleave's second attack follows the same rule.
+- With Vex, Sneak Attack could be dealt more than once in a turn. It is once per turn now. Another
+  creature's turn is another turn, so an opportunity attack can still deal it.
+- The target of an attack no longer counts as the ally within 5 feet of itself when a rogue attacks
+  somebody on their own side.
+- An effect that gives Advantage on attacks and one that gives Disadvantage no longer cancel each other
+  before the other sources are counted. SRD 5.2: "This is true even if multiple circumstances impose
+  Disadvantage and only one grants Advantage or vice versa." Both are named in `AttackRolled.causes`.
+- Resistance is applied before Vulnerability, as in SRD 5.2: 23 damage against both is 22, not 23.
+  `DamageApplied.adjustments` lists them in that order.
+- `CheckRolled.causes` names what gave Disadvantage on a check that an item, a spell or a stat block
+  asks for. It was empty there.
+
+**Counterspell**
+
+- Only Counterspell answers a spell being cast. Any other spell readied with
+  `reaction_trigger="cast_spell"` was cast at the caster as if it were Counterspell (a failed save
+  against Vicious Mockery stopped a Cone of Cold), or was used up for nothing (Shield). It now stays
+  readied, and neither its slot nor the Reaction is spent. It no longer keeps another creature's
+  readied Counterspell from firing either.
+- A countered spell wastes only what it was cast with. SRD 5.2 Counterspell: "the action, Bonus
+  Action, or Reaction used to cast it is wasted". A countered Bonus Action or Reaction spell ended the
+  caster's whole turn; now the turn goes on with what is left. A countered Action spell still ends the
+  turn, as the spell would have, but no longer takes an unspent Action Surge with it.
+
+**Replaying**
+
+- An effect with several conditions applies them in the same order in every process, so a stored seed
+  replays the same.
+
 ## [0.11.0]
 
 Lockstep release with `dnd5e-srd-data` 0.11.0 and `nat20-bridge` 0.11.0. The floors

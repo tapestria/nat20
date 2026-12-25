@@ -1,6 +1,6 @@
 [project]
 name = "dnd5e-srd-data"
-version = "0.11.0"
+version = "0.12.0"
 description = "The dataset of Doomring, the 5e rules engine for Python: SRD 5.2 monsters, spells, items, classes and feats as typed Python models. CC-BY-4.0."
 readme = "README.md"
 keywords = ["doomring", "nat20", "dnd", "dnd5e", "5e", "srd", "srd-5.2", "ttrpg", "tabletop-rpg", "dataset", "monsters", "spells"]
