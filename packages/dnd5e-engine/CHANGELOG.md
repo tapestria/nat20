@@ -33,6 +33,8 @@ the order of some conditions have changed.
 - `freeze_combat(handle)` and `thaw_combat(frozen, choose_reaction=...)` hold a combat as bytes between
   two acts and go on from them with the same dice. The bytes are for the memory of the process that
   made them. They are no save format, and bytes from anywhere else could run code.
+- `EffectExpired.reason` can be `"freed"`: the creature made the save it repeats or the check of its
+  action, or somebody shook it awake. It was `"duration"`.
 - Phantasmal Killer resolves, for the Night Hag too.
 - `scripts/fight_check.py` plays 60 seeded fights and tells which of them a change altered.
   `CONTRIBUTING.md` says how to use it.
@@ -45,16 +47,21 @@ the order of some conditions have changed.
 
 **Getting free of a spell**
 
-- A spell's save is repeated when its text says so, and only then. Web, Entangle, Hypnotic Pattern
-  and Charm Person no longer give a save at the end of each turn. Blindness/Deafness, Sunburst,
-  Contagion and Power Word Stun now do, without Concentration. Dominate Beast, Person and Monster
-  give it on damage, Hideous Laughter then too and with Advantage, Fear only out of the caster's
-  sight, Sleep once.
+- A spell's save is repeated when its text says so, and only then. Web, Entangle, Black Tentacles,
+  Banishment, Suggestion, Eyebite, Compulsion, Modify Memory, Stinking Cloud and Storm of Vengeance no
+  longer give a save at the end of each turn. Blindness/Deafness, Sunburst, Contagion and Power Word
+  Stun now do, without Concentration. Dominate Beast, Person and Monster give it on damage, Hideous
+  Laughter then too and with Advantage, Fear only out of the caster's sight, Sleep once.
 - One spell gives one save, not one for each of its conditions, and a success ends everything the
   spell put on the creature.
 - What a failed or a third save does: Phantasmal Killer and Weird deal their damage, Flesh to Stone
   petrifies, Sleep makes Unconscious. Contagion and Flesh to Stone count to three.
 - Damage wakes a creature from Sleep, Eyebite, Hypnotic Pattern and the other spells that say so.
+- Damage from the caster or the caster's side ends Suggestion, Mass Suggestion, Charm Person, Charm
+  Monster and Animal Friendship on its target. SRD 5.2 Suggestion: "until you or your allies deal
+  damage to the target".
+- Stinking Cloud's Poisoned ends with the target's next turn, and the caster goes on concentrating on
+  the cloud. SRD 5.2: "until the end of the current turn".
 - The caster's Concentration ends when the last creature a spell holds is free, unless the spell goes
   on without one (Web, Entangle, Black Tentacles, Eyebite, Earthquake, Calm Emotions).
 - Maze asks for its check on the target's own turn, not at the cast.
@@ -83,13 +90,13 @@ the order of some conditions have changed.
 
 - Only Counterspell answers a spell being cast. Any other spell readied with
   `reaction_trigger="cast_spell"` was cast at the caster as if it were Counterspell (a failed save
-  against Vicious Mockery stopped a Cone of Cold), or was used up for nothing (Shield). It now stays
-  readied, and neither its slot nor the Reaction is spent. It no longer keeps another creature's
-  readied Counterspell from firing either.
+  against Vicious Mockery stopped a Cone of Cold), or was used up for nothing (Shield). Such a `ready`
+  is now refused with `IntentRejectedError("trigger_invalid")`, a new reason, and spends nothing.
 - A countered spell wastes only what it was cast with. SRD 5.2 Counterspell: "the action, Bonus
   Action, or Reaction used to cast it is wasted". A countered Bonus Action or Reaction spell ended the
   caster's whole turn; now the turn goes on with what is left. A countered Action spell still ends the
   turn, as the spell would have, but no longer takes an unspent Action Surge with it.
+- A spell cast with the Reaction on one's own turn, such as Hellish Rebuke, no longer ends that turn.
 
 **Replaying**
 

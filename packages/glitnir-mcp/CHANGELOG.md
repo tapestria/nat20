@@ -36,6 +36,9 @@ It runs on `dnd5e-engine`, `dnd5e-srd-data` and `nat20-bridge` 0.12.0, whose cha
 - Spells ask for another saving throw when their text says so: Web and Entangle no longer let go by
   themselves at the end of a turn, Blindness/Deafness can now be shaken off, and Dominate Person's
   target saves when it takes damage.
+- Damage from the caster's side ends Suggestion, Charm Person and the like on its target, and Stinking
+  Cloud poisons for one turn. The reply says what the cloud does on later turns.
+- After a Reaction spell on the character's own turn, such as Hellish Rebuke, the turn goes on.
 - Hypnotic Pattern and Resilient Sphere take Concentration.
 - Sneak Attack counts whenever the attack roll has Advantage, such as against a Restrained or Prone
   target, and no longer counts with Disadvantage. With Vex it counts once a turn. Trying to use it as

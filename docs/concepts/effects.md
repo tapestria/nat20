@@ -89,14 +89,15 @@ own data, `Spell.ending`, read from its text:
 | In the text | Example | In a combat |
 |---|---|---|
 | The target repeats its save | *Hold Person* at the end of each of its turns, *Dominate Person* when it takes damage | The engine rolls it: a `SaveRolled` with `cause="repeat"` |
-| Damage ends it | *Hypnotic Pattern*, *Eyebite* | The effect ends with reason `damage` |
+| Damage ends it | *Hypnotic Pattern*, *Eyebite*. *Suggestion*, *Charm Person*: only damage from the caster's side | The effect ends with reason `damage` |
 | The target takes an action | *Web*, *Entangle*, *Maze*: an ability check. *Irresistible Dance*: its save | The `escape_grapple` intent |
 | Somebody beside it takes an action | *Sleep*, *Eyebite*; *Ensnaring Strike*'s check | The `help` intent, naming the held creature |
 
 `get_live(handle).ways_out_by_entity` lists the last two for each held creature, with the
 check and the DC, so a host can offer them. `escape_grapple` tries a grapple first and
 then the spells in the order they caught the creature; its `IntentSubmitted` names the
-spell in `spell_id`. Everything one spell put on a creature ends together. When the last
+spell in `spell_id`. Everything one spell put on a creature ends together, with reason `freed`
+after a save, a check or somebody's help. When the last
 creature is free, the caster's concentration ends too, unless the spell goes on without
 one: the webs are still there.
 
