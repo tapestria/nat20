@@ -52,31 +52,33 @@ _UNAVAILABLE = (jwt.PyJWKClientConnectionError, jwt.PyJWKSetError, ValueError)
 _URL = TypeAdapter(AnyHttpUrl, config=ConfigDict(url_preserve_empty_path=True))
 
 
-class _Verifier(TokenVerifier):
-    """Accepts the access tokens that ``issuer`` made for ``audience``."""
+class Issuer:
+    """The sign-in service, known by its address ``url``: which tokens it really made."""
 
-    def __init__(self, issuer: str, audience: str) -> None:
-        self._issuer = issuer
-        self._audience = audience
-        self._keys = jwt.PyJWKClient(f"{issuer.rstrip('/')}/.well-known/jwks.json", timeout=5)
+    def __init__(self, url: AnyHttpUrl) -> None:
+        self.url = str(url)
+        self.metadata_begins = f"{self.url.rstrip('/')}/.well-known/"
+        self._keys = jwt.PyJWKClient(f"{self.metadata_begins}jwks.json", timeout=5)
         self._fetching = asyncio.Lock()
         self._paused_until = 0.0
 
-    async def verify_token(self, token: str) -> AccessToken | None:
+    async def claims(
+        self, token: str, audience: str, *, types: frozenset[str] | None = None
+    ) -> dict[str, Any] | None:
+        """What a token made for ``audience`` states, or None if it isn't a good one.
+        ``types``: the ones it can have, or any."""
         try:
-            claims = self._claims(token, await self._key(token))
+            checked = self._checked(token, await self._key(token), audience)
+            if types and str(checked["header"].get("typ")).lower() not in types:
+                raise jwt.InvalidTokenError("another type of token")
         except _UNAVAILABLE as exc:
             _LOGGER.warning("sign-in keys unavailable: %s", type(exc).__name__)
             raise AuthenticationError("Sign-in is unavailable. Try again shortly.") from exc
         except (jwt.PyJWTError, RecursionError) as exc:
             _LOGGER.info("token refused: %s", type(exc).__name__)
             return None
-        return AccessToken(
-            token=token,
-            client_id=str(claims.get("client_id", "")),
-            scopes=str(claims.get("scope", "")).split(),
-            subject=claims["sub"],
-        )
+        claims: dict[str, Any] = checked["payload"]
+        return claims
 
     async def _key(self, token: str) -> jwt.PyJWK:
         key_id = jwt.get_unverified_header(token).get("kid", "")
@@ -102,22 +104,38 @@ class _Verifier(TokenVerifier):
                 return key
         return None
 
-    def _claims(self, token: str, key: jwt.PyJWK) -> dict[str, Any]:
+    def _checked(self, token: str, key: jwt.PyJWK, audience: str) -> dict[str, Any]:
         checked = jwt.decode_complete(
             token,
             key,
             algorithms=["RS256"],
-            issuer=self._issuer,
-            audience=self._audience,
+            issuer=self.url,
+            audience=audience,
             leeway=_CLOCK_DRIFT_SECONDS,
             options={"require": ["exp", "iss", "sub", "aud"]},
         )
-        if str(checked["header"].get("typ")).lower() not in _TOKEN_TYPES:
-            raise jwt.InvalidTokenError("not an access token")
-        claims: dict[str, Any] = checked["payload"]
-        if not claims["sub"]:
+        if not checked["payload"]["sub"]:
             raise jwt.InvalidTokenError("no account")
-        return claims
+        return checked
+
+
+class _Verifier(TokenVerifier):
+    """Accepts the access tokens that ``issuer`` made for ``audience``."""
+
+    def __init__(self, issuer: Issuer, audience: str) -> None:
+        self._issuer = issuer
+        self._audience = audience
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        claims = await self._issuer.claims(token, self._audience, types=_TOKEN_TYPES)
+        if claims is None:
+            return None
+        return AccessToken(
+            token=token,
+            client_id=str(claims.get("client_id", "")),
+            scopes=str(claims.get("scope", "")).split(),
+            subject=claims["sub"],
+        )
 
 
 def _needs_account(body: bytes) -> bool:
@@ -172,13 +190,16 @@ def address(text: str) -> AnyHttpUrl:
 
 
 def add_sign_in(
-    app: Starlette, *, issuer: AnyHttpUrl, public_url: AnyHttpUrl, max_body_size: int
+    app: Starlette, *, issuer: Issuer, public_url: AnyHttpUrl, max_body_size: int
 ) -> None:
     """Put the gate in front of ``app``. ``issuer`` keeps the accounts and signs their
     tokens, and players reach the server at ``public_url``."""
     app.router.routes.extend(
         create_protected_resource_routes(
-            public_url, [issuer], scopes_supported=_PERMISSIONS, resource_name="Glitnir"
+            public_url,
+            [address(issuer.url)],
+            scopes_supported=_PERMISSIONS,
+            resource_name="Glitnir",
         )
     )
     # The last one added runs first.
@@ -187,9 +208,9 @@ def add_sign_in(
     app.add_middleware(AuthContextMiddleware)
     app.add_middleware(
         AuthenticationMiddleware,
-        backend=BearerAuthBackend(_Verifier(str(issuer), str(public_url))),
+        backend=BearerAuthBackend(_Verifier(issuer, str(public_url))),
         on_error=_unavailable,
     )
 
 
-__all__ = ["OPEN_TOOLS", "add_sign_in", "address"]
+__all__ = ["OPEN_TOOLS", "Issuer", "add_sign_in", "address"]

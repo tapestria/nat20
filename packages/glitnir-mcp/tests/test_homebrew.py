@@ -41,6 +41,15 @@ _MAIL = {
     "rarity": "rare",
     "base": "chain mail",
 }
+# Makes the database one of the version that kept no homebrew on accounts, and had no pages.
+_BEFORE_LIBRARIES = """
+DROP TABLE homebrew;
+DROP INDEX campaigns_by_page;
+ALTER TABLE campaigns DROP COLUMN page;
+ALTER TABLE campaigns DROP COLUMN shared;
+DROP TABLE sessions;
+PRAGMA user_version = 1;
+"""
 
 
 async def _another_story(player: Player, name: str, *characters: dict[str, Any]) -> str:
@@ -539,14 +548,14 @@ async def test_what_was_made_before_goes_on_its_owners_account(tmp_path: Path) -
                     wear=["dusk mail"],
                 )
                 await player.play("start_fight", monsters=["frost wolf"])
-                before = await player.play("get_campaign")
+                # The version before had no pages.
+                before = (await player.play("get_campaign")).split("\nThe map, live: ")[0]
                 await asyncio.sleep(1.1)  # a campaign's time is kept to the second
                 new = await _another_story(player, "New")
                 await other.begin()
         with closing(sqlite3.connect(file, autocommit=True)) as db:
             # As the version before saved it: no libraries, and an item for each campaign.
-            db.execute("DROP TABLE homebrew")
-            db.execute("PRAGMA user_version = 1")
+            db.executescript(_BEFORE_LIBRARIES)
             [(state,)] = db.execute("SELECT state FROM campaigns WHERE code = ?", (old,))
             [mail] = json.loads(state)["items"]
             db.execute(
@@ -561,7 +570,9 @@ async def test_what_was_made_before_goes_on_its_owners_account(tmp_path: Path) -
             as_saved = db.execute(campaigns).fetchall()
 
             await asyncio.gather(*(asyncio.to_thread(Store, file) for _ in range(8)))
-            assert db.execute(campaigns).fetchall() == as_saved
+            # The last columns are their page, which each gets with its next fight, and that it is
+            # private.
+            assert db.execute(campaigns).fetchall() == [(*row, None, 0) for row in as_saved]
             kept = db.execute("SELECT owner, kind, slug FROM homebrew ORDER BY slug").fetchall()
             assert kept == [("user_a", "items", "dusk-mail"), ("user_a", "monsters", "frost-wolf")]
         with server.running():
@@ -592,8 +603,7 @@ async def test_an_account_begins_with_its_newest_hundred(tmp_path: Path) -> None
                 await asyncio.sleep(1.1)  # a campaign's time is kept to the second
                 new = await _another_story(player, "New")
         with closing(sqlite3.connect(file, autocommit=True)) as db:
-            db.execute("DROP TABLE homebrew")
-            db.execute("PRAGMA user_version = 1")
+            db.executescript(_BEFORE_LIBRARIES)
             [(state,)] = db.execute("SELECT state FROM campaigns WHERE code = ?", (old,))
             [bell] = json.loads(state)["items"]
             for code, name, count in ((old, "Bell", 100), (new, "Gong", 60)):

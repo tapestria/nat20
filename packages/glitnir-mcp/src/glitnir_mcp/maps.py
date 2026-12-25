@@ -22,6 +22,10 @@ _LEGEND = {
     ROUGH: "rough ground, which costs double movement",
     LOW_IN_ROUGH: "low cover on rough ground, which can be crossed at double movement",
 }
+# A step stands on its lower cell and points to the higher one, 5 ft up.
+_STEPS = {"^": (0, -1), "v": (0, 1), "<": (-1, 0), ">": (1, 0)}
+# The marks of the second drawing, 5 ft apart. The middle one is the map's ground.
+_HEIGHTS = "dcba.123456789"
 
 MapName = Literal[
     "open-field",
@@ -33,8 +37,23 @@ MapName = Literal[
     "tavern",
     "town-street",
     "camp",
+    "crypt",
+    "castle-courtyard",
+    "ship-deck",
+    "gorge-bridge",
+    "mine",
+    "swamp",
+    "rooftops",
+    "sewer",
+    "arena",
+    "throne-room",
+    "tower-stairs",
+    "hilltop-ruin",
 ]
 
+# Beside a map with heights stands a second drawing: a digit counts steps of 5 ft up from
+# the map's ground, and a letter steps down. The edge between two heights is crossed by
+# the steps alone.
 _DRAWN: dict[MapName, str] = {
     # A road between trees. The foes wait on both sides of it.
     "forest-road": """
@@ -151,6 +170,200 @@ _DRAWN: dict[MapName, str] = {
         .~..#........##....#
         ..~.################
     """,
+    # A nave between burial cells. What lies in them comes out on both sides, one at a time.
+    "crypt": """
+        ######################
+        ####F.#.F##.F#.F######
+        ####.F#F.##F.#F.######
+        #####.##.##.##.#######
+        #.PP.........=...#...#
+        #.PP..=..=.....F...=F#
+        #.PP..=..=.....F...=F#
+        #.PP.........=...#...#
+        #####.##.##.##.#######
+        ####.F#F.##F.#F.######
+        ####F.#.F##.F#.F######
+        ######################
+    """,
+    # A gate to force, and archers on a wall 10 ft up that only two stairs lead to.
+    "castle-courtyard": """
+        ####################  ....................
+        #.F...F......F...F.#  .222222222222222222.
+        #.................^#  .2................1.
+        #.......F..F......^#  .2..................
+        #....F..F..F..F....#  .2..................
+        #...==.F....F..==..#  .2..................
+        #...==...##....==..#  .2..................
+        #^.......##........#  .1..................
+        #^.................#  ....................
+        #.....==......==...#  ....................
+        #..................#  ....................
+        ########PPPP########  ....................
+        ########PPPP########  ....................
+    """,
+    # A main deck between a quarterdeck 10 ft up, with two ladders to hold, and a lower
+    # forecastle. Nobody walks into the sea around it.
+    "ship-deck": """
+        ~~~~~~~~~~~~~~~~~~~~~~  bbbbbbbbbbbbbbbbbbbbbb
+        ~~..............~~~~~~  bb2222..........bbbbbb
+        ~...P.<<..F....>.~~~~~  b222221.........1bbbbb
+        ~..PP...==..F...F.~~~~  b22222..........11bbbb
+        ~.PP.....F....F=...~~~  b22222..........111bbb
+        ~..P...#...F.#.=.F..~~  b22222..........1111bb
+        ~.PP.....F....F=...~~~  b22222..........111bbb
+        ~..PP...==..F...F.~~~~  b22222..........11bbbb
+        ~...P.<<..F....>.~~~~~  b222221.........1bbbbb
+        ~~..............~~~~~~  bb2222..........bbbbbb
+        ~~~~~~~~~~~~~~~~~~~~~~  bbbbbbbbbbbbbbbbbbbbbb
+    """,
+    # A gorge nobody wades through: two bridges, one of them a single cell wide, and
+    # archers who see across all of it.
+    "gorge-bridge": """
+        ...#....~~~~~~..#...  ........dddddd......
+        ........~~~~~~..F...  ........dddddd......
+        ...................#  ....................
+        ..=....~~~~~~=F..F..  .......dddddd.......
+        ....P=.~~~~~~=F.....  .......dddddd.......
+        ....PP.~~~~~~..F.F..  .......dddddd.......
+        ...PPP........F.....  ....................
+        ...PPP........F.....  ....................
+        ....PP~~~~~~...F.F..  ......dddddd........
+        ....P=~~~~~~.=F.....  ......dddddd........
+        .#....~~~~~~.=F..F..  ......dddddd........
+        ......~~~~~~....#...  ......dddddd........
+    """,
+    # A pit 10 ft deep with a ramp at each end, and two tunnels round it. The upper one looks
+    # down into the pit.
+    "mine": """
+        ##################  ..................
+        ####...........###  ..................
+        #....##.#.###....#  ..................
+        #.PP.##.....##.F.#  .......bbbbb......
+        #.PP..<<.=F.>>FF.#  ......abbbbbba....
+        #.PP.##F.=..##FF.#  .......bbbbb......
+        #.PP.##..F.F##.F.#  .......bbbbb......
+        #....###...##.F..#  ........bbb.......
+        ##.##########FF.##  ..................
+        ##...~~...=..F.###  ..................
+        ##################  ..................
+    """,
+    # Mud that slows everyone, dry islands, and a winding firm path in plain view.
+    "swamp": """
+        ~~#~~~%~~~~#~~~~~%~~
+        ~....~~~~%~~....~~~#
+        ~.....~~#~~~.FF..~~~
+        #~..PP.~~~....F=..~~
+        ~~.PPP.....~~~.F..~~
+        ~%.PP=.~~...~~~~..~%
+        ~~..P.~~#~~....~~~~~
+        ~#~~~~%~~~~~~.F.F~~#
+        ~~~...~~~~%~..FF.F.~
+        ~~.F...~~~~~~.=FF..~
+        ~#~.F.~~#~~~~~~..~~~
+        ~~~~~~~%~~~~~~%~~~#~
+    """,
+    # Four roofs joined by planks. Everyone sees across the streets 15 ft below, and one
+    # stair leads down to them.
+    "rooftops": """
+        .......#..............  ........cc111111111111
+        ...PP..........F..#...  ........cc111111111111
+        ...PPP...>.=.F..=..F..  ..........111111111111
+        ...PP.=....=...F...F..  ........cc111111111111
+        #...P..#......F.......  ........cc111111111111
+        ......................  ccc.cccccccccccc1ccccc
+        ...........>>>..^.....  ccc.ccccccccba.c.ccccc
+        ......=...#...F..=....  ........cc............
+        .......=......F..=.F..  ........cc............
+        ..#..........#........  ........cc............
+        ....F........F...F....  ......................
+        .....F=....=......#...  ........cc............
+        ......................  ........cc............
+    """,
+    # Two ledges, each one cell wide, with a foul channel between them that slows whoever
+    # steps down. Foes come out of the side tunnels.
+    "sewer": """
+        ##################  ..................
+        ######F.##.F######  ..................
+        ######.F##F.######  ..................
+        #.PP..........F.F#  ..................
+        #PP.~~~~^~~~~~..F#  ....aaaaaaaaaa....
+        #PP.<~~~~~~~~>.F.#  ....aaaaaaaaaa....
+        #PP.~~~~~v~~~~..F#  ....aaaaaaaaaa....
+        #.PP..........F.F#  ..................
+        ######.F##F.######  ..................
+        ######F.##.F######  ..................
+        ##################  ..................
+    """,
+    # Open sand with foes on every side and only pillars and low barriers to stand behind.
+    "arena": """
+        ####################
+        #####....FF....#####
+        ###..............###
+        ##.....=....=.....##
+        #.F..#........#..F.#
+        #......=.PP.=......#
+        #F......PPPP......F#
+        #F......PPPP......F#
+        #......=.PP.=......#
+        #.F..#........#..F.#
+        ##.....=....=.....##
+        ###..............###
+        #####....FF....#####
+        ####################
+    """,
+    # A long hall with pillars for the guards and a throne 10 ft up. The foe named first has
+    # the throne.
+    "throne-room": """
+        ###################  ...................
+        #...#...=F=...#...#  .....222222222.....
+        #.F.#.F.....F.#.F.#  .....222222222.....
+        #.F....#^^^#....F.#  ........111........
+        #.F.....^^^.....F.#  ...................
+        #...#.F.....F.#...#  ...................
+        #.F.............F.#  ...................
+        #...#.........#...#  ...................
+        #.................#  ...................
+        #...#..=...=..#...#  ...................
+        #.................#  ...................
+        #......PPPPP......#  ...................
+        #......PPPPP......#  ...................
+        ########...########  ...................
+    """,
+    # A stair along the walls, two cells wide, from the floor of a tower to a landing 10 ft
+    # up and a gallery 20 ft up.
+    "tower-stairs": """
+        #############  .............
+        #.FF>>..F.F.#  .22223444444.
+        #F.F>>.F.F..#  .22223444444.
+        #.F.=.....F.#  .22.......44.
+        #F.....#..F.#  .22.......44.
+        #^^.........#  .11.......44.
+        #^^..=......#  ..........44.
+        #......=.=..#  ..........44.
+        #...#.......#  .............
+        #..PPP......#  .............
+        #..PPP......#  .............
+        #..PP.......#  .............
+        #############  .............
+    """,
+    # A broken ring of walls on top of a hill, for the party to hold. Three ways lead up, and
+    # the lower steps don't stand below the upper ones.
+    "hilltop-ruin": """
+        ...F.......#.....F......  ........................
+        .#....F............F....  ........................
+        ...................#..F.  ........................
+        ........................  ......111111111111......
+        .....>..##.###.#........  ......112222222211......
+        .F......#.P....#.....F..  ......112222222211......
+        ........#..PP...<.......  ......112222222211......
+        .F.....>..PPP=..........  ......112222222211......
+        ........#..PP..#..<...F.  ......112222222211......
+        ..F.....##....##........  ......112222222211......
+        ...........^^...........  ......111111111111......
+        .#.........^^.......F...  ........................
+        ....F..........F.....#..  ........................
+        ..........F.......F.....  ........................
+    """,
 }
 
 
@@ -164,24 +377,42 @@ class BattleMap:
 
 
 def read_map(drawing: str) -> BattleMap:
-    """The map a drawing shows."""
-    rows = drawing.split()
-    marked: dict[str, list[str]] = {mark: [] for mark in (WALL, LOW, ROUGH, _PARTY, _FOES)}
-    for y, row in enumerate(rows):
-        for x, mark in enumerate(row):
-            if mark != FLOOR:
-                marked[mark].append(cell_id(x, y))
+    """The map a drawing shows, with the heights drawn beside it, if any."""
+    rows, *beside = zip(*(line.split() for line in drawing.strip().splitlines()), strict=True)
+    marked: dict[str, list[str]] = {
+        mark: [] for mark in (WALL, LOW, ROUGH, LOW_IN_ROUGH, *_STEPS, _PARTY, _FOES)
+    }
+    for x, y, mark in _marks(rows):
+        marked[mark].append(cell_id(x, y))
     return BattleMap(
         scene=GridScene(
             width=len(rows[0]),
             height=len(rows),
             blocked_cells=marked[WALL],
-            cover_cells=dict.fromkeys(marked[LOW], "half"),
-            difficult_terrain_cells=marked[ROUGH],
+            cover_cells=dict.fromkeys(marked[LOW] + marked[LOW_IN_ROUGH], "half"),
+            difficult_terrain_cells=marked[ROUGH] + marked[LOW_IN_ROUGH],
+            elevation_ft={
+                cell_id(x, y): 5 * (_HEIGHTS.index(mark) - _HEIGHTS.index(FLOOR))
+                for heights in beside
+                for x, y, mark in _marks(heights)
+            },
+            stairs=[
+                (cell_id(x, y), cell_id(x + _STEPS[mark][0], y + _STEPS[mark][1]))
+                for x, y, mark in _marks(rows)
+                if mark in _STEPS
+            ],
         ),
         party=_middle_first(marked[_PARTY]),
         foes=_middle_first(marked[_FOES]),
     )
+
+
+def _marks(rows: Iterable[str]) -> Iterator[tuple[int, int, str]]:
+    """Everything drawn on the plain floor, and where."""
+    for y, row in enumerate(rows):
+        for x, mark in enumerate(row):
+            if mark != FLOOR:
+                yield x, y, mark
 
 
 def _middle_first(cells: list[str]) -> tuple[str, ...]:
@@ -288,21 +519,19 @@ def level(feet: int) -> str:
 def _pointing(low: str, top: str) -> str:
     """The arrow on a step, from its lower cell to the higher one."""
     (x, y), (to_x, to_y) = parse_cell(low), parse_cell(top)
-    return {(0, -1): "^", (0, 1): "v", (-1, 0): "<", (1, 0): ">"}[to_x - x, to_y - y]
+    return next(mark for mark, way in _STEPS.items() if way == (to_x - x, to_y - y))
 
 
 def _by_height(scene: GridScene, covered: Mapping[str, str]) -> dict[str, str]:
     """A digit for the height of each cell with nothing on it, in steps above the lowest
-    ground of the map, which stays plain floor. Nothing on level ground."""
+    of them, which stay plain floor. Nothing on level ground."""
     if not scene.elevation_ft:
         return {}
-    solid = set(scene.blocked_cells)
-    feet = {cell: scene.elevation_ft.get(cell, 0) for cell in _cells(scene) if cell not in solid}
-    lowest = min(feet.values())
+    feet = {cell: scene.elevation_ft.get(cell, 0) for cell in _cells(scene) if cell not in covered}
+    lowest = min(feet.values(), default=0)
     return {
         cell: str((ft - lowest) // scene.cell_size_ft) if ft > lowest else FLOOR
         for cell, ft in feet.items()
-        if cell not in covered
     }
 
 

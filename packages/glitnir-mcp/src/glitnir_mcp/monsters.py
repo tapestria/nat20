@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal
 
 from dnd5e_engine.events import ConditionType
 from dnd5e_engine.rules.skills import SKILL_ABILITIES
+from dnd5e_engine.types.effects import ActiveEffect, EffectSource
 from dnd5e_srd_data import CreatureType
 from dnd5e_srd_data.schema.monster import Monster, MonsterAction
 from pydantic import BaseModel, Field
@@ -644,10 +645,32 @@ _PLAYED_TRAITS = frozenset(
 )
 
 
+# This one the engine doesn't know: a fight starts with what it does.
+_INVISIBILITY = "invisibility"
+
+
+def lasting(creature_id: str, block: Monster) -> list[ActiveEffect]:
+    """What a trait of the block does from the start of a fight to its end. SRD 5.2 Invisible
+    Stalker: "The invisible stalker has the Invisible condition"."""
+    return [
+        ActiveEffect(
+            id=f"effect:{trait.slug}",
+            name=trait.name,
+            # As the engine names what a stat block does, which a ruling can end.
+            origin=f"action:{trait.slug}:{creature_id}",
+            target_id=creature_id,
+            statuses={"invisible"},
+            source=EffectSource(kind="feature", id=trait.slug, name=trait.name),
+        )
+        for trait in block.special_abilities
+        if trait.slug == _INVISIBILITY
+    ]
+
+
 def _by_hand(act: Any) -> bool:
-    """Whether the engine plays nothing of this trait or action."""
+    """Whether the rules play nothing of this trait or action."""
     if act.kind == "special":
-        return act.mechanic not in _PLAYED_TRAITS
+        return act.slug != _INVISIBILITY and act.mechanic not in _PLAYED_TRAITS
     if act.slug == _MULTIATTACK:
         return False
     return not any(_offensive(activity, act.kind) for activity in act.activities)
@@ -673,5 +696,6 @@ __all__ = [
     "build",
     "challenge_rating",
     "design",
+    "lasting",
     "sheet",
 ]

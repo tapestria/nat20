@@ -5,6 +5,44 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0]
+
+A fight now has a page of its own: the map in color, who stands where and how they are doing, live.
+It is private until the player lets everyone at the table watch. And there are twelve more maps to
+fight on, nine of them with ground at different heights.
+
+A fight that is open during the update is closed once, because it can't be played on by other rules.
+The characters keep the Hit Points, spell slots and items they had after the last action.
+
+### Added
+
+- A page that shows a campaign's fights and follows them by itself, on a phone too. `start_fight` and
+  `get_campaign` end with its link, on a server with `--pages-client-id`. It draws the map with walls,
+  steps, heights, rough ground and the ground under Web, Entangle and Black Tentacles, and lists
+  everyone with their health and conditions. A foe that no hero can see isn't shown. The page ends
+  when the campaign or the account is deleted.
+- The page is private at first: it opens only for the player whose campaign it is, who signs in there
+  with the account they chose when they connected Glitnir to the chat. A button on it lets everyone
+  with the link watch, without an account, and another makes it private again. Pages that are open
+  follow a few seconds later.
+- `--pages-client-id` turns the pages on. It names a public client at the sign-in service, and the
+  README says how to register one. Without it there are no pages and no links.
+- Twelve maps: `crypt`, `castle-courtyard`, `ship-deck`, `gorge-bridge`, `mine`, `swamp`, `rooftops`,
+  `sewer`, `arena`, `throne-room`, `tower-stairs` and `hilltop-ruin`. Nine of them have ground at
+  different heights, such as a wall for archers or a stair to hold.
+- A fight on the open field names the other maps, for a scene that has a place.
+
+### Changed
+
+- The drawing of a map with heights counts them from the lowest bare ground, which is `.`, and no
+  longer from the ground of the map.
+
+### Fixed
+
+- The Invisible Stalker, and homebrew made from it, has the Invisible condition from the start of a
+  fight: attacks on it have Disadvantage and its own have Advantage. `make_ruling` can end the
+  condition.
+
 ## [0.13.0]
 
 Two things stand out. A long fight answers nearly as quickly as a short one. And whoever a spell holds

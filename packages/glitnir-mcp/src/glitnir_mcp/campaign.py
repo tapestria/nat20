@@ -128,6 +128,8 @@ class Fight(BaseModel):
     # The battlefield, kept whole: a later change to the map library, or a map
     # from elsewhere, replays the same.
     scene: GridScene
+    # The built-in map it is, for its colors on the page of the fight.
+    map_name: str | None = None
     # The code of a saved map, to look at it again. The fight doesn't need the map any more.
     map_code: str | None = None
     # What the characters' magic items add to their rolls.
