@@ -245,7 +245,10 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   A dead creature (`dead_ids`) keeps its slot in the initiative order: on its
   turn every intent but `"pass"` raises `IntentRejectedError("actor_dead")`.
 - **Accepted is not successful.** A cast that is countered emits `CastFailed`
-  *after* its `IntentSubmitted`, with its casting time spent.
+  *after* its `IntentSubmitted`, with its casting time spent: the Action, the
+  Bonus Action or the Reaction, and neither the others nor a spell slot. After a
+  Bonus Action or a Reaction the caster keeps its turn; after an Action the turn
+  ends as it does when the spell works.
 
 A hit emits one `DamageApplied` per damage type, all but the last with
 `hit_continues`, and is followed at once by what it causes, a `Death` included,

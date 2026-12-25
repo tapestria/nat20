@@ -15884,21 +15884,28 @@ def _drain_targeted_reactions(
 
 
 def _drain_counterspell_reaction(
-    live: _LiveCombat, current: Combatant, actor_id: str, intent: PlayerIntent
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent, cost: _ActionCost
 ) -> bool:
     """SRD 5.2 Counterspell against an on-turn cast (``_counterspelled``).
 
     Returns ``True`` iff the triggering cast was countered (``CastFailed``
-    emitted + the turn already advanced) — the caller must return
+    emitted + the turn ended or kept) — the caller must return
     immediately, BEFORE ``_spend_spell_slot`` ever runs for the triggering
     spell (this is what preserves the interrupted caster's slot — see
-    ``docs/dev/reaction-queue.md``, "Slot-consumption redesign")."""
+    ``docs/dev/reaction-queue.md``, "Slot-consumption redesign").
+
+    "The action, Bonus Action, or Reaction used to cast it is wasted", and
+    nothing else: a cast with a Bonus Action or a Reaction keeps the turn, and
+    one with the Action ends it as any Action does (``_end_action``)."""
     if intent.intent_type != "cast_spell" or not intent.spell_id:
         return False
     if not _counterspelled(live, current, intent.spell_id):
         return False
     _spend_countered_slotless_cast(live, current, intent)
-    _end_turn_and_advance(live, actor_id)
+    if cost.is_bonus_action or cost.is_reaction_cast:
+        _keep_turn(live)
+    else:
+        _end_action(live, current.entity_id, intent)
     return True
 
 
@@ -16478,9 +16485,9 @@ async def _resolve_player_intent(
 
     # SRD 5.2 Counterspell — drain a pending "cast_spell" reaction BEFORE the
     # slot is spent, so an interrupted caster keeps it (docs/dev/reaction-queue.md,
-    # "Slot-consumption redesign"). True when it fired: the cast wasted the
-    # Action and the turn has already advanced.
-    if _drain_counterspell_reaction(live, current, actor_id, intent):
+    # "Slot-consumption redesign"). True when the cast was countered: what it was
+    # cast with is wasted, and the turn has ended or goes on already.
+    if _drain_counterspell_reaction(live, current, intent, action_cost):
         return
 
     slot_spent = _spend_spell_slot(live, current, intent)

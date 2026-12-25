@@ -819,10 +819,8 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   rather than refused.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_grapple`,
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_handle_shove`)
-- **Action Surge: a refused cast still ends the turn, and the extra action
-  funds no feature or item (2026-09-24, C20 scope cut).** A cast refused for
-  want of a slot, countered, attempted as a Ritual or over-counted ends the
-  turn as before, even with an extra action left. SRD 5.2 bars only the Magic
+- **Action Surge: the extra action funds no feature or item (2026-09-24, C20
+  scope cut).** SRD 5.2 bars only the Magic
   action ("On your turn, you can take one additional action, except the Magic
   action."), but the corpus doesn't mark which features and items need one,
   so every `use_feature` and `use_item` counts as a Magic action, except
