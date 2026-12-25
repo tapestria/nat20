@@ -15849,29 +15849,36 @@ def _drain_targeted_reactions(
 
 
 def _drain_counterspell_reaction(
-    live: _LiveCombat, current: Combatant, actor_id: str, intent: PlayerIntent
+    live: _LiveCombat, current: Combatant, intent: PlayerIntent, cost: _ActionCost
 ) -> bool:
     """SRD 5.2 Counterspell against an on-turn cast (``_counterspelled``).
 
     Returns ``True`` iff the triggering cast was countered (``CastFailed``
-    emitted + the turn already advanced) — the caller must return
+    emitted + the turn ended or kept) — the caller must return
     immediately, BEFORE ``_spend_spell_slot`` ever runs for the triggering
     spell (this is what preserves the interrupted caster's slot — see
-    ``docs/dev/reaction-queue.md``, "Slot-consumption redesign")."""
+    ``docs/dev/reaction-queue.md``, "Slot-consumption redesign").
+
+    "The action, Bonus Action, or Reaction used to cast it is wasted", and
+    nothing else: a cast with a Bonus Action or a Reaction keeps the turn, and
+    one with the Action ends it as any Action does (``_end_action``)."""
     if intent.intent_type != "cast_spell" or not intent.spell_id:
         return False
     if not _counterspelled(live, current, intent.spell_id):
         return False
     _spend_countered_slotless_cast(live, current, intent)
-    _end_turn_and_advance(live, actor_id)
+    if cost.is_bonus_action or cost.is_reaction_cast:
+        _keep_turn(live)
+    else:
+        _end_action(live, current.entity_id, intent)
     return True
 
 
 def _counterspelled(live: _LiveCombat, current: Combatant, spell_id: str) -> bool:
-    """SRD 5.2 Counterspell — pop a pending ``"cast_spell"``-trigger reaction,
+    """SRD 5.2 Counterspell — pop a Counterspell readied for ``"cast_spell"``,
     or ask ``current``'s enemies in initiative order whether they cast it now
     (``_chosen_reaction``), and resolve it against ``current``, who is casting
-    ``spell_id``, via Counterspell's OWN canonical ``save``-kind activity,
+    ``spell_id``, via its OWN canonical ``save``-kind activity,
     through the existing, unmodified ``activities/save.py`` resolver.
 
     ``True`` iff the cast was countered, reported by a ``CastFailed``. ``False``
@@ -15880,46 +15887,46 @@ def _counterspelled(live: _LiveCombat, current: Combatant, spell_id: str) -> boo
 
     Gates: the reactor must be able to pay for Counterspell at the readied
     level (``_cast_payable``) and be within its own ``range.value`` with
-    line of sight — an ineligible reactor's armed reaction is skipped, not
-    consumed. One that is asked must also see the caster ("when you see a
-    creature").
+    line of sight. Another reactor's armed reaction is skipped, not
+    consumed, and so is any other spell armed for the trigger. One that is
+    asked must also see the caster ("when you see a creature").
     """
+    counterspell = get_lib_loader().get_spell("counterspell")
+    if counterspell is None:
+        return False
     actor_id = current.entity_id
     caster_zone = live.actor_zone.get(actor_id)
 
-    def _reaches(reactor: Combatant, spell: Spell) -> bool:
-        range_ft = spell.range.value
+    def _reaches(reactor: Combatant) -> bool:
+        range_ft = counterspell.range.value
         reactor_zone = live.actor_zone.get(reactor.entity_id)
         if range_ft is None or reactor_zone is None or caster_zone is None:
             return True  # no geometry ⇒ no penalty (engine-wide convention)
         return _in_range_with_los(live.topology, reactor_zone, caster_zone, int(range_ft))
 
     def _eligible(reactor: Combatant, pending: _PendingReaction) -> bool:
-        spell = get_lib_loader().get_spell(pending.spell_id or "counterspell")
-        if spell is None:
-            return False
-        level = pending.slot_level if pending.slot_level is not None else spell.level
-        if spell.level > 0 and not _cast_payable(live, reactor, spell, level):
-            return False
-        return _reaches(reactor, spell)
+        return (
+            pending.spell_id == counterspell.slug
+            and _readied_cast_eligible(live, reactor, pending)
+            and _reaches(reactor)
+        )
 
     popped = _pop_pending_reaction(
         live, "cast_spell", triggering_actor_id=actor_id, eligible=_eligible
     )
-    counterspell = get_lib_loader().get_spell("counterspell")
-    if popped is None and counterspell is not None:
+    if popped is None:
         popped = next(
             (
                 chosen
                 for c in list(live.initiative)
                 if _is_enemy(live, c.entity_id, actor_id)
-                and _reaches(c, counterspell)
+                and _reaches(c)
                 and _combatant_can_see(live, c, current)
                 and (
                     chosen := _chosen_reaction(
                         live,
                         c.entity_id,
-                        "counterspell",
+                        counterspell.slug,
                         trigger="cast_spell",
                         triggering_actor_id=actor_id,
                         triggering_spell_id=spell_id,
@@ -15932,15 +15939,6 @@ def _counterspelled(live: _LiveCombat, current: Combatant, spell_id: str) -> boo
         return False
     reactor = _find_combatant(live, popped.owner_id)
     if reactor is None:
-        return False
-    # The spell lookup here duplicates ``_eligible``'s (identical
-    # ``pending.spell_id or "counterspell"`` / ``popped.spell_id or
-    # "counterspell"`` expression): ``_eligible`` runs once per CANDIDATE
-    # during the scan inside ``_pop_pending_reaction`` — the armed entry is
-    # not known yet, so its spell can't be pre-fetched — and this second
-    # lookup is against ``popped``, the one entry the scan actually selected.
-    counterspell = get_lib_loader().get_spell(popped.spell_id or "counterspell")
-    if counterspell is None:
         return False
     save_activity = next((a for a in counterspell.activities if isinstance(a, SaveActivity)), None)
     if save_activity is None:
@@ -15960,7 +15958,7 @@ def _counterspelled(live: _LiveCombat, current: Combatant, spell_id: str) -> boo
         live,
         ReactionTriggered(
             actor_id=reactor.entity_id,
-            reaction_name=popped.spell_id or "counterspell",
+            reaction_name=counterspell.slug,
             trigger_event_uuid="",
         ),
     )
@@ -16452,9 +16450,9 @@ async def _resolve_player_intent(
 
     # SRD 5.2 Counterspell — drain a pending "cast_spell" reaction BEFORE the
     # slot is spent, so an interrupted caster keeps it (docs/dev/reaction-queue.md,
-    # "Slot-consumption redesign"). True when it fired: the cast wasted the
-    # Action and the turn has already advanced.
-    if _drain_counterspell_reaction(live, current, actor_id, intent):
+    # "Slot-consumption redesign"). True when the cast was countered: what it was
+    # cast with is wasted, and the turn has ended or goes on already.
+    if _drain_counterspell_reaction(live, current, intent, action_cost):
         return
 
     slot_spent = _spend_spell_slot(live, current, intent)
