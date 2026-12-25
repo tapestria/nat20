@@ -43,11 +43,14 @@ from dnd5e_engine.events import (
     Unconscious,
 )
 from dnd5e_engine.rest import SLOTLESS_CAST_COUNTER_PREFIX
+from dnd5e_engine.rules.skills import SKILL_DISPLAY_NAMES
 from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.spellcasting import LEAPS_FT, on_hit_extra_damage
 from dnd5e_engine.types.combat import Combatant
 from dnd5e_engine.types.effects import ActiveEffect
+from dnd5e_engine.views import WayOut
 from nat20_bridge.encounter import monster_member
+from nat20_bridge.models import full_ability
 from nat20_bridge.narrate import act_names, narrate
 
 from glitnir_mcp import grants, npcs, picks, srd
@@ -69,6 +72,7 @@ from glitnir_mcp.battle import Battle, Decision, ReplayError, replayed, rules_ve
 from glitnir_mcp.campaign import MAX_LIVING, Campaign, Character, Command, Fight, Npc, meant
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.gear import roll_bonuses
+from glitnir_mcp.kept import SHELF
 from glitnir_mcp.map_file import map_code, read_map_file
 from glitnir_mcp.maps import MapName, battle_map, draw, level, places
 from glitnir_mcp.names import matching, several
@@ -298,7 +302,7 @@ async def act(campaign: Campaign, character: str | None, request: Request) -> st
         answered = [*fight.reactions, request.action == "react"]
         async with replayed(fight.model_copy(update={"reactions": answered})) as battle:
             fight.reactions = answered
-            del battle.events[:told]
+            battle.told(told)
             free = request.action == "react" and asked.slot_level is None
             note = _free_cast(campaign, battle, _reactor(battle, asked)) if free else ""
             return _report(campaign, battle, note=note)
@@ -350,6 +354,7 @@ async def rule(campaign: Campaign, target: str, decided: dict[str, Any], *, most
             except IntentRejectedError as exc:
                 raise GameError(f"This ruling changes nothing: {exc.detail}.") from exc
             fight.commands.append(ruling)
+            battle.keep(fight, len(fight.commands))
             return _report(campaign, battle)
     except ReplayError:
         return _lost(campaign, _BROKEN)
@@ -396,6 +401,7 @@ async def _take(
     free = scene.casts_free(command.intent.spell_id or "")
     await _try(command, scene, battle)
     fight.commands.append(command)
+    battle.keep(fight, len(fight.commands))
     notes = [
         _free_cast(campaign, battle, scene.actor) if free else "",
         _mastered(command.intent, scene, battle),
@@ -454,8 +460,8 @@ def _what_stands_in_the_way(reason: str, intent: PlayerIntent, scene: Scene) -> 
         return NOT_PLAYED.format("this").partition(". ")[2]
     if reason == "no_action_economy":
         return "What it takes was used this turn already."
-    if reason == "speed_zero" and "grappled" in scene.view.active_conditions.get(me, set()):
-        return "Grappled: use escape_grapple first."
+    if reason == "speed_zero" and (way := _own_way_out(scene.view, me)) is not None:
+        return f"{_held_by(way)}: use escape_grapple first."
     if reason == "no_spellcasting" and me in scene.view.transformations:
         return "Nobody casts spells in the form of a Beast."
     if reason == "no_spellcasting" and "rage" in scene.features:
@@ -771,6 +777,8 @@ _UNSAID = {
         ("blade-barrier", "wall-of-fire", "wall-of-thorns", "wind-wall"),
         "the saves of the others in its area, and what it does after this turn",
     ),
+    "stinking-cloud": "the saves of the others in its area and of whoever starts a later turn "
+    "there, and that a creature Poisoned by it can't take an action or a Bonus Action",
     "haste": "the extra action it gives each turn, and the lethargy when it ends",
     **dict.fromkeys(
         ("black-tentacles", "cloudkill", "insect-plague", "moonbeam"),
@@ -784,7 +792,7 @@ _UNSAID = {
         ("dragons-breath", "flame-blade", "produce-flame", "vampiric-touch"),
         "using it again on later turns",
     ),
-    "web": "how a creature breaks free, who gets caught on a later turn, and the fire",
+    "web": "who gets caught on a later turn, and the fire",
 }
 
 
@@ -969,16 +977,16 @@ def _with_curses(battle: Battle) -> Iterator[CombatEvent]:
     says of that. The curse can be many turns old."""
     curses: dict[str, ActionOutcomeText] = {}
     down: set[str] = set()
-    new = len(battle.log) - len(battle.events)
-    for place, event in enumerate(battle.log):
-        if place >= new:
-            yield battle.events[place - new]
+    old = len(battle.earlier)
+    for place, event in enumerate([*battle.earlier, *battle.events]):
+        if place >= old:
+            yield event
         if isinstance(event, HealingApplied):
             down.discard(event.target_id)
         elif isinstance(event, Unconscious):
             down.add(event.target_id)
             curse = curses.pop(event.target_id, None)
-            if curse and place >= new:
+            if curse and place >= old:
                 yield curse
         elif isinstance(event, ActionOutcomeText):
             said = _WHEN_CURSED_FALL.findall(" ".join(event.text))
@@ -1121,6 +1129,7 @@ def _close(campaign: Campaign, battle: Battle | None, ending: str) -> str:
     """End the fight: the characters keep what they have left."""
     fight = _running(campaign)
     campaign.fight = None
+    SHELF.forget(fight)
     lines = [ending]
     if battle is not None:
         rounds = battle.view.round_number
@@ -1222,6 +1231,8 @@ def _standing(campaign: Campaign, battle: Battle, *, whole: bool) -> str:
             f"A bonus attack is open with {', '.join(map(srd.marked, weapons))}: attack with "
             "bonus_action true."
         )
+    if actor.action_available:
+        lines += _ways_out(battle)
     grid = _running(campaign).scene
     homebrew = _homebrew(_running(campaign))
     present = [c for c in view.initiative if c.entity_id not in view.dead_ids]
@@ -1281,6 +1292,39 @@ def _bonus_weapons(campaign: Campaign, battle: Battle) -> list[str]:
     carried = {*owner.build.equipment, UNARMED}
     opened = open_bonus_attacks(battle.handle, actor)
     return sorted({slug for attack in opened for slug in attack.weapon_ids} & carried)
+
+
+def _own_way_out(view: LiveCombatView, entity_id: str) -> WayOut | None:
+    """What escape_grapple tries for this creature."""
+    return next((w for w in view.ways_out_by_entity.get(entity_id, []) if w.by_itself), None)
+
+
+def _held_by(way: WayOut) -> str:
+    return f"Held by {srd.name_of('spells', way.spell_id)}" if way.spell_id else "Grappled"
+
+
+def _ways_out(battle: Battle) -> list[str]:
+    """What the current creature can do about what holds it, or an ally of it."""
+    view, me = battle.view, battle.current().entity_id
+    lines = []
+    if (way := _own_way_out(view, me)) is not None:
+        lines.append(f"{_held_by(way)}: escape_grapple takes the action for {_roll_against(way)}.")
+    for entity_id, ways in view.ways_out_by_entity.items():
+        other = next((w for w in ways if w.by_others), None)
+        if other is None or entity_id == me or not battle.with_the_party(view, entity_id):
+            continue
+        frees = f"{_roll_against(other)} that frees them" if other.ability else "freeing them"
+        lines.append(
+            f"{battle.names[entity_id]} is held by {srd.name_of('spells', other.spell_id or '')}: "
+            f"help from someone within 5 ft of them takes the action for {frees}."
+        )
+    return lines
+
+
+def _roll_against(way: WayOut) -> str:
+    ability = full_ability(way.ability or "").title()
+    skill = f" ({SKILL_DISPLAY_NAMES[way.skill]}) check" if way.skill else " saving throw"
+    return f"{'an' if ability[0] in 'AI' else 'a'} {ability}{skill} against DC {way.dc}"
 
 
 def _left(actor: Combatant) -> str:

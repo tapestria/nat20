@@ -110,6 +110,8 @@ _INTENTS = {
 @_register("intent_submitted")
 def _fmt_intent_submitted(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
+    if e.intent_type == "escape_grapple" and e.spell_id:
+        return f"{who} tries to get free of {_title(e.spell_id, names)}."
     said = _INTENTS.get(e.intent_type)
     return f"{who} {said}." if said else f"{who} attempts {_label(e.intent_type)}."
 
@@ -315,7 +317,9 @@ def _concentration_label(e: Any, names: dict[str, str]) -> str:
 def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.effect.target_id, names)
     if e.effect.flags.get("concentration_anchor"):
-        return f"{who} concentrates on {e.effect.name}."
+        # Of a spell that goes on once its last creature is free of it, such as Web.
+        still = "still " if e.effect.flags.get("concentration_goes_on") else ""
+        return f"{who} {still}concentrates on {e.effect.name}."
     concentration = " (concentration)" if e.effect.flags.get("concentration") else ""
     return f"{e.effect.name} takes effect on {who}{concentration}."
 

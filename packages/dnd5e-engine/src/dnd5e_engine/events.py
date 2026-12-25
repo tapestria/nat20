@@ -76,9 +76,9 @@ AdvantageSource = Literal[
 
 # What kind of thing forced a saving throw: an activity of a spell, item,
 # feature, weapon rider or stat-block action; a weapon mastery (Topple); an
-# Unarmed Strike's Grapple or Shove; the repeat of a save at the end of the
-# target's turn (Hold Person); or the saving creature's own trait (Undead
-# Fortitude).
+# Unarmed Strike's Grapple or Shove; the repeat of a save against what holds the
+# creature (at the end of its turn for Hold Person, on damage for Dominate
+# Person); or the saving creature's own trait (Undead Fortitude).
 SaveCause = Literal["activity", "mastery", "contest", "repeat", "trait"]
 
 EffectExpiryReason = Literal[
@@ -104,6 +104,10 @@ EffectExpiryReason = Literal[
     # SRD 5.2 brass dragons, Sleep Breath: "This effect ends for the target if
     # it takes damage".
     "damage",
+    # The creature got free: it made the save it repeats or the check of its action, or
+    # somebody shook it awake. SRD 5.2 Hold Person: "ending the spell on itself on a
+    # success".
+    "freed",
 ]
 
 CastFailedReason = Literal[
@@ -501,8 +505,8 @@ class DamageApplied(BaseModel):
     # SRD 5.2 Sneak Attack: whether its dice are among this damage's. The engine
     # adds them by itself, once a turn, to a hit that qualifies.
     sneak_attack: bool = False
-    # What of the target's own changed ``amount``, in the order it was applied: doubled
-    # by Vulnerability, halved by Resistance, nothing left by Immunity.
+    # What of the target's own changed ``amount``, in the order it was applied: halved
+    # by Resistance, doubled by Vulnerability, nothing left by Immunity.
     adjustments: list[DamageAdjustment] = Field(default_factory=list)
 
 

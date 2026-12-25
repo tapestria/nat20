@@ -20,6 +20,9 @@ For what the engine actually resolves behind these signatures, see the
         - advance_monster_turn
         - resolve_legendary_resistance
         - end_combat
+        - release_combat
+        - freeze_combat
+        - thaw_combat
         - narration_events
         - get_actor_active_effects
         - get_live
@@ -148,6 +151,7 @@ scaling, and out-of-combat Ritual resolution. Zero I/O, zero host imports.
       members_order: source
       members:
         - LiveCombatView
+        - WayOut
         - AreaPreview
         - BonusAttack
 

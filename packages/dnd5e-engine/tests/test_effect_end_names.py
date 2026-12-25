@@ -260,10 +260,10 @@ def test_an_effect_on_a_creature_that_left_is_still_named() -> None:
     assert _ends(live) == [("concentration_drop", "Bless", BLESS)]
 
 
-def test_a_repeat_save_that_ends_a_spell_names_it_every_time() -> None:
-    """Hideous Laughter imposes two conditions, so its end is reported once per
-    condition; the second report comes after the effect is gone. Seed 1: the
-    Tough's first Wisdom save fails."""
+def test_a_repeat_save_that_ends_a_spell_names_it() -> None:
+    """SRD 5.2 Hideous Laughter: "it makes another Wisdom saving throw", one for both of
+    its conditions, and "On a successful save, the spell ends". Seed 1: the Tough's first
+    Wisdom save fails."""
     handle, live = start(
         [wizard(spells_known=["hideous-laughter"], spell_slots={1: 1})],
         seed=1,
@@ -277,15 +277,13 @@ def test_a_repeat_save_that_ends_a_spell_names_it_every_time() -> None:
         slot_level=1,
         target_id=FOE,
     )
-    [specs] = live.repeat_save_on_turn_end.values()
-    assert len(specs) == 2
-    for spec in specs:
-        spec["dc"] = -10
+    [[spec]] = live.repeat_save_on_turn_end.values()
+    spec["dc"] = -10
     if live.current_actor_id == "char:wiz":
         act(handle, "char:wiz", intent_type="pass")
     monster_turn(handle)
     laughter = _spell("hideous-laughter", "Hideous Laughter")
-    assert _ends(live) == [("duration", "Uncontrollable Laughter", laughter)] * 2
+    assert _ends(live) == [("freed", "Uncontrollable Laughter", laughter)]
 
 
 # ── the effect's owner, and explicit removal ────────────────────────────────

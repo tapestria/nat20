@@ -123,6 +123,16 @@
     "units": "hour",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "78JcD7wFiSCOfmns"
+    ],
+    "ends_on_damage": "casters_side",
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplCharmPerso",
   "level": 1,

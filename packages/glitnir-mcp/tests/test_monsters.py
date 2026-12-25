@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from mcp import Client
 
+from glitnir_mcp.kept import SHELF
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
 from tests.conftest import BROM, MIRA, Player
@@ -296,6 +297,7 @@ async def test_monsters_survive_a_restart_in_the_middle_of_a_fight(
     await player.begin(BROM)
     await player.play("create_monster", **FROST_WOLF, hit_points=50)
     await player.play("start_fight", monsters=["frost wolf"])
+    SHELF.clear()
     async with Client(create_server(Store(database))) as client:
         later = Player(client)
         later.code = player.code

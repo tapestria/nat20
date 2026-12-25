@@ -112,6 +112,16 @@
     "units": "disp",
     "value": null
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "DWu3UoqOICFFQA1W"
+    ],
+    "ends_on_damage": "any",
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplSequester0",
   "level": 7,

@@ -245,7 +245,10 @@ itself: see [Narrating an effect's life](effects.md#narrating-an-effects-life).
   A dead creature (`dead_ids`) keeps its slot in the initiative order: on its
   turn every intent but `"pass"` raises `IntentRejectedError("actor_dead")`.
 - **Accepted is not successful.** A cast that is countered emits `CastFailed`
-  *after* its `IntentSubmitted`, with its casting time spent.
+  *after* its `IntentSubmitted`, with its casting time spent: the Action, the
+  Bonus Action or the Reaction, and neither the others nor a spell slot. After a
+  Bonus Action or a Reaction the caster keeps its turn; after an Action the turn
+  ends. Both are as when the spell works.
 
 A hit emits one `DamageApplied` per damage type, all but the last with
 `hit_continues`, and is followed at once by what it causes, a `Death` included,
@@ -309,7 +312,16 @@ ability, skill or saving throw with no handle at all.
 the engine discards (effects are combat-scoped). The ended combat stays
 readable — a repeat `end_combat`, `get_live`, a last `drain_pending_events`
 — until 64 later combats have ended; its handle then raises
-`UnknownHandleError`.
+`UnknownHandleError`. `release_combat(handle)` lets go of a combat at once, live
+or ended, for a host that needs no outcome or has read it: nothing is closed, no
+event is emitted, and nothing of it stays in memory.
+
+A host that keeps no combat open between two calls can hold it as bytes:
+`freeze_combat(handle)` between two acts, and `thaw_combat(frozen)` for a new
+combat that goes on with the same dice. The bytes belong in the memory of the
+process that made them. They are no save format, and bytes from anywhere else
+could run code. To save a combat, store its specs, its seed and its intents, and
+play them again.
 
 Each `DeathRecord.killer_id` names the creature that dealt the killing damage,
 whoever's turn it was: an opportunity attack's reactor, a legendary action's

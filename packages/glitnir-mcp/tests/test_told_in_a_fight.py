@@ -116,6 +116,48 @@ async def test_sneak_attack_is_told_and_never_added_by_hand(player: Player, dice
     pytest.fail("Kit never hit")
 
 
+@pytest.mark.parametrize(
+    ("party", "who", "condition", "why", "sneaks"),
+    [
+        ([KIT], "Ogre", "restrained", "Advantage: target Restrained", True),
+        ([KIT, BROM], "Kit", "poisoned", "Disadvantage: attacker Poisoned", False),
+    ],
+)
+async def test_sneak_attack_agrees_with_the_mode_told_for_the_roll(
+    player: Player,
+    dice: Dice,
+    party: list[dict[str, Any]],
+    who: str,
+    condition: str,
+    why: str,
+    sneaks: bool,
+) -> None:
+    await player.begin(*party)
+    for seed in range(1, 20):
+        dice(seed)
+        await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+        await turn_of(player, "Kit")
+        await player.play(
+            "make_ruling",
+            kind="condition",
+            target=who,
+            condition=condition,
+            reason="The falling chandelier did it, which no rule covers.",
+        )
+        text = await player.play(
+            "fight_action", action="attack", weapon="shortsword", targets=["Ogre"]
+        )
+        roll, dealt = text.splitlines()[:2]
+        assert f"({why})" in roll
+        if ", hits" in roll:
+            assert "piercing damage" in dealt
+            assert ("Sneak Attack included" in dealt) == sneaks
+            return
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    pytest.fail("Kit never hit")
+
+
 async def test_a_feature_that_is_no_action_gives_its_text(player: Player) -> None:
     await player.begin(KIT)
     await player.play("start_fight", monsters=["ogre"], distance_ft=60)
@@ -402,6 +444,115 @@ async def test_a_grappled_hero_is_told_how_to_get_free(player: Player, dice: Dic
         await player.play("end_fight")
         await player.play("take_rest", kind="long")
     pytest.fail("the crab never grappled")
+
+
+@pytest.mark.parametrize("spell", ["web", "entangle"])
+async def test_a_hero_held_by_a_spell_gets_free(player: Player, dice: Dice, spell: str) -> None:
+    await player.begin(caster("web", "entangle"), BROM)
+    await _hold_brom(player, dice, spell, "restrained")
+    text = await turn_of(player, "Brom")
+    name = spell.title()
+    assert (
+        f"Held by {name}: escape_grapple takes the action for a Strength (Athletics) check "
+        "against DC 14."
+    ) in text
+    text = await player.denied("fight_action", action="move", cell="1,1")
+    assert f"Held by {name}: use escape_grapple first." in text
+    for _ in range(12):
+        text = await player.play("fight_action", action="escape_grapple")
+        assert f"Brom tries to get free of {name}." in text
+        if "check: rolls" in text and "Brom is no longer restrained." in text:
+            assert "Mira concentrates on" not in text  # she did all along
+            assert "Restrained on Brom ends (freed)." in text
+            assert f"Held by {name}" not in await turn_of(player, "Brom")
+            assert "is not Grappled" in await player.denied("fight_action", action="escape_grapple")
+            return
+        await turn_of(player, "Brom")
+    pytest.fail("Brom never got free")
+
+
+async def test_help_shakes_a_hero_out_of_a_stupor(player: Player, dice: Dice) -> None:
+    await player.begin(caster("hypnotic pattern"), BROM)
+    await _hold_brom(player, dice, "hypnotic pattern", "incapacitated")
+    text = await turn_of(player, "Mira")
+    assert (
+        "Brom is held by Hypnotic Pattern: help from someone within 5 ft of them takes the "
+        "action for freeing them."
+    ) in text
+    text = await player.play("fight_action", action="help", targets=["Brom"])
+    assert "Brom is no longer incapacitated." in text
+    assert "Mira loses concentration on Hypnotic Pattern." in text
+
+
+async def test_a_stinking_cloud_poisons_for_a_turn(player: Player, dice: Dice) -> None:
+    await player.begin(caster("stinking cloud"), BROM)
+    await _hold_brom(player, dice, "stinking cloud", "poisoned")
+    assert ", poisoned" in await turn_of(player, "Brom")
+    text = await player.play("fight_action", action="end_turn")
+    assert "Stinking Poison on Brom ends" in text
+    assert ", poisoned" not in text
+    assert "loses concentration" not in text
+
+
+async def test_a_stinking_cloud_leaves_later_turns_to_the_text(player: Player, dice: Dice) -> None:
+    dice(3)
+    await player.begin(caster("stinking cloud"))
+    await player.play("start_fight", monsters=["ogre"], distance_ft=60)
+    await turn_of(player, "Mira")
+    text = await cast(player, "stinking cloud", "Ogre 1")
+    assert (
+        "doesn't work out the saves of the others in its area and of whoever starts a later turn "
+        "there, and that a creature Poisoned by it can't take an action or a Bonus Action."
+    ) in text
+
+
+async def test_a_bolt_from_the_caster_ends_her_suggestion(player: Player, dice: Dice) -> None:
+    await player.begin(caster("suggestion", "magic missile"))
+    for seed in range(1, 40):
+        dice(seed)
+        await player.play("start_fight", monsters=["ogre"], distance_ft=60)
+        await turn_of(player, "Mira")
+        if "Ogre 1 is now charmed." in await cast(player, "suggestion", "Ogre 1"):
+            await turn_of(player, "Mira")
+            text = await cast(player, "magic missile", "Ogre 1")
+            assert "Ogre 1 is no longer charmed." in text
+            assert "Mira loses concentration on Suggestion." in text
+            return
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    pytest.fail("the ogre never listened")
+
+
+async def _hold_brom(player: Player, dice: Dice, spell: str, condition: str) -> None:
+    """Mira casts ``spell`` on Brom, far from a foe, until he fails his save and she
+    doesn't."""
+    for seed in range(1, 40):
+        dice(seed)
+        await player.play("start_fight", monsters=["commoner"], distance_ft=60)
+        await turn_of(player, "Mira")
+        text = await cast(player, spell, "Brom")
+        if f"Brom is now {condition}." in text and f"Mira is now {condition}." not in text:
+            return
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    pytest.fail(f"Brom was never {condition}")
+
+
+async def test_a_foe_held_by_a_spell_tries_to_get_free(player: Player, dice: Dice) -> None:
+    await player.begin(caster("web"))
+    for seed in range(1, 40):
+        dice(seed)
+        await player.play("start_fight", monsters=["brown bear"], distance_ft=60)
+        text = await cast(player, "web", "Bear")
+        # Caught before it reached her.
+        if "Brown Bear 1 is now restrained." in text and " attacks " not in text:
+            assert "Brown Bear 1 tries to get free of Web." in text
+            assert "who gets caught on a later turn, and the fire" in text
+            assert "how a creature breaks free" not in text
+            return
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    pytest.fail("the bear was never caught")
 
 
 async def test_a_druid_in_a_form_is_told_why_there_is_no_spell(player: Player) -> None:

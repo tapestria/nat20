@@ -122,6 +122,25 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": true,
+    "check": null,
+    "effects": [
+      "04Wa4xUzjA31kPno"
+    ],
+    "ends_on_damage": "any",
+    "save": {
+      "ability": "wis",
+      "advantage_on_damage": false,
+      "failure_condition": "unconscious",
+      "failure_damage_activity": null,
+      "of_three": false,
+      "when": [
+        "next_turn_end"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplSleep00000",
   "level": 1,

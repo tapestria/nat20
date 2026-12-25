@@ -82,6 +82,14 @@ Vampire's Charm. While a question is open the fight takes no other action and no
 Opportunity Attacks are taken for you when a foe leaves a character's reach, and use up the Reaction.
 Hellish Rebuke is cast on the caster's own next turn instead of at once.
 
+## Held by a grapple or a spell
+
+`fight_action` with `escape_grapple` takes the action against a grapple, and against a spell whose
+text gives one: Web, Entangle, Black Tentacles, Ensnaring Strike, Maze and a few more. The reply names
+what holds the character, the check and its DC. `help` next to a companion wakes them from Sleep,
+Eyebite or Hypnotic Pattern. A spell's saves come by themselves when its text asks for them: at the
+end of each turn for Hold Person, after damage for Dominate Person.
+
 ## What a hit does besides damage
 
 When the text of a monster's attack or save gives a condition, the fight applies it with the
@@ -101,7 +109,7 @@ what only heals, protects or moves is one kind of them.
 Of the heroes it can harm this turn, a monster goes for the one with the fewest Hit Points, and only
 when it can harm nobody does it walk towards one farther off. So whoever stands in the only door or
 in a corridor is fought. A monster that can throw or shoot may still aim past them at somebody weaker,
-with Disadvantage. A grappled monster that can harm nobody tries to escape.
+with Disadvantage. A monster that can harm nobody because a grapple or a spell holds it tries to escape.
 
 No monster changes its form in a fight. A lycanthrope such as the Werewolf fights as its hybrid, which
 can use all its actions, at the size and the Speed of its stat block; the faster Speed of its beast form
@@ -591,8 +599,10 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
 
 - Without accounts, whoever has a campaign's code can play it. The database keeps a hash of the
   code, never the code, so a lost code can't be recovered. Homebrew belongs to one campaign.
-- A fight is saved as its starting point, a dice seed and the actions taken, and each call plays it
-  back. It survives a restart, but not an update of the server, the engine or the dataset.
+- A fight is saved as its starting point, a dice seed and the actions taken. The server also keeps
+  the fights played last in memory, up to 16 MB, and goes on from there. A fight that isn't there is
+  played from its start, so it survives a restart, but not an update of the server, the engine or
+  the dataset.
 - An older version opens campaigns that a newer one saved, but its first save of a campaign drops
   what it doesn't know, such as NPCs. One from before homebrew was kept on accounts
   shows each campaign only its own, and its `--export-account` and `--delete-account` leave out what
@@ -613,8 +623,8 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
   for any other name is refused.
 - The limits on calls and new campaigns are counted in memory by one process. `--calls-per-minute`
   doesn't count `search_srd`, `get_srd_entry` and `roll_dice`.
-- Each fight call plays its fight again, one after the other for all players, while dice and checks
-  outside fights go on. So an account has 5 such calls under way at most, and further ones are refused
+- The calls about fights run one after the other for all players, while dice and checks outside
+  fights go on. So an account has 5 such calls under way at most, and further ones are refused
   until a reply has come.
 - The log has one line for each call, with the tool, the outcome, the time and part of the
   campaign's hash. It never has the code or what was said. A call with arguments that the tool

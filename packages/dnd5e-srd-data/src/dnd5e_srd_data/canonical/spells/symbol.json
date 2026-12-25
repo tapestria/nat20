@@ -723,6 +723,16 @@
     "units": "dstr",
     "value": null
   },
+  "ending": {
+    "by_others": true,
+    "check": null,
+    "effects": [
+      "A1VA7t5gB7ODNsr6"
+    ],
+    "ends_on_damage": "any",
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplSymbol0000",
   "level": 7,

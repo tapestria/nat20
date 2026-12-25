@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from dnd5e_srd_data import BundledAssetLoader
+from dnd5e_srd_data import BundledAssetLoader, Spell
 from dnd5e_srd_data.schema.monster import Monster
 
 from dnd5e_engine import CombatHandle, IntentRejectedError
@@ -40,7 +40,8 @@ _BAD = "1d6 + @no.such.token"
 
 
 class _Broken(BundledAssetLoader):
-    """The bundled data, with the damage of some of a monster's actions unreadable."""
+    """The bundled data, with the damage of some of a monster's actions, or of a spell,
+    unreadable."""
 
     def __init__(self, slug: str, *actions: str) -> None:
         super().__init__()
@@ -57,6 +58,16 @@ class _Broken(BundledAssetLoader):
                     for part in activity.get("damage", {}).get("parts", []):
                         part["custom"] = {"enabled": True, "formula": _BAD}
         return Monster.model_validate(doc)
+
+    def get_spell(self, slug: str) -> Spell | None:
+        spell = super().get_spell(slug)
+        if spell is None or slug not in self._actions:
+            return spell
+        doc = spell.model_dump(mode="json")
+        for activity in doc["activities"]:
+            for part in activity["damage"]["parts"]:
+                part["custom"] = {"enabled": True, "formula": _BAD}
+        return Spell.model_validate(doc)
 
 
 @pytest.fixture(autouse=True)
@@ -95,8 +106,8 @@ def _turn(handle: CombatHandle, live: _LiveCombat) -> list[Any]:
 
 
 def test_a_refused_spell_costs_no_use_and_the_monster_attacks_instead() -> None:
-    """The Night Hag's Phantasmal Killer (2/Day), whose record names no save."""
-    handle, live = _versus("night-hag")
+    """The Night Hag's Phantasmal Killer (2/Day)."""
+    handle, live = _versus("night-hag", "phantasmal-killer")
     before = dict(live.monster_action_uses_by_entity[FOE]["spellcasting"].uses_remaining)
 
     turn = _turn(handle, live)

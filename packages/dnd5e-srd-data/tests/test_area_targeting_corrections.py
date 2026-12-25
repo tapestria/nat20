@@ -209,10 +209,10 @@ def test_no_monster_save_adds_a_modifier_no_ability_governs() -> None:
                     assert all("@mod" not in p.bonus for p in activity.damage.parts), slug
 
 
-def test_only_phantasmal_killer_saves_with_no_ability() -> None:
-    """A save activity must name what is rolled. The Pit Fiend's Bite is corrected
-    ("Constitution Saving Throw: DC 21"); *Phantasmal Killer* is the one record
-    that still ships an empty ability."""
+def test_every_save_names_its_ability() -> None:
+    """A save activity must name what is rolled. Upstream leaves two unnamed: the Pit
+    Fiend's Bite ("Constitution Saving Throw: DC 21") and Phantasmal Killer ("The target
+    makes a Wisdom saving throw")."""
     unnamed = set()
     for category, get in (("monsters", LOADER.get_monster), ("spells", LOADER.get_spell)):
         for slug in LOADER.list_slugs(category):
@@ -226,7 +226,7 @@ def test_only_phantasmal_killer_saves_with_no_ability() -> None:
                 for activity in source.activities:
                     if activity.kind == "save" and not activity.save.ability:
                         unnamed.add((slug, source.slug))
-    assert unnamed == {("phantasmal-killer", "phantasmal-killer")}
+    assert unnamed == set()
 
 
 @pytest.mark.parametrize(

@@ -220,6 +220,12 @@ def test_ensnaring_strike_deals_its_damage_on_later_turns() -> None:
     assert [a.name for a in later_activities(spell)] == ["Start of Turn Damage"]
 
 
+def test_what_a_repeated_save_deals_is_not_left_to_the_host() -> None:
+    spell = _SRD.get_spell("weird")
+    assert spell is not None
+    assert later_activities(spell) == ()
+
+
 def test_true_strike_is_refused_for_want_of_a_weapon() -> None:
     _, live = _cast("true-strike")
     assert [e.reason for e in events(live, CastFailed)] == ["unsupported_activity"]

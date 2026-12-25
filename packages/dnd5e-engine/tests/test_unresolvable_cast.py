@@ -283,9 +283,7 @@ def test_a_monsters_item_heals_with_its_own_modifier(monster_id: str | None, mod
 # ── formulas the engine evaluates for nobody ─────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    "spell_id", ["delayed-blast-fireball", "phantasmal-killer", "sorcerous-burst"]
-)
+@pytest.mark.parametrize("spell_id", ["delayed-blast-fireball", "sorcerous-burst"])
 def test_a_spell_the_engine_cannot_evaluate_is_refused(spell_id: str) -> None:
     handle, live = _start(**_CLERIC)
     _assert_refused(

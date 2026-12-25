@@ -116,9 +116,10 @@ Three call sites drain the queue, each for a different trigger:
 1. **`submit_player_intent`, `cast_spell` branch, BEFORE `_spend_spell_slot`**
    — `trigger="cast_spell"`, `triggering_actor_id` = the caster. This is
    Counterspell's hook. Every gate that refuses a cast, a missing slot
-   included, has already run and the Action is already consumed by this point,
-   matching "the action... used to cast it is wasted"; only the slot has not
-   been spent yet.
+   included, has already run, and what the spell is cast with (the Action, the
+   Bonus Action or the Reaction) is already consumed by this point, matching
+   "the action, Bonus Action, or Reaction used to cast it is wasted"; only the
+   slot has not been spent yet.
 2. **`submit_player_intent`, `cast_spell`/`attack` branches, right after
    `_resolve_targets`** — `trigger="hit_by_attack"` for an `"attack"` intent,
    `trigger="targeted_by_magic_missile"` for a `spell_id == "magic-missile"`
@@ -154,10 +155,12 @@ no new check-kind invocation — Counterspell's own `SaveActivity` is resolved
 through the **existing, unmodified** `activities/save.py::resolve_save`
 resolver, with the interrupted caster as sole target.
 
-`_drain_counterspell_reaction(live, current, actor_id, intent)`:
+`_drain_counterspell_reaction(live, current, intent, cost)`:
 
-1. Pop a `"cast_spell"`-trigger reaction (any owner other than the caster).
-   `None` → not countered, fall through to the caster's normal cast.
+1. Pop a Counterspell armed for `"cast_spell"` (any owner other than the
+   caster, so an ally's spell can be answered too). `None` → not countered,
+   fall through to the caster's normal cast. No other spell stops a cast: one
+   armed for this trigger is skipped (see "Slot and range gating" below).
 2. Consume the reactor's `reaction_available` and spell slot (Counterspell's
    own slot is spent regardless of outcome — only the *interrupted* spell's
    slot is conditionally spared, below) and emit
@@ -174,13 +177,20 @@ resolver, with the interrupted caster as sole target.
    to `_spend_spell_slot` and resolves the triggering spell exactly as if
    no reaction had fired.
 5. `succeeded=False` → emit `CastFailed(actor_id=<interrupted caster>,
-   spell_id=<their spell>, reason="countered")`, call `_advance_turn`
-   directly (a countered cast ends the turn, with no further activity this
-   turn), and return `True` — the caller returns immediately, **before**
-   `_spend_spell_slot` ever runs for the triggering spell. Only a slot is
+   spell_id=<their spell>, reason="countered")` and return `True` — the
+   caller returns immediately, **before** `_spend_spell_slot` ever runs for
+   the triggering spell. The caster has lost what it cast the spell with and
+   nothing else. After a Bonus Action or a Reaction its turn goes on. After an
+   Action the turn ends as it does when the spell works, unless an Action
+   Surge's extra action is left (`_end_action`). Only a slot is
    spared (SRD 5.2: "If that spell was cast with a spell slot, the slot isn't
    expended"): a spell its caster's slotless cast pays for (Magic Initiate)
    still spends that cast (`_spend_countered_slotless_cast`).
+
+A creature the engine plays follows the same rule: `_resolve_monster_cast`
+asks `_counterspelled` and returns when the spell is stopped, and
+`advance_monster_turn` goes on with the rest of the turn. A countered Action
+leaves the Bonus Action, and a countered Bonus Action spell is not tried again.
 
 ### Slot-consumption redesign (closes the discovered "slots consumed at
 submission" entry)
@@ -224,15 +234,13 @@ re-litigated by a future reader.
 C17 added an `eligible=` predicate to `_pop_pending_reaction` (the shared
 queue-pop primitive both Counterspell and readied-cast drains call): a
 candidate reaction that matches the trigger and owner is only popped when
-`eligible(reactor, pending)` also returns `True`. `_drain_counterspell_
-reaction`'s own `_eligible` closure looks up the ARMED spell per candidate
-(`get_lib_loader().get_spell(pending.spell_id or "counterspell")`) — a
-non-Counterspell readied spell armed on the `"cast_spell"` trigger is
-therefore gated by ITS OWN level and range, not Counterspell's — and checks
-two things: an unexpended slot at the readied level (`_slot_available`,
-checked against BOTH pools — see below) when the spell's `level > 0`, and,
-when the spell carries a `range.value`, `_in_range_with_los(topology,
-reactor_zone, caster_zone, range.value)`. A reactor or caster with no
+`eligible(reactor, pending)` also returns `True`. `_counterspelled`'s own
+`_eligible` closure checks two things: something pays for the spell at the
+readied level (`_readied_cast_eligible`, against BOTH slot pools, see below);
+and `_in_range_with_los(topology, reactor_zone, caster_zone, range.value)`
+with Counterspell's own range. The armed spell is always Counterspell: a
+`"ready"` that names another spell, or none, for the `"cast_spell"` trigger is
+refused (`_reject_ready_that_never_fires`). A reactor or caster with no
 tracked cell skips the range check entirely — "no geometry ⇒ no penalty" is
 the engine-wide convention, unchanged. A
 candidate that fails `eligible` is left in `live.pending_reactions` (still

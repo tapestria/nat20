@@ -237,6 +237,20 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": true,
+    "check": {
+      "ability": "str",
+      "dc": null,
+      "skill": "ath"
+    },
+    "effects": [
+      "tFGMG3cjQTEeAhv2"
+    ],
+    "ends_on_damage": null,
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplEnsnaringS",
   "level": 1,

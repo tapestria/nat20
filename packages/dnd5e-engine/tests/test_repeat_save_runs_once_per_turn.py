@@ -1,6 +1,6 @@
 """F3a follow-up — the SRD end-of-turn repeat save is a ``turn_end`` hook.
 
-SRD 5.2 §Hold Person / §Hold Monster / §Dominate Person: *"At the end of each
+SRD 5.2 §Hold Person / §Hold Monster / §Slow: *"At the end of each
 of its turns, the target repeats the save."* — **each of its turns**, once.
 
 Before this fix ``_run_end_of_turn_saves`` was a hand-placed call at two sites

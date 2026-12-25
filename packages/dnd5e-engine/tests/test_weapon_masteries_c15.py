@@ -192,12 +192,10 @@ class _MaxRandom(random.Random):
         return b
 
 
-def test_vex_advantage_feeds_the_same_boolean_sneak_attack_triggers_reads() -> None:
+def test_vex_advantage_makes_a_swing_a_sneak_attack() -> None:
     """Vex synergy (recon note, C15 Task 6 brief): a vex-advantaged Finesse
-    weapon swing can Sneak Attack even with NO flag-based
-    ``attacker_has_advantage`` and no adjacent ally — ``attack.py`` folds
-    ``ctx.attacker_vex_advantage`` into the SAME boolean
-    ``sneak_attack_triggers`` reads."""
+    weapon swing can Sneak Attack with no other source of Advantage and no
+    adjacent ally: ``sneak_attack_triggers`` reads the roll's own mode."""
     shortsword = _LOADER.get_weapon("shortsword")
     assert shortsword is not None
     activity = next(a for a in shortsword.activities if a.kind == "attack")

@@ -408,7 +408,8 @@ class ActivityResolutionContext:
     # ``True`` means the caster has ALREADY landed a Sneak Attack rider this
     # turn, so the injection point in ``attack.py:_apply_on_hit_damage`` skips
     # the fold. The orchestrator populates it per intent from the live
-    # ``Combatant.sneak_attack_spent_this_turn`` flag and clears that flag at
+    # ``Combatant.sneak_attack_spent_this_turn`` flag, reads the mark
+    # ``attack.py`` sets on a fold back into it, and clears that flag at
     # ``TurnStarted``. Absent caster ⇒ not spent (rider may fire). Empty default
     # keeps the golden corpus identical.
     sneak_attack_spent: dict[str, bool] = field(default_factory=dict)
@@ -523,11 +524,9 @@ class ActivityResolutionContext:
     # outstanding? Projected by the orchestrator from ``live.vex_grants``
     # immediately before resolution; consumed in ``attack.py``, which folds
     # it into advantage via the existing ``"trait"`` AdvantageSource (no
-    # dedicated mastery-rider token exists — the Literal is closed) AND
-    # feeds the SAME boolean ``sneak_attack_triggers`` reads as
-    # ``attacker_has_advantage`` (a vex-advantaged Rogue swing can Sneak
-    # Attack). The one-use pop (mirrors ``target_help_advantage``'s
-    # ``_pop_help_grant``) is an orchestrator-side write after resolution.
+    # dedicated mastery-rider token exists — the Literal is closed). The
+    # one-use pop (mirrors ``target_help_advantage``'s ``_pop_help_grant``) is
+    # an orchestrator-side write after resolution.
     # Empty default keeps the golden corpus identical (no mastery geometry).
     attacker_vex_advantage: dict[str, bool] = field(default_factory=dict)
     # SRD 5.2 §Weapon Mastery — Sap: "If you hit a creature with

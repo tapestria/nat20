@@ -122,6 +122,25 @@
     "units": "inst",
     "value": null
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "o7XJceFSBTiIIPFo"
+    ],
+    "ends_on_damage": null,
+    "save": {
+      "ability": "con",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": null,
+      "of_three": false,
+      "when": [
+        "turn_end"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplPowerWordS",
   "level": 8,

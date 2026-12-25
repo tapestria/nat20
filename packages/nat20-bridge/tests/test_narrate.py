@@ -125,11 +125,11 @@ def test_damage_tells_what_of_the_target_changed_it() -> None:
         amount=4,
         damage_type="fire",
         is_overkill=True,
-        adjustments=["vulnerability", "resistance"],
+        adjustments=["resistance", "vulnerability"],
     )
     none = hit.model_copy(update={"amount": 0, "is_overkill": False, "adjustments": ["immunity"]})
     assert narrate([hit, none], NAMES).splitlines() == [
-        "Goblin 1 takes 4 fire damage (Vulnerability; Resistance; overkill).",
+        "Goblin 1 takes 4 fire damage (Resistance; Vulnerability; overkill).",
         "Goblin 1 takes 0 fire damage (Immunity).",
     ]
 
@@ -528,6 +528,17 @@ def test_a_dash_is_told_once() -> None:
     assert narrate(dash, NAMES) == "Elara dashes (action); 60 ft of movement left."
 
 
+def test_an_escape_says_what_it_is_from() -> None:
+    def tries(spell_id: str | None) -> str:
+        escape = IntentSubmitted(
+            actor_id="char:elara", intent_type="escape_grapple", spell_id=spell_id
+        )
+        return narrate([escape], NAMES)
+
+    assert tries(None) == "Elara tries to escape the grapple."
+    assert tries("web") == "Elara tries to get free of Web."
+
+
 def test_names_are_written_as_the_rules_write_them() -> None:
     def cast(spell: str) -> str:
         failed = CastFailed(actor_id="char:elara", spell_id=spell, reason="no_slot")
@@ -548,3 +559,18 @@ def test_an_act_is_called_what_its_stat_block_calls_it() -> None:
     assert refused("captains-charm", names) == "Goblin 1 can't use Captain's Charm (no slot)."
     assert refused("captains-charm", {}) == "Goblin 1 can't use Captains Charm (no slot)."
     assert not any("(" in name for name in names.values())
+
+
+def test_a_spell_that_goes_on_is_not_told_as_a_new_one() -> None:
+    def told(**flags: bool) -> str:
+        anchor = ActiveEffect(
+            id="effect:web",
+            name="Web",
+            origin="cast:web:char:elara",
+            target_id="char:elara",
+            flags={"concentration": True, "concentration_anchor": True} | flags,
+        )
+        return narrate([EffectApplied(effect=anchor)], NAMES)
+
+    assert told() == "Elara concentrates on Web."
+    assert told(concentration_goes_on=True) == "Elara still concentrates on Web."

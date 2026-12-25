@@ -78,12 +78,14 @@ def test_advantage_flag_on_a_different_target_is_ignored():
     assert attacker_advantage_flags(_ctx(active_effects=(other,))) == (False, False)
 
 
-def test_advantage_and_disadvantage_cancel_to_normal():
+def test_both_flags_are_read_before_they_cancel():
+    # SRD 5.2: the two cancel "even if multiple circumstances impose Disadvantage and
+    # only one grants Advantage or vice versa", so both have to reach the whole roll.
     effs = (
         _flag_effect("flags.advantage.attack"),
         _flag_effect("flags.disadvantage.attack"),
     )
-    assert attacker_advantage_flags(_ctx(active_effects=effs)) == (False, False)
+    assert attacker_advantage_flags(_ctx(active_effects=effs)) == (True, True)
 
 
 def test_no_effects_is_normal():
@@ -123,35 +125,25 @@ def _foe():
 
 
 def test_trigger_fires_on_advantage_with_finesse_weapon():
-    assert sneak_attack_triggers(
-        _ctx(), _dagger(), _foe(), attacker_has_advantage=True, attacker_has_disadvantage=False
-    )
+    assert sneak_attack_triggers(_ctx(), _dagger(), _foe(), mode="advantage")
 
 
 def test_trigger_fires_on_ally_adjacent_without_advantage():
     ctx = _ctx(sneak_attack_ally_adjacent={"mon:foe": True})
-    assert sneak_attack_triggers(
-        ctx, _dagger(), _foe(), attacker_has_advantage=False, attacker_has_disadvantage=False
-    )
+    assert sneak_attack_triggers(ctx, _dagger(), _foe(), mode="normal")
 
 
 def test_ally_adjacent_alternative_suppressed_by_disadvantage():
     ctx = _ctx(sneak_attack_ally_adjacent={"mon:foe": True})
-    assert not sneak_attack_triggers(
-        ctx, _dagger(), _foe(), attacker_has_advantage=False, attacker_has_disadvantage=True
-    )
+    assert not sneak_attack_triggers(ctx, _dagger(), _foe(), mode="disadvantage")
 
 
 def test_no_trigger_without_advantage_or_ally():
-    assert not sneak_attack_triggers(
-        _ctx(), _dagger(), _foe(), attacker_has_advantage=False, attacker_has_disadvantage=False
-    )
+    assert not sneak_attack_triggers(_ctx(), _dagger(), _foe(), mode="normal")
 
 
 def test_spell_attack_never_qualifies():
-    assert not sneak_attack_triggers(
-        _ctx(), None, _foe(), attacker_has_advantage=True, attacker_has_disadvantage=False
-    )
+    assert not sneak_attack_triggers(_ctx(), None, _foe(), mode="advantage")
 
 
 # ── end-to-end fold through resolve_attack (guaranteed hit) ──────────────────

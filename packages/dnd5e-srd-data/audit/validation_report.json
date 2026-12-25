@@ -966,13 +966,6 @@
     "slug": "heroes-feast"
   },
   {
-    "canonical_value": false,
-    "field": "concentration",
-    "kind": "spell",
-    "oracle_value": true,
-    "slug": "hypnotic-pattern"
-  },
-  {
     "canonical_value": "disp",
     "field": "duration.units",
     "kind": "spell",
@@ -1169,13 +1162,6 @@
     "field": "school",
     "kind": "spell",
     "oracle_value": "evo",
-    "slug": "resilient-sphere"
-  },
-  {
-    "canonical_value": false,
-    "field": "concentration",
-    "kind": "spell",
-    "oracle_value": true,
     "slug": "resilient-sphere"
   },
   {

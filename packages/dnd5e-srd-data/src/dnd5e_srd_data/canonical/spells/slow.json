@@ -122,6 +122,25 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "z1lkguBohjqXRSHm"
+    ],
+    "ends_on_damage": null,
+    "save": {
+      "ability": "wis",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": null,
+      "of_three": false,
+      "when": [
+        "turn_end"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplSlow000000",
   "level": 3,

@@ -11,7 +11,7 @@ and are removed from live.active_effects.
 ``duration.rounds`` purely for the turn-tracker display (Bane's pack
 ships ``rounds: 1``), so ticking a concentration spell would expire it
 on the caster's own turn-end. Concentration governs those effects'
-lifetime via the concentration cascade + per-turn repeat-save, not the
+lifetime via the concentration cascade + the spell's ways out, not the
 round counter. These tests therefore exercise the tick with
 *non-concentration* rounds-tracked effects, which is the population the
 tick still owns.

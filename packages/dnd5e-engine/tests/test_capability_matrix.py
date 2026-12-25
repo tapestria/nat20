@@ -421,6 +421,11 @@ _PROBES: dict[str, tuple[Any, str]] = {
         ),
         "modelled (C14)",
     ),
+    # A spell's action against it, read from ``Spell.ending``.
+    "Getting free of a spell": (
+        lambda: "def _ways_out(" in _src("orchestrator.py"),
+        "⚠️ Partial",
+    ),
     # C14 Task 6/7: Grapple/Shove resolve via the shared Unarmed Strike save.
     "Grapple / Shove": (
         lambda: "_roll_unarmed_option_save(" in _src("orchestrator.py"),

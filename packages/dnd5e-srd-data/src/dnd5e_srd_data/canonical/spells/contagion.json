@@ -183,6 +183,30 @@
     "units": "day",
     "value": 7
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "S8jxTZQbT8KKSg5V",
+      "pqGQCk5wZx196HuY",
+      "5aPQT5DlL6Igaxh4",
+      "EruTLG8AjsLULgHj",
+      "J77AMHW5tROddZQg",
+      "xewLYmHBxPTEKPlU"
+    ],
+    "ends_on_damage": null,
+    "save": {
+      "ability": "con",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": null,
+      "of_three": true,
+      "when": [
+        "turn_end"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplContagion0",
   "level": 5,
