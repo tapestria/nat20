@@ -6,7 +6,7 @@ Production `BundledAssetLoader` lives below; tests use `MemoryAssetLoader`.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
@@ -280,8 +280,23 @@ class OverlayAssetLoader:
         return (key in self._base) or (key in self._overlay)
 
 
+def _item(raw: dict[str, Any]) -> Item | Weapon | Armor | MagicItem:
+    # Explicit ``item_kind`` discriminator is authoritative; canonical
+    # always writes it via the schema default. Default to ``"item"`` so
+    # any legacy JSON without the field deserializes as a plain Item.
+    kind = raw.get("item_kind", "item")
+    if kind == "weapon":
+        return Weapon.model_validate(raw)
+    if kind == "armor":
+        return Armor.model_validate(raw)
+    if kind == "magic_item":
+        return MagicItem.model_validate(raw)
+    return Item.model_validate(raw)
+
+
 class BundledAssetLoader:
-    """Reads canonical/<category>/<slug>.json on demand. Lazy per-slug.
+    """Reads canonical/<category>/<slug>.json on demand, each file once. Every call for
+    a slug answers with the same object, so treat an entry as read-only.
 
     Production: constructed with no args; reads packaged ``canonical/``.
     Tests: pass an explicit ``root`` pointing at a fixture tree.
@@ -290,6 +305,7 @@ class BundledAssetLoader:
     def __init__(self, *, root: Path | None = None) -> None:
         self._root: Path | None = root
         self._spell_uuid_index: dict[str, str] | None = None
+        self._entries: dict[tuple[Category, str], Any] = {}
 
     def _category_dir(self, category: Category) -> Path:
         if self._root is not None:
@@ -306,21 +322,24 @@ class BundledAssetLoader:
             return None
         return loaded
 
-    def get_item(self, slug: str) -> Item | Weapon | Armor | MagicItem | None:
-        raw = self._load_json("items", slug)
+    def _entry[Entry](
+        self, category: Category, slug: str, validate: Callable[[dict[str, Any]], Entry]
+    ) -> Entry | None:
+        kept: Entry | None = self._entries.get((category, slug))
+        if kept is not None:
+            return kept
+        raw = self._load_json(category, slug)
         if raw is None:
             return None
-        # Explicit ``item_kind`` discriminator is authoritative; canonical
-        # always writes it via the schema default. Default to ``"item"`` so
-        # any legacy JSON without the field deserializes as a plain Item.
-        kind = raw.get("item_kind", "item")
-        if kind == "weapon":
-            return Weapon.model_validate(raw)
-        if kind == "armor":
-            return Armor.model_validate(raw)
-        if kind == "magic_item":
-            return MagicItem.model_validate(raw)
-        return Item.model_validate(raw)
+        entry = validate(raw)
+        # A host may look up names it was sent, and those have no end: neither the ones
+        # that find nothing are kept, nor a path to an entry ("./goblin") as one more name.
+        if raw.get("slug") == slug:
+            self._entries[category, slug] = entry
+        return entry
+
+    def get_item(self, slug: str) -> Item | Weapon | Armor | MagicItem | None:
+        return self._entry("items", slug, _item)
 
     def get_weapon(self, slug: str) -> Weapon | None:
         candidate = self.get_item(slug)
@@ -331,16 +350,10 @@ class BundledAssetLoader:
         return candidate if isinstance(candidate, Armor) else None
 
     def get_monster(self, slug: str) -> Monster | None:
-        raw = self._load_json("monsters", slug)
-        if raw is None:
-            return None
-        return Monster.model_validate(raw)
+        return self._entry("monsters", slug, Monster.model_validate)
 
     def get_spell(self, slug: str) -> Spell | None:
-        raw = self._load_json("spells", slug)
-        if raw is None:
-            return None
-        return Spell.model_validate(raw)
+        return self._entry("spells", slug, Spell.model_validate)
 
     def get_spell_by_uuid(self, uuid: str) -> Spell | None:
         if not uuid:
@@ -356,61 +369,34 @@ class BundledAssetLoader:
         return self.get_spell(resolved_slug) if resolved_slug is not None else None
 
     def get_species(self, slug: str) -> Species | None:
-        raw = self._load_json("species", slug)
-        if raw is None:
-            return None
-        return Species.model_validate(raw)
+        return self._entry("species", slug, Species.model_validate)
 
     def get_class(self, slug: str) -> Class | None:
-        raw = self._load_json("classes", slug)
-        if raw is None:
-            return None
-        return Class.model_validate(raw)
+        return self._entry("classes", slug, Class.model_validate)
 
     def get_subclass(self, slug: str) -> Subclass | None:
-        raw = self._load_json("subclasses", slug)
-        if raw is None:
-            return None
-        return Subclass.model_validate(raw)
+        return self._entry("subclasses", slug, Subclass.model_validate)
 
     def get_background(self, slug: str) -> Background | None:
-        raw = self._load_json("backgrounds", slug)
-        if raw is None:
-            return None
-        return Background.model_validate(raw)
+        return self._entry("backgrounds", slug, Background.model_validate)
 
     def get_feat(self, slug: str) -> Feat | None:
-        raw = self._load_json("feats", slug)
-        if raw is None:
-            return None
-        return Feat.model_validate(raw)
+        return self._entry("feats", slug, Feat.model_validate)
 
     def get_feature(self, slug: str) -> Feature | None:
-        raw = self._load_json("features", slug)
-        if raw is None:
-            return None
-        return Feature.model_validate(raw)
+        return self._entry("features", slug, Feature.model_validate)
 
     def get_condition(self, slug: str) -> Condition | None:
-        raw = self._load_json("conditions", slug)
-        if raw is None:
-            return None
-        return Condition.model_validate(raw)
+        return self._entry("conditions", slug, Condition.model_validate)
 
     def list_conditions(self) -> list[str]:
         return self.list_slugs("conditions")
 
     def get_trait(self, slug: str) -> MonsterTrait | None:
-        raw = self._load_json("traits", slug)
-        if raw is None:
-            return None
-        return MonsterTrait.model_validate(raw)
+        return self._entry("traits", slug, MonsterTrait.model_validate)
 
     def get_rule(self, slug: str) -> Rule | None:
-        raw = self._load_json("rules", slug)
-        if raw is None:
-            return None
-        return Rule.model_validate(raw)
+        return self._entry("rules", slug, Rule.model_validate)
 
     def list_slugs(self, category: Category) -> list[str]:
         d = self._category_dir(category)

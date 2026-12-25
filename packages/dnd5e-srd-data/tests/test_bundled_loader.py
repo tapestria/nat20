@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,37 @@ def test_bundled_loader_finds_weapon(loader: BundledAssetLoader):
 def test_bundled_loader_lists_slugs(loader: BundledAssetLoader):
     assert "test-goblin" in loader.list_slugs("monsters")
     assert "test-longsword" in loader.list_slugs("items")
+
+
+def test_an_entry_is_read_once(tmp_path: Path):
+    root = tmp_path / "canonical"
+    shutil.copytree(FIXTURE_ROOT, root)
+    loader = BundledAssetLoader(root=root)
+    goblin, longsword = loader.get_monster("test-goblin"), loader.get_weapon("test-longsword")
+    assert goblin is not None
+    assert longsword is not None
+    shutil.rmtree(root)
+    assert loader.get_monster("test-goblin") is goblin
+    assert loader.get_item("test-longsword") is longsword
+
+
+def test_a_name_that_found_nothing_is_not_remembered(tmp_path: Path):
+    root = tmp_path / "canonical"
+    (root / "monsters").mkdir(parents=True)
+    loader = BundledAssetLoader(root=root)
+    assert loader.get_monster("test-goblin") is None
+    shutil.copy(FIXTURE_ROOT / "monsters" / "test-goblin.json", root / "monsters")
+    assert loader.get_monster("test-goblin") is not None
+
+
+def test_an_entry_is_kept_under_its_own_slug_alone(tmp_path: Path):
+    """A host may look up what a stranger sent it, and one file has any number of paths."""
+    root = tmp_path / "canonical"
+    shutil.copytree(FIXTURE_ROOT, root)
+    loader = BundledAssetLoader(root=root)
+    assert loader.get_monster("././test-goblin") is not None
+    shutil.rmtree(root)
+    assert loader.get_monster("././test-goblin") is None
 
 
 def test_bundled_get_spell_by_uuid():
