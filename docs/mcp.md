@@ -1,4 +1,4 @@
-# Glitnir: 5e Game Master Tools
+# Glitnir: RPG Tools
 
 [Glitnir](https://glitnir.tapestria.quest/) is one connector for AI chat apps, over the
 [Model Context Protocol](https://modelcontextprotocol.io). It is built on Doomring, the 5e

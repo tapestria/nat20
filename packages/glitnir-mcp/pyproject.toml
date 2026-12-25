@@ -1,7 +1,7 @@
 [project]
 name = "glitnir-mcp"
 version = "0.12.0"
-description = "Glitnir: 5e Game Master Tools. An MCP connector for AI chat apps: SRD 5.2 rules lookup, dice, characters, campaigns, items, monsters and fights."
+description = "Glitnir: RPG Tools. An MCP connector for AI chat apps: SRD 5.2 rules lookup, dice, characters, campaigns, items, monsters and fights."
 readme = "README.md"
 keywords = ["glitnir", "doomring", "nat20", "mcp", "model-context-protocol", "5e", "srd", "ttrpg", "rules-engine", "game-master"]
 classifiers = [

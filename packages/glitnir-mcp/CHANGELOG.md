@@ -111,6 +111,8 @@ It runs on `dnd5e-engine`, `dnd5e-srd-data` and `nat20-bridge` 0.11.0, whose cha
 
 **Tools**
 
+- The toolkit is now called "Glitnir: RPG Tools". Its rules are still those of the fifth edition. The
+  package, its commands and its tools keep their names.
 - `remove_item` and `remove_monster` are one tool, `remove_creation`, which removes NPCs too. An app
   that still calls the old ones is told, and so is one that gives the wrong kind.
 - The list of tools no longer says "or null" of each argument that can be left out, so it is shorter.

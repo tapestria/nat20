@@ -1984,7 +1984,7 @@ def create_server(
     server = _Server(
         map_tools,
         name="glitnir",
-        title="Glitnir: 5e Game Master Tools",
+        title="Glitnir: RPG Tools",
         description="A fifth edition (SRD 5.2) rules referee: dice, checks, characters, fights.",
         instructions=_INSTRUCTIONS.format(
             start=_START_WITH_AN_ACCOUNT if accounts else _START_WITH_A_CODE,
