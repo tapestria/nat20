@@ -54,6 +54,21 @@ bash scripts/smoke_clean_install.sh          # clean-install smoke: install + ru
 smoke script verifies the package installs cleanly into a fresh environment and
 that the public API actually runs.
 
+#### Did a fight change?
+
+A refactor or a speed-up of the engine must leave every fight as it was. `scripts/fight_check.py`
+plays 60 seeded fights in a few seconds and takes a fingerprint of each: its events, where everybody
+ends up, and the state of its dice.
+
+```bash
+cd packages/dnd5e-engine
+uv run python scripts/fight_check.py --save /tmp/before.json      # on main
+uv run python scripts/fight_check.py --against /tmp/before.json   # on your branch
+```
+
+It names the fights that differ. A rule fix may change some, and you should be able to say why:
+`--show 12` prints fight 12 in full, so that you can compare the two texts.
+
 ### Dataset (`packages/dnd5e-srd-data`)
 
 ```bash

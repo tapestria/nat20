@@ -20,6 +20,9 @@ aboleth = loader.get_monster("aboleth")
 print(aboleth.hp)  # 135
 ```
 
+A loader reads each entry from disk once and hands out the same object every time. Treat an entry as
+read-only, and change a copy of it: `entry.model_copy(deep=True)`.
+
 The categories are monsters, spells, items, species, classes, subclasses, backgrounds, feats,
 features, conditions, traits and rules. `rules` holds the Rules Glossary and the chapters on play
 as text:

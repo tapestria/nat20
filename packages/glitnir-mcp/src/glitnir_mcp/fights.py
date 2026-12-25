@@ -69,6 +69,7 @@ from glitnir_mcp.battle import Battle, Decision, ReplayError, replayed, rules_ve
 from glitnir_mcp.campaign import MAX_LIVING, Campaign, Character, Command, Fight, Npc, meant
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.gear import roll_bonuses
+from glitnir_mcp.kept import SHELF
 from glitnir_mcp.map_file import map_code, read_map_file
 from glitnir_mcp.maps import MapName, battle_map, draw, level, places
 from glitnir_mcp.names import matching, several
@@ -298,7 +299,7 @@ async def act(campaign: Campaign, character: str | None, request: Request) -> st
         answered = [*fight.reactions, request.action == "react"]
         async with replayed(fight.model_copy(update={"reactions": answered})) as battle:
             fight.reactions = answered
-            del battle.events[:told]
+            battle.told(told)
             free = request.action == "react" and asked.slot_level is None
             note = _free_cast(campaign, battle, _reactor(battle, asked)) if free else ""
             return _report(campaign, battle, note=note)
@@ -350,6 +351,7 @@ async def rule(campaign: Campaign, target: str, decided: dict[str, Any], *, most
             except IntentRejectedError as exc:
                 raise GameError(f"This ruling changes nothing: {exc.detail}.") from exc
             fight.commands.append(ruling)
+            battle.keep(fight, len(fight.commands))
             return _report(campaign, battle)
     except ReplayError:
         return _lost(campaign, _BROKEN)
@@ -396,6 +398,7 @@ async def _take(
     free = scene.casts_free(command.intent.spell_id or "")
     await _try(command, scene, battle)
     fight.commands.append(command)
+    battle.keep(fight, len(fight.commands))
     notes = [
         _free_cast(campaign, battle, scene.actor) if free else "",
         _mastered(command.intent, scene, battle),
@@ -969,16 +972,16 @@ def _with_curses(battle: Battle) -> Iterator[CombatEvent]:
     says of that. The curse can be many turns old."""
     curses: dict[str, ActionOutcomeText] = {}
     down: set[str] = set()
-    new = len(battle.log) - len(battle.events)
-    for place, event in enumerate(battle.log):
-        if place >= new:
-            yield battle.events[place - new]
+    old = len(battle.earlier)
+    for place, event in enumerate([*battle.earlier, *battle.events]):
+        if place >= old:
+            yield event
         if isinstance(event, HealingApplied):
             down.discard(event.target_id)
         elif isinstance(event, Unconscious):
             down.add(event.target_id)
             curse = curses.pop(event.target_id, None)
-            if curse and place >= new:
+            if curse and place >= old:
                 yield curse
         elif isinstance(event, ActionOutcomeText):
             said = _WHEN_CURSED_FALL.findall(" ".join(event.text))
@@ -1121,6 +1124,7 @@ def _close(campaign: Campaign, battle: Battle | None, ending: str) -> str:
     """End the fight: the characters keep what they have left."""
     fight = _running(campaign)
     campaign.fight = None
+    SHELF.forget(fight)
     lines = [ending]
     if battle is not None:
         rounds = battle.view.round_number

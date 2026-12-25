@@ -146,33 +146,13 @@ def unmarked(name: str) -> str:
 
 
 class _Library(BundledAssetLoader):
-    """The bundled SRD, each entry read from disk once. Replaying a fight asks
-    for the same few entries hundreds of times. A campaign's own items and monsters
-    join it."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        for getter in (
-            "get_spell",
-            "get_spell_by_uuid",
-            "get_species",
-            "get_class",
-            "get_subclass",
-            "get_background",
-            "get_feat",
-            "get_feature",
-            "get_condition",
-            "get_rule",
-        ):
-            setattr(self, getter, lru_cache(maxsize=None)(getattr(self, getter)))
-        self._srd_item = lru_cache(maxsize=None)(super().get_item)
-        self._srd_monster = lru_cache(maxsize=None)(super().get_monster)
+    """The bundled SRD, joined by a campaign's own items and monsters."""
 
     def get_item(self, slug: str) -> Any:
-        return own_items().get(slug) or self._srd_item(slug)
+        return own_items().get(slug) or super().get_item(slug)
 
     def get_monster(self, slug: str) -> Monster | None:
-        return own_monsters().get(slug) or self._srd_monster(slug)
+        return own_monsters().get(slug) or super().get_monster(slug)
 
 
 @lru_cache(maxsize=1)

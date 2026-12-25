@@ -25,7 +25,8 @@ Four packages in one uv workspace. The first three are released together:
 Core public API (`dnd5e_engine.__all__`):
 
 - Combat loop: `start_combat`, `submit_player_intent`, `advance_monster_turn`,
-  `end_combat`, `narration_events`, `get_actor_active_effects`,
+  `end_combat`, `release_combat`, `freeze_combat`, `thaw_combat`,
+  `narration_events`, `get_actor_active_effects`,
   `preview_area`, `adjudicate`, `open_bonus_attacks`, `resolved_feature_activities`.
 - One-shot checks: `resolve_check` (with `CheckSpec` / `CheckResult` /
   `CheckKind`).

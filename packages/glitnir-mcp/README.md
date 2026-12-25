@@ -591,8 +591,10 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
 
 - Without accounts, whoever has a campaign's code can play it. The database keeps a hash of the
   code, never the code, so a lost code can't be recovered. Homebrew belongs to one campaign.
-- A fight is saved as its starting point, a dice seed and the actions taken, and each call plays it
-  back. It survives a restart, but not an update of the server, the engine or the dataset.
+- A fight is saved as its starting point, a dice seed and the actions taken. The server also keeps
+  the fights played last in memory, up to 16 MB, and goes on from there. A fight that isn't there is
+  played from its start, so it survives a restart, but not an update of the server, the engine or
+  the dataset.
 - An older version opens campaigns that a newer one saved, but its first save of a campaign drops
   what it doesn't know, such as NPCs. One from before homebrew was kept on accounts
   shows each campaign only its own, and its `--export-account` and `--delete-account` leave out what
@@ -613,8 +615,8 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
   for any other name is refused.
 - The limits on calls and new campaigns are counted in memory by one process. `--calls-per-minute`
   doesn't count `search_srd`, `get_srd_entry` and `roll_dice`.
-- Each fight call plays its fight again, one after the other for all players, while dice and checks
-  outside fights go on. So an account has 5 such calls under way at most, and further ones are refused
+- The calls about fights run one after the other for all players, while dice and checks outside
+  fights go on. So an account has 5 such calls under way at most, and further ones are refused
   until a reply has come.
 - The log has one line for each call, with the tool, the outcome, the time and part of the
   campaign's hash. It never has the code or what was said. A call with arguments that the tool
