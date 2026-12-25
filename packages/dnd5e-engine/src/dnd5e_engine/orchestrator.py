@@ -7696,7 +7696,7 @@ def _emit_apply_effect_applied(live: _LiveCombat, event: EffectApplied) -> None:
         existing_keys = {(ac.condition, ac.source_effect_id) for ac in target_combatant.conditions}
         new_conditions = list(target_combatant.conditions)
         dirty = False
-        for status in applied.statuses:
+        for status in sorted(applied.statuses):
             # SRD §Condition Immunity — an immune target never acquires the
             # condition. ``activities/effects.py::apply_activity_effects``
             # already SUPPRESSES the matching ``ConditionApplied``; without the
@@ -10520,12 +10520,12 @@ def _seed_active_effects(live: _LiveCombat, active_effects: Sequence[ActiveEffec
         # condition riders stay live), exactly as the emit-path keeps the
         # ``EffectApplied`` and drops only the ``ConditionApplied``.
         target_combatant = _find_combatant(live, eff.target_id)
-        statuses = {
+        statuses = [
             s
-            for s in eff.statuses
+            for s in sorted(eff.statuses)
             if target_combatant is None
             or not is_condition_immune(target_combatant, s, imposed=eff.statuses)
-        }
+        ]
 
         # Conditions-by-effect: every status the effect imposes is
         # attributed to (target_id, id, origin), so expire/concentration
@@ -10534,7 +10534,7 @@ def _seed_active_effects(live: _LiveCombat, active_effects: Sequence[ActiveEffec
             key = (eff.target_id, eff.id, eff.origin)
             existing = live.conditions_by_effect.get(key)
             if existing is None:
-                live.conditions_by_effect[key] = list(statuses)
+                live.conditions_by_effect[key] = statuses
             else:
                 for status in statuses:
                     if status not in existing:
