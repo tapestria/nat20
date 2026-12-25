@@ -237,6 +237,29 @@ def test_damage_wakes_a_creature_without_a_save(spell: str) -> None:
     assert _repeats(live) == []
 
 
+@pytest.mark.parametrize(
+    "spell", ["animal-friendship", "charm-monster", "charm-person", "mass-suggestion", "suggestion"]
+)
+def test_only_the_casters_side_frees_a_charmed_creature_by_harming_it(spell: str) -> None:
+    """SRD 5.2 Suggestion: "for the duration or until you or your allies deal damage to the
+    target"."""
+    handle, live, _ = _cast(spell, foe(ac=11), foe(entity_id="mon:other", initiative=0))
+    burn = DamageApplied(target_id=FOE, amount=1, damage_type="fire", is_overkill=False)
+    emit(live, burn, dealer_id="mon:other")
+    emit(live, burn)
+    assert "charmed" in live.active_conditions[FOE]
+
+    _foes_turn(handle, live)
+    monster_turn(handle)
+    act(handle, WIZ, intent_type="cast_spell", spell_id="fire-bolt", target_id=FOE)
+    if live.tracked_hp[FOE] == 500 - 2:  # the bolt missed
+        emit(live, burn, dealer_id=WIZ)
+    assert "charmed" not in live.active_conditions[FOE]
+    assert [e.reason for e in events(live, EffectExpired) if e.target_id == FOE] == ["damage"]
+    assert _repeats(live) == []
+    assert combatant(live, WIZ).concentration_effect_id is None
+
+
 # ── out of the caster's sight ───────────────────────────────────────────────
 
 

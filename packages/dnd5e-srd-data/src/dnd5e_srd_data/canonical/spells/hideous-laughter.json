@@ -128,7 +128,7 @@
     "effects": [
       "5nrcjxzmy3FCLCkV"
     ],
-    "ends_on_damage": false,
+    "ends_on_damage": null,
     "save": {
       "ability": "wis",
       "advantage_on_damage": true,

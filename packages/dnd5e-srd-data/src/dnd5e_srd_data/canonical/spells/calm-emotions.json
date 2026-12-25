@@ -135,7 +135,7 @@
     "effects": [
       "cb3KFq1j9UkOUV2l"
     ],
-    "ends_on_damage": true,
+    "ends_on_damage": "any",
     "save": null,
     "spell_goes_on": true
   },

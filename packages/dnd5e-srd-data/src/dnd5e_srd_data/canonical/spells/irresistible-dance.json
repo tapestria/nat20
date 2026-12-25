@@ -137,7 +137,7 @@
     "effects": [
       "MpToumiJ2o3S16K7"
     ],
-    "ends_on_damage": false,
+    "ends_on_damage": null,
     "save": {
       "ability": "wis",
       "advantage_on_damage": false,

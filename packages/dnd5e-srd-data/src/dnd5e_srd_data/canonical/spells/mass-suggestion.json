@@ -121,6 +121,16 @@
     "units": "hour",
     "value": 24
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "kkxX701wci61fEvH"
+    ],
+    "ends_on_damage": "casters_side",
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplMassSugges",
   "level": 6,

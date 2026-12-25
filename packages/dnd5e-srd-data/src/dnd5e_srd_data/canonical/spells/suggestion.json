@@ -122,6 +122,16 @@
     "units": "hour",
     "value": 8
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "aXT1HK2a1XbyabMK"
+    ],
+    "ends_on_damage": "casters_side",
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplSuggestion",
   "level": 2,

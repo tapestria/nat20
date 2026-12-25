@@ -147,7 +147,7 @@
     "effects": [
       "G813GhbtXMeZfUHe"
     ],
-    "ends_on_damage": false,
+    "ends_on_damage": null,
     "save": {
       "ability": "con",
       "advantage_on_damage": false,

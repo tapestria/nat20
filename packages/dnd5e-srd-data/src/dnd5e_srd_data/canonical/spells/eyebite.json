@@ -272,7 +272,7 @@
     "effects": [
       "5btX5iwwleMMzkvj"
     ],
-    "ends_on_damage": true,
+    "ends_on_damage": "any",
     "save": null,
     "spell_goes_on": true
   },

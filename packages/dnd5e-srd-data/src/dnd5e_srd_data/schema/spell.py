@@ -168,7 +168,9 @@ class SpellEnding(BaseModel, frozen=True):
     """The ids of the ``passive_effects`` that end together."""
     save: RepeatedSave | None = None
     check: EscapeCheck | None = None
-    ends_on_damage: bool = False
+    ends_on_damage: Literal["any", "casters_side"] | None = None
+    """``any`` damage to the creature ends it, or only what the caster or one of the
+    caster's allies deals."""
     by_others: bool = False
     """Another creature beside it can take an action to end it: to make ``check``, or to
     shake it awake where there is none."""

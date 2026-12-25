@@ -122,6 +122,16 @@
     "units": "hour",
     "value": 24
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "55NWwccKvMKQPL4h"
+    ],
+    "ends_on_damage": "casters_side",
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplAnimalFrie",
   "level": 1,

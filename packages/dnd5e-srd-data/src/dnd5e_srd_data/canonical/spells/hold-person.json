@@ -131,7 +131,7 @@
     "effects": [
       "PklwZi3SKQ3JU2M2"
     ],
-    "ends_on_damage": false,
+    "ends_on_damage": null,
     "save": {
       "ability": "wis",
       "advantage_on_damage": false,

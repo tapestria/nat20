@@ -7368,7 +7368,7 @@ def _emit_apply_damage(
         for effect in list(live.active_effects.get(event.target_id, [])):
             if effect.flags.get(_ENDS_ON_DAMAGE_FLAG):
                 _expire_effect(live, effect, "damage")
-        _answer_damage(live, event.target_id)
+        _answer_damage(live, event.target_id, dealer_id)
     # "The creature then has the Unconscious condition": a creature immune to
     # it is left at 1 Hit Point and is not knocked out (SRD 5.2 Immunity: "it
     # doesn't affect you in any way").
@@ -10089,17 +10089,21 @@ def _repeats_now(live: _LiveCombat, identity: tuple[str, str, str], spec: dict[s
     return "turn_end" in when
 
 
-def _answer_damage(live: _LiveCombat, entity_id: str) -> None:
+def _answer_damage(live: _LiveCombat, entity_id: str, dealer_id: str | None) -> None:
     """What damage does to the spells that hold ``entity_id``. SRD 5.2 Hypnotic
     Pattern: "The spell ends for an affected creature if it takes any damage";
-    Dominate Person: "Whenever the target takes damage, it repeats the save"."""
+    Suggestion: "until you or your allies deal damage to the target"; Dominate
+    Person: "Whenever the target takes damage, it repeats the save"."""
     if live.tracked_hp[entity_id] <= 0 and _target_kind_for(live, entity_id) != "character":
         return
     for identity, spec in _endings_of(live, entity_id):
         ending: SpellEnding | None = spec.get("ending")
         if ending is None:
             continue
-        if ending.ends_on_damage:
+        by_casters_side = dealer_id in _allied_ids(live, spec["caster_id"])
+        if ending.ends_on_damage == "any" or (
+            ending.ends_on_damage == "casters_side" and by_casters_side
+        ):
             _end_hold(live, identity, spec, reason="damage")
         elif ending.save is not None and "damage" in ending.save.when:
             _repeat_save(live, identity, spec, better=ending.save.advantage_on_damage)

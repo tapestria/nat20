@@ -13,9 +13,9 @@ Lockstep release with `dnd5e-engine` 0.12.0 and `nat20-bridge` 0.12.0.
 
 - `Spell.ending`: how a creature gets free of a spell before its duration is over, read from the
   spell's own text. It holds the repeated save and when it comes (`save`), the check that an action
-  allows (`check`, with its DC where the text prints one), whether damage ends it (`ends_on_damage`),
-  whether somebody within 5 feet can end it (`by_others`), and whether the spell goes on without the
-  creature (`spell_goes_on`). 32 spells carry it. `None` where the text gives no such way out, or one
+  allows (`check`, with its DC where the text prints one), whether damage ends it, from anybody or only
+  from the caster's side (`ends_on_damage`, `"any"` or `"casters_side"`), whether somebody within 5 feet can end it (`by_others`), and whether the spell goes on without the
+  creature (`spell_goes_on`). 37 spells carry it. `None` where the text gives no such way out, or one
   the field can't say.
 
 ### Changed

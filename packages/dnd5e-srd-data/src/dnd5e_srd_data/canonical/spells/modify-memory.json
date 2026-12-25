@@ -126,7 +126,7 @@
     "effects": [
       "ayfixWGhTtaIUusk"
     ],
-    "ends_on_damage": true,
+    "ends_on_damage": "any",
     "save": null,
     "spell_goes_on": false
   },

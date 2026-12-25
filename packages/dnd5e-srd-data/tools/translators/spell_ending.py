@@ -61,6 +61,10 @@ _ENDS_ON_DAMAGE = re.compile(
     r" takes (?:any )?damage"
     r"|If it takes any damage .*, this spell ends"
 )
+_ENDS_ON_THEIR_DAMAGE = re.compile(
+    r"until you or your allies (?:deal damage to (?:the target|it)|damage it)"
+    r"|If you or one of your allies deals damage to the target, the spells? ends"
+)
 _SHAKEN = re.compile(
     r"\b(?:another creature|someone(?: else| within 5 feet of it)?) (?:takes|uses) an action to"
     r" shake"
@@ -160,6 +164,12 @@ def _escape_check(sentence: str, after: str) -> EscapeCheck | None:
     )
 
 
+def _ending_damage(sentence: str) -> str | None:
+    if _ENDS_ON_DAMAGE.search(sentence):
+        return "any"
+    return "casters_side" if _ENDS_ON_THEIR_DAMAGE.search(sentence) else None
+
+
 def spell_ending(
     description: str,
     activities: Sequence[Activity],
@@ -177,7 +187,7 @@ def spell_ending(
             read = {
                 "save": _repeated_save(paragraph, said, activities),
                 "check": _escape_check(said, after),
-                "ends_on_damage": _ENDS_ON_DAMAGE.search(said) is not None,
+                "ends_on_damage": _ending_damage(said),
                 "by_others": _SHAKEN.search(said) is not None
                 or " or a creature within reach of it can take an action to make" in said,
             }

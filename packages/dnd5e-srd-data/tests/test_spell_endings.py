@@ -90,7 +90,7 @@ ENDINGS: dict[str, tuple[set[str], dict[str, Any]]] = {
                 "when": ["next_turn_end"],
                 "failure_condition": "unconscious",
             },
-            "ends_on_damage": True,
+            "ends_on_damage": "any",
             "by_others": True,
         },
     ),
@@ -123,13 +123,19 @@ ENDINGS: dict[str, tuple[set[str], dict[str, Any]]] = {
     "maze": ({"Banished"}, {"check": INVESTIGATION | {"dc": 20}}),
     "phantasmal-force": ({"Seeing Illusions"}, {"check": INVESTIGATION}),
     # "if it takes any damage or if another creature takes an action to shake it awake".
-    "eyebite": ({"Asleep"}, {"ends_on_damage": True, "by_others": True, "spell_goes_on": True}),
-    "hypnotic-pattern": ({"Hypnotized"}, {"ends_on_damage": True, "by_others": True}),
-    "symbol": ({"Sleeping"}, {"ends_on_damage": True, "by_others": True}),
+    "eyebite": ({"Asleep"}, {"ends_on_damage": "any", "by_others": True, "spell_goes_on": True}),
+    "hypnotic-pattern": ({"Hypnotized"}, {"ends_on_damage": "any", "by_others": True}),
+    "symbol": ({"Sleeping"}, {"ends_on_damage": "any", "by_others": True}),
     # "ends if the target takes damage".
-    "calm-emotions": ({"Indifference"}, {"ends_on_damage": True, "spell_goes_on": True}),
-    "modify-memory": ({"Memory Modification"}, {"ends_on_damage": True}),
-    "sequester": ({"Sequestered"}, {"ends_on_damage": True}),
+    "calm-emotions": ({"Indifference"}, {"ends_on_damage": "any", "spell_goes_on": True}),
+    "modify-memory": ({"Memory Modification"}, {"ends_on_damage": "any"}),
+    "sequester": ({"Sequestered"}, {"ends_on_damage": "any"}),
+    # "until you or your allies deal damage to the target".
+    "animal-friendship": ({"Charmed"}, {"ends_on_damage": "casters_side"}),
+    "charm-monster": ({"Charmed"}, {"ends_on_damage": "casters_side"}),
+    "charm-person": ({"Charmed"}, {"ends_on_damage": "casters_side"}),
+    "mass-suggestion": ({"Charmed"}, {"ends_on_damage": "casters_side"}),
+    "suggestion": ({"Pursuing Suggestion"}, {"ends_on_damage": "casters_side"}),
 }
 
 

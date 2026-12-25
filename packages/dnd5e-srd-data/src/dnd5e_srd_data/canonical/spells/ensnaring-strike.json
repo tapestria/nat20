@@ -247,7 +247,7 @@
     "effects": [
       "tFGMG3cjQTEeAhv2"
     ],
-    "ends_on_damage": false,
+    "ends_on_damage": null,
     "save": null,
     "spell_goes_on": false
   },
