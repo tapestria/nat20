@@ -149,7 +149,6 @@ def test_a_success_at_the_end_of_a_turn_ends_the_spell(spell: str, ability: str)
         "eyebite",
         "fear",
         "hypnotic-pattern",
-        "irresistible-dance",
         "suggestion",
         "web",
     ],

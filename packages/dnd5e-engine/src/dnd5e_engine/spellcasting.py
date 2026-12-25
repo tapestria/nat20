@@ -35,6 +35,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
+from dnd5e_srd_data.schema.common import UtilityActivity
+
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import Activity, DamagePartBlock
     from dnd5e_srd_data.schema.spell import Spell
@@ -443,6 +445,10 @@ def _as_chosen(spell: Spell, activity: Activity, chosen: str | None) -> Activity
     if spell.slug == _SPARE_THE_DYING:
         # The engine makes the creature Stable; an effect named so would do nothing.
         return activity.model_copy(update={"effects": []})
+    if spell.ending is not None and spell.ending.check is not None and activity.kind == "check":
+        # SRD 5.2 Maze: "The target can take a Study action to attempt to escape", an
+        # action of its own that nobody rolls at the cast.
+        return UtilityActivity.model_validate(activity.model_dump(exclude={"kind", "check"}))
     if follows_a_hit(spell) and activity.kind == "damage":
         # "an extra ... damage from the attack": a Critical Hit doubles it.
         critical = activity.damage.critical.model_copy(update={"allow": True})

@@ -59,7 +59,7 @@ from collections import Counter, deque
 from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import Any, Final, Literal, cast
+from typing import Any, Final, Literal, NamedTuple, cast
 
 from dnd5e_srd_data.schema.common import (
     ActivationBlock,
@@ -273,6 +273,7 @@ from dnd5e_engine.rules.conditions import (
 )
 from dnd5e_engine.rules.dice import ability_modifier, proficiency_bonus
 from dnd5e_engine.rules.effects import filter_changes_by_bucket
+from dnd5e_engine.rules.skills import SKILL_CODE_TO_SLUG
 from dnd5e_engine.rules.uses import UsesRollData, evaluate_uses_formula
 from dnd5e_engine.spatial import CoverDegree, GridTopology, SpatialTopology, cell_id, parse_cell
 from dnd5e_engine.specs import (
@@ -312,6 +313,7 @@ from dnd5e_engine.views import (
     BonusAttackKind,
     BonusAttackPayment,
     LiveCombatView,
+    WayOut,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -2428,7 +2430,7 @@ def _apply_monster_flee_stance(
     that is not Incapacitated (SRD 5.2: "You can't take any action, Bonus
     Action, or Reaction"; an Incapacitated monster takes no flee stance at
     all) spends its movement retreating (``_execute_flee_retreat``), first trying to
-    escape the grapple that holds it (``_escape_hold``), and is marked
+    escape what holds it (``_escape_hold``), and is marked
     ``has_fled=True`` whether or not that moved it: the flag records the monster's
     STANCE this turn. One at bay, that could get no farther from an enemy beside it,
     turns to fight and hasn't fled. A live, conscious monster that is NOT
@@ -6154,74 +6156,127 @@ def _escapable_grapple(current: Combatant) -> ActiveCondition | None:
     )
 
 
-def _escape_grapple_actor_invalid(current: Combatant) -> bool:
-    """True (reject) unless ``current`` is Grappled by a grapple with an
-    escape DC (``_escapable_grapple``) — ``escape_grapple`` has nothing to
-    roll against otherwise."""
-    return _escapable_grapple(current) is None
+class _Hold(NamedTuple):
+    """What an action can free a creature from: the way out, and the entry of
+    ``_LiveCombat.repeat_save_on_turn_end`` it ends, ``None`` for a grapple."""
+
+    way: WayOut
+    spell: tuple[tuple[str, str, str], dict[str, Any]] | None
 
 
-def _reject_invalid_escape_grapple_actor(
-    actor_id: str, intent: PlayerIntent, current: Combatant
-) -> None:
-    """Raise ``IntentRejectedError("target_invalid")`` for an
-    ``escape_grapple`` from an actor who is not (or no longer) Grappled; a
-    no-op for every other intent type. Split out (like ``_reject_invalid_
-    help_target`` / ``_reject_invalid_grapple_target``) purely to keep
-    ``submit_player_intent``'s cyclomatic complexity under the lint
-    ceiling."""
-    if intent.intent_type == "escape_grapple" and _escape_grapple_actor_invalid(current):
+def _ways_out(live: _LiveCombat, held: Combatant) -> list[_Hold]:
+    """What an action can free ``held`` from, a grapple first.
+
+    SRD 5.2 "Ending a Grapple": the escaper picks Athletics or Acrobatics, by
+    whichever check modifier is higher (tie -> Athletics). The escape DC is the
+    STORED one, never recomputed: the grappler's Strength may have changed since."""
+    holds: list[_Hold] = []
+    if (grapple := _escapable_grapple(held)) is not None:
+        athletics, acrobatics = (
+            check_modifier(held, "str", "athletics").total,
+            check_modifier(held, "dex", "acrobatics").total,
+        )
+        ability: Ability = "str" if athletics >= acrobatics else "dex"
+        skill = "athletics" if athletics >= acrobatics else "acrobatics"
+        way = WayOut(None, ability, skill, grapple.save_dc, by_itself=True, by_others=False)
+        holds.append(_Hold(way, None))
+    for identity, spec in _endings_of(live, held.entity_id):
+        ending: SpellEnding | None = spec.get("ending")
+        if ending is None:
+            continue
+        check, others = ending.check, ending.by_others
+        repeats = ending.save is not None and "action" in ending.save.when
+        if check is not None:
+            way = WayOut(
+                spec["spell_id"],
+                cast(Ability, check.ability),
+                SKILL_CODE_TO_SLUG[check.skill],
+                check.dc or spec["dc"],
+                by_itself=True,
+                by_others=others,
+            )
+        elif repeats:
+            way = WayOut(
+                spec["spell_id"], spec["ability"], None, spec["dc"], by_itself=True, by_others=False
+            )
+        elif others:
+            way = WayOut(spec["spell_id"], None, None, None, by_itself=False, by_others=True)
+        else:
+            continue
+        holds.append(_Hold(way, (identity, spec)))
+    return holds
+
+
+def _own_way_out(live: _LiveCombat, held: Combatant) -> _Hold | None:
+    """What ``escape_grapple`` tries: the first of ``held``'s holds that it can end."""
+    return next((hold for hold in _ways_out(live, held) if hold.way.by_itself), None)
+
+
+def _way_out_for_another(live: _LiveCombat, actor_id: str, target_id: str | None) -> _Hold | None:
+    """What ``actor_id``'s Help frees a creature within 5 feet from, one that isn't its
+    enemy: SRD 5.2 Sleep, "someone within 5 feet of it takes an action to shake it out of
+    the spell's effect"."""
+    target = _find_combatant(live, target_id or "")
+    if (
+        target is None
+        or target.entity_id == actor_id
+        or _is_enemy(live, actor_id, target.entity_id)
+    ):
+        return None
+    return next((hold for hold in _ways_out(live, target) if hold.way.by_others), None)
+
+
+def _named_escape(live: _LiveCombat, current: Combatant, intent: PlayerIntent) -> PlayerIntent:
+    """An ``escape_grapple`` with the spell it is from in ``spell_id``, which stays empty
+    for a grapple; every other intent as it is. Raises
+    ``IntentRejectedError("target_invalid")`` for an actor that nothing holds."""
+    if intent.intent_type != "escape_grapple":
+        return intent
+    hold = _own_way_out(live, current)
+    if hold is None:
         raise IntentRejectedError(
             "target_invalid",
-            f"actor_id={actor_id!r} is not Grappled by a grapple with an escape DC; "
-            "nothing to escape",
+            f"actor_id={current.entity_id!r} is not Grappled by a grapple with an escape DC, nor "
+            "held by a spell that an action ends; nothing to escape",
         )
-
-
-def _handle_escape_grapple(live: _LiveCombat, current: Combatant, intent: PlayerIntent) -> None:
-    """SRD 5.2 "Ending a Grapple" — "A Grappled creature can use its action
-    to make a Strength (Athletics) or Dexterity (Acrobatics) check against
-    the grapple's escape DC, ending the condition on itself on a success."
-
-    Reads the STORED escape DC off the actor's ``ActiveCondition`` (never
-    recomputed — the grappler's Strength may have changed since). The escaper
-    picks Athletics vs Acrobatics by whichever check modifier is
-    higher (tie -> Athletics/STR), via the same ``check_modifier`` primitive
-    every other skill check on this seam uses; Poisoned, and Frightened while
-    its source is in sight, roll it at Disadvantage
-    (``_condition_check_sources``). The Action is already spent (budget
-    consumed by the caller); escape ends the turn (``_end_action``)."""
-    _roll_grapple_escape(live, current)
-    _end_action(live, current.entity_id, intent)
+    return intent.model_copy(update={"spell_id": hold.way.spell_id})
 
 
 def _escape_hold(live: _LiveCombat, monster: Combatant) -> bool:
-    """A creature the engine plays spends its action on the escape from the grapple
-    that holds it (``_handle_escape_grapple`` states the rule), if one does. Whether
-    it tried."""
-    if _escapable_grapple(monster) is None or not monster.action_available:
+    """A creature the engine plays spends its action on getting free of the grapple or the
+    spell that holds it (``_own_way_out``), if one does. Whether it tried."""
+    hold = _own_way_out(live, monster)
+    if hold is None or not monster.action_available:
         return False
     _update_combatant(live, monster.entity_id, action_available=False)
-    _emit(live, IntentSubmitted(actor_id=monster.entity_id, intent_type="escape_grapple"))
-    _roll_grapple_escape(live, monster)
+    _emit(
+        live,
+        IntentSubmitted(
+            actor_id=monster.entity_id, intent_type="escape_grapple", spell_id=hold.way.spell_id
+        ),
+    )
+    _break_free(live, monster, hold)
     return True
 
 
-def _roll_grapple_escape(live: _LiveCombat, current: Combatant) -> None:
-    """The check of ``_handle_escape_grapple``, and the end of the grapple it
-    escapes."""
-    grappled_ac = _escapable_grapple(current)
-    assert grappled_ac is not None  # narrowed by the callers' gates
-    assert grappled_ac.save_dc is not None  # ``_escapable_grapple`` picks one storing a DC
-    dc = grappled_ac.save_dc
-    athletics_mod = check_modifier(current, "str", "athletics").total
-    acrobatics_mod = check_modifier(current, "dex", "acrobatics").total
-    if athletics_mod >= acrobatics_mod:
-        skill, ability, modifier = "athletics", "str", athletics_mod
-    else:
-        skill, ability, modifier = "acrobatics", "dex", acrobatics_mod
-    if _roll_skill_check(live, current, ability, skill, modifier, dc=dc):
-        _end_grapple(live, current.entity_id, grappled_ac.source_effect_id)
+def _break_free(live: _LiveCombat, actor: Combatant, hold: _Hold) -> None:
+    """``actor``'s action against ``hold``, on itself or on somebody beside it: the check
+    or the save it takes, and the end of the hold on a success. Poisoned, and Frightened
+    while its source is in sight, roll the check at Disadvantage
+    (``_condition_check_sources``)."""
+    way, spell = hold
+    if spell is not None and way.ability is not None and way.skill is None:
+        _repeat_save(live, *spell)
+        return
+    if way.ability is not None and way.skill is not None:
+        assert way.dc is not None  # every check has one
+        modifier = check_modifier(actor, way.ability, way.skill).total
+        if not _roll_skill_check(live, actor, way.ability, way.skill, modifier, dc=way.dc):
+            return
+    if spell is not None:
+        _end_hold(live, *spell)
+    elif (grapple := _escapable_grapple(actor)) is not None:
+        _end_grapple(live, actor.entity_id, grapple.source_effect_id)
 
 
 def _roll_skill_check(
@@ -6275,6 +6330,8 @@ def _dispatch_simple_turn_ending_intent(
             medicine = check_modifier(current, "wis", "medicine").total
             if _roll_skill_check(live, current, "wis", "medicine", medicine, dc=10):
                 _emit(live, Stabilized(target_id=intent.target_id))
+        elif (hold := _way_out_for_another(live, actor_id, intent.target_id)) is not None:
+            _break_free(live, current, hold)
         else:
             live.help_grants.setdefault(intent.target_id, []).append(actor_id)
         _end_action(live, actor_id, intent)
@@ -6286,7 +6343,10 @@ def _dispatch_simple_turn_ending_intent(
         _handle_shove(live, current, intent)
         return True
     if intent.intent_type == "escape_grapple":
-        _handle_escape_grapple(live, current, intent)
+        hold = _own_way_out(live, current)
+        assert hold is not None  # ``_named_escape``
+        _break_free(live, current, hold)
+        _end_action(live, actor_id, intent)
         return True
     return False
 
@@ -10059,7 +10119,9 @@ def _repeats_now(live: _LiveCombat, identity: tuple[str, str, str], spec: dict[s
         return not _effect_applied_during_current_turn(live, identity[0], identity)
     if "turn_end_out_of_sight" in when:
         here, caster = (live.actor_zone.get(i) for i in (identity[0], spec["caster_id"]))
-        return bool(here and caster) and not live.topology.has_line_of_sight(here, caster)
+        if here is None or caster is None:
+            return False
+        return not live.topology.has_line_of_sight(here, caster)
     return "turn_end" in when
 
 
@@ -16589,10 +16651,10 @@ async def _resolve_player_intent(
     _reject_invalid_shove_target(live, actor_id, intent)
 
     # SRD 5.2 "Ending a Grapple" — an ``escape_grapple`` intent from an actor
-    # who is not (or no longer) Grappled has nothing to escape from. Gated
-    # BEFORE any budget is consumed, same placement discipline as every other
-    # pre-budget target gate above.
-    _reject_invalid_escape_grapple_actor(actor_id, intent, current)
+    # that nothing holds has nothing to escape from. Gated BEFORE any budget is
+    # consumed, same placement discipline as every other pre-budget target gate
+    # above.
+    intent = _named_escape(live, current, intent)
 
     # Consume the budget now: what ``funding`` names for an attack, the
     # classified Action / Bonus Action / Reaction otherwise. ``current`` is
@@ -16618,9 +16680,9 @@ async def _resolve_player_intent(
     # resolves no activities of its own, and ends the turn immediately; each
     # target/actor-state gate already ran before any budget was touched
     # (``_reject_invalid_help_target`` / ``_reject_invalid_grapple_target`` /
-    # ``_reject_invalid_shove_target`` / ``_reject_invalid_escape_grapple_
-    # actor``). Collapsed into one dispatch
-    # call — see ``_dispatch_simple_turn_ending_intent``'s docstring.
+    # ``_reject_invalid_shove_target`` / ``_named_escape``). Collapsed into
+    # one dispatch call — see ``_dispatch_simple_turn_ending_intent``'s
+    # docstring.
     if _dispatch_simple_turn_ending_intent(live, current, actor_id, intent):
         return
 
@@ -17608,13 +17670,16 @@ async def advance_monster_turn(
     # One that an enemy beside it has at bay fights from where it stands.
     current = _apply_monster_flee_stance(live, current, enemies)
     skip_to_record_pass = skip_to_record_pass or current.has_fled
-    # Its escape from a grapple, before it ran, was its action.
+    # Its escape from what held it, before it ran, was its action.
     escaping = current.has_fled and not current.action_available
     foes = [host_target] if host_target is not None else enemies
 
     chosen_target: Combatant | None = _lowest_hp_target(foes)
     plan = None
-    if not skip_to_record_pass:
+    # SRD 5.2 Maze: "You banish a creature ... into a labyrinthine demiplane", where
+    # there is nobody to harm.
+    lost = any(hold.way.spell_id == "maze" for hold in _ways_out(live, current))
+    if not skip_to_record_pass and not lost:
         if _monster_is_fleeing(current):
             chosen_target, plan = _choose_monster_act(live, current, foes, ("here",))
             plan = plan and replace(plan, rather_ft=None)
@@ -17682,8 +17747,8 @@ async def advance_monster_turn(
                 foe, plan = _choose_monster_act(live, walker, foes, ("here",))
                 chosen_target = foe if plan is not None else chosen_target
 
-    # Whoever holds it keeps it from everybody it could harm.
-    if plan is None and not skip_to_record_pass and not dashed_this_turn:
+    # What holds it keeps it from everybody it could harm, or it can harm nobody at all.
+    if plan is None and not dashed_this_turn and not escaping:
         held = _still_acting(live, current.entity_id)
         escaping = held is not None and _escape_hold(live, held)
         if escaping and chosen_target is not None and wanted_ft is not None:
