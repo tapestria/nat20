@@ -125,11 +125,11 @@ def test_damage_tells_what_of_the_target_changed_it() -> None:
         amount=4,
         damage_type="fire",
         is_overkill=True,
-        adjustments=["vulnerability", "resistance"],
+        adjustments=["resistance", "vulnerability"],
     )
     none = hit.model_copy(update={"amount": 0, "is_overkill": False, "adjustments": ["immunity"]})
     assert narrate([hit, none], NAMES).splitlines() == [
-        "Goblin 1 takes 4 fire damage (Vulnerability; Resistance; overkill).",
+        "Goblin 1 takes 4 fire damage (Resistance; Vulnerability; overkill).",
         "Goblin 1 takes 0 fire damage (Immunity).",
     ]
 

@@ -201,8 +201,9 @@ def _check_modifier_sidecar(
     The orchestrator entry carries the condition-derived adv/dis LISTS
     (``passive_check_adv`` / ``passive_check_dis``) alongside the F1d projection;
     only ``ability_mods`` (all six abilities), ``skills`` (each proficient skill,
-    proficiency/Expertise already folded in) and the resolved ``disadvantage``
-    boolean cross into the context. Absent (``None``) → empty, leaving the golden
+    proficiency/Expertise already folded in), the resolved ``disadvantage``
+    boolean and what gave it (``disadvantage_causes``) cross into the context.
+    Absent (``None``) → empty, leaving the golden
     corpus identical (no actor projection ⇒ every check modifier is +0).
     """
     out: dict[str, dict[str, Any]] = {}
@@ -217,6 +218,7 @@ def _check_modifier_sidecar(
             ),
             "skills": ({s: int(v) for s, v in skills.items()} if isinstance(skills, dict) else {}),
             "disadvantage": bool(entry.get("disadvantage", False)),
+            "disadvantage_causes": list(entry.get("disadvantage_causes", ())),
         }
     return out
 

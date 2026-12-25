@@ -132,8 +132,8 @@ _NO_PLACE = frozenset(
 # What the engine does by itself with a feature that a player may want to use.
 _BY_ITSELF = {
     "sneak-attack": "It counts by itself, once a turn, on a hit that qualifies: with a Finesse or "
-    "a Ranged weapon, and with Advantage or an ally within 5 ft of the target. The story says when "
-    "it did, so never add its dice again",
+    "a Ranged weapon, and with Advantage, or without Disadvantage and with an ally within 5 ft of "
+    "the target who isn't Incapacitated. The story says when it did, so never add its dice again",
     **dict.fromkeys(
         ("extra-attack", "two-extra-attacks", "three-extra-attacks"),
         "It counts by itself: use attack again while the Attack action has attacks left",

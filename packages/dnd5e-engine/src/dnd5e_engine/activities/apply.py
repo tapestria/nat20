@@ -1,8 +1,9 @@
 """Damage application for the Activity resolver — partition by type, apply
-target-side vulnerability / resistance / immunity, emit ``DamageApplied``.
+target-side resistance / vulnerability / immunity, emit ``DamageApplied``.
 
-* Apply order is vulnerability ×2 → resistance //2 (integer floor) → immunity ⇒ 0
-  (``_apply_resistance``). An ``"all"`` wildcard is honored in each list
+* Apply order is resistance //2 (integer floor) → vulnerability ×2 → immunity ⇒ 0
+  (``_apply_modifiers``), on an amount that every bonus, penalty and multiplier
+  of the roll is already in. An ``"all"`` wildcard is honored in each list
   (SRD §Conditions/Petrified emits "all").
 * ``is_overkill`` is ``final_amount > target.hp_current`` (strictly greater).
 * The ``DamageApplied`` event is emitted UNCONDITIONALLY after applying
@@ -98,7 +99,7 @@ def apply_damage(
     For each ``(damage_type, amount)``: validate the type against the SRD set
     (skip + log ``damage_type_invalid`` on miss), merge the static ``Combatant``
     resist/immune lists with the sidecar resist/immune/vuln lists, apply
-    vuln→resist→immune, compute ``is_overkill``, and emit ``DamageApplied``. The
+    resist→vuln→immune, compute ``is_overkill``, and emit ``DamageApplied``. The
     events of one call are one hit: all but the last carry ``hit_continues``.
 
     ``magical`` — the damage comes from a magic weapon (``Weapon.magical``) or
@@ -250,8 +251,8 @@ def _adjustments(
     honored in each list (SRD §Conditions/Petrified resistance-to-all).
     """
     lists: tuple[tuple[DamageAdjustment, Collection[str]], ...] = (
-        ("vulnerability", vulnerabilities),
         ("resistance", resistances),
+        ("vulnerability", vulnerabilities),
         ("immunity", immunities),
     )
     return [kind for kind, types in lists if damage_type in types or "all" in types]
@@ -264,12 +265,15 @@ def _apply_modifiers(
     immunities: Collection[str],
     vulnerabilities: Collection[str],
 ) -> int:
-    """Apply vuln (×2) → resist (//2 floor) → immune (⇒0), in that order."""
+    """SRD 5.2 Order of Application: "adjustments such as bonuses, penalties, or
+    multipliers are applied first; Resistance is applied second; and
+    Vulnerability is applied third." Resistance halves "(round down)", and
+    Immunity leaves nothing. ``amount`` already holds the adjustments."""
     applied = _adjustments(damage_type, resistances, immunities, vulnerabilities)
-    if "vulnerability" in applied:
-        amount *= 2
     if "resistance" in applied:
         amount //= 2
+    if "vulnerability" in applied:
+        amount *= 2
     if "immunity" in applied:
         amount = 0
     return amount

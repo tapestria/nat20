@@ -116,6 +116,48 @@ async def test_sneak_attack_is_told_and_never_added_by_hand(player: Player, dice
     pytest.fail("Kit never hit")
 
 
+@pytest.mark.parametrize(
+    ("party", "who", "condition", "why", "sneaks"),
+    [
+        ([KIT], "Ogre", "restrained", "Advantage: target Restrained", True),
+        ([KIT, BROM], "Kit", "poisoned", "Disadvantage: attacker Poisoned", False),
+    ],
+)
+async def test_sneak_attack_agrees_with_the_mode_told_for_the_roll(
+    player: Player,
+    dice: Dice,
+    party: list[dict[str, Any]],
+    who: str,
+    condition: str,
+    why: str,
+    sneaks: bool,
+) -> None:
+    await player.begin(*party)
+    for seed in range(1, 20):
+        dice(seed)
+        await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+        await turn_of(player, "Kit")
+        await player.play(
+            "make_ruling",
+            kind="condition",
+            target=who,
+            condition=condition,
+            reason="The falling chandelier did it, which no rule covers.",
+        )
+        text = await player.play(
+            "fight_action", action="attack", weapon="shortsword", targets=["Ogre"]
+        )
+        roll, dealt = text.splitlines()[:2]
+        assert f"({why})" in roll
+        if ", hits" in roll:
+            assert "piercing damage" in dealt
+            assert ("Sneak Attack included" in dealt) == sneaks
+            return
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    pytest.fail("Kit never hit")
+
+
 async def test_a_feature_that_is_no_action_gives_its_text(player: Player) -> None:
     await player.begin(KIT)
     await player.play("start_fight", monsters=["ogre"], distance_ft=60)

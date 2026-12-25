@@ -78,7 +78,7 @@ known and *how long* it is active.
 `apply.py::apply_damage` is the shared consumer for tiers 2 and 3: it unions the
 static `Combatant.damage_resistances`/`damage_immunities` with the sidecar's
 `resistances`/`immunities`/`vulnerabilities` lists and applies
-`vuln ×2 → resist //2 → immune ⇒0`. `effects.py::apply_activity_effects` is the
+`resist //2 → vuln ×2 → immune ⇒0`. `effects.py::apply_activity_effects` is the
 consumer for the condition path (tier-1 static field, gate at emit).
 
 ## Gap → tier placement
