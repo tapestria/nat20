@@ -52,7 +52,7 @@ these flags on a spell's or an item's one-round effect whose text names such a m
 in place of a counter.
 
 Concentration-flagged effects are exempt from all of the above — the
-concentration cascade and the per-turn repeat save own their lifetime, and the
+concentration cascade and the spell's own ways out own their lifetime, and the
 imported packs carry display-only counters on them.
 
 ## Narrating an effect's life
@@ -71,8 +71,8 @@ if event.type == "effect_expired":
 ```
 
 `EffectExpired.name` is set whatever ended the effect: its duration, a broken
-or dropped concentration, a successful repeat save, its owner dropping or
-dying, a use that spends it, a new cast or an early end that removes it. The
+or dropped concentration, a successful repeat save or escape, damage that wakes
+a sleeper, its owner dropping or dying, a use that spends it, a new cast or an early end that removes it. The
 fields are optional so that events stored by an earlier version still load.
 
 There is no event for a refreshed or a suppressed effect. Two ends have none
@@ -80,6 +80,28 @@ either: `end_combat` ends no effect, it hands the live ones back (see
 *Lifecycle and scope*), and a creature that leaves the fight takes its effects
 with it (`CombatantLeft`). A grapple is reported as its condition,
 `ConditionApplied` and `ConditionRemoved`.
+
+## Getting free of a spell
+
+How a creature gets free of a spell before its duration is over is in the spell's
+own data, `Spell.ending`, read from its text:
+
+| In the text | Example | In a combat |
+|---|---|---|
+| The target repeats its save | *Hold Person* at the end of each of its turns, *Dominate Person* when it takes damage | The engine rolls it: a `SaveRolled` with `cause="repeat"` |
+| Damage ends it | *Hypnotic Pattern*, *Eyebite* | The effect ends with reason `damage` |
+| The target takes an action | *Web*, *Entangle*, *Maze*: an ability check. *Irresistible Dance*: its save | The `escape_grapple` intent |
+| Somebody beside it takes an action | *Sleep*, *Eyebite*; *Ensnaring Strike*'s check | The `help` intent, naming the held creature |
+
+`get_live(handle).ways_out_by_entity` lists the last two for each held creature, with the
+check and the DC, so a host can offer them. `escape_grapple` tries a grapple first and
+then the spells in the order they caught the creature; its `IntentSubmitted` names the
+spell in `spell_id`. Everything one spell put on a creature ends together. When the last
+creature is free, the caster's concentration ends too, unless the spell goes on without
+one: the webs are still there.
+
+A spell of your own without an `ending` holds its target until its duration or the
+caster's concentration ends.
 
 ## Concentration anchors, enchantments and forms
 
@@ -119,8 +141,8 @@ does not transform the creature (BACKLOG.md).
 ## Lifecycle and scope
 
 Effects are **combat-scoped and engine-owned**. The engine holds active
-effects in memory during the encounter; concentration and repeat-save linkage
-key on `(target_id, id, origin)` identity. You can pass starting effects into
+effects in memory during the encounter; concentration and what a spell's `ending`
+says key on `(target_id, id, origin)` identity. You can pass starting effects into
 `start_combat(..., active_effects=...)` and read a combatant's current effects
 during combat with `get_actor_active_effects(handle, entity_id)`.
 

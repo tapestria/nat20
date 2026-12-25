@@ -4631,9 +4631,8 @@ class _LiveCombat:
     # Every effect that left ``active_effects`` by expiring or with its
     # creature (``_purge_entity_state``), by ``(target_id, effect.id,
     # effect.origin)``. An end can be reported after the effect is gone: a
-    # caster's concentration outlives a target that left the fight, and an
-    # effect with two repeat saves reports one end per save. Read only by
-    # ``_known_effect``, to name it; no rule consults it.
+    # caster's concentration outlives a target that left the fight. Read only
+    # by ``_known_effect``, to name it; no rule consults it.
     ended_effects: dict[tuple[str, str, str], ActiveEffect] = field(default_factory=dict)
     # dead encounter members, in death order (drives loot + XP projection).
     deaths_recorded: list[DeathRecord] = field(default_factory=list)
@@ -10020,7 +10019,7 @@ def _expire_timed_effects_at_turn_end(live: _LiveCombat, actor_id: str) -> None:
 
     Concentration-flagged effects are exempt from all three branches, exactly
     as they are from the round tick: the concentration cascade and the
-    per-turn repeat save own their lifetime, and the Foundry packs ship
+    spell's own ways out own their lifetime, and the Foundry packs ship
     display-only counters on them (Hunter's Mark's ``seconds=600``).
     """
     to_expire: list[tuple[str, str, str]] = []
@@ -17052,7 +17051,7 @@ async def _resolve_player_intent(
 
     # SRD §Concentration — the concentration anchor, then C13's writeback of
     # ``Combatant.concentration_effect_id`` and its persistent lifecycle links
-    # (concentration ownership, effect→condition bijection, repeat-save specs).
+    # (concentration ownership, effect→condition bijection, ways out).
     _fold_resolution_outcome(
         live,
         current,

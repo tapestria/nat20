@@ -82,6 +82,14 @@ Vampire's Charm. While a question is open the fight takes no other action and no
 Opportunity Attacks are taken for you when a foe leaves a character's reach, and use up the Reaction.
 Hellish Rebuke is cast on the caster's own next turn instead of at once.
 
+## Held by a grapple or a spell
+
+`fight_action` with `escape_grapple` takes the action against a grapple, and against a spell whose
+text gives one: Web, Entangle, Black Tentacles, Ensnaring Strike, Maze and a few more. The reply names
+what holds the character, the check and its DC. `help` next to a companion wakes them from Sleep,
+Eyebite or Hypnotic Pattern. A spell's saves come by themselves when its text asks for them: at the
+end of each turn for Hold Person, after damage for Dominate Person.
+
 ## What a hit does besides damage
 
 When the text of a monster's attack or save gives a condition, the fight applies it with the
@@ -101,7 +109,7 @@ what only heals, protects or moves is one kind of them.
 Of the heroes it can harm this turn, a monster goes for the one with the fewest Hit Points, and only
 when it can harm nobody does it walk towards one farther off. So whoever stands in the only door or
 in a corridor is fought. A monster that can throw or shoot may still aim past them at somebody weaker,
-with Disadvantage. A grappled monster that can harm nobody tries to escape.
+with Disadvantage. A monster that can harm nobody because a grapple or a spell holds it tries to escape.
 
 No monster changes its form in a fight. A lycanthrope such as the Werewolf fights as its hybrid, which
 can use all its actions, at the size and the Speed of its stat block; the faster Speed of its beast form
