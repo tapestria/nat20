@@ -110,6 +110,8 @@ _INTENTS = {
 @_register("intent_submitted")
 def _fmt_intent_submitted(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
+    if e.intent_type == "escape_grapple" and e.spell_id:
+        return f"{who} tries to get free of {_title(e.spell_id, names)}."
     said = _INTENTS.get(e.intent_type)
     return f"{who} {said}." if said else f"{who} attempts {_label(e.intent_type)}."
 
