@@ -431,6 +431,20 @@
     "units": "inst",
     "value": null
   },
+  "ending": {
+    "by_others": false,
+    "check": {
+      "ability": "str",
+      "dc": null,
+      "skill": "ath"
+    },
+    "effects": [
+      "JC3QmmHnM4YKj9ek"
+    ],
+    "ends_on_damage": false,
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplOtilukesFr",
   "level": 6,

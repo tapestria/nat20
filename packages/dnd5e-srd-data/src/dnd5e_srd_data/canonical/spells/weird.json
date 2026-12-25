@@ -248,6 +248,25 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "6bCIQhmzYmSR5Ck1"
+    ],
+    "ends_on_damage": false,
+    "save": {
+      "ability": "wis",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": "nuStSySOEkwOUnXf",
+      "of_three": false,
+      "when": [
+        "turn_end"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplWeird00000",
   "level": 9,

@@ -35,6 +35,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
+from dnd5e_srd_data.schema.common import UtilityActivity
+
 if TYPE_CHECKING:
     from dnd5e_srd_data.schema.common import Activity, DamagePartBlock
     from dnd5e_srd_data.schema.spell import Spell
@@ -385,11 +387,18 @@ def later_activities(spell: Spell) -> tuple[Activity, ...]:
     """The activities of ``spell`` that belong to a later turn or event (a wall's
     damage at the end of a turn, Haste's lethargy) and that nothing in a combat
     resolves: a host applies them. The damage later hits deal
-    (``on_hit_extra_damage``) and Hunter's Mark's move (``move_mark``) are not
-    among them, being resolved."""
+    (``on_hit_extra_damage``), Hunter's Mark's move (``move_mark``) and what a
+    repeated save deals (``Spell.ending``: Weird) are not among them, being
+    resolved."""
     if spell.slug in _ON_HIT_DAMAGE_SPELLS:
         return ()
-    return tuple(a for a in spell.activities if _is_later(spell, a) or _is_repeat(spell, a))
+    save = spell.ending.save if spell.ending is not None else None
+    return tuple(
+        a
+        for a in spell.activities
+        if (_is_later(spell, a) or _is_repeat(spell, a))
+        and (save is None or a.id != save.failure_damage_activity)
+    )
 
 
 def cast_activities(
@@ -443,6 +452,10 @@ def _as_chosen(spell: Spell, activity: Activity, chosen: str | None) -> Activity
     if spell.slug == _SPARE_THE_DYING:
         # The engine makes the creature Stable; an effect named so would do nothing.
         return activity.model_copy(update={"effects": []})
+    if spell.ending is not None and spell.ending.check is not None and activity.kind == "check":
+        # SRD 5.2 Maze: "The target can take a Study action to attempt to escape", an
+        # action of its own that nobody rolls at the cast.
+        return UtilityActivity.model_validate(activity.model_dump(exclude={"kind", "check"}))
     if follows_a_hit(spell) and activity.kind == "damage":
         # "an extra ... damage from the attack": a Critical Hit doubles it.
         critical = activity.damage.critical.model_copy(update={"allow": True})

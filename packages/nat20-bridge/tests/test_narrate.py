@@ -528,6 +528,17 @@ def test_a_dash_is_told_once() -> None:
     assert narrate(dash, NAMES) == "Elara dashes (action); 60 ft of movement left."
 
 
+def test_an_escape_says_what_it_is_from() -> None:
+    def tries(spell_id: str | None) -> str:
+        escape = IntentSubmitted(
+            actor_id="char:elara", intent_type="escape_grapple", spell_id=spell_id
+        )
+        return narrate([escape], NAMES)
+
+    assert tries(None) == "Elara tries to escape the grapple."
+    assert tries("web") == "Elara tries to get free of Web."
+
+
 def test_names_are_written_as_the_rules_write_them() -> None:
     def cast(spell: str) -> str:
         failed = CastFailed(actor_id="char:elara", spell_id=spell, reason="no_slot")

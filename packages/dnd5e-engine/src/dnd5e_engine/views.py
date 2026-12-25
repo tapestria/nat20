@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from dnd5e_engine.activities.conjuration import TransformSource
-from dnd5e_engine.events import AreaShape
+from dnd5e_engine.events import Ability, AreaShape
 from dnd5e_engine.outcome import CombatOutcome, DeathRecord
 from dnd5e_engine.types.combat import Combatant
 
@@ -62,6 +62,28 @@ class SummonView:
     spell_id: str
     stat_block_slug: str
     slot_level: int
+
+
+@dataclass(frozen=True)
+class WayOut:
+    """An action that frees a creature from what holds it, by the rules of a grapple
+    or in the words of a spell: SRD 5.2 Entangle, "A Restrained target can take an action
+    to make a Strength (Athletics) check against your spell save DC. On a success, it
+    frees itself".
+
+    ``spell_id`` is ``None`` for a grapple. With a ``skill``, the action is an ability
+    check against ``dc``; with an ``ability`` alone, the creature repeats its saving throw
+    against ``dc`` (Irresistible Dance); with neither, the action ends the hold without a
+    roll (somebody shakes a creature awake from Sleep). ``by_itself``: the held creature
+    takes it with ``escape_grapple``. ``by_others``: somebody on its side within 5 feet
+    takes it with ``help``."""
+
+    spell_id: str | None
+    ability: Ability | None
+    skill: str | None
+    dc: int | None
+    by_itself: bool
+    by_others: bool
 
 
 @dataclass(frozen=True)
@@ -206,11 +228,15 @@ class LiveCombatView:
     # When several creatures imposed one condition, this names the one the
     # engine's rules read.
     condition_sources_by_entity: dict[str, dict[str, str]] = field(default_factory=dict)
+    # The actions that free a creature from what holds it, entity_id -> each of
+    # them in the order ``escape_grapple`` tries them. A creature nothing holds,
+    # or that no action frees, is absent.
+    ways_out_by_entity: dict[str, list[WayOut]] = field(default_factory=dict)
 
     @classmethod
     def from_live(cls, live: _LiveCombat) -> LiveCombatView:
         # Imported here: the orchestrator imports this module at load time.
-        from dnd5e_engine.orchestrator import _condition_sources
+        from dnd5e_engine.orchestrator import _condition_sources, _ways_out
 
         turn = TurnCombatView(attacks_remaining=0)
         if not live.ended and 0 <= live.current_turn_index < len(live.initiative):
@@ -300,6 +326,11 @@ class LiveCombatView:
                 for c in live.initiative
                 if (sources := _condition_sources(live, c))
             },
+            ways_out_by_entity={
+                c.entity_id: ways
+                for c in live.initiative
+                if (ways := [hold.way for hold in _ways_out(live, c)])
+            },
         )
 
 
@@ -314,4 +345,5 @@ __all__ = [
     "SummonView",
     "TransformView",
     "TurnCombatView",
+    "WayOut",
 ]

@@ -223,6 +223,20 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": {
+      "ability": "int",
+      "dc": null,
+      "skill": "inv"
+    },
+    "effects": [
+      "QyPQcXhcl8sTDQ3d"
+    ],
+    "ends_on_damage": false,
+    "save": null,
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbPhantasmalFor",
   "level": 2,

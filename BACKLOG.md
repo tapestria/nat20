@@ -51,8 +51,8 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   checks (Hex, Enhance Ability, Enlarge/Reduce), a skill's bonus (Guidance, Pass
   without Trace), a raised Hit Point maximum (Aid), a Fly, Climb or Swim Speed,
   senses, immunity to conditions. Advantage on a saving throw is read for the
-  save a spell or a feature calls for, not for a Grapple, a Shove or the save an
-  effect repeats at the end of a turn. Haste's additional action has no change
+  save a spell or a feature calls for, not for a Grapple, a Shove or a save that
+  is repeated. Haste's additional action has no change
   at all.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::unread_changes`)
 - **Enchantments other than Magic Weapon, and shape-shifts other than Wild
@@ -161,7 +161,7 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   (`packages/dnd5e-srd-data/src/dnd5e_srd_data/canonical/monsters/`)
 - **Magic Resistance still does not reach the orchestrator-level save
   paths** (2026-09-03, C18 — unchanged from the prior "Typed traits" entry).
-  The end-of-turn repeat save, the damage-triggered concentration check, and
+  A repeated save, the damage-triggered concentration check, and
   the Grapple/Shove Unarmed Strike save all bypass the typed activity
   resolver (`activities/save_primitive.py`) where Magic Resistance's
   advantage is granted; C18 wired Legendary Resistance's *conversion* onto
@@ -1378,8 +1378,9 @@ zone + apply logic:
 - **Monster AI never selects Dodge, Hide, Help, Grapple, or Shove.**
   `advance_monster_turn` has no branch that chooses any of the five C14
   actions; a monster only ever attacks, casts, moves, flees, or tries to escape a
-  grapple. It can't act to end a Restrained condition with an escape in its text (a net,
-  a web): with nobody in reach it passes.
+  grapple or a spell. So it never shakes a sleeping ally awake (Sleep, Eyebite,
+  Hypnotic Pattern), and it can't act against a stat block's or an item's effect with
+  an escape in its text (a Gelatinous Cube's Engulf, a Net): with nobody in reach it passes.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::advance_monster_turn`)
 - **No ongoing-damage producer.** (2026-08-26, narrowed 2026-09-03 C18) F3a
   gave it a place to land — `turn_lifecycle.py` runs `round_start` /
@@ -1455,8 +1456,8 @@ zone + apply logic:
   is their first use, still resolve it at the cast and never again, Stinking Cloud
   on a named creature only: it has no save for who stands in the cloud around a
   cell. Web's save happens at the cast too, where SRD 5.2 has it when a creature
-  "enters the webs" or "starts its turn there"; nothing in a fight breaks free of
-  it but by a teleport or a push, or burns it. Silence at a cell deafens nobody. Needs a
+  "enters the webs" or "starts its turn there"; and nothing in a fight burns
+  it. Silence at a cell deafens nobody. Needs a
   per-activity timing signal and a turn-boundary producer (see "No
   ongoing-damage producer").
   (`packages/dnd5e-engine/src/dnd5e_engine/spellcasting.py::later_activities`)
@@ -1474,15 +1475,23 @@ zone + apply logic:
   target only). This is the item-side sibling of the turn-boundary row
   above.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_area_targets`)
-- **A creature caught by its own effect repeats the save at the end of the
-  current turn, not "the end of its next turn" (2026-10-04, C26a).** Sleep
-  cast with `excluded_target_ids=()` catches its own caster: the caster
-  saves at the cast, then again when that same casting turn ends, because
-  the repeat-save hook fires for whichever actor's turn is ending without
-  checking whether the effect was applied on this very turn.
-  `test_c26_s05_sleep_spares_its_caster` slices `[:3]` around the extra
-  save.
-  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_hook_run_end_of_turn_saves`)
+- **Some ways out of a spell have no field (2026-12-25).** `Spell.ending` holds a
+  repeated save, a check, damage and somebody else's action. It doesn't say:
+  Compulsion's save, after the target moved in the direction chosen for it; Searing
+  Smite's at the start of a turn and Conjure Elemental's; Antipathy/Sympathy's, more
+  than 120 feet away; Befuddlement's, every 30 days; the Indigo and Violet rays of
+  Prismatic Spray and Prismatic Wall, whose table the dataset holds only as a link.
+  Those last until their duration or the caster's concentration ends. Modify Memory
+  also ends when its target "is targeted by another spell", which nothing reads.
+  (`packages/dnd5e-srd-data/tools/translators/spell_ending.py`)
+- **A creature in a Maze is still on the map (2026-12-25).** One the engine plays does
+  nothing there but look for the way out, but others can still attack it, as they can
+  after Banishment, and a character can act from it.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::advance_monster_turn`)
+- **An escape ends the turn (2026-12-25).** SRD 5.2 lets a creature move after its
+  action; a character that gets free with `escape_grapple` moves on its next turn. A
+  creature the engine plays uses its movement at once.
+  (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_dispatch_simple_turn_ending_intent`)
 - **Empty `scaling.mode` is treated as whole-mode dice scaling on upcast
   (2026-09-03, C17).** `activities/dice.py::_scaling_steps` scales dice for
   any leveled spell whose damage part carries the corpus-default
@@ -1524,16 +1533,16 @@ zone + apply logic:
 - **Absorb Elements has no reaction path**; Hellish Rebuke is only a
   `last_damaged_by` target validator, not a trigger. (See "Reactions are not
   data-driven" above.)
-- **Four spells the engine cannot evaluate are refused (2026-09-26; amended
-  2026-12-24).** Delayed Blast Fireball reads `@item.uses.value`,
+- **Three spells the engine cannot evaluate are refused (2026-09-26; amended
+  2026-12-25).** Delayed Blast Fireball reads `@item.uses.value`,
   which resolves for an item use only: a spell cast with a slot has no item
   whose uses it could read, and the rounds it counts are not tracked.
-  Phantasmal Killer's save names no ability, Sorcerous Burst's damage is an
+  Sorcerous Burst's damage is an
   exploding-dice formula (`1d8x@mod=8`) `activities/dice.py` cannot parse, and
   True Strike's attack is made with a weapon a cast does not name.
   `cast_spell` and `ready` refuse them `unsupported_activity` before anything
   is spent (before, they raised `ValueError` once the slot was gone; Sorcerous
-  Burst only on a hit). All four are SRD 5.2 spells and should resolve.
+  Burst only on a hit). All three are SRD 5.2 spells and should resolve.
   (`packages/dnd5e-engine/src/dnd5e_engine/activities/preflight.py`)
 - **A readied spell always targets its own caster (2026-09-26,
   pre-existing).** SRD 5.2 Ready: "When you Ready a spell, you cast it as
@@ -1666,14 +1675,11 @@ now calls the engine rather than standing in for it. Residual gaps:
 - **Bridge does not serve the `conditions` / `traits` / `rules` categories**
   (2026-08-27) — `routes_content._CATEGORIES` predates C22.
   (`packages/nat20-bridge/src/nat20_bridge/routes_content.py`)
-- **One stat block's act is refused: the Night Hag's Phantasmal Killer
-  (2026-10-07, C29; corrected 2026-12-22).** Its Spellcasting lists the 2/Day
-  spell, whose record names no save ability (see "Four spells the engine
-  cannot evaluate are refused"), so its first turn opens with a `CastFailed`
-  and goes on with something else; it isn't tried again. This row listed six stat blocks that raised
-  `ValueError`; there were eleven, all resolved but this one:
-  `test_every_stat_block_resolves.py` fights the whole corpus and lists what is
-  still refused. An act the engine can't evaluate no longer raises from a
+- **Two stat blocks' acts are refused (2026-10-07, C29; corrected 2026-12-25).**
+  The Fiend Steed's Fell Glare and the Giant Insect's Venomous Spew save against the
+  DC of the spell that conjures them, which a creature placed without the spell
+  doesn't have. `test_every_stat_block_resolves.py` fights the whole corpus and lists
+  what is still refused. An act the engine can't evaluate no longer raises from a
   monster's turn, a legendary action or an opportunity attack.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_measure_uses`)
 - **Damage that a stat-block attack deals at a later turn boundary is never dealt
@@ -1745,7 +1751,7 @@ a cluster; they are consolidated here so they are not re-discovered.
   both hooks read it.
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_begin_turn`)
 - **The two orchestrator-level save paths skip effect-derived save bonuses.**
-  The concentration check and the end-of-turn repeat save now honour the
+  The concentration check and a repeated save now honour the
   condition projections (auto-fail, Restrained DEX disadvantage, exhaustion)
   but still not the effect-derived `passive_save_bonus` (Bless/Bane). The
   repeat-save path also honours `passive_save_dis` but not `passive_save_adv`.
@@ -1871,7 +1877,7 @@ cluster owns.
   `packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_fold_condition_onto_combatant`)
 - **`ConditionRemoved` announces an ending effect's condition even while
   another live effect keeps it (2026-10-06, C27).** `_drop_concentration`
-  and the end-of-turn repeat-save path emit it for every condition the
+  and the end of a repeated save or an escape (`_expire_identity`) emit it for every condition the
   ending effect installed, unconditionally. The state is right — the typed
   list and `active_conditions` keep the entry the other effect owns — but
   narration reading the event stream may report a removal that did not

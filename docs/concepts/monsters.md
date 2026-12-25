@@ -72,8 +72,9 @@ The built-in AI is deliberately simple and predictable:
    reach first if needed: its Multiattack, another action or a spell. See
    [Monster action economy](#monster-action-economy).
 4. **Dash** when nothing reaches this turn.
-5. **Escape** the grapple that holds it when it can harm nobody from there, or wants to
-   flee: the check costs its action, and what is left of its movement takes it on.
+5. **Escape** the grapple or the spell that holds it (*Web*, *Entangle*) when it can harm
+   nobody from there, or wants to flee: the check costs its action, and what is left of
+   its movement takes it on. In a *Maze* it does nothing else.
 
 An area of effect — a breath, a spell, a legendary action — the AI places
 itself. From the cell the monster stands in, it takes the placement that
@@ -121,7 +122,8 @@ resolved wrong: the monster emits a `CastFailed` naming it in `action_slug`,
 spends nothing on it, takes its next choice and doesn't try it again in that
 fight. See
 [When a creature's own act is refused](combat.md#when-a-creatures-own-act-is-refused).
-In the bundled data that is one spell, the Night Hag's *Phantasmal Killer*.
+In the bundled data only two creatures that a spell conjures have such an act, the Fiend
+Steed and the Giant Insect.
 
 ## Multiattack
 

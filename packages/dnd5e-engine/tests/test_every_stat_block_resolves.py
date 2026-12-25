@@ -27,11 +27,9 @@ LOADER = BundledAssetLoader()
 SLUGS = sorted(LOADER.list_slugs("monsters"))
 HERO = "char:hero"
 
-#: ``(monster, action, spell)`` refused on the monster's own turn. SRD 5.2
-#: Phantasmal Killer is a Wisdom save its record leaves unnamed; the other two make
-#: their target save against the DC of the spell that conjures them, which none did.
+#: ``(monster, action, spell)`` refused on the monster's own turn. Both make their
+#: target save against the DC of the spell that conjures them, which none did.
 KNOWN_REFUSALS = {
-    ("night-hag", "spellcasting", "phantasmal-killer"),
     ("fiend-steed", "fell-glare", ""),
     ("giant-insect", "venomous-spew", ""),
 }

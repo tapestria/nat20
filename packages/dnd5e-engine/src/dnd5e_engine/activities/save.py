@@ -142,6 +142,26 @@ def resolve_save(activity: SaveActivity, ctx: ActivityResolutionContext) -> None
         )
 
 
+def deal_failed_save_damage(activity: SaveActivity, ctx: ActivityResolutionContext) -> None:
+    """The damage of ``activity`` on a failed save that was rolled elsewhere, dealt to
+    each target (SRD 5.2 Phantasmal Killer: "it takes the Psychic damage again")."""
+    shared_parts = _roll_shared_damage(activity, ctx)
+    for target in ctx.targets:
+        _apply_save_damage(activity, ctx, target, shared_parts, succeeded=False)
+
+
+def spell_save_dc(ctx: ActivityResolutionContext) -> int:
+    """The spell save DC of the caster in ``ctx``, for a spell that asks for no save as
+    it is cast. SRD 5.2 Spells Cast from Items: "If the user doesn't have a spellcasting
+    ability, their spellcasting ability modifier is +0 for the item"."""
+    if ctx.save_dc_override is not None:
+        return ctx.save_dc_override
+    if ctx.spell_save_dc is not None:
+        return ctx.spell_save_dc
+    ability = ctx.spellcasting_ability
+    return 8 + ctx.caster_proficiency_bonus + (ctx.ability_mod(ability) if ability else 0)
+
+
 def _conditions_given(activity: SaveActivity, ctx: ActivityResolutionContext) -> frozenset[str]:
     """What a failed save gives and a successful one avoids."""
     on_failure = {ref.id for ref in activity.effects if not ref.on_save}

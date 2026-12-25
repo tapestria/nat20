@@ -43,11 +43,14 @@ from dnd5e_engine.events import (
     Unconscious,
 )
 from dnd5e_engine.rest import SLOTLESS_CAST_COUNTER_PREFIX
+from dnd5e_engine.rules.skills import SKILL_DISPLAY_NAMES
 from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.spellcasting import LEAPS_FT, on_hit_extra_damage
 from dnd5e_engine.types.combat import Combatant
 from dnd5e_engine.types.effects import ActiveEffect
+from dnd5e_engine.views import WayOut
 from nat20_bridge.encounter import monster_member
+from nat20_bridge.models import full_ability
 from nat20_bridge.narrate import act_names, narrate
 
 from glitnir_mcp import grants, npcs, picks, srd
@@ -457,8 +460,8 @@ def _what_stands_in_the_way(reason: str, intent: PlayerIntent, scene: Scene) -> 
         return NOT_PLAYED.format("this").partition(". ")[2]
     if reason == "no_action_economy":
         return "What it takes was used this turn already."
-    if reason == "speed_zero" and "grappled" in scene.view.active_conditions.get(me, set()):
-        return "Grappled: use escape_grapple first."
+    if reason == "speed_zero" and (way := _own_way_out(scene.view, me)) is not None:
+        return f"{_held_by(way)}: use escape_grapple first."
     if reason == "no_spellcasting" and me in scene.view.transformations:
         return "Nobody casts spells in the form of a Beast."
     if reason == "no_spellcasting" and "rage" in scene.features:
@@ -787,7 +790,7 @@ _UNSAID = {
         ("dragons-breath", "flame-blade", "produce-flame", "vampiric-touch"),
         "using it again on later turns",
     ),
-    "web": "how a creature breaks free, who gets caught on a later turn, and the fire",
+    "web": "who gets caught on a later turn, and the fire",
 }
 
 
@@ -1226,6 +1229,8 @@ def _standing(campaign: Campaign, battle: Battle, *, whole: bool) -> str:
             f"A bonus attack is open with {', '.join(map(srd.marked, weapons))}: attack with "
             "bonus_action true."
         )
+    if actor.action_available:
+        lines += _ways_out(battle)
     grid = _running(campaign).scene
     homebrew = _homebrew(_running(campaign))
     present = [c for c in view.initiative if c.entity_id not in view.dead_ids]
@@ -1285,6 +1290,39 @@ def _bonus_weapons(campaign: Campaign, battle: Battle) -> list[str]:
     carried = {*owner.build.equipment, UNARMED}
     opened = open_bonus_attacks(battle.handle, actor)
     return sorted({slug for attack in opened for slug in attack.weapon_ids} & carried)
+
+
+def _own_way_out(view: LiveCombatView, entity_id: str) -> WayOut | None:
+    """What escape_grapple tries for this creature."""
+    return next((w for w in view.ways_out_by_entity.get(entity_id, []) if w.by_itself), None)
+
+
+def _held_by(way: WayOut) -> str:
+    return f"Held by {srd.name_of('spells', way.spell_id)}" if way.spell_id else "Grappled"
+
+
+def _ways_out(battle: Battle) -> list[str]:
+    """What the current creature can do about what holds it, or an ally of it."""
+    view, me = battle.view, battle.current().entity_id
+    lines = []
+    if (way := _own_way_out(view, me)) is not None:
+        lines.append(f"{_held_by(way)}: escape_grapple takes the action for {_roll_against(way)}.")
+    for entity_id, ways in view.ways_out_by_entity.items():
+        other = next((w for w in ways if w.by_others), None)
+        if other is None or entity_id == me or not battle.with_the_party(view, entity_id):
+            continue
+        frees = f"{_roll_against(other)} that frees them" if other.ability else "freeing them"
+        lines.append(
+            f"{battle.names[entity_id]} is held by {srd.name_of('spells', other.spell_id or '')}: "
+            f"help from someone within 5 ft of them takes the action for {frees}."
+        )
+    return lines
+
+
+def _roll_against(way: WayOut) -> str:
+    ability = full_ability(way.ability or "").title()
+    skill = f" ({SKILL_DISPLAY_NAMES[way.skill]}) check" if way.skill else " saving throw"
+    return f"{'an' if ability[0] in 'AI' else 'a'} {ability}{skill} against DC {way.dc}"
 
 
 def _left(actor: Combatant) -> str:

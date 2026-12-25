@@ -123,6 +123,25 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": null,
+    "effects": [
+      "ijiWLu6EJZmEJPOZ"
+    ],
+    "ends_on_damage": false,
+    "save": {
+      "ability": "wis",
+      "advantage_on_damage": false,
+      "failure_condition": null,
+      "failure_damage_activity": null,
+      "of_three": false,
+      "when": [
+        "turn_end_out_of_sight"
+      ]
+    },
+    "spell_goes_on": false
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplFear000000",
   "level": 3,

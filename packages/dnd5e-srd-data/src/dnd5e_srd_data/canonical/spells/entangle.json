@@ -120,6 +120,20 @@
     "units": "minute",
     "value": 1
   },
+  "ending": {
+    "by_others": false,
+    "check": {
+      "ability": "str",
+      "dc": null,
+      "skill": "ath"
+    },
+    "effects": [
+      "wn7K2m4XhXhItgPT"
+    ],
+    "ends_on_damage": false,
+    "save": null,
+    "spell_goes_on": true
+  },
   "entry_kind": "spell",
   "foundry_uuid": "Compendium.dnd5e.spells24.Item.phbsplEntangle00",
   "level": 1,

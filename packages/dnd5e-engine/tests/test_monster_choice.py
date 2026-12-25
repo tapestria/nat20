@@ -22,6 +22,7 @@ from dnd5e_engine.events import (
     AreaTargeted,
     AttackRolled,
     CastFailed,
+    ConcentrationDropped,
     ConditionApplied,
     DamageApplied,
     DashTaken,
@@ -35,6 +36,7 @@ from dnd5e_engine.orchestrator import _LiveCombat
 from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.specs import GridScene
 from tests.c21_support import act, events, foe, monster_turn, pc, start
+from tests.test_unresolvable_monster_act import _Broken
 
 HERO, FOE = "char:hero", "mon:foe"
 WEAK: dict[str, Any] = {
@@ -405,9 +407,17 @@ def test_a_bonus_action_goes_to_another_once_its_target_is_down() -> None:
 
 def test_a_spell_never_ends_the_concentration_on_another() -> None:
     """SRD 5.2 Ancient Green Dragon: Modify Memory (1/Day) and Mind Spike (at will, also in
-    place of an attack) both need it."""
+    place of an attack) both need it. Modify Memory: "If it takes any damage or is
+    targeted by another spell, this spell ends", and only then comes Mind Spike."""
     handle, live = _fight("ancient-green-dragon", 1)
-    assert [s for _ in range(6) for s in _turn(handle, live).spells] == ["modify-memory"]
+    for _ in range(6):
+        _turn(handle, live)
+    log = [e for e in live.event_log if isinstance(e, (SpellCast, ConcentrationDropped))]
+    assert [(e.type, e.spell_id if isinstance(e, SpellCast) else e.effect_name) for e in log] == [
+        ("spell_cast", "modify-memory"),
+        ("concentration_dropped", "effect:memory_modification"),
+        ("spell_cast", "mind-spike"),
+    ]
 
 
 def test_a_reaction_is_no_action() -> None:
@@ -429,8 +439,9 @@ def test_a_daily_action_is_used_as_often_as_it_says() -> None:
 
 
 def test_what_the_engine_cant_resolve_is_tried_once_and_another_act_follows() -> None:
-    """SRD 5.2 Night Hag: Phantasmal Killer (2/Day), a save its record leaves
-    unnamed, then Magic Missile at will, then its Claws."""
+    """SRD 5.2 Night Hag: Phantasmal Killer (2/Day), here with damage nobody can
+    read, then Magic Missile at will, then its Claws."""
+    set_lib_loader_for_tests(_Broken("night-hag", "phantasmal-killer"))
     handle, live = _fight("night-hag", 12)
     first, second, third = (_turn(handle, live) for _ in range(3))
     assert [e.spell_id for e in first.of(CastFailed)] == ["phantasmal-killer"]

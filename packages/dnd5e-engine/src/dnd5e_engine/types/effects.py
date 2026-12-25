@@ -73,8 +73,8 @@ class ActiveEffectDuration(BaseModel):
 
     ``start_round`` / ``start_turn`` are carried for host bookkeeping and are
     not read by the engine. Concentration-flagged effects are exempt from
-    every branch above: the concentration cascade and the per-turn repeat save
-    own their lifetime, and the packs' counters on them are display-only
+    every branch above: the concentration cascade and the spell's own ways out
+    (``Spell.ending``) own their lifetime, and the packs' counters on them are display-only
     (Hunter's Mark ships ``seconds=600``).
     """
 
