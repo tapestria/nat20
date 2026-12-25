@@ -313,6 +313,13 @@ readable — a repeat `end_combat`, `get_live`, a last `drain_pending_events`
 or ended, for a host that needs no outcome or has read it: nothing is closed, no
 event is emitted, and nothing of it stays in memory.
 
+A host that keeps no combat open between two calls can hold it as bytes:
+`freeze_combat(handle)` between two acts, and `thaw_combat(frozen)` for a new
+combat that goes on with the same dice. The bytes belong in the memory of the
+process that made them. They are no save format, and bytes from anywhere else
+could run code. To save a combat, store its specs, its seed and its intents, and
+play them again.
+
 Each `DeathRecord.killer_id` names the creature that dealt the killing damage,
 whoever's turn it was: an opportunity attack's reactor, a legendary action's
 monster, a summon, a spell construct's caster. A death by death saves names the

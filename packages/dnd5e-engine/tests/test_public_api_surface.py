@@ -55,6 +55,7 @@ TOP_LEVEL = {
     "derive_spell_slots",
     "drain_pending_events",
     "end_combat",
+    "freeze_combat",
     "get_actor_active_effects",
     "get_live",
     "later_activities",
@@ -76,6 +77,7 @@ TOP_LEVEL = {
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",
+    "thaw_combat",
     "unread_changes",
 }
 

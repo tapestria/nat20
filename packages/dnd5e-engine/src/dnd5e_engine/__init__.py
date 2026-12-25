@@ -53,6 +53,7 @@ from dnd5e_engine.orchestrator import (
     can_use_mastery,
     drain_pending_events,
     end_combat,
+    freeze_combat,
     get_actor_active_effects,
     get_live,
     narration_events,
@@ -63,6 +64,7 @@ from dnd5e_engine.orchestrator import (
     resolved_feature_activities,
     start_combat,
     submit_player_intent,
+    thaw_combat,
     unread_changes,
 )
 from dnd5e_engine.outcome import (
@@ -159,6 +161,7 @@ __all__ = [
     "derive_spell_slots",
     "drain_pending_events",
     "end_combat",
+    "freeze_combat",
     "get_actor_active_effects",
     "get_live",
     "later_activities",
@@ -180,5 +183,6 @@ __all__ = [
     "roll_dice_str",
     "start_combat",
     "submit_player_intent",
+    "thaw_combat",
     "unread_changes",
 ]

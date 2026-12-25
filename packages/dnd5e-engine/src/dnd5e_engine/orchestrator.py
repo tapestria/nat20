@@ -52,12 +52,15 @@ import asyncio
 import functools
 import itertools
 import logging
+import pickle  # nosec B403
 import random
 import re
 import sys
+import uuid
 from collections import Counter, deque
 from collections.abc import AsyncIterator, Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from copy import copy
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Literal, cast
 
@@ -17877,6 +17880,51 @@ def release_combat(handle: CombatHandle) -> None:
         live.event_queue.put_nowait(None)
 
 
+# What a frozen combat leaves out: the host's own callbacks, and the queue, which is empty.
+_NOT_FROZEN: Final = frozenset({"choose_reaction", "event_listeners", "event_queue"})
+
+
+def freeze_combat(handle: CombatHandle) -> bytes:
+    """The whole combat as bytes, its dice included. ``thaw_combat`` makes a combat of
+    them that goes on exactly as this one would. This one stays as it is.
+
+    For a host that keeps no combat open between two calls. Keep the bytes in the
+    memory of the process that made them: they are a pickle of private state, so
+    reading them from a file, a database or a caller would let whoever wrote them run
+    code, and any release of the engine may change what is in them. To save a combat,
+    store its specs, its seed and its intents, and play them again.
+
+    Freeze between two acts, with every event drained (``ValueError`` otherwise). An
+    ended combat raises ``IntentRejectedError("combat_ended", …)``. One that an
+    exception of ``choose_reaction`` left in the middle of an act freezes in the
+    middle of it, and is no more use thawed than before.
+    """
+    live = _get_live(handle)
+    if live.ended:
+        raise IntentRejectedError("combat_ended", f"handle={handle.handle_id}")
+    if not live.event_queue.empty():
+        raise ValueError("freeze_combat: drain the events first")
+    ground = copy(live.topology)
+    ground.forget()  # megabytes, on a big map
+    state = {name: value for name, value in vars(live).items() if name not in _NOT_FROZEN}
+    return pickle.dumps(state | {"topology": ground}, pickle.HIGHEST_PROTOCOL)
+
+
+def thaw_combat(frozen: bytes, *, choose_reaction: ReactionChoice | None = None) -> CombatHandle:
+    """A new combat from the bytes of ``freeze_combat``, with a handle of its own. The
+    same bytes thaw any number of times. No event is emitted, and ``choose_reaction``
+    is asked from now on, as in ``start_combat``. Only for bytes that this process
+    froze itself."""
+    live = _LiveCombat(
+        **pickle.loads(frozen),  # nosec B301
+        event_queue=asyncio.Queue(),
+        choose_reaction=choose_reaction,
+    )
+    live.handle_id = f"combat:{live.session_id}:{uuid.uuid4().hex}"
+    _REGISTRY[live.handle_id] = live
+    return CombatHandle(handle_id=live.handle_id)
+
+
 def _reset_registry_for_tests() -> None:
     """Wipe the in-memory registry. Test-only — no production caller.
 
@@ -17908,6 +17956,7 @@ __all__ = [
     "can_use_mastery",
     "drain_pending_events",
     "end_combat",
+    "freeze_combat",
     "get_actor_active_effects",
     "get_live",
     "narration_events",
@@ -17917,6 +17966,7 @@ __all__ = [
     "resolved_feature_activities",
     "start_combat",
     "submit_player_intent",
+    "thaw_combat",
     "unread_changes",
 ]
 
