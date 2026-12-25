@@ -1,6 +1,6 @@
 # glitnir-mcp
 
-The server of [Glitnir: 5e Game Master Tools](https://glitnir.tapestria.quest/), a rules
+The server of [Glitnir: RPG Tools](https://glitnir.tapestria.quest/), a rules
 referee for AI chat apps over the [Model Context Protocol](https://modelcontextprotocol.io).
 It is built on [Doomring](https://doomring.tapestria.quest/), the 5e rules engine for Python.
 The assistant tells the story. This server rolls the dice, does the arithmetic, runs the
