@@ -206,7 +206,7 @@ async def test_web_restrains_whom_it_catches(player: Player, dice: Dice) -> None
     text = await cast(player, "web", cell="12,8")
     assert "catches Ogre 2." in text and "fire damage" not in text.partition("The rules")[0]
     assert ("Ogre 2 is now restrained" in text) == ("- fails" in text)
-    assert "doesn't work out how a creature breaks free" in text
+    assert "doesn't work out who gets caught on a later turn, and the fire" in text
 
 
 async def test_one_named_in_the_area_needs_no_path_from_the_caster(

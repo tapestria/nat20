@@ -111,7 +111,7 @@ ONE_OF_ITS_AREA = frozenset(
 _NAMES_ITS_TARGET = {
     "grapple": "who to grapple",
     "help": "the foe next to the hero that an ally will attack, or who is dying there, to "
-    "stabilize them",
+    "stabilize them, or whom a spell holds there, to free them",
     "shove": "who to shove",
 }
 # Features that change a roll, an attack or the turn itself, for which the engine has no rule
