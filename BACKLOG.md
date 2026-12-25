@@ -327,17 +327,6 @@ counts are pinned by `packages/dnd5e-engine/tests/test_capability_matrix.py`.
   Speed). Flyby and Nimble Escape are recorded under "Typed traits are
   hydrated".
   (`packages/dnd5e-engine/src/dnd5e_engine/orchestrator.py::_opportunity_attackers`)
-- **The Cleave chain's damage routes through `_apply_on_hit_damage`, which
-  folds Sneak Attack BEFORE the orchestrator writes the once-per-turn cap
-  — the chained hit is structurally unguarded against a second Sneak
-  Attack fold on the same turn** (2026-09-02, C15). Not
-  reachable today: no shipped Cleave weapon (greataxe, halberd) carries
-  Finesse or a ranged category, so `sneak_attack_triggers`'s qualifying-
-  weapon gate always excludes them — but nothing in `_resolve_cleave_chain`
-  itself re-checks `ctx.sneak_attack_spent` between the main hit and the
-  chained one, so a future data change (a Finesse/ranged weapon gaining
-  the `cleave` mastery) would silently double-fold the rider.
-  (`packages/dnd5e-engine/src/dnd5e_engine/activities/attack.py::_resolve_cleave_chain`)
 - **An earlier concentration ends only after the new concentration spell
   resolves (2026-09-25, C21a; amended 2026-09-26, C21b).** SRD 5.2: "You lose
   Concentration on an effect the moment you start casting a spell that

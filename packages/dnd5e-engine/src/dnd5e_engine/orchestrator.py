@@ -1638,7 +1638,7 @@ def _sneak_ally_adjacent_map(
     A new CONSUMER of the ``spatial.py`` distance seam (``within_range`` at 5
     ft), NOT a new spatial primitive. "Ally" = a living combatant on the
     caster's own side (party vs encounter; a summon is on its owner's —
-    ``_allied_ids``) other than the caster. The
+    ``_allied_ids``) other than the caster and the target itself. The
     Incapacitated read uses the SRD condition-implication chain (Paralyzed /
     Stunned / Petrified / Unconscious all imply Incapacitated). Threaded into
     ``ActivityResolutionContext.sneak_attack_ally_adjacent`` so the pure
@@ -1664,6 +1664,8 @@ def _sneak_ally_adjacent_map(
         if target_zone is None:
             continue
         for ally in allies:
+            if ally.entity_id == target.entity_id:
+                continue
             ally_zone = live.actor_zone.get(ally.entity_id)
             if ally_zone is not None and live.topology.within_range(ally_zone, target_zone, 5):
                 out[target.entity_id] = True

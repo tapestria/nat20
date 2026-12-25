@@ -22,7 +22,7 @@ of Smiting (+1 weapon, base ``1d6`` bludgeoning, ``damage.critical.bonus == "7"`
   disadvantage cancel to ``normal`` (SRD §Advantage and Disadvantage). A mode is
   only ever active when a source exists, so a combat with no advantage
   producer still consumes exactly ONE d20 draw per target and its seeded stream
-  is unchanged. The same flags additionally GATE the SRD §Sneak Attack trigger
+  is unchanged. The resolved mode additionally GATES the SRD §Sneak Attack trigger
   below. Prone (distance-aware via ``ctx.target_distance_ft``) and Grappled (via
   ``ctx.attacker_grappler_id``) are live since C12; unseen / long-range sources
   are C15/C16b.
@@ -196,8 +196,7 @@ def resolve_attack(
 
     # SRD §Advantage and Disadvantage — the attacker's own
     # ``flags.advantage.attack`` / ``flags.disadvantage.attack`` override
-    # changes (both present cancel to normal). These both feed the d20 mode below (F2b) and gate the
-    # SRD §Sneak Attack trigger.
+    # changes, two of the sources of the d20 mode below (F2b).
     attacker_has_advantage, attacker_has_disadvantage = attacker_advantage_flags(ctx)
     # SRD 5.2 Heavy — ability-score-invariant per attack (see docstring);
     # computed once, outside the per-target loop, like the flag half above.
@@ -212,7 +211,7 @@ def resolve_attack(
 
     for index, target in enumerate(ctx.targets):
         distance_ft = ctx.target_distance_ft.get(target.entity_id)
-        sources, target_vex_advantage = _attack_roll_sources(
+        sources = _attack_roll_sources(
             activity,
             ctx,
             target,
@@ -304,11 +303,6 @@ def resolve_attack(
         )
 
         if is_hit:
-            # Vex synergy: a vex-advantaged swing feeds the SAME
-            # boolean ``sneak_attack_triggers`` reads as
-            # ``attacker_has_advantage`` (the flag-based override), so a
-            # vex-advantaged Rogue attack can Sneak Attack even without the
-            # flag itself set.
             damage_dealt = _apply_on_hit_damage(
                 activity,
                 ctx,
@@ -316,8 +310,7 @@ def resolve_attack(
                 weapon,
                 governing_ability,
                 is_crit=is_crit,
-                attacker_has_advantage=attacker_has_advantage or target_vex_advantage,
-                attacker_has_disadvantage=attacker_has_disadvantage,
+                mode=mode,
             )
             apply_mastery_on_hit(weapon, ctx, target, governing_ability, damage_dealt=damage_dealt)
             apply_activity_effects(
@@ -364,6 +357,7 @@ def resolve_attack(
                     weapon,
                     governing_ability,
                     is_crit=False,
+                    mode=mode,
                     half_on_miss=True,
                 )
 
@@ -419,7 +413,7 @@ def _resolve_cleave_chain(
     candidate_conditions = ctx.target_conditions.get(cid) or active_condition_names(
         candidate.conditions
     )
-    sources, _vex = _attack_roll_sources(
+    sources = _attack_roll_sources(
         activity,
         ctx,
         candidate,
@@ -478,6 +472,7 @@ def _resolve_cleave_chain(
         weapon,
         governing_ability,
         is_crit=is_crit,
+        mode=roll.mode,
         source_id_override="mastery:cleave",
     )
 
@@ -493,13 +488,11 @@ def _attack_roll_sources(
     attacker_has_advantage: bool,
     attacker_has_disadvantage: bool,
     heavy_disadvantage: bool,
-) -> tuple[AdvantageSources, bool]:
+) -> AdvantageSources:
     """Collect every advantage / disadvantage source for ONE attack roll by
     ``ctx.caster`` against ``target`` — the per-target half of
     ``resolve_attack`` (source ORDER is load-bearing: it is the order
-    ``AttackRolled.sources`` reports). Returns the typed sources plus the
-    target-keyed Vex flag (which ``resolve_attack`` ALSO feeds into the
-    Sneak Attack trigger). Split out so the Cleave chain rolls
+    ``AttackRolled.sources`` reports). Split out so the Cleave chain rolls
     its second attack through the exact same source geometry — for the
     chain's candidate the per-target maps (cover / help / vex / dodge /
     range) simply hold no entry, and its conditions are read off the
@@ -626,11 +619,7 @@ def _attack_roll_sources(
     # your next attack roll against that creature". No dedicated
     # ``AdvantageSource`` exists for mastery riders (the same "trait"
     # reuse as Heavy's) — the Literal is closed.
-    # ``target_attacker_has_advantage`` (below) folds this into the SAME
-    # boolean ``sneak_attack_triggers`` reads, so a vex-advantaged Rogue
-    # swing can Sneak Attack.
-    target_vex_advantage = bool(ctx.attacker_vex_advantage.get(target.entity_id))
-    if target_vex_advantage:
+    if ctx.attacker_vex_advantage.get(target.entity_id):
         adv_sources.append("trait")
         causes.append("Vex")
     # SRD 5.2 §Weapon Mastery — Sap: "that creature has
@@ -680,13 +669,10 @@ def _attack_roll_sources(
     # attack roll, "trait" would otherwise be appended twice; dedupe here
     # (order-preserving) so ``AttackRolled.sources`` stays set-like, as its
     # docstring promises.
-    return (
-        AdvantageSources(
-            advantage=tuple(_dedupe_preserve_order(adv_sources)),
-            disadvantage=tuple(_dedupe_preserve_order(dis_sources)),
-            causes=tuple(causes),
-        ),
-        target_vex_advantage,
+    return AdvantageSources(
+        advantage=tuple(_dedupe_preserve_order(adv_sources)),
+        disadvantage=tuple(_dedupe_preserve_order(dis_sources)),
+        causes=tuple(causes),
     )
 
 
@@ -716,6 +702,11 @@ def attacker_advantage_flags(ctx: ActivityResolutionContext) -> tuple[bool, bool
     the caster's own effects count here (target-side Faerie-Fire production is
     deferred — see the migration note); an absent/empty ``active_effects`` yields
     ``(False, False)`` (``normal``), byte-identical to the prior hardcode.
+
+    Both present are both returned: they cancel only once every source of the
+    roll is known (``resolve_mode``). SRD 5.2 Advantage/Disadvantage: "This is
+    true even if multiple circumstances impose Disadvantage and only one grants
+    Advantage or vice versa."
     """
     has_advantage = False
     has_disadvantage = False
@@ -729,9 +720,6 @@ def attacker_advantage_flags(ctx: ActivityResolutionContext) -> tuple[bool, bool
                 has_advantage = True
             elif ch.key == "flags.disadvantage.attack":
                 has_disadvantage = True
-    # Both present cancel to normal (SRD §Advantage and Disadvantage).
-    if has_advantage and has_disadvantage:
-        return False, False
     return has_advantage, has_disadvantage
 
 
@@ -770,12 +758,15 @@ def sneak_attack_triggers(
     weapon: Weapon | None,
     target: Combatant,
     *,
-    attacker_has_advantage: bool,
-    attacker_has_disadvantage: bool,
+    mode: AdvantageMode,
 ) -> bool:
     """SRD §Sneak Attack trigger: a Finesse-or-Ranged weapon hit made with
     Advantage, OR (the ally-adjacent alternative) an ally within 5 ft of the
     target who is not Incapacitated while the attacker is not at Disadvantage.
+
+    ``mode`` is the attack roll's own resolved mode, so every source of
+    Advantage and Disadvantage counts, and a roll whose sources cancel out has
+    neither.
 
     The ally-adjacent spatial predicate is evaluated orchestrator-side (a new
     consumer of ``spatial.py``) and delivered as the per-target
@@ -788,12 +779,12 @@ def sneak_attack_triggers(
     is_ranged = weapon.weapon_category in _RANGED_CATEGORIES
     if not (is_finesse or is_ranged):
         return False
-    if attacker_has_advantage:
+    if mode == "advantage":
         return True
     # Ally-adjacent alternative: an adjacent, non-Incapacitated ally (computed
     # orchestrator-side) while the attacker is not at Disadvantage.
     ally_adjacent = bool(ctx.sneak_attack_ally_adjacent.get(target.entity_id))
-    return ally_adjacent and not attacker_has_disadvantage
+    return ally_adjacent and mode != "disadvantage"
 
 
 # ── attack-bonus resolution ──────────────────────────────────────────────────
@@ -1133,8 +1124,7 @@ def _apply_on_hit_damage(
     governing_ability: str | None,
     *,
     is_crit: bool,
-    attacker_has_advantage: bool = False,
-    attacker_has_disadvantage: bool = False,
+    mode: AdvantageMode,
     source_id_override: str | None = None,
     half_on_miss: bool = False,
 ) -> int:
@@ -1142,6 +1132,8 @@ def _apply_on_hit_damage(
 
     ``half_on_miss`` is Potent Cantrip's miss: half of each type's roll, without
     what only a hit adds (Sneak Attack, a Hunter's Mark).
+
+    ``mode`` is the attack roll's resolved mode, which Sneak Attack asks for.
 
     ``source_id_override`` replaces the default attribution below
     — the Cleave chain passes ``"mastery:cleave"`` so its ``DamageApplied``
@@ -1220,13 +1212,7 @@ def _apply_on_hit_damage(
             and weapon is not None
             and not half_on_miss
             and not ctx.sneak_attack_spent.get(ctx.caster.entity_id)
-            and sneak_attack_triggers(
-                ctx,
-                weapon,
-                target,
-                attacker_has_advantage=attacker_has_advantage,
-                attacker_has_disadvantage=attacker_has_disadvantage,
-            )
+            and sneak_attack_triggers(ctx, weapon, target, mode=mode)
         ):
             sneak_dice = sneak_attack_dice(ctx)
             if sneak_dice:

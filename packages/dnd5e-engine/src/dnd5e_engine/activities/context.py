@@ -524,11 +524,9 @@ class ActivityResolutionContext:
     # outstanding? Projected by the orchestrator from ``live.vex_grants``
     # immediately before resolution; consumed in ``attack.py``, which folds
     # it into advantage via the existing ``"trait"`` AdvantageSource (no
-    # dedicated mastery-rider token exists — the Literal is closed) AND
-    # feeds the SAME boolean ``sneak_attack_triggers`` reads as
-    # ``attacker_has_advantage`` (a vex-advantaged Rogue swing can Sneak
-    # Attack). The one-use pop (mirrors ``target_help_advantage``'s
-    # ``_pop_help_grant``) is an orchestrator-side write after resolution.
+    # dedicated mastery-rider token exists — the Literal is closed). The
+    # one-use pop (mirrors ``target_help_advantage``'s ``_pop_help_grant``) is
+    # an orchestrator-side write after resolution.
     # Empty default keeps the golden corpus identical (no mastery geometry).
     attacker_vex_advantage: dict[str, bool] = field(default_factory=dict)
     # SRD 5.2 §Weapon Mastery — Sap: "If you hit a creature with
