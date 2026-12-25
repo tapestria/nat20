@@ -283,7 +283,7 @@ def test_a_repeat_save_that_ends_a_spell_names_it() -> None:
         act(handle, "char:wiz", intent_type="pass")
     monster_turn(handle)
     laughter = _spell("hideous-laughter", "Hideous Laughter")
-    assert _ends(live) == [("duration", "Uncontrollable Laughter", laughter)]
+    assert _ends(live) == [("freed", "Uncontrollable Laughter", laughter)]
 
 
 # ── the effect's owner, and explicit removal ────────────────────────────────

@@ -130,6 +130,8 @@ def test_a_success_at_the_end_of_a_turn_ends_the_spell(spell: str, ability: str)
     assert _held(live) & held == set()
     assert not combatant(live, FOE).conditions
     assert combatant(live, WIZ).concentration_effect_id is None
+    # Free of it, long before its duration is over.
+    assert events(live, EffectExpired)[-1].reason == "freed"
 
     _foes_turn(handle, live)
     assert len(_repeats(live)) == 2

@@ -463,6 +463,7 @@ async def test_a_hero_held_by_a_spell_gets_free(player: Player, dice: Dice, spel
         assert f"Brom tries to get free of {name}." in text
         if "check: rolls" in text and "Brom is no longer restrained." in text:
             assert "Mira concentrates on" not in text  # she did all along
+            assert "Restrained on Brom ends (freed)." in text
             assert f"Held by {name}" not in await turn_of(player, "Brom")
             assert "is not Grappled" in await player.denied("fight_action", action="escape_grapple")
             return

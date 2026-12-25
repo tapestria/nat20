@@ -116,6 +116,7 @@ def test_a_restrained_hero_gets_free_with_an_action(spell: str) -> None:
     ]
     assert "restrained" not in live.active_conditions[BROM]
     assert [e.condition for e in events(live, ConditionRemoved)] == ["restrained"]
+    assert [e.reason for e in events(live, EffectExpired) if e.target_id == BROM] == ["freed"]
     assert BROM not in get_live(handle).ways_out_by_entity
     # The plants, the webs and the tentacles are still there.
     assert combatant(live, WIZ).concentration_effect_id == f"effect:{spell}"
@@ -241,7 +242,8 @@ def test_help_wakes_an_ally(spell: str) -> None:
     act(handle, NIA, intent_type="help", target_id=BROM)
     assert events(live, CheckRolled) == []
     assert not live.active_conditions[BROM] & {"incapacitated", "unconscious", "charmed"}
-    assert [e.target_id for e in events(live, EffectExpired)][-1] == BROM
+    freed = events(live, EffectExpired)[-1]
+    assert (freed.target_id, freed.reason) == (BROM, "freed")
     assert live.help_grants == {}
 
 

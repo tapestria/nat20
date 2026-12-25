@@ -104,6 +104,10 @@ EffectExpiryReason = Literal[
     # SRD 5.2 brass dragons, Sleep Breath: "This effect ends for the target if
     # it takes damage".
     "damage",
+    # The creature got free: it made the save it repeats or the check of its action, or
+    # somebody shook it awake. SRD 5.2 Hold Person: "ending the spell on itself on a
+    # success".
+    "freed",
 ]
 
 CastFailedReason = Literal[

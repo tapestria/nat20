@@ -10277,7 +10277,7 @@ def _end_hold(
     identity: tuple[str, str, str],
     spec: dict[str, Any],
     *,
-    reason: EffectExpiryReason = "duration",
+    reason: EffectExpiryReason = "freed",
 ) -> None:
     """``identity``'s target is free of the spell or action of ``spec``: all of its
     effects end together. The caster's concentration ends with the last creature it
