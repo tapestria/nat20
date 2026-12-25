@@ -8,9 +8,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from dnd5e_engine import start_combat
+from dnd5e_engine.orchestrator import _get_live
 from mcp import Client
 
-from glitnir_mcp import fights
+from glitnir_mcp import battle, fights
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
 from tests.climbs import CLIMBS
@@ -143,6 +145,64 @@ async def test_counterspell_is_asked_as_a_monster_casts(player: Player, dice: Di
     text = await player.play("fight_action", action="react")
     assert "Mira casts Counterspell" in text
     assert "Mage 1 rolls a con save" in text
+
+
+async def test_a_countered_bonus_action_spell_is_told_and_the_fight_goes_on(
+    player: Player, dice: Dice
+) -> None:
+    """The Drider attacks, then casts with its Bonus Action."""
+    for seed in range(1, 40):
+        dice(seed)
+        await player.begin(WARDED)
+        text = await player.play("start_fight", monsters=["drider"], distance_ft=60)
+        while "Reaction (" in text:
+            text = await player.play("fight_action", action="react")
+            if "(countered)" in text:
+                break
+        if "(countered)" in text:
+            break
+    assert re.search(r"Drider 1 fails to cast [A-Z][A-Za-z ]+ \(countered\)", text), text
+    assert "Drider 1's turn begins" not in text
+    assert "Mira's turn: has action, bonus action, 30 ft of movement, reaction left" in text
+
+
+async def test_a_countered_hero_is_told_what_is_left_of_the_turn(
+    player: Player, dice: Dice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SRD 5.2 Counterspell: "the action, Bonus Action, or Reaction used to cast it is
+    wasted", and no more. The server plays no monster's Counterspell, so this Mage is
+    given one the way a character has it."""
+
+    async def with_a_counterspell(**fight: Any) -> Any:
+        started = await start_combat(**fight)
+        live = _get_live(started.handle)
+        for mage in live.encounter_ids:
+            live.spells_known_by_entity[mage] = ["counterspell"]
+            live.spell_slots_by_entity[mage] = {3: 1}
+        return started
+
+    monkeypatch.setattr(battle, "start_combat", with_a_counterspell)
+    una = MIRA | {
+        "name": "Una",
+        "class_levels": {"cleric": 5},
+        "subclass": "life-domain",
+        "spells": ["healing word", "guiding bolt", "sacred flame"],
+        "choices": ["background:intelligence+2,constitution+1"],
+    }
+    for seed in range(1, 40):
+        dice(seed)
+        await player.begin(una)
+        text = await player.play("start_fight", monsters=["mage"], distance_ft=30)
+        if "Una's turn: has" not in text:
+            continue
+        await player.play(
+            "fight_action", action="cast_spell", spell="healing word", targets=["Una"]
+        )
+        text = await player.play("fight_action", action="react")
+        if "(countered)" in text:
+            break
+    assert "Una fails to cast Healing Word (countered)" in text
+    assert "Una's turn: has action, 30 ft of movement, reaction left" in text
 
 
 async def test_only_a_prepared_shield_is_offered(player: Player, dice: Dice) -> None:
