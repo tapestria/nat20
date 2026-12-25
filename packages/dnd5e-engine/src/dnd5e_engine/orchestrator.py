@@ -89,6 +89,7 @@ from dnd5e_srd_data.schema.spell import (
     Spell,
     SpellComponent,
     SpellDurationUnits,
+    SpellEnding,
     SpellRangeUnits,
 )
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -137,7 +138,7 @@ from dnd5e_engine.activities.conjuration import (
 from dnd5e_engine.activities.context import ActivityResolutionContext
 from dnd5e_engine.activities.d20 import AdvantageSources, roll_d20_test
 from dnd5e_engine.activities.dice import roll_damage_part
-from dnd5e_engine.activities.effects import is_condition_immune
+from dnd5e_engine.activities.effects import effect_id_from_name, is_condition_immune
 from dnd5e_engine.activities.forced_movement import FORCED_MOVEMENT_RIDERS
 from dnd5e_engine.activities.formula import MissingSpellcastingAbilityError
 from dnd5e_engine.activities.monster_actions import (
@@ -170,6 +171,7 @@ from dnd5e_engine.activities.passive_stats import (
 )
 from dnd5e_engine.activities.preflight import average_damage, unresolvable_formula
 from dnd5e_engine.activities.resolver import resolve_activity
+from dnd5e_engine.activities.save import deal_failed_save_damage, spell_save_dc
 from dnd5e_engine.activities.scale import build_scale_values, feature_owners
 from dnd5e_engine.activities.teleport import TELEPORT_FEATURES, TELEPORT_SPELLS, Teleport
 from dnd5e_engine.areas import (
@@ -4127,7 +4129,7 @@ def _resolve_monster_attack_activities(
     # casts resolve straight off the monster's own activities, not a
     # fetched Spell). Monster concentration effects therefore remain
     # cascade-governed only — no timed expiry.
-    _record_effect_lifecycle_links(live, actor, pre_event_count)
+    _record_effect_lifecycle_links(live, actor, pre_event_count, actx=actx)
     _sync_legendary_resistance(live, pre_event_count)
     return taken
 
@@ -4692,14 +4694,14 @@ class _LiveCombat:
     # cascade. ``ActiveCondition.source_effect_id`` carries the same link on
     # each condition; this map is the orchestrator's per-effect index of it.
     conditions_by_effect: dict[tuple[str, str, str], list[str]] = field(default_factory=dict)
-    # SRD §Hold Person — end-of-turn repeat-save specs. Keyed by the
-    # Foundry-shaped identity tuple ``(target_id, effect.id, effect.origin)``;
-    # value is the list of pending saves the target rolls at the end
-    # of each of their turns. Each spec carries the ability, DC, the
-    # condition the spell applied, the source ``effect_name`` (for
-    # ``ConcentrationDropped`` projection), and the caster_id (used to
-    # clear ``concentration_chain`` on success). Populated by
-    # ``_record_effect_lifecycle_links``; consumed by ``_run_end_of_turn_saves``.
+    # How a creature gets free of an effect before its duration is over: the
+    # save it repeats (SRD 5.2 Hold Person), the check it can take an action
+    # to make (Entangle), damage or somebody who shakes it awake (Sleep).
+    # Keyed by the Foundry-shaped identity tuple ``(target_id, effect.id,
+    # effect.origin)``. Each spec carries the DC, the caster_id and, for a
+    # spell, its ``Spell.ending`` with every effect that ends together; for a
+    # stat-block action the ability and condition of its save. Written by
+    # ``_record_effect_lifecycle_links`` and ``_impose_action_condition``.
     repeat_save_on_turn_end: dict[tuple[str, str, str], list[dict[str, Any]]] = field(
         default_factory=dict
     )
@@ -5957,7 +5959,9 @@ def _end_webs_left(live: _LiveCombat, mover_id: str) -> None:
             continue
         cube = AreaTemplate(webs.shape, "cube", webs.size_ft, "target", includes_origin=True)
         if live.actor_zone.get(mover_id) not in area_cells(live.topology, cube, webs.origin, None):
-            _expire_effect(live, effect, "moved")
+            identity = (mover_id, effect.id, effect.origin)
+            for spec in live.repeat_save_on_turn_end.get(identity, []):
+                _end_hold(live, identity, spec, reason="moved")
 
 
 def _resolve_grapple_save_ability(target: Combatant) -> Ability:
@@ -7340,6 +7344,7 @@ def _emit_apply_damage(
         for effect in list(live.active_effects.get(event.target_id, [])):
             if effect.flags.get(_ENDS_ON_DAMAGE_FLAG):
                 _expire_effect(live, effect, "damage")
+        _answer_damage(live, event.target_id)
     # "The creature then has the Unconscious condition": a creature immune to
     # it is left at 1 Hit Point and is not knocked out (SRD 5.2 Immunity: "it
     # doesn't affect you in any way").
@@ -9232,6 +9237,16 @@ def _apply_teleport(
 # ── Concentration writeback ─────────────────────────────────────────────────
 
 
+def _begins_concentration(event: CombatEvent) -> bool:
+    """Whether ``event`` applies an effect its caster now concentrates on. The anchor of
+    a spell that goes on without a creature in it (``_end_hold``) begins nothing."""
+    return (
+        isinstance(event, EffectApplied)
+        and bool(event.effect.flags.get("concentration"))
+        and not event.effect.flags.get(_GOES_ON_FLAG)
+    )
+
+
 def _writeback_concentration(live: _LiveCombat, caster: Combatant, pre_event_count: int) -> None:
     """Project post-evaluation concentration events onto the caster's Combatant.
 
@@ -9251,7 +9266,7 @@ def _writeback_concentration(live: _LiveCombat, caster: Combatant, pre_event_cou
     new_events = live.event_log[pre_event_count:]
     tracked_name: str | None = None
     for ev in new_events:
-        if isinstance(ev, EffectApplied) and ev.effect.flags.get("concentration"):
+        if isinstance(ev, EffectApplied) and _begins_concentration(ev):
             # The active caster is the one who initiated this concentration
             # spell. ``EffectApplied`` carries ``target_id`` on the
             # embedded ActiveEffect (the affected combatant) but not the
@@ -9289,6 +9304,7 @@ def _record_effect_lifecycle_links(
     caster: Combatant,
     pre_event_count: int,
     *,
+    actx: ActivityResolutionContext | None = None,
     concentration_max_rounds: int | None = None,
 ) -> None:
     """Project this turn's effect-application events into persistent lifecycle state.
@@ -9316,15 +9332,10 @@ def _record_effect_lifecycle_links(
       branch. The orchestrator does not need IR-level parent links to
       observe this — the emit order is the load-bearing signal.
 
-    * ``repeat_save_on_turn_end[target_id]`` — when a save just failed
-      against the same target inside the same evaluator call and a
-      condition was then applied with a concurrent
-      ``EffectApplied(is_concentration=True)``, the target rolls a
-      repeat save at the end of each of its turns (SRD §Hold Person:
-      *"At the end of each of its turns, the target repeats the save,
-      ending the spell on itself on a success."*). We record the
-      ability + DC from the original failed save so the end-of-turn
-      hook can re-roll without re-parsing the IR.
+    * ``repeat_save_on_turn_end[identity]`` — for an effect of a spell whose
+      text gives a way out of it (``Spell.ending``), that way, with the DC of
+      the save that let the effect in, else the caster's spell save DC out of
+      ``actx``. Effects that end together share one spec.
 
     Linkage scope: only events emitted by THIS evaluator call (the
     ``pre_event_count`` slice). Events from prior turns have already
@@ -9344,7 +9355,7 @@ def _record_effect_lifecycle_links(
     new_conc_identities = [
         (ev.effect.target_id, ev.effect.id, ev.effect.origin)
         for ev in new_events
-        if isinstance(ev, EffectApplied) and ev.effect.flags.get("concentration")
+        if isinstance(ev, EffectApplied) and _begins_concentration(ev)
     ]
     if new_conc_identities:
         prior = [
@@ -9363,12 +9374,15 @@ def _record_effect_lifecycle_links(
     last_failed_save_by_target: dict[str, SaveRolled] = {}
     last_effect_by_target: dict[str, ActiveEffect] = {}
     for ev in new_events:
-        if isinstance(ev, SaveRolled) and not ev.succeeded:
+        if isinstance(ev, SaveRolled) and ev.cause == "activity" and not ev.succeeded:
             last_failed_save_by_target[ev.target_id] = ev
             continue
         if isinstance(ev, EffectApplied):
             applied = ev.effect
-            if applied.flags.get("concentration"):
+            _record_ending(
+                live, caster, applied, last_failed_save_by_target.get(applied.target_id), actx
+            )
+            if _begins_concentration(ev):
                 chain = live.concentration_chain.setdefault(caster.entity_id, [])
                 identity = (applied.target_id, applied.id, applied.origin)
                 if identity not in chain:
@@ -9381,28 +9395,6 @@ def _record_effect_lifecycle_links(
                 continue
             key = (ev.target_id, eff.id, eff.origin)
             live.conditions_by_effect.setdefault(key, []).append(ev.condition)
-            failed_save = last_failed_save_by_target.get(ev.target_id)
-            # Repeat-save lineage requires:
-            #   - a same-evaluation failed save on this target (the
-            #     spell's gating save, which the SRD repeat-save flow
-            #     mirrors at end-of-turn),
-            #   - the concurrent EffectApplied is a concentration effect
-            #     (SRD §Hold Person / §Hold Monster / §Dominate Person are
-            #     all concentration spells with the repeat-save clause).
-            # Non-concentration condition applies (e.g. ghoul claw →
-            # paralyzed, which is SRD instantaneous and has no repeat-save
-            # mechanic) are skipped.
-            if failed_save is not None and eff.flags.get("concentration"):
-                live.repeat_save_on_turn_end.setdefault(key, []).append(
-                    {
-                        "ability": failed_save.ability,
-                        "dc": failed_save.dc,
-                        "effect_name": eff.name,
-                        "condition": ev.condition,
-                        "caster_id": caster.entity_id,
-                        "source_id": failed_save.source_id,
-                    }
-                )
             continue
     # _writeback_concentration ran before this fold and pointed
     # concentration_effect_id at the new effect; _drop_concentration's
@@ -9418,10 +9410,81 @@ def _record_effect_lifecycle_links(
                 break
 
 
+def _record_ending(
+    live: _LiveCombat,
+    caster: Combatant,
+    applied: ActiveEffect,
+    failed_save: SaveRolled | None,
+    actx: ActivityResolutionContext | None,
+) -> None:
+    """Keep how ``applied``'s target gets free of it, if its spell's text says how. An
+    effect whose conditions the target is immune to holds nobody."""
+    ending = _spell_ending(applied)
+    target = _find_combatant(live, applied.target_id)
+    if actx is None or ending is None or target is None:
+        return
+    if applied.statuses and all(ac.source_effect_id != applied.id for ac in target.conditions):
+        return
+    assert applied.source is not None  # ``_spell_ending`` read it
+    identity = (applied.target_id, applied.id, applied.origin)
+    # Caught again by the same spell: one hold, and one save against it.
+    live.active_effects[applied.target_id] = [
+        *(
+            e
+            for e in live.active_effects[applied.target_id]
+            if (e.id, e.origin) != (applied.id, applied.origin)
+        ),
+        applied,
+    ]
+    for (target_id, *_), specs in live.repeat_save_on_turn_end.items():
+        for spec in specs:
+            if (
+                target_id == applied.target_id
+                and spec.get("spell_id") == applied.source.id
+                and spec["caster_id"] == caster.entity_id
+                and identity not in spec["effects"]
+            ):
+                spec["effects"].append(identity)
+                return
+    live.repeat_save_on_turn_end[identity] = [
+        {
+            "ability": ending.save.ability if ending.save is not None else None,
+            "dc": failed_save.dc if failed_save is not None else spell_save_dc(actx),
+            "caster_id": caster.entity_id,
+            "source_id": failed_save.source_id if failed_save is not None else applied.source.id,
+            "spell_id": applied.source.id,
+            "slot_level": actx.slot_level,
+            "ending": ending,
+            "effects": [identity],
+            "successes": 0,
+            "failures": 0,
+        }
+    ]
+
+
+def _spell_ending(effect: ActiveEffect) -> SpellEnding | None:
+    """``Spell.ending`` of the spell ``effect`` comes from, if that is about ``effect``."""
+    if effect.source is None or effect.source.kind != "spell":
+        return None
+    spell = get_lib_loader().get_spell(effect.source.id)
+    if spell is None or spell.ending is None:
+        return None
+    held = {
+        effect_id_from_name(pe.name)
+        for pe in spell.passive_effects
+        if pe.id in spell.ending.effects
+    }
+    return spell.ending if effect.id in held else None
+
+
 #: ``ActiveEffect.flags`` key marking a concentration anchor: the caster-side
 #: effect a concentration spell holds when its resolution applied no
 #: concentration effect of its own.
 _ANCHOR_FLAG: Final = "concentration_anchor"
+
+#: ``ActiveEffect.flags`` key of the anchor a running spell keeps its caster's
+#: concentration on once its last creature is free of it.
+_GOES_ON_FLAG: Final = "concentration_goes_on"
 
 
 def _anchor_identity(spell_slug: str, caster_id: str) -> tuple[str, str, str]:
@@ -9446,15 +9509,17 @@ def _apply_concentration_anchor(
     first ends the running one — otherwise its dependents would outlive it."""
     if spell is None or not spell.concentration:
         return
-    if any(
-        isinstance(ev, EffectApplied) and ev.effect.flags.get("concentration")
-        for ev in live.event_log[pre_event_count:]
-    ):
+    if any(_begins_concentration(ev) for ev in live.event_log[pre_event_count:]):
         return
-    identity = _anchor_identity(spell.slug, caster.entity_id)
-    if identity in live.concentration_chain.get(caster.entity_id, []):
+    if _anchor_identity(spell.slug, caster.entity_id) in live.concentration_chain.get(
+        caster.entity_id, []
+    ):
         _drop_concentration(live, caster.entity_id)
-    target_id, effect_id, origin = identity
+    _emit_anchor(live, caster.entity_id, spell)
+
+
+def _emit_anchor(live: _LiveCombat, caster_id: str, spell: Spell, **flags: bool) -> None:
+    target_id, effect_id, origin = _anchor_identity(spell.slug, caster_id)
     _emit(
         live,
         EffectApplied(
@@ -9463,7 +9528,7 @@ def _apply_concentration_anchor(
                 name=spell.name,
                 origin=origin,
                 target_id=target_id,
-                flags={"concentration": True, _ANCHOR_FLAG: True},
+                flags={"concentration": True, _ANCHOR_FLAG: True} | flags,
                 source=EffectSource(kind="spell", id=spell.slug, name=spell.name),
             )
         ),
@@ -9493,7 +9558,11 @@ def _fold_resolution_outcome(
     _apply_summon_requests(live, caster, actx)
     _writeback_concentration(live, caster, pre_event_count)
     _record_effect_lifecycle_links(
-        live, caster, pre_event_count, concentration_max_rounds=concentration_max_rounds
+        live,
+        caster,
+        pre_event_count,
+        actx=actx,
+        concentration_max_rounds=concentration_max_rounds,
     )
 
 
@@ -9663,7 +9732,7 @@ def _register_default_turn_hooks(live: _LiveCombat) -> None:
     and it runs after the ``rounds`` tick, so the corpus Rage's ``rounds: 10``
     stays the outer cap.
     ``engine:repeat-save`` is registered FIRST among the ``turn_end`` hooks: the
-    SRD repeat save (Hold Person / Hold Monster / Dominate Person) must resolve
+    SRD repeat save (Hold Person, Slow, Confusion) must resolve
     while its source effect is still live, so it runs before
     ``engine:duration-tick`` could expire that effect on the same boundary.
     Before F3a-follow-up this ran as a hand-placed call at two sites *above* the
@@ -9958,179 +10027,272 @@ def _expire_timed_effects_at_turn_end(live: _LiveCombat, actor_id: str) -> None:
 
 
 def _run_end_of_turn_saves(live: _LiveCombat, actor_id: str) -> None:
-    """SRD §Hold Person / §Hold Monster / §Dominate Person — *"At the end
-    of each of its turns, the target repeats the save, ending the spell
-    on itself on a success."*
+    """The saves ``actor_id`` repeats as its turn ends, one for each spell or
+    stat-block action that holds it. SRD 5.2 Hold Person: "At the end of each of
+    its turns, the target repeats the save, ending the spell on itself on a
+    success"."""
+    for identity, spec in _endings_of(live, actor_id):
+        if _repeats_now(live, identity, spec):
+            _repeat_save(live, identity, spec)
 
-    Walks ``live.repeat_save_on_turn_end[actor_id]`` and rolls one save
-    per pending spec. Emit order per spec: ``SaveRolled`` first, then
-    on success an ``EffectExpired(reason=duration)`` for the source
-    effect + ``ConditionRemoved`` for the applied condition (mirrors
-    the cascade ``_drop_concentration`` performs on concentration drop,
-    minus the ConcentrationDropped event — the caster keeps their
-    concentration if the target shakes free on their own turn). Also
-    clears the matching entry from ``concentration_chain[caster_id]``
-    so the caster's concentration tracking reflects the target's exit.
 
-    The repeat save applies the target's real ability modifier +
-    proficiency bonus (F1c, via ``actor_stats.save_modifier``), matching
-    the IR-level Save handler's per-target sidecar projection, and the d20
-    goes through the shared ``roll_d20_test`` primitive (F2c), with Advantage
-    from a species trait alone (``_avoided_with_advantage``).
-    """
-    # Collect every repeat-save spec keyed on the actor_id-prefixed
-    # identity tuples. Identity is (target_id, effect.id, effect.origin).
-    pending_keys = [k for k in live.repeat_save_on_turn_end if k[0] == actor_id]
-    if not pending_keys:
+def _endings_of(
+    live: _LiveCombat, entity_id: str
+) -> Iterator[tuple[tuple[str, str, str], dict[str, Any]]]:
+    """Each way out of what holds ``entity_id``, as long as the ones before it leave it
+    alive and held."""
+    for identity, specs in list(live.repeat_save_on_turn_end.items()):
+        for spec in list(specs) if identity[0] == entity_id else ():
+            held = live.repeat_save_on_turn_end.get(identity, ())
+            if entity_id not in live.dead_ids and any(spec is each for each in held):
+                yield identity, spec
+
+
+def _repeats_now(live: _LiveCombat, identity: tuple[str, str, str], spec: dict[str, Any]) -> bool:
+    """Whether the save of ``spec`` comes at the end of the turn that is ending."""
+    ending: SpellEnding | None = spec.get("ending")
+    if ending is None:
+        when = ["next_turn_end" if spec.get("once") else "turn_end"]
+    else:
+        when = list(ending.save.when) if ending.save is not None else []
+    if "next_turn_end" in when:
+        return not _effect_applied_during_current_turn(live, identity[0], identity)
+    if "turn_end_out_of_sight" in when:
+        here, caster = (live.actor_zone.get(i) for i in (identity[0], spec["caster_id"]))
+        return bool(here and caster) and not live.topology.has_line_of_sight(here, caster)
+    return "turn_end" in when
+
+
+def _answer_damage(live: _LiveCombat, entity_id: str) -> None:
+    """What damage does to the spells that hold ``entity_id``. SRD 5.2 Hypnotic
+    Pattern: "The spell ends for an affected creature if it takes any damage";
+    Dominate Person: "Whenever the target takes damage, it repeats the save"."""
+    if live.tracked_hp[entity_id] <= 0 and _target_kind_for(live, entity_id) != "character":
         return
-    # One lookup for the whole call: every spec here re-saves for ``actor_id``
-    # (the creature whose turn is ending), so the combatant is invariant across
-    # both loops. The ``else 0`` below cannot fire in practice — this function
-    # is only reached from the turn-advance path for a combatant that is in
-    # ``live.initiative`` — but ``_run_end_of_turn_saves`` runs inside the
-    # non-throwing turn-boundary contract, so a missing combatant degrades to an
-    # unmodified save rather than aborting the turn.
-    target = _find_combatant(live, actor_id)
-    for identity in pending_keys:
-        target_id, effect_id, origin = identity
-        specs = live.repeat_save_on_turn_end.get(identity, [])
-        surviving: list[dict[str, Any]] = []
-        for spec in specs:
-            ability = spec["ability"]
-            dc = int(spec["dc"])
-            condition = str(spec["condition"])
-            caster_id = str(spec["caster_id"])
-            # A stat-block action's save repeated once, "at the end of its next
-            # turn": not at the end of the turn that imposed the condition.
-            once: tuple[MonsterAction, ActionCondition] | None = spec.get("once")
-            if once is not None and _effect_applied_during_current_turn(live, actor_id, identity):
-                surviving.append(spec)
-                continue
-            # SRD 5.2 Conditions on the repeat save: the same auto-fail /
-            # disadvantage projection the activity save path gets, plus the
-            # Exhaustion D20-Test penalty. An unconditioned target projects
-            # nothing, so the seeded stream is unmoved.
-            save_proj = project_passive_save_modifiers(_condition_names(target)) if target else {}
-            ability_upper = ability.upper()
-            if ability_upper in save_proj.get("passive_save_auto_fail", []):
-                # SRD 5.2 Paralyzed / Stunned / Petrified / Unconscious —
-                # automatic failure, no d20 drawn (mirrors save_primitive).
-                roll_total, succeeded = 0, False
-                mode: AdvantageMode = "normal"
-                natural: int | None = None
-                roll_modifier = 0
-                roll_sources: list[AdvantageSource] = []
-                causes: list[str] = []
-                dice: list[int] = []
-            else:
-                modifier = (
-                    save_modifier(target, ability).total + d20_test_penalty(target.conditions)
-                    if target
-                    else 0
-                )
-                dis: tuple[AdvantageSource, ...] = (
-                    ("condition:target",)
-                    if ability_upper in save_proj.get("passive_save_dis", [])
-                    else ()
-                )
-                adv: tuple[AdvantageSource, ...] = (
-                    ("trait",)
-                    if target and condition in _avoided_with_advantage(live, target)
-                    else ()
-                )
-                named = (
-                    *(("Restrained",) if dis else ()),
-                    *((f"to end {condition.title()}",) if adv else ()),
-                )
-                sources = AdvantageSources(advantage=adv, disadvantage=dis, causes=named)
-                roll = roll_d20_test(live.rng, modifier, sources)
-                roll_total, succeeded = roll.total, roll.total >= dc
-                mode, natural, roll_modifier = roll.mode, roll.kept, roll.modifier
-                roll_sources = list(roll.sources)
-                causes = list(roll.causes)
-                dice = list(roll.dice)
-            # C18 §Monster action economy — Legendary Resistance: this save
-            # bypasses ``activities/save_primitive.roll_save`` entirely (it
-            # rolls its own d20 above), so the conversion is decided here,
-            # BEFORE ``SaveRolled`` is emitted, via the shared orchestrator-
-            # level helper (``_consume_armed_legendary_resistance`` — also
-            # used by the concentration check); ``LegendaryResistanceUsed``
-            # follows the ``SaveRolled``.
-            lr_remaining = (
-                _consume_armed_legendary_resistance(live, target)
-                if not succeeded and target is not None
-                else None
+    for identity, spec in _endings_of(live, entity_id):
+        ending: SpellEnding | None = spec.get("ending")
+        if ending is None:
+            continue
+        if ending.ends_on_damage:
+            _end_hold(live, identity, spec, reason="damage")
+        elif ending.save is not None and "damage" in ending.save.when:
+            _repeat_save(live, identity, spec, better=ending.save.advantage_on_damage)
+
+
+def _repeat_save(
+    live: _LiveCombat,
+    identity: tuple[str, str, str],
+    spec: dict[str, Any],
+    *,
+    better: bool = False,
+) -> None:
+    """One more save of ``identity``'s target against ``spec``, and what follows."""
+    target = _find_combatant(live, identity[0])
+    if target is None:  # pragma: no cover - whoever leaves takes its effects along
+        return
+    ending: SpellEnding | None = spec.get("ending")
+    repeated = ending.save if ending is not None else None
+    save = _roll_repeated_save(live, target, identity, spec, better=better)
+    if save.succeeded:
+        if repeated is None or not repeated.of_three or _third(spec, "successes"):
+            _end_hold(live, identity, spec)
+        return
+    if "once" in spec:
+        action, then = spec["once"]
+        for effect in list(live.active_effects.get(target.entity_id, [])):
+            if (effect.id, effect.origin) == identity[1:]:
+                _expire_effect(live, effect, "duration")
+        worse = _impose_action_condition(
+            live, spec["caster_id"], target.entity_id, action, then, save=save
+        )
+        if worse and action.outcome is not None:
+            _emit_outcome_text(
+                live, spec["caster_id"], action, [target.entity_id], action.outcome.then_text
             )
-            if lr_remaining is not None:
-                succeeded = True
-            save = SaveRolled(
-                target_id=actor_id,
-                ability=ability,
-                dc=dc,
-                roll_total=roll_total,
-                succeeded=succeeded,
-                advantage=mode,
-                natural=natural,
-                modifier=roll_modifier,
-                sources=roll_sources,
-                causes=causes,
-                dice=dice,
-                source_entity_id=caster_id,
-                source_id=spec.get("source_id"),
-                cause="repeat",
-            )
-            _emit(live, save)
-            if lr_remaining is not None:
-                _emit_legendary_resistance_used(live, actor_id, lr_remaining)
-            if not succeeded and once is None:
-                surviving.append(spec)
-                continue
-            if not succeeded and once is not None:
-                for effect in list(live.active_effects.get(actor_id, [])):
-                    if (effect.id, effect.origin) == (effect_id, origin):
-                        _expire_effect(live, effect, "duration")
-                worse = _impose_action_condition(live, caster_id, actor_id, *once, save=save)
-                if worse and once[0].outcome is not None:
-                    _emit_outcome_text(
-                        live, caster_id, once[0], [actor_id], once[0].outcome.then_text
-                    )
-                continue
-            # Save succeeded — the spell ends on the target. Expire the
-            # effect and remove its sourced condition. The caster's
-            # concentration_chain entry for this target is pruned so a
-            # future damage-driven CON save knows the target no longer
-            # carries this effect (the caster's concentration itself
-            # persists if other targets remain — SRD §Hold Person
-            # higher-slot casts target multiple humanoids).
-            _emit(
-                live,
-                EffectExpired(
-                    target_id=actor_id,
-                    effect_id=effect_id,
-                    origin=origin,
-                    reason="duration",
-                ),
-            )
-            _emit(
-                live,
-                ConditionRemoved(
-                    target_id=actor_id,
-                    condition=condition,
-                ),
-            )
-            live.conditions_by_effect.pop(identity, None)
-            chain = live.concentration_chain.get(caster_id)
-            if chain is not None:
-                survivors = [entry for entry in chain if entry != (target_id, effect_id, origin)]
-                if survivors:
-                    live.concentration_chain[caster_id] = survivors
-                else:
-                    live.concentration_chain.pop(caster_id, None)
-                    live.concentration_rounds_remaining.pop(caster_id, None)
-        if surviving:
-            live.repeat_save_on_turn_end[identity] = surviving
-        else:
-            live.repeat_save_on_turn_end.pop(identity, None)
+        return
+    if repeated is None or (repeated.of_three and not _third(spec, "failures")):
+        return
+    if repeated.failure_damage_activity is not None:
+        _hurt_again(live, target, spec, repeated.failure_damage_activity)
+    if repeated.failure_condition is not None:
+        _worsen(live, identity, spec, cast(ConditionType, repeated.failure_condition))
+    elif repeated.of_three:
+        # SRD 5.2 Contagion: "If the target fails three of the saves, the spell
+        # lasts for 7 days on it."
+        live.repeat_save_on_turn_end.pop(identity, None)
+
+
+def _third(spec: dict[str, Any], outcome: Literal["successes", "failures"]) -> bool:
+    spec[outcome] += 1
+    return bool(spec[outcome] >= 3)
+
+
+def _roll_repeated_save(
+    live: _LiveCombat,
+    target: Combatant,
+    identity: tuple[str, str, str],
+    spec: dict[str, Any],
+    *,
+    better: bool,
+) -> SaveRolled:
+    """The target's real ability modifier and proficiency bonus, under the
+    conditions it has now: SRD 5.2 Paralyzed and its like fail a Strength or
+    Dexterity save without a die, Restrained rolls Dexterity at Disadvantage.
+    Advantage comes from a species trait (``_avoided_with_advantage``), or from
+    the spell when damage asked for the save (``better``)."""
+    ability: Ability = spec["ability"]
+    dc = int(spec["dc"])
+    conditions = live.conditions_by_effect.get(identity) or [spec.get("condition", "")]
+    save_proj = project_passive_save_modifiers(_condition_names(target))
+    ability_upper = ability.upper()
+    if ability_upper in save_proj.get("passive_save_auto_fail", []):
+        roll = None
+        succeeded = False
+    else:
+        modifier = save_modifier(target, ability).total + d20_test_penalty(target.conditions)
+        hindered = ability_upper in save_proj.get("passive_save_dis", [])
+        kept_from = [c for c in conditions if c in _avoided_with_advantage(live, target)]
+        sources = AdvantageSources(
+            advantage=(*(("trait",) if kept_from else ()), *(("effect",) if better else ())),
+            disadvantage=("condition:target",) if hindered else (),
+            causes=(
+                *(("Restrained",) if hindered else ()),
+                *(f"to end {condition.title()}" for condition in kept_from),
+                *(("damaged",) if better else ()),
+            ),
+        )
+        roll = roll_d20_test(live.rng, modifier, sources)
+        succeeded = roll.total >= dc
+    # C18 §Monster action economy — Legendary Resistance: this save bypasses
+    # ``activities/save_primitive.roll_save``, so the conversion is decided here,
+    # BEFORE ``SaveRolled`` is emitted (``LegendaryResistanceUsed`` follows it).
+    lr_remaining = None if succeeded else _consume_armed_legendary_resistance(live, target)
+    save = SaveRolled(
+        target_id=target.entity_id,
+        ability=ability,
+        dc=dc,
+        roll_total=roll.total if roll else 0,
+        succeeded=succeeded or lr_remaining is not None,
+        advantage=roll.mode if roll else "normal",
+        natural=roll.kept if roll else None,
+        modifier=roll.modifier if roll else 0,
+        sources=list(roll.sources) if roll else [],
+        causes=list(roll.causes) if roll else [],
+        dice=list(roll.dice) if roll else [],
+        source_entity_id=spec["caster_id"],
+        source_id=spec.get("source_id"),
+        cause="repeat",
+    )
+    _emit(live, save)
+    if lr_remaining is not None:
+        _emit_legendary_resistance_used(live, target.entity_id, lr_remaining)
+    return save
+
+
+def _hurt_again(
+    live: _LiveCombat, target: Combatant, spec: dict[str, Any], activity_id: str
+) -> None:
+    """The damage a repeated save deals on a failure (SRD 5.2 Weird, Phantasmal Killer),
+    as strong as the slot the spell was cast with."""
+    caster = _find_combatant(live, spec["caster_id"])
+    spell = get_lib_loader().get_spell(spec["spell_id"])
+    if caster is None or spell is None:  # pragma: no cover - both held as the spell began
+        return
+    payload = _build_hydration_payload(live, caster=caster)
+    ctx = build_activity_context(
+        caster,
+        [target],
+        rng=live.rng,
+        event_emitter=_resolution_emitter(live, caster),
+        slot_level=spec["slot_level"],
+        base_spell_level=spell.level,
+        spellcasting_ability=None,
+        concentration=False,
+        source_passive_effects=[],
+        spell_book={},
+        passive_damage_modifiers=payload["passive_damage_modifiers"],
+        save_modifiers=payload["save_modifiers"],
+        undead_fortitude_holds=live.undead_fortitude_holds,
+    )
+    [activity] = [a for a in spell.activities if a.id == activity_id]
+    deal_failed_save_damage(cast(SaveActivity, activity), ctx)
+
+
+def _worsen(
+    live: _LiveCombat,
+    identity: tuple[str, str, str],
+    spec: dict[str, Any],
+    condition: ConditionType,
+) -> None:
+    """A failure turns what the spell gave into ``condition``, for the rest of its
+    duration: SRD 5.2 Sleep's Unconscious, Flesh to Stone's Petrified."""
+    target = _find_combatant(live, identity[0])
+    effect = _known_effect(live, *identity)
+    if target is None or effect is None or is_condition_immune(target, condition):
+        _end_hold(live, identity, spec)
+        return
+    _expire_identity(live, identity, "duration")
+    worse = effect.model_copy(update={"statuses": {condition}, "changes": []})
+    _emit(live, EffectApplied(effect=worse))
+    _emit(live, ConditionApplied(target_id=target.entity_id, condition=condition))
+    live.conditions_by_effect[identity] = [condition]
+    ending: SpellEnding = spec["ending"]
+    live.repeat_save_on_turn_end[identity] = [
+        spec | {"ending": ending.model_copy(update={"save": None})}
+    ]
+
+
+def _end_hold(
+    live: _LiveCombat,
+    identity: tuple[str, str, str],
+    spec: dict[str, Any],
+    *,
+    reason: EffectExpiryReason = "duration",
+) -> None:
+    """``identity``'s target is free of the spell or action of ``spec``: all of its
+    effects end together. The caster's concentration ends with the last creature it
+    held, unless the spell goes on without one (``SpellEnding.spell_goes_on``): then
+    the caster concentrates on the spell itself, as after a cast that caught nobody."""
+    ended = spec.get("effects", [identity])
+    caster_id = spec["caster_id"]
+    chain = live.concentration_chain.get(caster_id, [])
+    left = [entry for entry in chain if entry not in ended]
+    last = len(left) < len(chain) and not any(_still_holds(live, *entry) for entry in left)
+    ending: SpellEnding | None = spec.get("ending")
+    goes_on = ending is not None and ending.spell_goes_on
+    if last and not goes_on:
+        _drop_concentration(live, caster_id, reason=reason)
+    elif len(left) < len(chain):
+        live.concentration_chain[caster_id] = left
+    for each in ended:
+        _expire_identity(live, each, reason)
+    spell = get_lib_loader().get_spell(spec["spell_id"]) if last and goes_on else None
+    if spell is not None:
+        _emit_anchor(live, caster_id, spell, **{_GOES_ON_FLAG: True})
+        anchor = _anchor_identity(spell.slug, caster_id)
+        live.concentration_chain[caster_id] = [anchor]
+        _update_combatant(live, caster_id, concentration_effect_id=anchor[1])
+
+
+def _still_holds(live: _LiveCombat, target_id: str, effect_id: str, origin: str) -> bool:
+    return target_id not in live.dead_ids and any(
+        (e.id, e.origin) == (effect_id, origin) for e in live.active_effects.get(target_id, [])
+    )
+
+
+def _expire_identity(
+    live: _LiveCombat, identity: tuple[str, str, str], reason: EffectExpiryReason
+) -> None:
+    """End one effect, and report the end of each condition it gave."""
+    for effect in list(live.active_effects.get(identity[0], [])):
+        if (effect.id, effect.origin) == identity[1:]:
+            _expire_effect(live, effect, reason)
+    live.repeat_save_on_turn_end.pop(identity, None)
+    for condition in dict.fromkeys(live.conditions_by_effect.pop(identity, [])):
+        _emit(
+            live,
+            ConditionRemoved(target_id=identity[0], condition=cast(ConditionType, condition)),
+        )
 
 
 # ── Public seam ─────────────────────────────────────────────────────────────

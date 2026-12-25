@@ -76,9 +76,9 @@ AdvantageSource = Literal[
 
 # What kind of thing forced a saving throw: an activity of a spell, item,
 # feature, weapon rider or stat-block action; a weapon mastery (Topple); an
-# Unarmed Strike's Grapple or Shove; the repeat of a save at the end of the
-# target's turn (Hold Person); or the saving creature's own trait (Undead
-# Fortitude).
+# Unarmed Strike's Grapple or Shove; the repeat of a save against what holds the
+# creature (at the end of its turn for Hold Person, on damage for Dominate
+# Person); or the saving creature's own trait (Undead Fortitude).
 SaveCause = Literal["activity", "mastery", "contest", "repeat", "trait"]
 
 EffectExpiryReason = Literal[

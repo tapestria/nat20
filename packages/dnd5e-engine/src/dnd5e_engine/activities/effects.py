@@ -11,7 +11,7 @@ This module is the one translation seam between the two.
 its values are pinned to the ``ChangeMode`` Literal order (index == int key).
 
 The ``id``/``origin`` slug conventions MIRROR ``effects/ieffect2.py``
-(``_effect_id_from_name`` / ``_origin_from_name``) verbatim — the orchestrator
+(``effect_id_from_name`` / ``_origin_from_name``) verbatim — the orchestrator
 parses ``origin`` back into ``cast:<slug>:<caster_id>``, so any drift
 here breaks that round-trip.
 """
@@ -113,7 +113,7 @@ def _name_slug(name: str) -> str:
     return name.lower().replace(" ", "_")
 
 
-def _effect_id_from_name(name: str) -> str:
+def effect_id_from_name(name: str) -> str:
     """Synthesize an ActiveEffect.id from the effect name (mirrors ieffect2)."""
     return f"effect:{_name_slug(name)}"
 
@@ -230,7 +230,7 @@ def passive_effect_to_active_effect(
     """
     ends = _ends_on_a_turn(pe, ctx, target_id=target_id, caster_id=caster_id)
     return ActiveEffect(
-        id=_effect_id_from_name(pe.name),
+        id=effect_id_from_name(pe.name),
         name=pe.name,
         origin=_origin_from_name(pe.name, caster_id),
         target_id=target_id,
