@@ -1,17 +1,18 @@
 """Running a fight on the engine: from its stored start, to where it stands now.
 
-Nothing of a fight stays in memory between two calls. A fight is its starting
-specs, its dice seed and the actions and rulings since; the engine is
-deterministic, so playing those again gives the same fight, and a server can
-stop at any point without losing one. Everything the characters don't decide
-(monsters' turns, Legendary Actions, the turns of the fallen) is played here by
-fixed rules, and so is never stored.
+A fight is its starting specs, its dice seed and the actions and rulings since; the
+engine is deterministic, so playing those again gives the same fight, and a server can
+stop at any point without losing one. ``kept`` spares most of that playing, and nothing
+depends on it. Everything the characters don't decide (monsters' turns, Legendary
+Actions, the turns of the fallen) is played here by fixed rules, and so is never stored.
 """
 
 from __future__ import annotations
 
+import logging
+import pickle  # nosec B403
 import uuid
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from importlib.metadata import version
@@ -28,20 +29,30 @@ from dnd5e_engine import (
     adjudicate,
     advance_monster_turn,
     drain_pending_events,
+    freeze_combat,
     get_live,
     release_combat,
     resolve_legendary_resistance,
     start_combat,
     submit_player_intent,
+    thaw_combat,
 )
 from dnd5e_engine.death_saves import DeathSaveState
-from dnd5e_engine.events import CombatantJoined
+from dnd5e_engine.events import (
+    ActionOutcomeText,
+    CombatantJoined,
+    HealingApplied,
+    Unconscious,
+)
 from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.types.combat import Combatant
 from nat20_bridge.encounter import sanitize_name
 
 from glitnir_mcp.campaign import Command, Fight
+from glitnir_mcp.kept import SHELF, Kept
 from glitnir_mcp.srd import library
+
+_LOGGER = logging.getLogger("glitnir_mcp")
 
 # Turns nobody chose that may follow one action, before the fight counts as
 # stuck: monsters and fallen characters that can no longer reach an end.
@@ -78,18 +89,36 @@ def rules_version() -> str:
 
 _REFUSALS = frozenset({"cast_failed", "attack_failed", "move_failed"})
 
+# Of what was told already, all that a later story goes back to: a lycanthrope's curse.
+_LATER = (ActionOutcomeText, HealingApplied, Unconscious)
+
+
+@dataclass
+class _Answers:
+    """The players' answers to the Reactions the fight asks about, given in order."""
+
+    given: list[bool]
+    used: int = 0
+
+    def __call__(self, offer: ReactionOffer) -> bool:
+        if self.used == len(self.given):
+            raise _AskedError(offer)
+        self.used += 1
+        return self.given[self.used - 1]
+
 
 @dataclass
 class Battle:
     """A fight live in the engine, for the length of one call."""
 
     handle: CombatHandle
+    answers: _Answers
     characters: frozenset[str]
     names: dict[str, str]
     ground: GridTopology
-    # What the last action brought about, and everything since the fight began.
+    # What the last action brought about, and what the story needs of everything before.
     events: list[CombatEvent] = field(default_factory=list)
-    log: list[CombatEvent] = field(default_factory=list)
+    earlier: list[CombatEvent] = field(default_factory=list)
     stalled: bool = False
     # The Reaction the fight stopped to ask about. Nothing can happen in this
     # battle any more: the answer is given by playing the fight again with it.
@@ -138,13 +167,17 @@ class Battle:
             if isinstance(event, CombatantJoined):
                 self.names[event.entity_id] = sanitize_name(event.name)
         self.events += events
-        self.log += events
         return events
+
+    def told(self, count: int) -> None:
+        """The first ``count`` of the ``events`` are no news any more."""
+        self.earlier += [event for event in self.events[:count] if isinstance(event, _LATER)]
+        del self.events[:count]
 
     async def act(self, command: Command) -> None:
         """One action of a character, then every turn nobody has to choose.
         ``events`` holds what this one brought about."""
-        self.events.clear()
+        self.told(len(self.events))
         with self._until_asked():
             await submit_player_intent(self.handle, command.actor, command.intent)
             await self._after(self.collect())
@@ -153,7 +186,7 @@ class Battle:
     async def rule(self, ruling: Adjudication) -> None:
         """A change the assistant decided. It takes no turn, but may leave the
         current creature unable to go on with its own."""
-        self.events.clear()
+        self.told(len(self.events))
         with self._until_asked():
             adjudicate(self.handle, ruling)
             await self._after(self.collect())
@@ -166,6 +199,31 @@ class Battle:
         except _AskedError as asked:
             self.collect()
             self.question = asked.offer
+
+    async def play(self, commands: Sequence[Command | Adjudication]) -> None:
+        """Steps the engine once accepted."""
+        for command in commands:
+            if self.question is not None:
+                raise ReplayError("a Reaction is asked about before the last action")
+            if isinstance(command, Adjudication):
+                await self.rule(command)
+                continue
+            await self.act(command)
+            if self.refused():
+                raise ReplayError(f"{command.intent.intent_type} is refused now")
+
+    def keep(self, fight: Fight, steps: int) -> None:
+        """Let a later call go on from here, the first ``steps`` commands of ``fight``. Not
+        when it stopped in the middle of one to ask: the answer needs the state before."""
+        if self.question is not None:
+            return
+        rest = (self.names, self.events, self.earlier, self.stalled)
+        try:
+            frozen = pickle.dumps((freeze_combat(self.handle), rest), pickle.HIGHEST_PROTOCOL)
+        except Exception as exc:  # noqa: BLE001  # pickling may raise any, and the record is enough
+            _LOGGER.warning("a fight can't be kept in memory: %s", type(exc).__name__)
+            return
+        SHELF.keep(fight, steps, self.answers.used, frozen)
 
     def refused(self) -> bool:
         """Whether the engine turned the last action down with an event."""
@@ -223,21 +281,28 @@ def _ready_legendary_resistance(battle: Battle) -> None:
             resolve_legendary_resistance(battle.handle, monster_id)
 
 
-@asynccontextmanager
-async def replayed(fight: Fight) -> AsyncIterator[Battle]:
-    """``fight`` played up to its last stored action, open for one more.
+@contextmanager
+def _released_on_error(handle: CombatHandle) -> Iterator[None]:
+    try:
+        yield
+    except BaseException:
+        release_combat(handle)
+        raise
 
-    ``Battle.events`` holds the opening of a fight with no action yet. Raises
-    ``ReplayError`` when the engine refuses an action it once accepted."""
-    library()  # the engine reads the same cached entries
-    answers = iter(fight.reactions)
 
-    def choose(offer: ReactionOffer) -> bool:
-        taken = next(answers, None)
-        if taken is None:
-            raise _AskedError(offer)
-        return taken
+def _seated(fight: Fight, handle: CombatHandle, answers: _Answers) -> Battle:
+    return Battle(
+        handle=handle,
+        answers=answers,
+        characters=frozenset(member.entity_id for member in fight.party),
+        names={member.entity_id: member.name for member in fight.party}
+        | {foe.entity_id: foe.name for foe in fight.foes},
+        ground=GridTopology(fight.scene),
+    )
 
+
+async def _from_its_start(fight: Fight) -> Battle:
+    answers = _Answers(fight.reactions)
     started = await start_combat(
         session_id=f"mcp:{uuid.uuid4().hex}",
         party=[member.model_copy(deep=True) for member in fight.party],
@@ -245,36 +310,63 @@ async def replayed(fight: Fight) -> AsyncIterator[Battle]:
         grid_scene=fight.scene,
         rng_seed=fight.seed,
         active_effects=[effect.model_copy(deep=True) for effect in fight.effects],
-        choose_reaction=choose,
+        choose_reaction=answers,
     )
-    battle = Battle(
-        handle=started.handle,
-        characters=frozenset(member.entity_id for member in fight.party),
-        names={member.entity_id: member.name for member in fight.party}
-        | {foe.entity_id: foe.name for foe in fight.foes},
-        ground=GridTopology(fight.scene),
-    )
-    try:
+    with _released_on_error(started.handle):
+        battle = _seated(fight, started.handle, answers)
         # The engine hands the opening events back and queues them as well.
         battle.collect()
+        _ready_legendary_resistance(battle)
+        with battle._until_asked():
+            await battle._play_out()
+        if fight.commands:
+            # The last action may stop at a question. Its answer goes on from before it.
+            await battle.play(fight.commands[:-1])
+            battle.keep(fight, len(fight.commands) - 1)
+            await battle.play(fight.commands[-1:])
+        battle.keep(fight, len(fight.commands))
+    return battle
+
+
+async def _from_memory(fight: Fight, kept: Kept) -> Battle:
+    answers = _Answers(fight.reactions, kept.answers)
+    # Bytes that ``Battle.keep`` made in this very process.
+    combat, (names, events, earlier, stalled) = pickle.loads(kept.battle)  # nosec B301
+    handle = thaw_combat(combat, choose_reaction=answers)
+    with _released_on_error(handle):
+        battle = _seated(fight, handle, answers)
+        battle.names, battle.events, battle.earlier = names, events, earlier
+        battle.stalled = stalled
+        if kept.steps < len(fight.commands):
+            await battle.play(fight.commands[kept.steps :])
+            battle.keep(fight, len(fight.commands))
+    return battle
+
+
+async def _battle(fight: Fight) -> Battle:
+    if kept := SHELF.find(fight):
         try:
-            _ready_legendary_resistance(battle)
-            with battle._until_asked():
-                await battle._play_out()
-            for command in fight.commands:
-                if battle.question is not None:
-                    raise ReplayError("a Reaction is asked about before the last action")
-                if isinstance(command, Adjudication):
-                    await battle.rule(command)
-                    continue
-                await battle.act(command)
-                if battle.refused():
-                    raise ReplayError(f"{command.intent.intent_type} is refused now")
-        except IntentRejectedError as exc:
-            raise ReplayError(str(exc)) from exc
+            return await _from_memory(fight, kept)
+        except Exception as exc:  # noqa: BLE001  # whatever is wrong with a copy, the record is enough
+            _LOGGER.warning("a fight kept in memory can't go on: %s", type(exc).__name__)
+    try:
+        return await _from_its_start(fight)
+    except IntentRejectedError as exc:
+        raise ReplayError(str(exc)) from exc
+
+
+@asynccontextmanager
+async def replayed(fight: Fight) -> AsyncIterator[Battle]:
+    """``fight`` played up to its last stored action, open for one more.
+
+    ``Battle.events`` holds the opening of a fight with no action yet. Raises
+    ``ReplayError`` when the engine refuses an action it once accepted."""
+    library()  # the engine reads the same entries
+    battle = await _battle(fight)
+    try:
         yield battle
     finally:
-        release_combat(started.handle)
+        release_combat(battle.handle)
 
 
 __all__ = [

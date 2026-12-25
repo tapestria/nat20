@@ -16,6 +16,7 @@ from dnd5e_engine.testing import registry
 from mcp import Client
 
 from glitnir_mcp import battle, fights
+from glitnir_mcp.kept import SHELF
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
 from tests.conftest import BROM, MIRA, Player, hp_in
@@ -114,6 +115,7 @@ async def test_a_fight_goes_on_after_the_server_restarts(
     text = await player.play("fight_action", action="move", targets=["Ogre 1"])
     standing = text[text.index("Round ") :]
 
+    SHELF.clear()
     async with Client(create_server(Store(database))) as client:
         later = Player(client)
         later.code = player.code

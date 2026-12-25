@@ -11,6 +11,7 @@ import pytest
 from mcp import Client
 
 from glitnir_mcp import fights
+from glitnir_mcp.kept import SHELF
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store
 from tests.climbs import CLIMBS
@@ -107,6 +108,7 @@ async def test_a_question_waits_through_a_restart(
     player: Player, database: Path, dice: Dice
 ) -> None:
     await ask(player, dice)
+    SHELF.clear()
     async with Client(create_server(Store(database))) as client:
         later = Player(client)
         later.code = player.code

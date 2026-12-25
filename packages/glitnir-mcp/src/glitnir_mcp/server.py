@@ -324,8 +324,8 @@ class _Tools:
         self._searching = ThreadPoolExecutor(max_workers=1, thread_name_prefix="search")
         # Reading homebrew for them takes far longer, so it has a thread to itself.
         self._reading = ThreadPoolExecutor(max_workers=1, thread_name_prefix="read")
-        # Each action of a fight plays it again from the start, which can take a second and
-        # more. One at a time, so that calls for the same fight follow each other.
+        # A fight that isn't kept in memory is played again from its start, which can take a
+        # second and more. One at a time, so that calls for the same fight follow each other.
         self._fighting = ThreadPoolExecutor(max_workers=1, thread_name_prefix="fight")
         self._under_way: Counter[str] = Counter()
 
