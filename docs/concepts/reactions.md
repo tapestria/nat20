@@ -71,7 +71,7 @@ outcome.
 | Trigger | Fires when |
 |---|---|
 | `"hit_by_attack"` | The reactor is attacked (Shield) |
-| `"cast_spell"` | Another creature, friend or foe, casts a spell. Only Counterspell answers it: another spell armed for it stops nothing, and stays armed |
+| `"cast_spell"` | Another creature, friend or foe, casts a spell. Only Counterspell answers it: a `"ready"` with another spell, or none, is refused with `IntentRejectedError("trigger_invalid")` and spends nothing |
 | `"targeted_by_magic_missile"` | The reactor is targeted by Magic Missile |
 
 Opportunity attacks are separate: they need no arming. Every walk that leaves

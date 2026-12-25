@@ -235,12 +235,12 @@ C17 added an `eligible=` predicate to `_pop_pending_reaction` (the shared
 queue-pop primitive both Counterspell and readied-cast drains call): a
 candidate reaction that matches the trigger and owner is only popped when
 `eligible(reactor, pending)` also returns `True`. `_counterspelled`'s own
-`_eligible` closure checks three things: the armed spell is Counterspell;
-something pays for it at the readied level (`_readied_cast_eligible`, against
-BOTH slot pools, see below); and `_in_range_with_los(topology, reactor_zone,
-caster_zone, range.value)` with Counterspell's own range. A `"ready"` that
-names another spell, or none, for the `"cast_spell"` trigger therefore never
-fires: it stays armed and costs neither its slot nor the Reaction. A reactor or caster with no
+`_eligible` closure checks two things: something pays for the spell at the
+readied level (`_readied_cast_eligible`, against BOTH slot pools, see below);
+and `_in_range_with_los(topology, reactor_zone, caster_zone, range.value)`
+with Counterspell's own range. The armed spell is always Counterspell: a
+`"ready"` that names another spell, or none, for the `"cast_spell"` trigger is
+refused (`_reject_ready_that_never_fires`). A reactor or caster with no
 tracked cell skips the range check entirely — "no geometry ⇒ no penalty" is
 the engine-wide convention, unchanged. A
 candidate that fails `eligible` is left in `live.pending_reactions` (still

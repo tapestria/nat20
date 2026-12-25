@@ -574,6 +574,8 @@ class IntentRejectedError(CombatSeamError):
         # ``actor_incapacitated``.
         "actor_dead",
         "target_invalid",
+        # A ``ready`` whose spell nothing would ever fire (``_reject_ready_that_never_fires``).
+        "trigger_invalid",
         # SRD 5.2 Unarmed Strike — Grapple/Shove: the target must be within
         # reach (5 ft). Mirrors ``CastFailedReason``'s "out_of_range" but as
         # a direct raise (like Help's "target_invalid") since neither option
@@ -15719,6 +15721,21 @@ def _register_pending_reaction(live: _LiveCombat, actor_id: str, intent: PlayerI
     )
 
 
+def _reject_ready_that_never_fires(intent: PlayerIntent) -> None:
+    """Refuse to arm for ``"cast_spell"`` what no cast would ever fire. SRD 5.2
+    Counterspell alone is "a Reaction, which you take when you see a creature within 60
+    feet of yourself casting a spell"."""
+    if (
+        intent.intent_type == "ready"
+        and intent.reaction_trigger == "cast_spell"
+        and intent.spell_id != "counterspell"
+    ):
+        raise IntentRejectedError(
+            "trigger_invalid",
+            f"spell_id={intent.spell_id!r}: only counterspell can be readied for 'cast_spell'",
+        )
+
+
 def _drain_pre_resolution_reactions(
     live: _LiveCombat,
     current: Combatant,
@@ -16115,8 +16132,8 @@ def _counterspelled(live: _LiveCombat, current: Combatant, spell_id: str) -> boo
     Gates: the reactor must be able to pay for Counterspell at the readied
     level (``_cast_payable``) and be within its own ``range.value`` with
     line of sight. Another reactor's armed reaction is skipped, not
-    consumed, and so is any other spell armed for the trigger. One that is
-    asked must also see the caster ("when you see a creature").
+    consumed. One that is asked must also see the caster ("when you see a
+    creature").
     """
     counterspell = get_lib_loader().get_spell("counterspell")
     if counterspell is None:
@@ -16132,11 +16149,7 @@ def _counterspelled(live: _LiveCombat, current: Combatant, spell_id: str) -> boo
         return _in_range_with_los(live.topology, reactor_zone, caster_zone, int(range_ft))
 
     def _eligible(reactor: Combatant, pending: _PendingReaction) -> bool:
-        return (
-            pending.spell_id == counterspell.slug
-            and _readied_cast_eligible(live, reactor, pending)
-            and _reaches(reactor)
-        )
+        return _readied_cast_eligible(live, reactor, pending) and _reaches(reactor)
 
     popped = _pop_pending_reaction(
         live, "cast_spell", triggering_actor_id=actor_id, eligible=_eligible
@@ -16462,6 +16475,7 @@ async def _resolve_player_intent(
     """Refuse or resolve an ``intent`` whose actor may act now: the body of
     ``submit_player_intent``."""
     _reject_knock_out_not_melee(live, current, intent)
+    _reject_ready_that_never_fires(intent)
 
     # Turn-non-ending intents (move_mark / move / dash) dispatch through
     # their dedicated handlers and keep the actor on turn — see

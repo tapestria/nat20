@@ -2,7 +2,7 @@
 casting a spell. The creature makes a Constitution saving throw. On a failed save,
 the spell dissipates with no effect, and the action, Bonus Action, or Reaction used
 to cast it is wasted. If that spell was cast with a spell slot, the slot isn't
-expended." No other readied spell does that, and nothing else is wasted."""
+expended." No other spell can be readied for that, and nothing else is wasted."""
 
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from dnd5e_engine.events import (
     AttackRolled,
     CastFailed,
     IntentSubmitted,
-    ReactionTriggered,
     SpellCast,
     TurnEnded,
 )
@@ -81,7 +80,7 @@ def _begin(
         return start(list(party), seed=1, encounter=[encounter or foe()], **kwargs)
 
 
-def _ready(handle: CombatHandle, actor_id: str, spell_id: str, level: int) -> None:
+def _ready(handle: CombatHandle, actor_id: str, spell_id: str | None, level: int) -> None:
     act(
         handle,
         actor_id,
@@ -95,32 +94,17 @@ def _ready(handle: CombatHandle, actor_id: str, spell_id: str, level: int) -> No
 # ── what answers a spell being cast ──────────────────────────────────────────
 
 
-@pytest.mark.parametrize(("spell_id", "level"), [("vicious-mockery", 0), ("shield", 1)])
-def test_only_counterspell_answers_a_spell(spell_id: str, level: int) -> None:
-    """Another spell readied for that trigger stops nothing. Neither it, nor its slot,
-    nor the Reaction is spent, and it stays readied."""
-    handle, live = _begin(_mage(spells_known=[spell_id]), _hero())
-    _ready(handle, MAGE, spell_id, level)
-    act(handle, HERO, intent_type="cast_spell", spell_id="guiding-bolt", target_id=FOE)
-    assert events(live, CastFailed) == []
-    assert [e.spell_id for e in events(live, SpellCast)] == ["guiding-bolt"]
-    assert events(live, ReactionTriggered) == []
-    assert combatant(live, MAGE).reaction_available
-    assert live.spell_slots_by_entity[MAGE] == {1: 2, 3: 2}
-    assert [(r.owner_id, r.spell_id) for r in live.pending_reactions] == [(MAGE, spell_id)]
-
-
-def test_another_readied_spell_doesnt_stand_in_a_counterspells_way() -> None:
-    """The first in the initiative order has Shield readied, the second Counterspell."""
-    second = _mage("char:second", initiative=24, zone_id=cell_id(0, 2))
-    handle, live = _begin(_mage(spells_known=["shield"]), second, _hero())
-    _ready(handle, MAGE, "shield", 1)
-    _ready(handle, "char:second", "counterspell", 3)
-    act(handle, HERO, intent_type="cast_spell", spell_id="guiding-bolt", target_id=FOE)
-    assert [(e.actor_id, e.reaction_name) for e in events(live, ReactionTriggered)] == [
-        ("char:second", "counterspell")
-    ]
-    assert [e.reason for e in events(live, CastFailed)] == ["countered"]
+@pytest.mark.parametrize("spell_id", ["fireball", "shield", None])
+def test_nothing_but_counterspell_can_be_readied_against_a_spell(spell_id: str | None) -> None:
+    """It would never fire, so the one who asks for it is told, with the Action unspent."""
+    handle, live = _begin(_mage(spells_known=["fireball", "shield"]), _hero())
+    with pytest.raises(IntentRejectedError, match="only counterspell") as refused:
+        _ready(handle, MAGE, spell_id, 3)
+    assert refused.value.reason == "trigger_invalid"
+    assert events(live, IntentSubmitted) == []
+    assert combatant(live, MAGE).action_available
+    assert live.current_actor_id == MAGE
+    assert live.pending_reactions == []
 
 
 # ── what a countered spell spends ────────────────────────────────────────────

@@ -267,7 +267,7 @@ def test_a_raging_barbarian_cannot_cast(intent_type: str) -> None:
         intent_type=intent_type,
         spell_id="bless",
         target_id="char:hero",
-        **({"reaction_trigger": "cast_spell"} if intent_type == "ready" else {}),
+        **({"reaction_trigger": "hit_by_attack"} if intent_type == "ready" else {}),
     )
     assert [e.reason for e in events(live, CastFailed)] == ["no_spellcasting"]
     hero = combatant(live, "char:hero")
