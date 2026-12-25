@@ -28,7 +28,7 @@ class Kept:
 
     steps: int
     answers: int
-    # What those were, and the homebrew they were played with.
+    # What those were, and the homebrew that the fight names.
     past: bytes
     # Mostly the events so far, which shrink to a tenth.
     packed: bytes
@@ -84,16 +84,21 @@ class Shelf:
 
 
 def _start(fight: Fight) -> bytes:
+    return _hash(_opening(fight))
+
+
+def _opening(fight: Fight) -> str:
     """How the fight began, its dice seed and the rules version included."""
-    return _hash(fight.model_dump_json(exclude={"commands", "reactions"}))
+    return fight.model_dump_json(exclude={"commands", "reactions"})
 
 
 def _past(fight: Fight, steps: int, answers: int) -> bytes:
-    """The first steps and answers of the fight, and the homebrew the engine finds in this call:
-    what it reads that the record doesn't have."""
-    homebrew = [*srd.own_items().values(), *srd.own_monsters().values()]
-    played = [entry.model_dump_json() for entry in (*homebrew, *fight.commands[:steps])]
-    return _hash("\n".join([*played, repr(fight.reactions[:answers])]))
+    """The first steps and answers of the fight, and the homebrew it names up to there: what the
+    engine reads that the record doesn't have. An account may have hundreds of others."""
+    commands = [command.model_dump_json() for command in fight.commands[:steps]]
+    record = "\n".join([_opening(fight), *commands, repr(fight.reactions[:answers])])
+    own = (*srd.own_items().items(), *srd.own_monsters().items())
+    return _hash("\n".join([record, *(e.model_dump_json() for slug, e in own if slug in record)]))
 
 
 def _hash(text: str) -> bytes:

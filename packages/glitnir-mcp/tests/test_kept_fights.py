@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from dnd5e_engine.testing import registry
 
-from glitnir_mcp import battle
+from glitnir_mcp import battle, srd
 from glitnir_mcp.campaign import Fight
 from glitnir_mcp.kept import SHELF, Shelf
 from glitnir_mcp.server import create_server
@@ -192,10 +192,10 @@ async def test_an_older_database_is_not_played_on_from_the_newer_fight(
     assert "Dodge" in from_memory
 
 
-async def test_new_homebrew_has_the_fight_played_from_its_start(
+async def test_homebrew_that_is_not_in_the_fight_changes_nothing(
     player: Player, dice: Dice, acted: list[str]
 ) -> None:
-    """The engine reads homebrew while it plays, and a fight's record doesn't have it."""
+    """An account may have hundreds, from all its campaigns."""
     dice(4)
     await player.begin(BROM)
     await player.play("start_fight", monsters=["ogre"], distance_ft=60)
@@ -205,7 +205,7 @@ async def test_new_homebrew_has_the_fight_played_from_its_start(
     await player.play("create_monster", **wolf)
     acted.clear()
     await player.play("fight_action", action="end_turn")
-    assert acted == ["pass"] * 4
+    assert acted == ["pass"]
 
 
 async def test_a_fight_that_is_over_leaves_the_memory(player: Player) -> None:
@@ -256,6 +256,27 @@ def test_the_fights_in_memory_have_a_size_together() -> None:
     assert left == [0, 18, 19]  # the ones last used
     small.keep(fight.model_copy(update={"seed": 19}), 0, 0, noise)
     assert small._size == sum(len(kept.packed) for kept in small._fights.values()) <= 3500
+
+
+def test_a_change_to_homebrew_in_the_fight_has_it_played_from_its_start() -> None:
+    """The engine reads homebrew while it plays, and a fight's record only names it."""
+    foe = {"entity_id": "mon:1", "entity_type": "Monster", "name": "", "initiative": 1}
+    foe |= {"hp_current": 9, "hp_max": 9, "zone_id": "", "monster_template_slug": "frost-wolf"}
+    fight = Fight.model_validate(
+        {"rules": "", "seed": 0, "party": [], "scene": {"width": 5, "height": 5}} | {"foes": [foe]}
+    )
+    wolf = srd.lookup("monsters", "wolf").model_copy(update={"slug": "frost-wolf"})
+    other = wolf.model_copy(update={"slug": "ash-wolf"})
+    shelf = Shelf()
+    try:
+        srd.use_monsters([wolf])
+        shelf.keep(fight, 0, 0, b"")
+        srd.use_monsters([wolf, other])
+        assert shelf.find(fight)
+        srd.use_monsters([wolf.model_copy(update={"ac": 30}), other])
+        assert shelf.find(fight) is None
+    finally:
+        srd.use_monsters([])
 
 
 def test_only_a_copy_of_the_same_past_is_found() -> None:
