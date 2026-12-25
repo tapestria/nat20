@@ -205,6 +205,23 @@ async def test_magic_resistance_rolls_twice(player: Player, dice: Dice) -> None:
     assert any(once < twice for once, twice in pairs)
 
 
+@pytest.mark.parametrize("without", [[], ["Invisibility"]])
+async def test_a_monster_made_from_an_invisible_one_is_invisible(
+    player: Player, without: list[str]
+) -> None:
+    await player.begin(BROM)
+    made = await player.play(
+        "create_monster",
+        name="Gale",
+        description="A wind with a will.",
+        based_on="invisible stalker",
+        without=without,
+    )
+    assert ("- Invisibility:" in made) == (not without), made
+    text = await player.play("start_fight", monsters=["gale"], distance_ft=60)
+    assert bool(re.search(r"^- Gale 1: .*, invisible", text, re.M)) == (not without), text
+
+
 async def test_the_sheet_says_what_the_storyteller_applies(player: Player) -> None:
     await player.begin()
     made = await player.play(

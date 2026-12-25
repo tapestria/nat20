@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Iterable, Iterator, Sequence
 from contextlib import asynccontextmanager
 from itertools import count, takewhile
 from string import ascii_lowercase, ascii_uppercase
-from typing import Any, Literal, cast
+from typing import Any, Literal, cast, get_args
 
 from dnd5e_engine import (
     Adjudication,
@@ -54,6 +54,7 @@ from nat20_bridge.models import full_ability
 from nat20_bridge.narrate import act_names, narrate
 
 from glitnir_mcp import grants, npcs, picks, srd
+from glitnir_mcp import monsters as stat_blocks
 from glitnir_mcp.actions import (
     NOT_PLAYED,
     ONE_OF_ITS_AREA,
@@ -109,6 +110,10 @@ _BROKEN = "its record no longer plays back"
 _NOT_PLAYED_THERE = (
     "On a map from make_map, doors stand open, and things that block the way also block sight. "
     "Light, traps and the harm of fire or lava aren't played. make_ruling covers those."
+)
+# An app that keeps an old list of tools doesn't show the newer ones.
+_OTHER_MAPS = (
+    f"On open-field, with nothing in the way. Other maps: {', '.join(get_args(MapName)[1:])}."
 )
 _WITH_HEIGHTS = (
     "This map has heights. One goes up and down by the steps only. Distance counts the height, and "
@@ -171,8 +176,12 @@ async def start(
             for cell, character in zip(ours[: len(party)], party, strict=True)
         ],
         scene=field.scene,
+        map_name=None if map_file is not None else map_name,
         map_code=map_code(map_file),
-        effects=[effect for c in party for effect in roll_bonuses(c.id, c.build)],
+        effects=[
+            *(effect for c in party for effect in roll_bonuses(c.id, c.build)),
+            *(effect for member in (*foes, *helpers) for effect in _lasting(member)),
+        ],
         foes=[*foes, *helpers],
     )
     async with replayed(campaign.fight) as battle:
@@ -182,6 +191,8 @@ async def start(
         elif map_name != "open-field":
             # A map that the player saved can have the same name.
             lead.append(f"On the built-in map {map_name}.")
+        else:
+            lead.append(_OTHER_MAPS)
         if battle.ground.has_heights:
             lead.append(_WITH_HEIGHTS)
         return _report(campaign, battle, lead="\n".join(filter(None, lead)), whole=True)
@@ -223,6 +234,11 @@ def _member(
     return member.model_copy(
         update={"entity_id": npc.id, "name": npc.name, "hp_current": npcs.hp(npc, block)}
     )
+
+
+def _lasting(member: EncounterMemberSpec) -> list[ActiveEffect]:
+    block = srd.lookup("monsters", member.monster_template_slug or "")
+    return stat_blocks.lasting(member.entity_id, block)
 
 
 def _stat_block(campaign: Campaign, name: str) -> str:
@@ -1078,7 +1094,7 @@ def _report(
 def _question(battle: Battle, asked: ReactionOffer) -> str:
     """The Reaction the fight stopped at, and what each answer does."""
     view, who = battle.view, battle.names[asked.reactor_id]
-    health = _health(battle, _reactor(battle, asked))
+    health = health_of(battle, _reactor(battle, asked))
     foe = battle.names[asked.triggering_actor_id]
     spell = srd.lookup("spells", asked.spell_id).name
     if asked.trigger == "hit_by_attack":
@@ -1236,7 +1252,7 @@ def _standing(campaign: Campaign, battle: Battle, *, whole: bool) -> str:
     grid = _running(campaign).scene
     homebrew = _homebrew(_running(campaign))
     present = [c for c in view.initiative if c.entity_id not in view.dead_ids]
-    letters = _letters(battle, present)
+    letters = letters_of(battle, present)
     drawing = draw(grid, {view.actor_zone[i]: letter for i, letter in letters.items()}, whole=whole)
     code = _running(campaign).map_code
     lines += [f"On the map{f' {code}' if code else ''} (column,row; one cell is 5 ft):", *drawing]
@@ -1272,7 +1288,7 @@ def _homebrew(fight: Fight) -> set[str]:
     }
 
 
-def _letters(battle: Battle, present: list[Combatant]) -> dict[str, str]:
+def letters_of(battle: Battle, present: list[Combatant]) -> dict[str, str]:
     """A letter for each creature on the map: capitals for the players' side,
     in an order that stays the same as others fall."""
     ours, theirs = iter(ascii_uppercase), iter(ascii_lowercase)
@@ -1350,8 +1366,8 @@ def _placed(battle: Battle, creature: Combatant, here: str, mark: str) -> str:
     ground = battle.ground
     away = ground.distance_ft(here, zone)
     parts = [
-        _health(battle, creature),
-        *(["ally"] if _ally(battle, entity_id) else []),
+        health_of(battle, creature),
+        *(["ally"] if is_ally(battle, entity_id) else []),
         f"at {zone}{_height(zone, ground)}" + (f", {away} ft away" if away else ""),
         *_hidden(here, zone, battle),
         *sorted(view.active_conditions.get(entity_id, set())),
@@ -1368,7 +1384,7 @@ def _height(zone: str, ground: GridTopology) -> str:
     return f", {level(feet)}" if feet else ""
 
 
-def _ally(battle: Battle, entity_id: str) -> bool:
+def is_ally(battle: Battle, entity_id: str) -> bool:
     """On the party's side and played by the server."""
     view = battle.view
     return battle.with_the_party(view, entity_id) and not battle.controlled(view, entity_id)
@@ -1380,7 +1396,7 @@ def _hidden(here: str, zone: str, battle: Battle) -> list[str]:
     return ["behind half cover"] if battle.ground.cover_between(here, zone) == "half" else []
 
 
-def _health(battle: Battle, creature: Combatant) -> str:
+def health_of(battle: Battle, creature: Combatant) -> str:
     """The players' own creatures by the number, a foe as the players see it.
     SRD 5.2 Bloodied: "at half its Hit Points or fewer"."""
     view, entity_id = battle.view, creature.entity_id
@@ -1407,8 +1423,8 @@ def _dying(creature: Combatant) -> str:
 
 
 @asynccontextmanager
-async def as_it_stands(campaign: Campaign) -> AsyncIterator[Battle | None]:
-    """The running fight, for looking at, or ``None``."""
+async def as_it_stands(campaign: Campaign, *, keeps: bool = True) -> AsyncIterator[Battle | None]:
+    """The running fight, for looking at, or ``None``. ``keeps`` as in ``replayed``."""
     fight = campaign.fight
     if fight is None:
         yield None
@@ -1416,7 +1432,7 @@ async def as_it_stands(campaign: Campaign) -> AsyncIterator[Battle | None]:
     why = _UPDATED
     if fight.rules == rules_version():
         try:
-            async with replayed(fight) as battle:
+            async with replayed(fight, keeps=keeps) as battle:
                 if _matches(campaign, battle):
                     yield battle
                     return
@@ -1450,4 +1466,16 @@ async def end(campaign: Campaign) -> str:
         return _close(campaign, None, ending)
 
 
-__all__ = ["MAX_AT_PARTY_SIDE", "MAX_FOES", "act", "as_it_stands", "end", "rule", "show", "start"]
+__all__ = [
+    "MAX_AT_PARTY_SIDE",
+    "MAX_FOES",
+    "act",
+    "as_it_stands",
+    "end",
+    "health_of",
+    "is_ally",
+    "letters_of",
+    "rule",
+    "show",
+    "start",
+]

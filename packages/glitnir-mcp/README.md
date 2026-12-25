@@ -193,6 +193,18 @@ making a new item or monster.
 | `tavern` | Tables, a counter and a kitchen |
 | `town-street` | Houses, alleys, a cart and a stall |
 | `camp` | Tents and a palisade with a gate |
+| `crypt` | A nave between burial cells, with foes on both sides |
+| `castle-courtyard` | A gate to force, and archers on a wall 10 ft up with two stairs |
+| `ship-deck` | A main deck, a quarterdeck with two ladders to hold, and the sea around |
+| `gorge-bridge` | A gorge nobody can climb into, a broad bridge and a narrow one |
+| `mine` | A pit with a ramp at each end, and two tunnels round it |
+| `swamp` | Mud, dry islands and a winding firm path in plain view |
+| `rooftops` | Four roofs joined by planks, with the streets 15 ft below |
+| `sewer` | Two narrow ledges, foul water between them and side tunnels |
+| `arena` | Open sand with foes on every side |
+| `throne-room` | A hall with guards behind pillars and a throne 10 ft up, for the foe named first |
+| `tower-stairs` | A stair along the walls of a tower, up to a gallery 20 ft up |
+| `hilltop-ruin` | Broken walls on a hill for the party to hold, with three ways up |
 
 Walls block movement and sight. Low things such as tables give half cover, and rough ground costs
 double movement. Monsters find their way round. Every reply in a fight draws the map, with a
@@ -209,9 +221,10 @@ stands on rough ground, because the letter hides it.
 - Water, rubble, bushes, webs, lava and campfires cost double movement. Their harm isn't played.
 - Light and traps aren't played either. `make_ruling` covers those.
 
-A map can have ground at different heights, such as a tower, a gallery or a canal:
+Some built-in maps have ground at different heights, and one from `make_map` can have it too, such as
+a tower, a gallery or a canal:
 
-- The drawing counts steps of 5 ft up from the lowest ground, which is `.`, then `1`, `2` and so on.
+- The drawing counts steps of 5 ft up from the lowest bare ground, which is `.`, then `1`, `2` and so on.
   `^`, `v`, `<` and `>` are steps and point up. A line below it gives the heights in feet, and the
   lines of the creatures say who stands how high.
 - Everyone goes up and down by the steps only. When an edge is in the way, the reply names the steps
@@ -226,6 +239,39 @@ starts and in `get_campaign`, and otherwise only around the creatures.
 
 Everyone starts where the map's picture shows their letter. A fight keeps its map even when the map is
 deleted later.
+
+### The page of a fight
+
+On the hosted server, `start_fight` and `get_campaign` end with a link for the players. The page
+behind it draws the map in color and follows the fight by itself, on a phone too:
+
+- It shows the campaign's name, the round, whose turn it is, and everyone with the letter the chat
+  uses, their place, health and conditions. Heroes and allies have their Hit Points as a number, foes
+  only words such as "hurt" and "Bloodied". The ground under Web, Entangle and Black Tentacles is
+  marked while the caster concentrates on the spell, and a Spiritual Weapon on its square.
+- A foe that no hero can see isn't there at all: one behind a wall, one that is Invisible, or any while
+  the heroes are Blinded or down. What only an ally sees doesn't count. The engine decides that, as it
+  does for spells.
+  The assistant's replies still name every foe, so whoever plays and wants a surprise looks at the
+  page and not at the list in the chat.
+- Of a bigger map than 26 squares on a side, and of the open field, it shows the part around the
+  creatures and spells it shows.
+- A campaign keeps its link. After a fight the page says that it is over, and shows the next one when
+  that starts.
+
+**The page is private at first.** It opens only for the player whose campaign it is, after signing in
+there with the account they chose when they connected Glitnir to the chat. The browser stays signed in
+for 30 days, or until "Sign out" at the foot of the page. Everyone else is told that the map is private,
+and nothing of the campaign, not even its name.
+
+To let the others at the table watch, the player presses **Let anyone with the link watch** on the
+page. Then everyone who has the link sees it, without an account, and a page that a friend has open
+already shows the map a few seconds later. **Make it private again** takes it back as quickly. It
+counts for all fights of the campaign.
+
+Whoever watches sees what the page shows and nothing else: no Armor Class, no Hit Points of foes, no
+stat blocks, secrets, rulings, campaign code or account. The link can't be used to play. It ends when
+the campaign or the account is deleted.
 
 ## Places in a fight
 
@@ -498,7 +544,7 @@ of Glitnir can list the rulings by rule, without campaign codes, with the reason
 A player signs in with a free account, and the campaigns are there in every chat. A campaign opens
 only for the account that began it. `list_campaigns` shows them, each with its code. `search_srd`,
 `get_srd_entry` and `roll_dice` need no account. The server keeps nothing about a player but the
-account's id.
+account's id, and until when a browser is signed in to the page of a fight.
 
 An account can have 50 campaigns, each with a name of its own. A campaign holds 6 living and 20
 characters in all. `delete_campaign` removes a campaign for good. The
@@ -609,6 +655,14 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
   is on the account: run them again with the newer version. Homebrew that a player removes while the
   older version runs is still on the account when the newer one is back. So copy the data folder
   before switching versions.
+- The page of a campaign's fights has a random code of its own, which the database keeps as it is,
+  with whether the page is shared. `--export-account` prints both. A campaign gets the code with its
+  first fight on a server with `--pages-client-id`. Without its campaign there is no page.
+- A browser that signed in on a page has a random value in a cookie. The database keeps the hash of it,
+  the account's id and when it ends, 30 days later. An account has 20 of these at most, and a new one
+  ends the oldest. Those that have ended are removed at the next sign-in of anybody.
+  `--export-account` lists them, and `--delete-account` removes them. A version from before the pages
+  knows nothing of them: run its `--delete-account` again with the newer one.
 - `--rulings` lists all rulings by SRD rule.
 - `--export CODE` prints everything kept about a campaign as JSON, and `--delete CODE` removes it
   for good, also while the server is running. Both refuse a campaign that has an owner. Copies of
@@ -631,11 +685,55 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
   doesn't take, such as a name that is too long, is turned away before that: it isn't counted or
   logged.
 
+`--pages-client-id` turns on the pages of fights. They are below `/f/` on the host of
+`--public-url`, so anything in front of the server must pass that path on. Without the option there
+are no pages and no links, and what is below `/f/` doesn't exist. It needs [sign-in](#accounts),
+because a page opens at first only for the account that keeps the campaign. Whoever hosts the server
+registers a client for it at their sign-in service:
+
+- a public client, without a secret, for the authorization code flow with PKCE (`S256`)
+- the scope `openid`
+- the redirect address `<public host>/f/signed-in`, such as `https://rules.example.com/f/signed-in`
+
+The id of that client is the option's value. The service must say where its addresses are at
+`/.well-known/openid-configuration` and sign its ID tokens with RS256.
+
+- The browser is sent to the service and comes back with a code, which the server trades for an ID token.
+  It takes the account's id from that and drops all tokens. It asks without a `resource`, so the
+  access token that comes along opens nothing at `/mcp`. The service isn't told which page it is for.
+- Whether a browser may see a page is decided anew for every request. A private page answers 403 with
+  the same text for every campaign.
+- The two cookies, one for ten minutes from the start of a sign-in and one for the 30 days after it, are
+  `HttpOnly` and `SameSite=Lax`, and on an https address `Secure` with the prefix `__Host-`. The
+  buttons work only from the page itself.
+- Whoever is signed in to an account that doesn't have the campaign can sign in with another one: the
+  server then sends `prompt=login` along, so that the service asks again who it is.
+- Signing in has limits of its own: 30 codes a minute are traded for one page and 300 for all together.
+  Whoever is signed in or watches notices nothing of them. Somebody with the link who sends made-up
+  codes can use them up, and nobody can sign in for that page until they stop. The server waits 5
+  seconds at most for each answer of the service. Only others who sign in may wait meanwhile, not
+  whoever plays or watches.
+- Looking changes nothing. A page takes the fight as it was saved last, from the copy in memory or
+  else from its start, in a thread beside the tools' calls, and never changes the campaign or that
+  copy.
+- One drawing is made for each saved change, however many people watch, and the drawings used last
+  stay in memory, up to 8 MB. An open page asks every 3 seconds whether there is anything new, down to
+  every 10 when nothing happens for a while, and not at all in a tab that nobody looks at. While there
+  is nothing new, the answer is an empty 304 that reads only the campaign's version and who may look.
+- Each page answers 6,000 requests a minute, which is 300 viewers, and all together 20,000, apart from
+  the limits on calls. The requests of a page's owner are counted by themselves, so that no crowd keeps
+  the owner from making it private. So are those for pages that don't exist, up to 2,000: whoever tries
+  out codes closes no page.
+- Pages load their script and their style from the same host and nothing from anywhere else. Search
+  engines are told to leave them out, the address isn't sent on to other sites, and nothing on the
+  way may store them.
+
 ### Accounts
 
 `--sign-in-issuer` names the OAuth service that keeps the accounts, written exactly as the `iss` of
 its tokens, and `--public-url` the full address that players connect to. Only the two together work.
-The server only checks tokens and holds no secret of that service.
+The server only checks tokens and holds no secret of that service. For the pages of fights it is
+also [a client of it](#http).
 
 - A call without an account to any tool but `search_srd`, `get_srd_entry` and `roll_dice` gets a 401
   that says where to sign in, as the

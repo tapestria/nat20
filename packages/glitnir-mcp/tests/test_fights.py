@@ -55,7 +55,7 @@ async def fight_on(player: Player, text: str, *, calls: int = 200) -> str:
         elif away > 5:
             text = await player.play("fight_action", action="end_turn")
         else:
-            weapon = "longsword" if turn(text) == "Brom" else "quarterstaff"
+            weapon = "longsword" if "Brom" in (turn(text) or "") else "quarterstaff"
             text = await player.play("fight_action", action="attack", targets=[foe], weapon=weapon)
     raise AssertionError(f"no end after {calls} calls:\n{text}")
 

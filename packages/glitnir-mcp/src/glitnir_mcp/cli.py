@@ -18,10 +18,12 @@ from glitnir_mcp.campaign import MAX_LIVING
 from glitnir_mcp.errors import GameError
 from glitnir_mcp.limits import Limits
 from glitnir_mcp.map_server import LEAST_KEY, MapServer
+from glitnir_mcp.pages import PATH, SIGNED_IN, add_pages
 from glitnir_mcp.search_model import SEARCH_MODEL, ModelError, check_extra, fetch, load
 from glitnir_mcp.server import create_server
-from glitnir_mcp.signin import add_sign_in, address
+from glitnir_mcp.signin import Issuer, add_sign_in, address
 from glitnir_mcp.store import MOST_CAMPAIGNS, Store
+from glitnir_mcp.visiting import Door
 
 if TYPE_CHECKING:
     from glitnir_mcp.meaning import Meaning
@@ -80,6 +82,12 @@ def _parser() -> argparse.ArgumentParser:
         metavar="URL",
         help="HTTP: the full address players connect to, such as https://rules.example.com/mcp. "
         "Needs --sign-in-issuer",
+    )
+    parser.add_argument(
+        "--pages-client-id",
+        metavar="ID",
+        help="HTTP with sign-in: gives each campaign a page that shows its fights live. ID is a "
+        "public client at the sign-in service, by which players sign in there",
     )
     parser.add_argument(
         "--maps-url",
@@ -152,7 +160,7 @@ def _parser() -> argparse.ArgumentParser:
     upkeep.add_argument(
         "--delete-account",
         metavar="ID",
-        help="delete all of an account's campaigns and homebrew for good, and stop",
+        help="delete all of an account's campaigns, homebrew and sign-ins for good, and stop",
     )
     return parser
 
@@ -195,10 +203,12 @@ def _serve(store: Store, args: argparse.Namespace, meaning: Meaning | None) -> N
         *(f"http://{name}:*" for name in local),
         *(f"https://{name}" for name in args.public_host),
     ]
+    origin = ""
     if sign_in:
         public = urlsplit(str(args.public_url))
+        origin = f"{public.scheme}://{public.netloc}"
         hosts.append(public.netloc)
-        origins.append(f"{public.scheme}://{public.netloc}")
+        origins.append(origin)
     allowance = Allowance(
         campaigns=args.campaigns_per_account,
         living=args.living_per_campaign,
@@ -209,7 +219,13 @@ def _serve(store: Store, args: argparse.Namespace, meaning: Meaning | None) -> N
     if args.maps_url is not None:
         maps = MapServer(args.maps_url, os.environ[_MAPS_KEY])
     server = create_server(
-        store, limits, accounts=sign_in, meaning=meaning, allowance=allowance, maps=maps
+        store,
+        limits,
+        accounts=sign_in,
+        meaning=meaning,
+        allowance=allowance,
+        maps=maps,
+        pages=None if args.pages_client_id is None else f"{origin}{PATH}",
     )
     app = server.streamable_http_app(
         stateless_http=True,
@@ -218,9 +234,12 @@ def _serve(store: Store, args: argparse.Namespace, meaning: Meaning | None) -> N
         transport_security=TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=origins),
     )
     if sign_in:
+        issuer = Issuer(args.sign_in_issuer)
+        if args.pages_client_id is not None:
+            add_pages(app, store, Door(issuer, args.pages_client_id, origin, SIGNED_IN))
         add_sign_in(
             app,
-            issuer=args.sign_in_issuer,
+            issuer=issuer,
             public_url=args.public_url,
             max_body_size=_MOST_BYTES,
         )
@@ -241,6 +260,8 @@ def _check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
         parser.error("--sign-in-issuer and --public-url go together: give both or neither")
     if args.sign_in_issuer is not None and not args.http:
         parser.error("--sign-in-issuer and --public-url need --http")
+    if args.pages_client_id is not None and not (args.pages_client_id and args.sign_in_issuer):
+        parser.error("--pages-client-id needs the client's id and --sign-in-issuer")
     if args.maps_url is not None:
         _check_maps(parser, args)
     limited = (args.campaigns_per_account, args.living_per_campaign) != (None, None)

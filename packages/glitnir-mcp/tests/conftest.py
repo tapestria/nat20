@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from mcp import Client, StdioServerParameters
+from mcp.client import Transport
 from mcp.server import MCPServer
 
 from glitnir_mcp import fights
@@ -118,7 +119,7 @@ def database(tmp_path: Path) -> Path:
 
 
 @asynccontextmanager
-async def playing(server: MCPServer | StdioServerParameters) -> AsyncIterator[Player]:
+async def playing(server: MCPServer | StdioServerParameters | Transport) -> AsyncIterator[Player]:
     """The client opens and closes in a task of its own: pytest runs a fixture's
     two halves in different ones, which the client doesn't allow."""
     ready: asyncio.Future[Client] = asyncio.get_running_loop().create_future()

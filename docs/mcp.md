@@ -6,7 +6,9 @@ rules engine for Python. The assistant tells the story. The server rolls the dic
 arithmetic, runs the fights and remembers the characters.
 
 Today it holds rules lookup, dice, characters, campaigns, items, monsters, NPCs, battle maps and
-fights. More tools are planned.
+fights. A fight has a page that shows its map and follows it live: the assistant gives the link to
+the player. The page is private until the player lets everyone with the link watch. More tools are
+planned.
 
 ## Connect
 

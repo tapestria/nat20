@@ -374,7 +374,7 @@ async def test_an_app_signs_in_when_a_tool_asks_and_repeats_its_call(glitnir: Gl
         came_back.update(parse_qsl(urlsplit(back).query))
 
     async def wait_for_return() -> AuthorizationCodeResult:
-        return AuthorizationCodeResult(code=came_back["code"], state=came_back["state"])
+        return AuthorizationCodeResult(**came_back)
 
     sign_in = OAuthClientProvider(
         glitnir.url,
@@ -796,13 +796,15 @@ async def test_a_file_from_before_accounts_still_opens(player: Player, database:
 
     # Several servers start on it at once, and again later.
     await asyncio.gather(*(asyncio.to_thread(Store, old) for _ in range(8)))
-    async with Client(create_server(Store(old))) as client:
+    async with Client(create_server(Store(old), pages="http://127.0.0.1/f/")) as client:
         later = Player(client)
         later.code = player.code
         assert "Brom" in await later.play("get_campaign")
         assert "level 6 Fighter" in await later.play(
             "level_up", character="Brom", choices=["asi:fighter:6:strength+2"]
         )
+        started = await later.play("start_fight", monsters=["wolf"])
+        assert "The map, live: http://127.0.0.1/f/" in started
         await later.begin(MIRA)
     with closing(sqlite3.connect(old, autocommit=True)) as db:
         # The version before accounts saves without naming the new columns.

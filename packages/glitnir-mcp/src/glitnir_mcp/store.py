@@ -81,10 +81,25 @@ _ADD_LIBRARIES = (
     """,
     "PRAGMA user_version = 2",
 )
+# The code in the address of the page that shows a campaign's fights, whether everyone with the
+# link may look, and the browsers that are signed in to look at a private one.
+_ADD_PAGES = (
+    "ALTER TABLE campaigns ADD COLUMN page TEXT",
+    "ALTER TABLE campaigns ADD COLUMN shared INTEGER NOT NULL DEFAULT 0",
+    "CREATE UNIQUE INDEX campaigns_by_page ON campaigns (page)",
+    "CREATE TABLE sessions (key TEXT PRIMARY KEY, owner TEXT NOT NULL, ends_at TEXT NOT NULL)",
+    "CREATE INDEX sessions_by_owner ON sessions (owner)",
+    "PRAGMA user_version = 3",
+)
 # No 0/o, 1/l/i: people read these codes aloud and retype them.
 _ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"
 _CODE_LENGTH = 16
+# Of another length than a campaign code, so that neither is taken for the other: 99 bits.
+_PAGE_LENGTH = 20
 MOST_CAMPAIGNS = 50
+SESSION_DAYS = 30
+# Of one account: a new one ends the oldest.
+_MOST_SESSIONS = 20
 
 # What an account has of a thing that a call made or removed: the same as the campaign,
 # another one with its name, or none.
@@ -110,6 +125,26 @@ class Row:
     owner: str | None
     # Empty on a server without accounts.
     library: Library
+    # The code of the page that shows its fights, or None before the first one with a page.
+    page: str | None
+    # Whether everyone with the link to the page may look.
+    shared: bool
+
+
+@dataclass(frozen=True)
+class Look:
+    """What a browser may do at a page."""
+
+    # Changes with every save of the campaign.
+    as_of: str
+    shared: bool
+    signed_in: bool
+    # Signed in to the account that keeps the campaign.
+    owns: bool
+
+    @property
+    def allowed(self) -> bool:
+        return self.shared or self.owns
 
 
 @dataclass
@@ -141,12 +176,25 @@ def code_key(code: str) -> str:
     return hashlib.sha256(_plain(code).encode()).hexdigest()
 
 
+def _session_key(session: str) -> str:
+    return hashlib.sha256(session.encode()).hexdigest()
+
+
 def _plain(code: str) -> str:
     return re.sub(r"[^a-z0-9]", "", code.lower())
 
 
+def new_page() -> str:
+    """The code for a page. It opens nothing else, and says nothing about the campaign's own."""
+    return _letters(_PAGE_LENGTH)
+
+
+def _letters(count: int) -> str:
+    return "".join(secrets.choice(_ALPHABET) for _ in range(count))
+
+
 def _new_code() -> str:
-    letters = "".join(secrets.choice(_ALPHABET) for _ in range(_CODE_LENGTH))
+    letters = _letters(_CODE_LENGTH)
     return "-".join(letters[i : i + 4] for i in range(0, _CODE_LENGTH, 4))
 
 
@@ -162,7 +210,8 @@ class Store:
             db.execute("BEGIN IMMEDIATE")
             db.execute(_SCHEMA)
             version = db.execute("PRAGMA user_version").fetchone()[0]
-            for number, statements in enumerate((_ADD_ACCOUNTS, _ADD_LIBRARIES), start=1):
+            steps = (_ADD_ACCOUNTS, _ADD_LIBRARIES, _ADD_PAGES)
+            for number, statements in enumerate(steps, start=1):
                 if version < number:
                     for statement in statements:
                         db.execute(statement)
@@ -203,7 +252,67 @@ class Store:
         return code
 
     def load(self, code: str, owner: str | None = None) -> Row:
-        row = self._find(code, owner)
+        return self._loaded(self._find(code, owner))
+
+    def look(self, page: str, session: str = "") -> Look | None:
+        """What the browser with this session may do at a page, or None if there is no such
+        page. Cheap: the campaign isn't read."""
+        with self._connect() as db:
+            row: sqlite3.Row | None = db.execute(
+                "SELECT version, updated_at, shared, campaigns.owner, sessions.owner AS visitor "
+                "FROM campaigns LEFT JOIN sessions "
+                "ON sessions.key = ? AND ends_at > CURRENT_TIMESTAMP WHERE page = ?",
+                (_session_key(session), page),
+            ).fetchone()
+        if row is None:
+            return None
+        signed_in = row["visitor"] is not None
+        return Look(
+            as_of=_as_of(row),
+            shared=bool(row["shared"]),
+            signed_in=signed_in,
+            owns=signed_in and row["visitor"] == row["owner"],
+        )
+
+    def share(self, page: str, session: str, *, shared: bool) -> None:
+        """Let everyone with the link look at a page, or its owner alone. It does nothing unless
+        the session is the owner's. The version stays, so no call of a tool is refused for it."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE campaigns SET shared = ? WHERE page = ? AND owner = "
+                "(SELECT owner FROM sessions WHERE key = ? AND ends_at > CURRENT_TIMESTAMP)",
+                (shared, page, _session_key(session)),
+            )
+
+    def begin_session(self, owner: str) -> str:
+        """Sign a browser in to an account. Returns what the browser keeps."""
+        session = secrets.token_urlsafe(32)
+        with self._connect() as db:
+            db.execute("DELETE FROM sessions WHERE ends_at <= CURRENT_TIMESTAMP")
+            db.execute(
+                "INSERT INTO sessions (key, owner, ends_at) VALUES (?, ?, datetime('now', ?))",
+                (_session_key(session), owner, f"+{SESSION_DAYS} days"),
+            )
+            db.execute(
+                "DELETE FROM sessions WHERE owner = ? AND key NOT IN "
+                "(SELECT key FROM sessions WHERE owner = ? ORDER BY rowid DESC LIMIT ?)",
+                (owner, owner, _MOST_SESSIONS),
+            )
+        return session
+
+    def end_session(self, session: str) -> None:
+        with self._connect() as db:
+            db.execute("DELETE FROM sessions WHERE key = ?", (_session_key(session),))
+
+    def shown_on(self, page: str) -> tuple[str, Row] | None:
+        """The campaign with this page, and the ``as_of`` of a look at it."""
+        with self._connect() as db:
+            row: sqlite3.Row | None = db.execute(
+                "SELECT * FROM campaigns WHERE page = ?", (page,)
+            ).fetchone()
+        return None if row is None else (_as_of(row), self._loaded(row))
+
+    def _loaded(self, row: sqlite3.Row) -> Row:
         campaign = Campaign.model_validate_json(row["state"])
         return Row(
             key=row["key"],
@@ -220,6 +329,8 @@ class Store:
                     for state in self._homebrew(row["owner"], "monsters", but=campaign.monsters)
                 ],
             ),
+            page=row["page"],
+            shared=bool(row["shared"]),
         )
 
     def _homebrew(
@@ -244,6 +355,12 @@ class Store:
 
     def export_account(self, owner: str) -> str:
         """Everything kept about an account, as JSON."""
+        with self._connect() as db:
+            sessions = db.execute(
+                "SELECT key AS session_sha256, ends_at FROM sessions "
+                "WHERE owner = ? ORDER BY rowid",
+                (owner,),
+            ).fetchall()
         return _as_json(
             {
                 "account": owner,
@@ -252,6 +369,7 @@ class Store:
                     kind: [json.loads(state) for state in self._homebrew(owner, kind)]
                     for kind in ("items", "monsters")
                 },
+                "signed_in_browsers": [dict(row) for row in sessions],
             }
         )
 
@@ -271,10 +389,11 @@ class Store:
     def delete_account(self, owner: str) -> tuple[int, int]:
         """Remove everything of an account for good. Returns how many campaigns there were
         and how many homebrew items and monsters."""
-        campaigns, homebrew = self._erase(
+        campaigns, homebrew, _ = self._erase(
             owner,
             "DELETE FROM campaigns WHERE owner = ?",
             "DELETE FROM homebrew WHERE owner = ?",
+            "DELETE FROM sessions WHERE owner = ?",
         )
         return campaigns, homebrew
 
@@ -330,9 +449,9 @@ class Store:
         saved = Saved(take_in(row.campaign, row.library), "none")
         with self._connect() as db:
             written = db.execute(
-                "UPDATE campaigns SET version = version + 1, state = ?, "
+                "UPDATE campaigns SET version = version + 1, state = ?, page = ?, "
                 "updated_at = CURRENT_TIMESTAMP WHERE key = ? AND version = ?",
-                (row.campaign.model_dump_json(), row.key, row.version),
+                (row.campaign.model_dump_json(), row.page, row.key, row.version),
             ).rowcount
             if not written:
                 raise ChangedMeanwhileError(
@@ -468,6 +587,11 @@ def _wrong_code(code: str) -> str:
     )
 
 
+def _as_of(row: sqlite3.Row) -> str:
+    # The time too: an older copy of the database put back counts the same versions again.
+    return f"{row['version']} {row['updated_at']}"
+
+
 def _listed(row: sqlite3.Row) -> Listed:
     state = json.loads(row["state"])
     return Listed(
@@ -484,6 +608,8 @@ def _kept(row: sqlite3.Row) -> dict[str, Any]:
         "code_sha256": row["key"],
         "code": row["code"],
         "owner": row["owner"],
+        "page": row["page"],
+        "page_shared": bool(row["shared"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
         "campaign": json.loads(row["state"]),
@@ -496,12 +622,15 @@ def _as_json(kept: dict[str, Any]) -> str:
 
 __all__ = [
     "MOST_CAMPAIGNS",
+    "SESSION_DAYS",
     "ChangedMeanwhileError",
     "FullError",
     "Listed",
+    "Look",
     "OnAccount",
     "Row",
     "Saved",
     "Store",
     "code_key",
+    "new_page",
 ]

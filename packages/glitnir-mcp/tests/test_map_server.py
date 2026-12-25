@@ -333,19 +333,19 @@ async def test_heights_and_steps_are_drawn_and_told(server: Glitnir, maps: MapSe
             shown = text.split("one cell is 5 ft):\n", 1)[1]
             assert shown.splitlines()[:11] == [
                 "   012345678901",
-                " 0 #11111113333",
-                " 1 111111>>33a3",
-                " 2 111111113333",
-                " 3 11A1111133=3",
-                " 4 111111111111",
-                " 5 11111#111111",
-                " 6 111111111111",
-                " 7 111111111111",
-                " 8 111^~~~11111",
-                " 9 111111111111",
+                " 0 #.......2222",
+                " 1 ......>>22a2",
+                " 2 ........2222",
+                " 3 ..A.....22=2",
+                " 4 ............",
+                " 5 .....#......",
+                " 6 ............",
+                " 7 ............",
+                " 8 ...^~~~.....",
+                " 9 ............",
             ]
             assert "; ^ v < > steps, pointing up." in shown
-            assert "Heights: 1 is 0 ft, 3 is 10 ft up, ~ at 4,8 to 6,8 is 5 ft down." in shown
+            assert "Heights: . is 0 ft, 2 is 10 ft up, ~ at 4,8 to 6,8 is 5 ft down." in shown
             assert re.search(r"^- Brom \(A\): 44/44 HP, at 2,3$", shown, re.M)
             assert "- Commoner 1 (a): unhurt, at 10,1, 10 ft up, 40 ft away" in shown
             text = await player.play("fight_action", action="move", cell="7,1")
@@ -356,7 +356,7 @@ async def test_heights_and_steps_are_drawn_and_told(server: Glitnir, maps: MapSe
     with beside(server, maps):
         async with server.player("user_climbs") as player:
             player.code = code
-            again = await player.play("get_campaign")
+            again = (await player.play("get_campaign")).split("\nThe map, live: ")[0]
             assert again.split("On the map", 1)[1] == text.split("On the map", 1)[1]
             text = await player.play("fight_action", action="move", cell="8,1")
             assert "Brom moves 5 ft (7,1 -> 8,1, 10 ft up)." in text

@@ -3,6 +3,7 @@ keys and signs its own tokens."""
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -21,6 +22,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 from starlette.routing import Route
 
 _KEY_ID = "key-1"
+_KNOWN = "known-to-the-service"
 
 
 def new_key() -> rsa.RSAPrivateKey:
@@ -28,14 +30,18 @@ def new_key() -> rsa.RSAPrivateKey:
 
 
 class SignInService:
-    """Whoever arrives at its sign-in page is ``visitor``."""
+    """Whoever signs in there is ``visitor``, and agrees unless ``declines``. It knows the browser
+    by a cookie from then on, and asks who it is only with ``prompt=login``."""
 
     def __init__(self, port: int, audience: str) -> None:
         self.url = f"http://127.0.0.1:{port}"
         self.audience = audience
         self.visitor = "user_visitor"
+        self.declines = False
+        # What its ID tokens state otherwise than they should, and their key.
+        self.wrong: dict[str, Any] = {}
         self.asked: list[dict[str, str]] = []
-        # While this is clear, a request for the keys gets no answer.
+        # While this is clear, a request for the keys or a token gets no answer.
         self.answering = threading.Event()
         self.answering.set()
         self._key = new_key()
@@ -43,6 +49,7 @@ class SignInService:
         self.app = Starlette(
             routes=[
                 Route("/.well-known/oauth-authorization-server", self._metadata),
+                Route("/.well-known/openid-configuration", self._metadata),
                 Route("/.well-known/jwks.json", self._keys),
                 Route("/register", self._register, methods=["POST"]),
                 Route("/authorize", self._authorize),
@@ -86,6 +93,7 @@ class SignInService:
                 "token_endpoint_auth_methods_supported": ["none"],
                 "code_challenge_methods_supported": ["S256"],
                 "scopes_supported": ["openid", "email", "profile"],
+                "authorization_response_iss_parameter_supported": True,
             }
         )
 
@@ -99,16 +107,39 @@ class SignInService:
 
     async def _authorize(self, request: Request) -> RedirectResponse:
         asked = dict(request.query_params)
-        self.asked.append(asked)
-        code = secrets.token_hex(8)
-        self._codes[code] = asked
-        back = urlencode({"code": code, "state": asked["state"]})
-        return RedirectResponse(f"{asked['redirect_uri']}?{back}")
+        self.asked.append(dict(asked))
+        known = None if asked.get("prompt") == "login" else request.cookies.get(_KNOWN)
+        asked["account"] = known or self.visitor
+        back = {"state": asked["state"], "iss": self.url}
+        if self.declines:
+            back["error"] = "access_denied"
+        else:
+            back["code"] = secrets.token_hex(8)
+            self._codes[back["code"]] = asked
+        answer = RedirectResponse(f"{asked['redirect_uri']}?{urlencode(back)}")
+        answer.set_cookie(_KNOWN, asked["account"])
+        return answer
 
     async def _token(self, request: Request) -> JSONResponse:
+        await asyncio.to_thread(self.answering.wait)
         form = await request.form()
-        asked = self._codes.pop(str(form["code"]))
+        # A code is good once.
+        asked = self._codes.pop(str(form["code"]), None)
         proof = hashlib.sha256(str(form["code_verifier"]).encode()).digest()
-        assert base64.urlsafe_b64encode(proof).rstrip(b"=").decode() == asked["code_challenge"]
-        token = self.token(self.visitor, aud=asked["resource"], scope=asked["scope"])
-        return JSONResponse({"access_token": token, "token_type": "Bearer", "expires_in": 300})
+        challenge = base64.urlsafe_b64encode(proof).rstrip(b"=").decode()
+        if asked is None or challenge != asked["code_challenge"]:
+            return JSONResponse({"error": "invalid_grant"}, 400)
+        assert (form["client_id"], form["redirect_uri"]) == (
+            asked["client_id"],
+            asked["redirect_uri"],
+        )
+        token = self.token(asked["account"], aud=asked.get("resource"), scope=asked["scope"])
+        stated = {"aud": asked["client_id"], "client_id": None, "scope": None} | self.wrong
+        return JSONResponse(
+            {
+                "access_token": token,
+                "id_token": self.token(asked["account"], kind="JWT", **stated),
+                "token_type": "Bearer",
+                "expires_in": 300,
+            }
+        )

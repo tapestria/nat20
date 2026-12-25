@@ -9,11 +9,9 @@ import functools
 import inspect
 import logging
 import time
-import traceback
 from collections import Counter
 from collections.abc import Awaitable, Callable, Coroutine
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, get_args
 
 from dnd5e_engine.events import ConditionType
@@ -58,7 +56,7 @@ from glitnir_mcp.allowance import Allowance
 from glitnir_mcp.arguments import CheckedServer, only_known
 from glitnir_mcp.campaign import MAX_LIVING, MAX_NPCS, Attitude, Campaign, Npc, ScoreMethod
 from glitnir_mcp.dice import new_rng, roll
-from glitnir_mcp.errors import GameError
+from glitnir_mcp.errors import GameError, where
 from glitnir_mcp.limits import Limits
 from glitnir_mcp.map_server import MAP_TOOLS, MapRefusedError, MapServer
 from glitnir_mcp.maps import MapName
@@ -72,6 +70,7 @@ from glitnir_mcp.store import (
     Saved,
     Store,
     code_key,
+    new_page,
 )
 
 if TYPE_CHECKING:
@@ -208,7 +207,7 @@ def _logged[**P, R](tool: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R]
             outcome = "refused"
             raise ToolError(str(exc)) from exc
         except Exception as exc:  # noqa: BLE001  # the SDK would log its message
-            _LOGGER.error("tool=%s crashed: %s", tool.__name__, _where(exc))  # noqa: TRY400  # the message stays out
+            _LOGGER.error("tool=%s crashed: %s", tool.__name__, where(exc))  # noqa: TRY400  # the message stays out
             raise ToolError(
                 "Something went wrong in the server, not in your request. Call get_campaign to "
                 "see where things stand, then try again."
@@ -245,12 +244,6 @@ async def _to_its_end[**P, R](
         except ChangedMeanwhileError:
             if not tries:
                 raise
-
-
-def _where(exc: Exception) -> str:
-    steps = traceback.extract_tb(exc.__traceback__)[-5:]
-    places = " > ".join(f"{Path(s.filename).name}:{s.lineno} {s.name}" for s in steps)
-    return f"{type(exc).__name__} at {places}"
 
 
 def _named(name: str, lost: str | None, tool: str) -> str:
@@ -313,9 +306,15 @@ class _Tools:
     """The tools. A method's docstring is the description the assistant reads."""
 
     def __init__(
-        self, store: Store, limits: Limits, meaning: Meaning | None, allowance: Allowance
+        self,
+        store: Store,
+        limits: Limits,
+        meaning: Meaning | None,
+        allowance: Allowance,
+        pages: str | None,
     ) -> None:
         self._store = store
+        self._pages = pages
         self._limits = limits
         self._allowance = allowance
         self._meaning = meaning
@@ -362,16 +361,46 @@ class _Tools:
             if not self._under_way[whose]:
                 del self._under_way[whose]
 
-    async def _in_the_fight(self, code: str, play: Callable[[Campaign], Awaitable[str]]) -> str:
-        """Open a campaign, let ``play`` change its fight, and save both."""
+    async def _in_the_fight(
+        self, code: str, play: Callable[[Campaign], Awaitable[str]], *, shown: bool = False
+    ) -> str:
+        """Open a campaign, let ``play`` change its fight, and save both. ``shown``: with a page
+        that shows the fight, where this server has pages, and its link in the reply."""
         account = self._caller(code)
 
         async def played() -> str:
             row = self._load(code, account)
             text = await play(row.campaign)
-            return f"{text}{_brought(self._store.save(row))}"
+            if shown and self._pages is not None:
+                row.page = row.page or new_page()
+            saved = self._store.save(row)
+            return f"{text}{_brought(saved)}{self._link(row) if shown else ''}"
 
         return await self._aside(account or code_key(code), played)
+
+    def _link(self, row: Row) -> str:
+        """Where the players can watch the campaign's fights, for the assistant to pass on."""
+        if self._pages is None or row.page is None:
+            return ""
+        who, allowed = (
+            (
+                "players",
+                "Anyone with the link can watch. The campaign's player can make it private again "
+                "with a button there.",
+            )
+            if row.shared
+            else (
+                "player",
+                "It is private: it opens after signing in there with the account the player chose "
+                "for Glitnir, which may be another one than this chat app's. A button there lets "
+                "everyone with the link watch.",
+            )
+        )
+        return (
+            f"\nThe map, live: {self._pages}{row.page}\n"
+            f"Give the {who} this link: the page shows the fight and follows it by itself. "
+            f"{allowed}"
+        )
 
     def _full(self, row: Row) -> str | None:
         """Why the owner of this campaign can't add a living character to it, or None."""
@@ -435,7 +464,7 @@ class _Tools:
         if state.fight is not None:
             shown = await self._aside(row.owner or row.key, functools.partial(fights.show, state))
             parts.append(f"A fight is running.\n{shown}")
-        return "\n\n".join(parts)
+        return "\n\n".join(parts) + self._link(row)
 
     async def add_character(
         self,
@@ -1523,6 +1552,7 @@ class _Tools:
                 surprised=surprised,
                 map_file=map_file,
             ),
+            shown=True,
         )
 
     async def fight_action(
@@ -1809,8 +1839,9 @@ class _MapTools(_AccountTools):
         limits: Limits,
         meaning: Meaning | None,
         allowance: Allowance,
+        pages: str | None,
     ) -> None:
-        super().__init__(store, limits, meaning, allowance)
+        super().__init__(store, limits, meaning, allowance, pages)
         self._maps = maps
 
     async def listed(self) -> list[Tool]:
@@ -1971,14 +2002,16 @@ def create_server(
     meaning: Meaning | None = None,
     allowance: Allowance | None = None,
     maps: MapServer | None = None,
+    pages: str | None = None,
 ) -> MCPServer:
     """The server over ``store``. Without ``limits`` calls are not counted, as
     suits one player's own machine. With ``accounts`` a campaign opens only for the
     account that began it, and ``signin.add_sign_in`` must say whose call it is. Without
     ``meaning`` the searches go by words alone. ``allowance`` limits what an account can
     keep, so it does nothing without ``accounts``. ``maps`` is told whose call it is, so it
-    needs ``accounts``."""
-    parts = (store, limits or Limits.none(), meaning, allowance or Allowance())
+    needs ``accounts``. ``pages`` is what the link to the page of a fight begins with, where
+    ``pages.add_pages`` serves them."""
+    parts = (store, limits or Limits.none(), meaning, allowance or Allowance(), pages)
     map_tools = None if maps is None else _MapTools(maps, *parts)
     tools = map_tools or (_AccountTools if accounts else _Tools)(*parts)
     server = _Server(

@@ -40,6 +40,7 @@ from dnd5e_engine import (
 from dnd5e_engine.death_saves import DeathSaveState
 from dnd5e_engine.events import (
     ActionOutcomeText,
+    AreaTargeted,
     CombatantJoined,
     HealingApplied,
     Unconscious,
@@ -89,8 +90,9 @@ def rules_version() -> str:
 
 _REFUSALS = frozenset({"cast_failed", "attack_failed", "move_failed"})
 
-# Of what was told already, all that a later story goes back to: a lycanthrope's curse.
-_LATER = (ActionOutcomeText, HealingApplied, Unconscious)
+# Of what was told already, all that somebody goes back to later: a lycanthrope's curse in the
+# story, and the ground that a spell fills on the page of the fight.
+_LATER = (ActionOutcomeText, AreaTargeted, HealingApplied, Unconscious)
 
 
 @dataclass
@@ -116,7 +118,10 @@ class Battle:
     characters: frozenset[str]
     names: dict[str, str]
     ground: GridTopology
-    # What the last action brought about, and what the story needs of everything before.
+    # Whether a later call may go on from here. Not from a mere look: the campaign it read can
+    # be an action behind the one that is saved by now.
+    keeps: bool = True
+    # What the last action brought about, and what is needed later of everything before.
     events: list[CombatEvent] = field(default_factory=list)
     earlier: list[CombatEvent] = field(default_factory=list)
     stalled: bool = False
@@ -215,7 +220,7 @@ class Battle:
     def keep(self, fight: Fight, steps: int) -> None:
         """Let a later call go on from here, the first ``steps`` commands of ``fight``. Not
         when it stopped in the middle of one to ask: the answer needs the state before."""
-        if self.question is not None:
+        if self.question is not None or not self.keeps:
             return
         rest = (self.names, self.events, self.earlier, self.stalled)
         try:
@@ -290,7 +295,7 @@ def _released_on_error(handle: CombatHandle) -> Iterator[None]:
         raise
 
 
-def _seated(fight: Fight, handle: CombatHandle, answers: _Answers) -> Battle:
+def _seated(fight: Fight, handle: CombatHandle, answers: _Answers, *, keeps: bool) -> Battle:
     return Battle(
         handle=handle,
         answers=answers,
@@ -298,10 +303,11 @@ def _seated(fight: Fight, handle: CombatHandle, answers: _Answers) -> Battle:
         names={member.entity_id: member.name for member in fight.party}
         | {foe.entity_id: foe.name for foe in fight.foes},
         ground=GridTopology(fight.scene),
+        keeps=keeps,
     )
 
 
-async def _from_its_start(fight: Fight) -> Battle:
+async def _from_its_start(fight: Fight, *, keeps: bool) -> Battle:
     answers = _Answers(fight.reactions)
     started = await start_combat(
         session_id=f"mcp:{uuid.uuid4().hex}",
@@ -313,7 +319,7 @@ async def _from_its_start(fight: Fight) -> Battle:
         choose_reaction=answers,
     )
     with _released_on_error(started.handle):
-        battle = _seated(fight, started.handle, answers)
+        battle = _seated(fight, started.handle, answers, keeps=keeps)
         # The engine hands the opening events back and queues them as well.
         battle.collect()
         _ready_legendary_resistance(battle)
@@ -328,13 +334,13 @@ async def _from_its_start(fight: Fight) -> Battle:
     return battle
 
 
-async def _from_memory(fight: Fight, kept: Kept) -> Battle:
+async def _from_memory(fight: Fight, kept: Kept, *, keeps: bool) -> Battle:
     answers = _Answers(fight.reactions, kept.answers)
     # Bytes that ``Battle.keep`` made in this very process.
     combat, (names, events, earlier, stalled) = pickle.loads(kept.battle)  # nosec B301
     handle = thaw_combat(combat, choose_reaction=answers)
     with _released_on_error(handle):
-        battle = _seated(fight, handle, answers)
+        battle = _seated(fight, handle, answers, keeps=keeps)
         battle.names, battle.events, battle.earlier = names, events, earlier
         battle.stalled = stalled
         if kept.steps < len(fight.commands):
@@ -343,26 +349,27 @@ async def _from_memory(fight: Fight, kept: Kept) -> Battle:
     return battle
 
 
-async def _battle(fight: Fight) -> Battle:
+async def _battle(fight: Fight, *, keeps: bool) -> Battle:
     if kept := SHELF.find(fight):
         try:
-            return await _from_memory(fight, kept)
+            return await _from_memory(fight, kept, keeps=keeps)
         except Exception as exc:  # noqa: BLE001  # whatever is wrong with a copy, the record is enough
             _LOGGER.warning("a fight kept in memory can't go on: %s", type(exc).__name__)
     try:
-        return await _from_its_start(fight)
+        return await _from_its_start(fight, keeps=keeps)
     except IntentRejectedError as exc:
         raise ReplayError(str(exc)) from exc
 
 
 @asynccontextmanager
-async def replayed(fight: Fight) -> AsyncIterator[Battle]:
-    """``fight`` played up to its last stored action, open for one more.
+async def replayed(fight: Fight, *, keeps: bool = True) -> AsyncIterator[Battle]:
+    """``fight`` played up to its last stored action, open for one more. With ``keeps``, the
+    next call goes on from there.
 
     ``Battle.events`` holds the opening of a fight with no action yet. Raises
     ``ReplayError`` when the engine refuses an action it once accepted."""
     library()  # the engine reads the same entries
-    battle = await _battle(fight)
+    battle = await _battle(fight, keeps=keeps)
     try:
         yield battle
     finally:
