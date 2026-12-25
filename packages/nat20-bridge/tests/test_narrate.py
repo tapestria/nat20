@@ -32,7 +32,7 @@ from dnd5e_engine.events import (
 from dnd5e_engine.types import ActiveEffect, EffectSource
 from pydantic import BaseModel
 
-from nat20_bridge.narrate import _FORMATTERS, _SKIPPED_EVENT_TYPES, narrate
+from nat20_bridge.narrate import _FORMATTERS, _SKIPPED_EVENT_TYPES, act_names, narrate
 
 NAMES = {"char:elara": "Elara", "mon:gob-1": "Goblin 1"}
 
@@ -83,6 +83,54 @@ def test_a_miss_names_the_cover_it_had_to_beat() -> None:
     assert narrate([miss, behind_more], NAMES).splitlines() == [
         "Elara attacks Goblin 1: rolls 16, misses (half cover, +2 to AC).",
         "Elara attacks Goblin 1: rolls 16, misses (three-quarters cover, +5 to AC).",
+    ]
+
+
+def test_a_roll_tells_what_gave_it_advantage_or_disadvantage() -> None:
+    attack = AttackRolled(
+        attacker_id="mon:gob-1",
+        target_id="char:elara",
+        roll_total=9,
+        advantage="disadvantage",
+        is_crit=False,
+        is_hit=False,
+        causes=["Dodge"],
+    )
+    behind = attack.model_copy(update={"target_cover": "half"})
+    cancelled = attack.model_copy(update={"advantage": "normal", "causes": ["Dodge", "Vex"]})
+    unnamed = attack.model_copy(update={"causes": []})
+    save = SaveRolled(
+        target_id="char:elara",
+        ability="dex",
+        dc=14,
+        roll_total=15,
+        succeeded=True,
+        advantage="advantage",
+        natural=13,
+        causes=["Dodge"],
+    )
+    assert narrate([attack, behind, cancelled, unnamed, save], NAMES).splitlines() == [
+        "Goblin 1 attacks Elara: rolls 9, misses (Disadvantage: Dodge).",
+        "Goblin 1 attacks Elara: rolls 9, misses (Disadvantage: Dodge; half cover, +2 to AC).",
+        "Goblin 1 attacks Elara: rolls 9, misses "
+        "(Advantage and Disadvantage cancel out: Dodge, Vex).",
+        "Goblin 1 attacks Elara: rolls 9, misses (Disadvantage).",
+        "Elara rolls a dex save: 15 vs DC 14, succeeds (Advantage: Dodge).",
+    ]
+
+
+def test_damage_tells_what_of_the_target_changed_it() -> None:
+    hit = DamageApplied(
+        target_id="mon:gob-1",
+        amount=4,
+        damage_type="fire",
+        is_overkill=True,
+        adjustments=["vulnerability", "resistance"],
+    )
+    none = hit.model_copy(update={"amount": 0, "is_overkill": False, "adjustments": ["immunity"]})
+    assert narrate([hit, none], NAMES).splitlines() == [
+        "Goblin 1 takes 4 fire damage (Vulnerability; Resistance; overkill).",
+        "Goblin 1 takes 0 fire damage (Immunity).",
     ]
 
 
@@ -412,7 +460,7 @@ def test_a_refused_item_and_feature_are_named_without_slugs() -> None:
     )
     bare = CastFailed(actor_id="char:elara", spell_id="", reason="feature_not_granted")
     assert narrate([item, feature, bare], NAMES).splitlines() == [
-        "Elara can't use Wand Of Magic Missiles (no charges remaining).",
+        "Elara can't use Wand of Magic Missiles (no charges remaining).",
         "Elara can't use Second Wind (no uses remaining).",
         "Elara can't do that (feature not granted).",
     ]
@@ -478,3 +526,25 @@ def test_a_dash_is_told_once() -> None:
         DashTaken(actor_id="char:elara", budget_consumed="action", doubled_movement_remaining=60),
     ]
     assert narrate(dash, NAMES) == "Elara dashes (action); 60 ft of movement left."
+
+
+def test_names_are_written_as_the_rules_write_them() -> None:
+    def cast(spell: str) -> str:
+        failed = CastFailed(actor_id="char:elara", spell_id=spell, reason="no_slot")
+        return narrate([failed], NAMES)
+
+    assert cast("shield-of-faith") == "Elara fails to cast Shield of Faith (no slot)."
+    assert cast("hunters-mark") == "Elara fails to cast Hunter's Mark (no slot)."
+    # One that the loaded content doesn't have.
+    assert cast("song-of-the-deep") == "Elara fails to cast Song of the Deep (no slot)."
+
+
+def test_an_act_is_called_what_its_stat_block_calls_it() -> None:
+    def refused(act: str, names: dict[str, str]) -> str:
+        failed = CastFailed(actor_id="mon:gob-1", spell_id="", action_slug=act, reason="no_slot")
+        return narrate([failed], NAMES | names)
+
+    names = act_names(["pirate-captain", "wereboar", "no-such-monster"])
+    assert refused("captains-charm", names) == "Goblin 1 can't use Captain's Charm (no slot)."
+    assert refused("captains-charm", {}) == "Goblin 1 can't use Captains Charm (no slot)."
+    assert not any("(" in name for name in names.values())

@@ -258,6 +258,7 @@ def _resolve_topple(
             natural=roll.natural,
             modifier=roll.modifier,
             sources=list(roll.sources),
+            causes=list(roll.causes),
             dice=list(roll.dice),
             source_entity_id=ctx.caster.entity_id,
             source_id="mastery:topple",

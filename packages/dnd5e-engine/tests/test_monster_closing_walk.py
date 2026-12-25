@@ -7,8 +7,8 @@ larger or smaller than you." and "You can't willingly end a move in a space
 occupied by another creature."
 
 The engine applies a simpler rule, the same one a ``move`` intent follows
-(``_handle_move``): an ally's space may be passed through, and every other
-creature's space blocks the walk. No walk ends on an occupied cell. A walk
+(``_handle_move``): the space of an ally or of an Incapacitated creature may be
+passed through, and every other creature's space blocks the walk. No walk ends on an occupied cell. A walk
 that meets no creature goes the same way it always did.
 """
 
@@ -188,19 +188,18 @@ def test_a_ringed_target_leaves_the_foe_on_the_nearest_free_cell() -> None:
 
 
 def test_a_foe_never_walks_through_an_enemy_it_is_not_targeting() -> None:
-    # A one-row corridor: the foe goes for the wounded far character and the
-    # near one stands in the way.
+    # A one-row corridor: the near character keeps the foe from the wounded one
+    # behind it, so the foe walks up to the near one and fights it there.
     live = _turn(
         [_pc("char:near", cell_id(2, 0)), _pc("char:far", cell_id(5, 0), hp=5)],
         [_walker(cell_id(0, 0))],
         GridScene(width=8, height=1),
     )
 
-    # No route reaches the far character, so the walker stays where it is.
-    assert _steps(live) == []
-    assert live.actor_zone["mon:walker"] == cell_id(0, 0)
-    assert _intent(live) == "pass"
-    assert _walker_swings(live) == []
+    assert _steps(live) == [(cell_id(0, 0), cell_id(1, 0), 5)]
+    assert live.actor_zone["mon:walker"] == cell_id(1, 0)
+    assert _intent(live) == "attack"
+    assert {e.target_id for e in _walker_swings(live)} == {"char:near"}
 
 
 def test_a_ranged_foe_whose_first_sight_line_cell_is_taken_finds_another() -> None:
@@ -364,7 +363,8 @@ def test_an_opportunity_attack_can_leave_the_walker_on_its_allys_cell() -> None:
     # The walker (Speed 10) passes through its ally on 1,0; stepping on to
     # 2,0 leaves the guard's reach, and the guard's club (Slow mastery)
     # takes the walker's Speed to 0 while it still stands on the ally's cell.
-    # It did not choose to end there; the walk simply stops.
+    # It did not choose to end there; the walk simply stops, and the walker
+    # turns on the guard beside it.
     guard = PartyMemberSpec(
         entity_id="char:guard",
         name="Guard",
@@ -395,4 +395,5 @@ def test_an_opportunity_attack_can_leave_the_walker_on_its_allys_cell() -> None:
     ]
     assert _steps(live) == [(cell_id(0, 0), cell_id(1, 0), 5)]
     assert live.actor_zone["mon:walker"] == live.actor_zone["mon:ally"] == cell_id(1, 0)
-    assert _intent(live) == "pass"
+    assert _intent(live) == "attack"
+    assert {e.target_id for e in _walker_swings(live)} == {"char:guard"}

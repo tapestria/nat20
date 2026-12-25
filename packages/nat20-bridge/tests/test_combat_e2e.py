@@ -68,6 +68,24 @@ def test_full_combat_flow(client: TestClient) -> None:
     assert end.json()["outcome"]["ended_reason"] in ("victory", "defeat_tpk", "forced")
 
 
+def test_a_monsters_act_is_told_by_its_name(client: TestClient) -> None:
+    told = ""
+    for seed in range(5):
+        request = {"party": PARTY, "monsters": ["pirate-captain"], "seed": seed}
+        start = client.post("/v1/combat", json=request).json()
+        cid = start["combat_id"]
+        for _ in range(8):
+            view = client.get(f"/v1/combat/{cid}").json()
+            if view["ended"]:
+                break
+            if view["current_actor"].startswith("char:"):
+                skip = {"actor_id": "char:brom", "intent_type": "pass"}
+                client.post(f"/v1/combat/{cid}/intent", json=skip)
+            else:
+                told += client.post(f"/v1/combat/{cid}/advance-monster", json={}).text
+    assert "Captain's Charm" in told
+
+
 def test_same_seed_same_narration(client: TestClient) -> None:
     a, b = _start(client, seed=7), _start(client, seed=7)
     assert a["narration"] == b["narration"]

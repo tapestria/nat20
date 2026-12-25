@@ -212,13 +212,12 @@ def test_c28_savage_attacker_skips_an_unarmed_strike() -> None:
 
 
 def _attack_after_grappling(*, feats: tuple[str, ...]) -> AttackRolled:
-    """A Fighter 5 (STR 18) grapples the foe (its save fails at seed 1), the
-    foe takes its turn, and the hero swings a longsword at it."""
+    """A Fighter 5 (STR 18) grapples the foe (its save fails at seed 1) with one
+    attack of the Attack action, and swings a longsword at it with the other."""
     hero = _hero(feats=feats, class_slug="fighter", character_level=5, strength=18)
     handle, live = _start([hero], [_foe()], seed=1)
     _act(handle, "char:hero", intent_type="grapple", target_id="mon:foe")
     assert "grappled" in {ac.condition for ac in _combatant(live, "mon:foe").conditions}
-    run_async(advance_monster_turn(handle))
     _act(handle, "char:hero", intent_type="attack", weapon_id="longsword", target_id="mon:foe")
     return next(e for e in events_of(live, AttackRolled) if e.attacker_id == "char:hero")
 

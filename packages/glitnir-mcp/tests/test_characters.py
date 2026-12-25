@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -46,7 +47,7 @@ def owed(text: str) -> list[str]:
 async def test_a_new_fighter_is_told_everything_still_to_choose(player: Player) -> None:
     await player.begin()
     kept = ("name", "species", "class_levels", "ability_scores", "score_method")
-    text = await player.play("add_character", **{key: BROM[key] for key in kept})
+    text = await player.sheet(**{key: BROM[key] for key in kept})
     shown = line(text, "Still to choose")
     assert "a background, in `background`: acolyte, criminal, sage, soldier" in shown
     assert "a subclass, in `subclass`: champion" in shown
@@ -74,7 +75,7 @@ async def test_a_finished_character_has_nothing_still_to_choose(player: Player) 
 async def test_the_increases_of_a_background_are_still_to_choose(player: Player) -> None:
     await player.begin()
     choices = [choice for choice in WHOLE["choices"] if not choice.startswith("background:")]
-    text = await player.play("add_character", **WHOLE | {"choices": choices})
+    text = await player.sheet(**WHOLE | {"choices": choices})
     assert owed(text) == [
         "1 for set of Soldier increases, for strength, dexterity, constitution, in `choices`, as "
         "`background:<ability>+2,<ability>+1` or `+1` three times"
@@ -205,7 +206,7 @@ async def test_spells_that_come_by_themselves_take_no_place(player: Player) -> N
         "ability_scores": {"str": 13, "dex": 10, "con": 14, "int": 8, "wis": 15, "cha": 12},
         "spells": [*prepared, "silence", "bless", "detect magic", "prestidigitation"],
     }
-    text = await player.play("add_character", **cleric)
+    text = await player.sheet(**cleric)
     assert "to prepare" not in line(text, "Still to choose")
     assert "3 for Cleric cantrip" in line(text, "Still to choose")
     always = line(text, "Always prepared")
@@ -287,9 +288,7 @@ async def test_scores_of_a_named_method_are_shown_with_it(
     player: Player, method: str, scores: dict[str, int]
 ) -> None:
     await player.begin()
-    text = await player.play(
-        "add_character", **BROM | {"score_method": method, "ability_scores": scores}
-    )
+    text = await player.sheet(**BROM | {"score_method": method, "ability_scores": scores})
     assert line(text, "Ability scores before increases").endswith(f"cha {scores['cha']} ({method})")
 
 
@@ -319,7 +318,9 @@ async def test_scores_are_whole_numbers_and_come_with_their_method(player: Playe
     half = BROM | {"ability_scores": BOUGHT | {"str": 14.5}}
     assert "integer" in await player.denied("add_character", **half)
     unnamed = {key: value for key, value in BROM.items() if key != "score_method"}
-    assert "score_method" in await player.denied("add_character", **unnamed)
+    asked = await player.play("add_character", **unnamed)
+    assert asked.startswith("Nothing is saved yet.") and "`score_method`" in asked
+    assert "No characters yet" in await player.play("get_campaign")
 
 
 # ── the house rule ───────────────────────────────────────────────────────────
@@ -363,8 +364,11 @@ async def test_a_house_rule_is_kept_short_and_goes_with_what_it_allowed(player: 
     assert len(kept) == 1
     assert "draft 2" in kept[0]
     assert len(kept[0]) < 600
-    # Corrected to what the rules allow, she needs no house rule.
-    await player.play("add_character", **MIRA, replaces="Mira")
+    # Corrected to what the rules allow, she needs no house rule. What isn't named stays, so
+    # the spells she gives up are named.
+    mine = {srd.find("spells", spell) for spell in MIRA["spells"]}
+    given_up = [f"spellbook:{spell}" for spell in book if spell not in mine]
+    await player.play("add_character", **MIRA, replaces="Mira", drop=given_up)
     assert "Rulings" not in await player.play("get_campaign")
 
 
@@ -414,7 +418,7 @@ async def test_two_spellcasting_abilities_come_with_a_warning(player: Player) ->
         "spells": ["fire bolt", "alarm", "bless"],
         "spellbook": ["alarm"],
     }
-    told = await player.play("add_character", **both)
+    told = await player.sheet(**both)
     assert "Wizard spells use Intelligence and Cleric spells Wisdom" in told
     assert line(told, "Spellbook") == "alarm"  # and not the Cleric's Bless
 
@@ -430,9 +434,7 @@ async def test_a_spellbook_has_its_size_and_grows_with_what_is_found(player: Pla
     refused = await player.denied("add_character", **wizard, spellbook=[*book, "longstrider"])
     assert "no room for longstrider." in refused
     await player.play("add_character", **wizard, spellbook=book)
-    found = await player.play(
-        "add_character", **wizard, spellbook=[*book, "longstrider"], replaces="Mira"
-    )
+    found = await player.sheet(**wizard, spellbook=[*book, "longstrider"], replaces="Mira")
     assert "longstrider" in line(found, "Spellbook")
     refused = await player.denied(
         "add_character", **wizard, spellbook=[*book, "fireball"], replaces="Mira"
@@ -460,11 +462,11 @@ async def test_the_starting_equipment_is_offered_until_it_is_taken(
     assert "starting equipment or gold" in shown
     for option in options:
         assert option in shown
-    taken = await player.play("add_character", **hero, gold=12.5, replaces="Vala")
+    taken = await player.sheet(**hero, gold=12.5, replaces="Vala")
     assert "starting equipment" not in taken
     assert line(taken, "Money") == "12.50 GP"
     # A correction leaves the money alone, unless it names another sum.
-    assert line(await player.play("add_character", **hero, replaces="Vala"), "Money") == "12.50 GP"
+    assert line(await player.sheet(**hero, replaces="Vala"), "Money") == "12.50 GP"
 
 
 async def test_the_starting_equipment_can_come_later(player: Player) -> None:
@@ -487,7 +489,7 @@ async def test_every_class_has_its_starting_equipment(player: Player, class_name
 async def test_the_names_of_the_starting_equipment_are_found(player: Player) -> None:
     await player.begin()
     named = ["Holy Symbol", "Spellbook", "Traveler's Clothes", "Arcane Focus", "Druidic Focus"]
-    text = await player.play("add_character", **BROM | {"equipment": named})
+    text = await player.sheet(**BROM | {"equipment": named})
     assert line(text, "Carries").count(",") == len(named) - 1
 
 
@@ -517,7 +519,7 @@ async def test_the_server_rolls_the_hit_points_and_keeps_them(player: Player) ->
 async def test_each_class_rolls_its_own_hit_point_dice(player: Player) -> None:
     await player.begin()
     both = BROM | {"class_levels": {"fighter": 2, "rogue": 3}, "subclass": None}
-    text = await player.play("add_character", **both, hit_points="rolled")
+    text = await player.sheet(**both, hit_points="rolled")
     fighter, rogue = line(text, "Hit Points by level").partition(": ")[2].split("; ")
     assert len(fighter.split(", ")) == 1
     assert len(rogue.split(", ")) == 3
@@ -625,7 +627,7 @@ def _change(database: Path, was: str, now: str) -> None:
 
 
 async def test_a_character_with_a_spell_that_is_gone_keeps_playing(
-    player: Player, database: Path
+    player: Player, database: Path, dice: Callable[[int], None]
 ) -> None:
     """The dataset had Arcane Vigor, which the SRD 5.2 lacks, until version 0.10.0."""
     await player.begin(MIRA)
@@ -636,6 +638,7 @@ async def test_a_character_with_a_spell_that_is_gone_keeps_playing(
     assert "for spell to prepare" in line(shown, "Still to choose")
     refused = await player.denied("cast_or_use", character="Mira", spell="arcane vigor")
     assert "arcane vigor" in refused
+    dice(5)  # Mira stands to the end of this
     await player.play("start_fight", monsters=["ogre"])
     await player.play("fight_action", action="cast_spell", spell="fire bolt", targets=["Ogre 1"])
     await player.play("end_fight")
@@ -648,3 +651,10 @@ async def test_a_character_with_a_spell_that_is_gone_keeps_playing(
     assert "for spell to prepare" in line(raised, "Still to choose")
     again = MIRA | {"spells": ["fire bolt", "fireball", "alarm"], "replaces": "Mira"}
     assert "Taken off the sheet" not in await player.play("add_character", **again)
+
+
+async def test_a_refusal_names_no_part_of_the_engine(player: Player) -> None:
+    await player.begin()
+    wrong = {"choices": ["feat:wizard:8:war caster:intelligence+1"]}
+    text = await player.denied("add_character", **MIRA | {"class_levels": {"wizard": 8}} | wrong)
+    assert "`feat:wizard:8:war caster:intelligence+1`: 'war caster' is not a feat." in text

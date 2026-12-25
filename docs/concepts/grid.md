@@ -16,7 +16,7 @@ encoded as `"col,row"`. Two helpers handle the encoding:
 - `parse_cell(zone_id)` — decode it back into coordinates.
 
 A `GridScene` declares `width`, `height`, an optional `cell_size_ft`, and a
-list of `blocked_cells` — impassable squares movement may not enter. Four
+list of `blocked_cells`: impassable squares movement may not enter. Some
 more fields are additive (each defaults empty, preserving prior behavior):
 
 - `wall_segments` — a list of `WallSegment(x1, y1, x2, y2)` grid-corner
@@ -27,6 +27,7 @@ more fields are additive (each defaults empty, preserving prior behavior):
   +2/+5 to a target's AC and Dexterity saves; total makes it untargetable.
 - `difficult_terrain_cells` — a list of cell ids that cost double to enter
   (SRD 5.2 §Difficult Terrain).
+- `elevation_ft` / `stairs`: ground at different heights, see [Heights](#heights) below.
 - `lighting` / `default_lighting` / `obscurement_cells` — the vision model, see
   [Vision and light](#vision-and-light) below.
 
@@ -46,12 +47,13 @@ one `ActorMoved` carrying the total distance — two or more when a step on the
 way provokes an opportunity attack, which then lands between them.
 
 A step is legal when it stays on the map, does not enter a `blocked_cells`
-square, does not cross a `wall_segments` entry, and — for a diagonal — does not
-cut an obstruction's corner. When the direct step to an adjacent destination is
+square, does not cross a `wall_segments` entry or a ledge
+([Heights](#heights)), and, for a diagonal, does not cut an obstruction's corner. When the direct step to an adjacent destination is
 illegal, the move takes the cheapest legal route around, priced and walked like
 any other route. Occupancy follows SRD 5.2 §Moving Around Other
-Creatures: **allies are passable, enemies are not**, and a move may not *end* on
-a cell another creature occupies, ally or enemy.
+Creatures: **allies are passable, enemies are not**, unless the enemy is Incapacitated:
+its space is then Difficult Terrain. A move may not *end* on a cell another creature
+occupies, ally or enemy.
 
 The monster AI's closing walk follows the same occupancy rules. It looks for a
 free cell from which its attack reaches the target with line of sight, in this
@@ -68,8 +70,13 @@ the Dash (when its Action is unspent and its Speed is above 0), priced to that
 cell rather than to the target's own; a Dash takes its Action, so it attacks on
 a later turn. When no free cell in range is within reach even with a Dash, it
 walks the route as far as its movement goes and stops on the last free cell;
-with no route to the target at all, it stays where it is. An opportunity attack
-that stops it part-way can leave it on an ally's cell it was passing through.
+with no route to the target at all, it goes for the cheapest cell in range, however far,
+as it always does on ground of different heights. Whether it goes for that target or for
+another is [its choice](monsters.md#how-the-ai-chooses). One too slow to get to the first free
+cell of its route, as over a body or through a bog, Dashes there or goes round the bodies.
+An opportunity attack
+that stops it part-way can leave it on an ally's cell it was passing through; it then
+fights whoever it reaches from there.
 
 A step that takes the mover out of an enemy's reach draws that enemy's
 opportunity attack first, whoever drives the mover: a `move` intent, the
@@ -86,8 +93,8 @@ A rejected move emits `MoveFailed` with one of:
 | `speed_zero` | the mover's Speed is 0 (Grappled, Restrained, Paralyzed, Petrified, Unconscious, or Exhaustion) — checked first |
 | `not_adjacent` | no destination given, an untracked position, or the destination is the mover's own cell (the legacy reason name is kept for hosts) |
 | `occupied` | the destination holds another creature — ally or enemy |
-| `blocked_path` | the destination is adjacent, the direct step crosses a wall or cuts a blocked corner, and no route goes around |
-| `unreachable` | no legal route at all (enemy-occupied cells are impassable; allies may be passed through) |
+| `blocked_path` | the destination is adjacent, the direct step crosses a wall or a ledge or cuts a blocked corner, and no route goes around |
+| `unreachable` | no legal route at all (an enemy's cell is impassable while it can act; allies and the Incapacitated may be passed) |
 | `insufficient_movement` | a legal route exists but costs more than the remaining budget — atomic, nothing moves |
 | `frightened` | every route the mover can pay for takes it closer to the source of its fear, by at least one step (SRD 5.2: "You can't willingly move closer to the source of fear"); [`condition_sources_by_entity`](combat.md#who-imposed-a-condition) names the source |
 
@@ -121,12 +128,61 @@ arrives next to the actor. A cast that names no cell spends its slot and moves
 nobody. `activities/teleport.py` lists what teleports; everything else that does by
 its text is for the host to play out (`BACKLOG.md`).
 
+## Heights
+
+`elevation_ft` says how high the ground of a cell lies, in feet: a multiple of
+`cell_size_ft`, below 0 for a pit, and 0 for every cell you leave out. `stairs` lists the
+pairs of cells between which one walks up or down. The two cells of a pair are side by
+side and one `cell_size_ft` apart in height, so a way up 10 feet is two pairs in a row:
+
+```python
+from dnd5e_engine import GridScene
+
+scene = GridScene(
+    width=8,
+    height=4,
+    # A walk 10 ft up along columns 4 and 5, and a step at 5 ft in front of it.
+    elevation_ft={"3,2": 5} | {f"{column},{row}": 10 for column in (4, 5) for row in range(4)},
+    stairs=[("2,2", "3,2"), ("3,2", "4,2")],
+)
+```
+
+For stairs two squares wide, name the pairs of both rows. A scene whose heights don't fit
+this is refused when it is built.
+
+- **Steps.** The edge between two heights is a ledge: nobody walks over it except by a
+  pair in `stairs`, nor diagonally past its corner. A stair costs what level ground does.
+- **Distance.** The height counts as a third direction: a creature 10 feet up next to you
+  is 10 feet away, out of a longsword's reach and within a glaive's.
+- **Sight.** A ledge doesn't stop sight, but higher ground hides what lies behind it: an
+  archer on the edge of a wall and a wolf at its foot see each other, a creature two squares
+  back from the edge and the wolf don't.
+- **Cover.** A creature between two others covers half of the farther one only when it
+  stands high enough: its head is above the line between the middles of the two. A wolf in
+  a ditch covers nobody from an archer on the wall.
+- **Pushes** stop at an edge. The creature doesn't fall.
+- **Monsters** take the stairs, or go to where they can reach their target from below. One
+  that no way leads to is passed over for the next enemy, as on level ground, unless you
+  name it with `advance_monster_turn(target_id=...)`. With nobody else to fight, the
+  monster waits.
+- **Areas.** A Sphere reaches as far up and down as to the side. A Cone, a Cube and a Line
+  have the same outline at every height and take in no ground farther up or down than
+  their size. A Cylinder takes in ground at every height.
+
+The SRD gives no bonus for standing higher, and neither does the engine. It says nothing of
+height on a grid, of looking over an edge or of stairs either: those are the engine's
+reading. Not modelled are climbing, jumping, falling, altitude for creatures that fly,
+cover from an edge, and the height of walls, blocked cells and `cover_cells`, which reach
+up without end. Every creature stands on one cell, a Large one too, so it has the height of
+that cell. `GridTopology.elevation_ft(cell)` reads a height back.
+
 ## Line of sight, cover, and AoE templates
 
 `GridTopology.has_line_of_sight` blocks sight when the straight line between two
 cells' centers crosses a `wall_segments` entry **or passes through a
-`blocked_cells` square**; a blocked ranged attack/cast is rejected the same way
-an out-of-range one is.
+`blocked_cells` square**, and behind higher ground; a blocked ranged attack/cast is rejected the same way
+an out-of-range one is. It is the same from both ends: a line that only grazes a
+blocked cell on the way there, and none on the way back, is open.
 
 `cover_between` folds three obstruction sources into one tier (SRD 5.2 §Cover):
 `cover_cells`, `blocked_cells` (Total Cover), and **any other live creature
@@ -231,7 +287,16 @@ exclusions. It aims from the cell it stands in when its turn's action is
 chosen (an area its Multiattack uses, from the cell the Multiattack's walk
 ends on, skipped and unspent if it then affects no enemy) and takes the
 placement that affects the most enemies minus allies,
-never itself: an Emanation from its cell; a Cone, Cube or Line in each of the
+never itself.
+
+An ally on the characters' side (`EncounterMemberSpec.side="party"`) never places an area
+that harms where it affects a character, one at 0 Hit Points included. It aims the area at
+other foes, or does something else that turn. That is the AI's judgment, not a rule: an
+area that spares its allies by its own words needs none of this, and other creatures on
+its side, summons too, count as allies in the sum above. A player who commands the ally with
+`submit_player_intent` aims as they like.
+
+The placements it tries are an Emanation from its cell; a Cone, Cube or Line in each of the
 eight directions (north first, then clockwise); a Sphere, Cylinder or Cube within
 range centred on each foe it can see within the action's or spell's range. The area then
 affects every creature it catches there, a creature at 0 Hit Points included —

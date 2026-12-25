@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import logging
 import re
 import socket
@@ -9,6 +10,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import tracemalloc
 from collections.abc import Iterator
 from contextlib import closing
 from importlib.metadata import requires, version
@@ -19,11 +21,12 @@ import httpx2
 import pytest
 from mcp import Client, StdioServerParameters
 
-from glitnir_mcp import picks
+from glitnir_mcp import picks, srd
 from glitnir_mcp.limits import Limits
+from glitnir_mcp.map_server import MapServer
 from glitnir_mcp.server import create_server
 from glitnir_mcp.store import Store, code_key
-from tests.conftest import BROM, Player
+from tests.conftest import BROM, MIRA, Player
 
 _RUN = "from glitnir_mcp.cli import main; main()"
 
@@ -42,11 +45,11 @@ async def test_the_tools_say_what_they_are(player: Player) -> None:
         "cast_or_use",
         "change_inventory",
         "create_item",
-        "remove_item",
+        "remove_creation",
+        "save_npc",
         "find_items",
         "create_monster",
         "find_monsters",
-        "remove_monster",
         "change_hp",
         "take_rest",
         "start_fight",
@@ -85,6 +88,7 @@ async def test_the_same_call_again_changes_nothing_where_the_tool_says_so(player
             "bonus": 1,
         },
         "create_monster": {"name": "Frost Wolf", "description": "White.", "based_on": "wolf"},
+        "save_npc": {"name": "Vero", "stat_block": "guard", "secrets": "Takes bribes."},
     }
     tools = (await player.client.list_tools()).tools
     assert calls.keys() == {t.name for t in tools if t.annotations.idempotent_hint}
@@ -95,12 +99,45 @@ async def test_the_same_call_again_changes_nothing_where_the_tool_says_so(player
         assert await player.play("get_campaign") == after
 
 
+async def test_a_character_takes_no_long_search(
+    player: Player, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every question of a new character is worked out for the suggestions, and each looks up
+    many names. Others wait meanwhile, so no name is read twice."""
+    wizard = {**MIRA, "class_levels": {"wizard": 9}, "spells": [], "spellbook": []}
+    await player.begin(wizard)
+    read = 0
+    normalize = srd.unicodedata.normalize
+
+    def counting(form: Any, text: str) -> str:
+        nonlocal read
+        read += 1
+        return normalize(form, text)
+
+    monkeypatch.setattr(srd.unicodedata, "normalize", counting)
+    await player.play("add_character", **{**wizard, "name": "Ada"})
+    assert read < 100
+
+
 async def test_add_character_names_every_kind_of_pick(player: Player) -> None:
     tools = {tool.name: tool for tool in (await player.client.list_tools()).tools}
     fields = tools["add_character"].input_schema["properties"]
     for kind in picks.TITLES:
         assert f"`{kind}:" in fields["choices"]["description"]
     assert "Mystic Arcanum" in fields["spells"]["description"]
+
+
+async def test_no_argument_spells_out_that_it_may_be_null(player: Player) -> None:
+    """Every chat pays for the lists of the tools: over 6,000 characters of "or null"."""
+    schemas = str([tool.input_schema for tool in (await player.client.list_tools()).tools])
+    assert "'type': 'null'" not in schemas
+    assert "'default': None" not in schemas
+    await player.begin(BROM)
+    text = await player.play("change_hp", character="Brom", kind="damage", amount="1", **_NONE)
+    assert "Brom takes 1 damage" in text
+
+
+_NONE: dict[str, Any] = {"damage_type": None}
 
 
 def _without_limit(schema: dict[str, Any], defs: dict[str, Any], path: str) -> Iterator[str]:
@@ -128,18 +165,38 @@ def _without_limit(schema: dict[str, Any], defs: dict[str, Any], path: str) -> I
 
 
 async def test_every_argument_has_a_size_limit(database: Path) -> None:
-    async with Client(create_server(Store(database), accounts=True)) as client:
-        tools = (await client.list_tools()).tools
-    schemas = {tool.name: tool.input_schema for tool in tools}
-    assert len(schemas) == 24
-    unlimited = [
-        path
-        for name, schema in schemas.items()
-        for path in _without_limit(schema, schema.get("$defs", {}), name)
-        # add_character refuses a score that isn't 3 to 20 itself.
-        if ".ability_scores." not in path
-    ]
-    assert unlimited == []
+    # A server with a map server has a start_fight of its own. Nothing answers at this address.
+    maps = MapServer("http://127.0.0.1:9/mcp", "k" * 32)
+    for beside in (None, maps):
+        async with Client(create_server(Store(database), accounts=True, maps=beside)) as client:
+            tools = (await client.list_tools()).tools
+        schemas = {tool.name: tool.input_schema for tool in tools}
+        assert len(schemas) == 24
+        unlimited = [
+            path
+            for name, schema in schemas.items()
+            for path in _without_limit(schema, schema.get("$defs", {}), name)
+            # add_character refuses a score that isn't 3 to 20 itself.
+            if ".ability_scores." not in path
+        ]
+        assert unlimited == []
+
+
+async def test_refused_calls_leave_nothing_in_memory(player: Player) -> None:
+    """They aren't counted, so whatever stays of one stays of thousands."""
+    await player.begin(BROM)
+    tracemalloc.start()
+    try:
+        before, _ = tracemalloc.get_traced_memory()
+        for n in range(8):
+            text = await player.denied("add_character", score_method=f"{n}" + "\ufdfa" * 40_000)
+            assert "score_method" in text
+            srd.key(f"{n}" + "\ufdfa" * 40_000)  # as for the name of a map
+        gc.collect()
+        after, _ = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert after - before < 1_000_000
 
 
 async def test_the_instructions_credit_the_srd(player: Player) -> None:

@@ -65,19 +65,20 @@ def full_sheet(character: Character) -> str:
         "Weapon mastery": ", ".join(sheet.weapon_masteries),
         **picks.rows(character.picks),
         **_made_of(character),
-        "Taken off the sheet": _taken_off(character),
+        "Taken off the sheet": taken_off(character),
         "Still to choose": "; ".join(still_to_choose(character)),
     }
     return "\n".join([summary(character), *_labeled(rows), _owned(character)])
 
 
-def _taken_off(character: Character) -> str:
+def taken_off(character: Character) -> str:
+    """What the SRD turned out not to have, and what to do about it, or ""."""
     if not character.taken_off:
         return ""
     return (
         f"{', '.join(character.taken_off)} isn't in the SRD 5.2, so this server no longer has it. "
         "Tell the player, who chooses another spell for its place at the next level_up, or now: "
-        f"call add_character with everything shown here and `replaces`: {character.name!r}"
+        f"call add_character with `replaces`: {character.name!r} and the new spell"
     )
 
 
@@ -240,4 +241,4 @@ def belongings(character: Character) -> str:
     return f"{summary(character)}\n{_owned(character)}"
 
 
-__all__ = ["belongings", "full_sheet", "spell_save_dcs"]
+__all__ = ["belongings", "full_sheet", "spell_save_dcs", "taken_off"]

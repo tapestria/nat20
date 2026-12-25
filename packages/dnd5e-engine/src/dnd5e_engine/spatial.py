@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections.abc import Collection, Iterable
+from collections import deque
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from functools import lru_cache
 from typing import Literal, Protocol, runtime_checkable
 
@@ -153,7 +154,8 @@ def _cells_touched(
     return cells
 
 
-def _bresenham_cells(x0: int, y0: int, x1: int, y1: int) -> list[str]:
+@lru_cache(maxsize=4096)
+def _bresenham_cells(x0: int, y0: int, x1: int, y1: int) -> tuple[str, ...]:
     """Cell ids on the Bresenham line from ``(x0,y0)`` to ``(x1,y1)``, inclusive.
 
     Used for ``cover_between``'s "does an obstruction lie on the straight
@@ -177,7 +179,7 @@ def _bresenham_cells(x0: int, y0: int, x1: int, y1: int) -> list[str]:
             err += dx
             y += sy
         cells.append(cell_id(x, y))
-    return cells
+    return tuple(cells)
 
 
 @runtime_checkable
@@ -190,11 +192,13 @@ class SpatialTopology(Protocol):
 
     def is_adjacent(self, a: str, b: str) -> bool: ...
 
-    def edge_distance(self, a: str, b: str) -> int | None: ...
+    def edge_distance(self, a: str, b: str, *, slow: Collection[str] = ()) -> int | None: ...
 
     def within_range(self, caster: str, target: str, range_ft: int) -> bool: ...
 
-    def shortest_path(self, a: str, b: str, *, avoid: Collection[str] = ()) -> list[str]: ...
+    def shortest_path(
+        self, a: str, b: str, *, avoid: Collection[str] = (), slow: Collection[str] = ()
+    ) -> list[str]: ...
 
     def has_line_of_sight(self, a: str, b: str) -> bool: ...
 
@@ -219,8 +223,9 @@ class GridTopology:
     Position handles are ``"col,row"`` cell ids. ``blocked_cells`` are
     impassable squares — movement may not enter them and paths route around
     them. ``wall_segments`` block line of sight, ``cover_cells`` grant
-    half/three-quarters/total cover, and ``difficult_terrain_cells`` double
-    entry cost — see ``docs/dev/spatial-geometry.md`` for the geometry design.
+    half/three-quarters/total cover, ``difficult_terrain_cells`` double
+    entry cost, and ``elevation_ft`` with ``stairs`` puts ground at different
+    heights. See ``docs/dev/spatial-geometry.md`` for the geometry design.
     """
 
     def __init__(self, scene: GridScene) -> None:
@@ -232,9 +237,23 @@ class GridTopology:
         self._build_wall_index()
         self._cover_cells: dict[str, str] = dict(scene.cover_cells)
         self._difficult: set[str] = set(scene.difficult_terrain_cells)
+        # Empty on level ground, which then costs nothing to check.
+        self._elevation: dict[str, int] = {c: ft for c, ft in scene.elevation_ft.items() if ft}
+        self._stairs: set[frozenset[str]] = {frozenset(pair) for pair in scene.stairs}
         self._lighting: dict[str, LightLevel] = dict(scene.lighting)
         self._default_lighting: LightLevel = scene.default_lighting
         self._obscurement: dict[str, Obscurement] = dict(scene.obscurement_cells)
+        self.forget()
+
+    def forget(self) -> None:
+        """Drop what was worked out so far. It is worked out again when it is asked for."""
+        # The steps from each cell, worked out once: the ground never changes, and a
+        # monster looks for its way over the whole map several times a turn.
+        self._steps: dict[str, tuple[tuple[str, int], ...]] = {}
+        # Whether one cell sees another, for the same reason: every aim of an area asks it
+        # of each cell the area could cover.
+        self._sight: dict[tuple[str, str], bool] = {}
+        self._places: dict[str, tuple[int, int, int] | None] = {}
 
     def _build_wall_index(self) -> None:
         """Bucket every wall by the in-grid cells its segment touches, so a
@@ -306,12 +325,34 @@ class GridTopology:
             return False
         return 0 <= col < self._width and 0 <= row < self._height
 
+    @property
+    def has_heights(self) -> bool:
+        """Whether some of the ground lies higher or lower than the rest."""
+        return bool(self._elevation)
+
+    def elevation_ft(self, cell: str) -> int:
+        """How high the ground of ``cell`` lies, in feet."""
+        return self._elevation.get(cell, 0)
+
+    def _rise(self, a: str, b: str) -> int:
+        """The difference in height between two cells, counted in cells."""
+        return abs(self.elevation_ft(a) - self.elevation_ft(b)) // self._cell_size_ft
+
     def _chebyshev(self, a: str, b: str) -> int | None:
-        if not self._in_bounds(a) or not self._in_bounds(b):
+        """The distance in cells: the most of columns, rows and height."""
+        here, there = self._place(a), self._place(b)
+        if here is None or there is None:
             return None
-        ac, ar = parse_cell(a)
-        bc, br = parse_cell(b)
-        return max(abs(ac - bc), abs(ar - br))
+        (ac, ar, ah), (bc, br, bh) = here, there
+        return max(abs(ac - bc), abs(ar - br), abs(ah - bh))
+
+    def _place(self, cell: str) -> tuple[int, int, int] | None:
+        """Column, row and height in cells, or ``None`` off the map."""
+        if cell not in self._places:
+            on_the_map = self._in_bounds(cell)
+            height = self.elevation_ft(cell) // self._cell_size_ft
+            self._places[cell] = (*parse_cell(cell), height) if on_the_map else None
+        return self._places[cell]
 
     def is_adjacent(self, a: str, b: str) -> bool:
         if a == b or b in self._blocked:
@@ -322,8 +363,9 @@ class GridTopology:
     def _step_is_legal(self, a: str, b: str) -> bool:
         """SRD 5.2 §Playing on a Grid, "Corners" — a single step ``a -> b``
         (already Chebyshev-adjacent, ``b`` not blocked) is legal unless the
-        centre-to-centre segment crosses or touches a wall, or the step is a
-        diagonal whose orthogonal corner cells include a blocked cell."""
+        centre-to-centre segment crosses or touches a wall, the step is a
+        diagonal whose orthogonal corner cells include a blocked cell, or it
+        crosses a ledge (``_crosses_ledge``)."""
         ac, ar = parse_cell(a)
         bc, br = parse_cell(b)
         dc, dr = bc - ac, br - ar
@@ -333,6 +375,8 @@ class GridTopology:
             and (cell_id(ac + dc, ar) in self._blocked or cell_id(ac, ar + dr) in self._blocked)
         ):
             return False
+        if self._elevation and self._crosses_ledge(a, b):
+            return False
         if self._walls:
             p1 = (ac + 0.5, ar + 0.5)
             p2 = (bc + 0.5, br + 0.5)
@@ -341,16 +385,32 @@ class GridTopology:
                     return False
         return True
 
-    def edge_distance(self, a: str, b: str) -> int | None:
+    def _crosses_ledge(self, a: str, b: str) -> bool:
+        """Whether the step from ``a`` to its neighbour ``b`` leads over an edge
+        between two heights that is no stair. A diagonal step touches the four
+        edges around its corner, and none of them may be a ledge: as at the end
+        of a wall, nobody steps past the end of one."""
+        ac, ar = parse_cell(a)
+        bc, br = parse_cell(b)
+        corners = (cell_id(bc, ar), cell_id(ac, br))
+        return any(
+            self.elevation_ft(c) != self.elevation_ft(d) and frozenset((c, d)) not in self._stairs
+            for corner in corners
+            for c, d in ((a, corner), (corner, b))
+        )
+
+    def edge_distance(self, a: str, b: str, *, slow: Collection[str] = ()) -> int | None:
         """One step's movement cost, in feet, entering ``b`` from adjacent ``a``;
         ``None`` when the step is illegal (not adjacent, ``b`` blocked, a wall
-        crosses the step, or a diagonal cuts a blocked corner — SRD 5.2
-        §Playing on a Grid "Corners"). SRD 5.2 §Difficult Terrain: entering a
-        difficult-terrain cell costs double (keyed on the cell ENTERED)."""
+        crosses the step, it leads over a ledge, or a diagonal cuts a blocked
+        corner: SRD 5.2 §Playing on a Grid "Corners"). A step of a stair
+        costs what level ground does. SRD 5.2 §Difficult Terrain: entering a
+        difficult-terrain cell costs double (keyed on the cell ENTERED). ``slow``
+        cells are difficult for this mover: another creature's space."""
         if not self.is_adjacent(a, b) or not self._step_is_legal(a, b):
             return None
         cost = self._cell_size_ft
-        if b in self._difficult:
+        if b in self._difficult or b in slow:
             cost *= 2
         return cost
 
@@ -362,13 +422,15 @@ class GridTopology:
 
     def distance_ft(self, a: str, b: str) -> int | None:
         """Straight-line Chebyshev distance in feet (``None`` when either cell is
-        out of bounds). SRD 5.2 grid rule: a diagonal step is one square."""
+        out of bounds). SRD 5.2 grid rule: a diagonal step is one square. The
+        SRD doesn't say how height counts on a grid; here it counts as a third
+        direction, so a creature 10 feet up next to you is 10 feet away."""
         dist = self._chebyshev(a, b)
         return None if dist is None else dist * self._cell_size_ft
 
     def has_line_of_sight(self, a: str, b: str) -> bool:
         """SRD 5.2 §Point of Origin — "To block a line, an obstruction must
-        provide Total Cover." Two obstruction sources share one walk:
+        provide Total Cover." Three obstruction sources:
 
         * ``wall_segments`` — the straight segment between the two cells'
           CENTER points is tested against every wall edge (grid-corner
@@ -376,17 +438,26 @@ class GridTopology:
         * ``blocked_cells`` — a terrain feature that fills its space is Total
           Cover: any cell strictly between ``a`` and ``b`` on the Bresenham
           line that is blocked blocks sight. Endpoints never count.
+        * ``elevation_ft``: ground that rises above the line between the two
+          spaces (``_ground_hides``).
 
-        No walls and no blocked cells ⇒ always True (unchanged behaviour).
+        None of the three ⇒ always True (unchanged behaviour).
         """
+        seen = self._sight.get((a, b))
+        if seen is None:
+            seen = self._sight[a, b] = self._sees(a, b)
+        return seen
+
+    def _sees(self, a: str, b: str) -> bool:
+        """``has_line_of_sight``, worked out."""
         if not self._in_bounds(a) or not self._in_bounds(b):
             return False
         ac, ar = parse_cell(a)
         bc, br = parse_cell(b)
-        if self._blocked:
-            for cid in _bresenham_cells(ac, ar, bc, br):
-                if cid != a and cid != b and cid in self._blocked:
-                    return False
+        if self._blocked and not self._open_line(a, b):
+            return False
+        if self._elevation and self._ground_hides(a, b):
+            return False
         if not self._walls:
             return True
         p1 = (ac + 0.5, ar + 0.5)
@@ -396,11 +467,44 @@ class GridTopology:
                 return False
         return True
 
+    def _open_line(self, a: str, b: str) -> tuple[str, ...]:
+        """The cells from ``a`` to ``b`` along a line that no blocked cell lies on, or
+        ``()`` when there is none.
+
+        Where the line runs along the border of two cells, the walk picks one of them,
+        and the other one on the way back. A line that only grazes a wall is open, so
+        one free walk of the two is enough, and sight is mutual."""
+        for start, end in ((a, b), (b, a)):
+            line = _bresenham_cells(*parse_cell(start), *parse_cell(end))
+            if self._blocked.isdisjoint(line[1:-1]):
+                return line if start == a else line[::-1]
+        return ()
+
+    def _ground_hides(self, a: str, b: str) -> bool:
+        """Whether ground strictly between ``a`` and ``b`` rises above the straight
+        line between the tops of the two spaces, each one cell high. The SRD gives
+        no method for looking over an edge; this is the engine's.
+
+        Where the line runs along the border of two cells, either can hide. The
+        walk picks one of them, and the other one on the way back: both count, so
+        that sight is mutual."""
+        a_cell, b_cell = parse_cell(a), parse_cell(b)
+        there = _bresenham_cells(*a_cell, *b_cell)
+        back = _bresenham_cells(*b_cell, *a_cell)[::-1]
+        steps = len(there) - 1
+        top_a, top_b = (self.elevation_ft(c) + self._cell_size_ft for c in (a, b))
+        return any(
+            max(self.elevation_ft(there[n]), self.elevation_ft(back[n])) * steps
+            > top_a * (steps - n) + top_b * n
+            for n in range(1, steps)
+        )
+
     def cover_between(self, a: str, b: str, occupied_cells: Collection[str] = ()) -> CoverDegree:
         """SRD 5.2 §Cover — the highest cover degree an obstruction on the
         straight line between ``a`` and ``b`` grants (``none < half <
-        three_quarters < total``). Three sources, one Bresenham walk over the
-        cells strictly between the endpoints:
+        three_quarters < total``). Three sources, over the cells strictly between
+        the endpoints on the line that ``has_line_of_sight`` finds open
+        (``_open_line``):
 
         * ``cover_cells`` — host-authored degree per cell. The TARGET's own
           cell counts (an object in its space covers it); the ORIGIN cell
@@ -410,7 +514,8 @@ class GridTopology:
           of the target" ⇒ ``half``. The caller passes the cells of every
           OTHER live combatant (never the attacker's or the target's own cell —
           those are skipped here defensively as well). Ally or enemy makes no
-          difference (rule card: creature cover ignores alignment).
+          difference (rule card: creature cover ignores alignment). A creature
+          that stands far enough below the line covers nobody (``_rises_to``).
 
         Empty geometry and no occupants ⇒ ``"none"`` (unchanged behaviour).
         """
@@ -419,30 +524,38 @@ class GridTopology:
         occupied = set(occupied_cells)
         if not self._cover_cells and not self._blocked and not occupied:
             return "none"
-        ac, ar = parse_cell(a)
-        bc, br = parse_cell(b)
         best: CoverDegree = "none"
-        for cid in _bresenham_cells(ac, ar, bc, br):
+        line = self._open_line(a, b)
+        if not line:
+            return "total"
+        for n, cid in enumerate(line):
             if cid == a:
                 continue
-            degree: CoverDegree | None = None
-            if cid in self._blocked and cid != b:
-                degree = "total"
-            else:
-                tagged = self._cover_cells.get(cid)
-                if tagged is not None:
-                    degree = tagged  # type: ignore[assignment]
-                # Creature cover: the target's own cell is occupied by the
-                # target itself and never grants it cover.
-                if (
-                    cid != b
-                    and cid in occupied
-                    and (degree is None or _COVER_RANK[degree] < _COVER_RANK["half"])
-                ):
-                    degree = "half"
+            degree: CoverDegree | None = self._cover_cells.get(cid)  # type: ignore[assignment]
+            # Creature cover: the target's own cell is occupied by the target
+            # itself and never grants it cover.
+            if (
+                cid != b
+                and cid in occupied
+                and (not self._elevation or self._rises_to(line, n))
+                and (degree is None or _COVER_RANK[degree] < _COVER_RANK["half"])
+            ):
+                degree = "half"
             if degree is not None and _COVER_RANK[degree] > _COVER_RANK[best]:
                 best = degree
         return best
+
+    def _rises_to(self, line: Sequence[str], n: int) -> bool:
+        """Whether a creature in the ``n``-th cell of ``line`` is high enough to cover
+        half of what stands at its end: the top of its space lies above the line
+        between the middles of the two spaces."""
+        steps = len(line) - 1
+        # Everything twice as high, for the half cell up to a middle.
+        middle_a, middle_b = (
+            2 * self.elevation_ft(cell) + self._cell_size_ft for cell in (line[0], line[-1])
+        )
+        top = 2 * (self.elevation_ft(line[n]) + self._cell_size_ft)
+        return top * steps > middle_a * (steps - n) + middle_b * n
 
     def cover_on_cell(self, cell: str) -> CoverDegree:
         """SRD 5.2 §Cover — the ``cover_cells`` degree tagged directly on
@@ -549,8 +662,8 @@ class GridTopology:
           from ``origin`` (origin included — SRD: "a Sphere's point of origin
           is included in the Sphere's area of effect").
         * ``"cylinder"``: the same cell set as ``"sphere"`` — SRD: "a
-          Cylinder's point of origin is included in the area of effect"; the
-          height dimension has no 2-D meaning on a grid template.
+          Cylinder's point of origin is included in the area of effect". Its
+          own height isn't modelled: it takes in ground at every height.
         * ``"line"``: requires ``direction`` (a nonzero grid-offset vector,
           normalized to one of the 8 unit grid directions); the
           ``radius_cells + 1`` cells stepping from the origin along that
@@ -579,12 +692,25 @@ class GridTopology:
           cell further toward column 0 and row 0).
           See ``docs/dev/spatial-geometry.md`` for the placement convention.
 
+        Every shape but the cylinder leaves out ground that lies more than
+        ``size_ft`` above or below the origin. A shape's outline is otherwise the
+        same at every height.
+
         See ``docs/dev/spatial-geometry.md``. Not part of the
         ``SpatialTopology`` Protocol.
         """
         if not self._in_bounds(origin):
             return []
         radius_cells = size_ft // self._cell_size_ft
+        cells = self._footprint(origin, shape, radius_cells, direction)
+        if not self._elevation or shape == "cylinder":
+            return cells
+        return [cell for cell in cells if self._rise(origin, cell) <= radius_cells]
+
+    def _footprint(
+        self, origin: str, shape: str, radius_cells: int, direction: tuple[int, int] | None
+    ) -> list[str]:
+        """``cells_in_template`` on level ground."""
         oc, orow = parse_cell(origin)
         # Offsets that stay on the map: a 500-ft emanation covers 40,000 squares.
         near_columns = range(max(-radius_cells, -oc), min(radius_cells, self._width - 1 - oc) + 1)
@@ -619,8 +745,7 @@ class GridTopology:
             return line_cells
 
         if shape == "cube":
-            # radius_cells = size_ft // cell_size_ft is already the cube's
-            # side length in cells (not a radius here) — see docstring.
+            # ``radius_cells`` is the cube's side length here, not a radius.
             return self._cube_cells(oc, orow, sdc, sdr, radius_cells)
 
         if shape == "cone":
@@ -652,9 +777,9 @@ class GridTopology:
         "pushed 10 feet away from you", Push mastery "straight away from
         yourself"). Direction is the sign of ``target - origin`` per axis (one
         of the 8 grid directions). The walk stops early at the grid edge, a
-        blocked cell, a wall, a corner cut (``edge_distance`` is ``None``) or an
-        occupied cell — the creature is moved as far as it can go. Grid-only;
-        not part of ``SpatialTopology``."""
+        blocked cell, a wall, a corner cut, a ledge (``edge_distance`` is
+        ``None``) or an occupied cell — the creature is moved as far as it can go
+        and never falls. Grid-only; not part of ``SpatialTopology``."""
         if not self._in_bounds(origin) or not self._in_bounds(target) or origin == target:
             return []
         oc, orow = parse_cell(origin)
@@ -702,8 +827,13 @@ class GridTopology:
                     cube_cells.append(cid)
         return cube_cells
 
-    def _neighbors(self, cid: str) -> list[tuple[str, int]]:
+    def _neighbors(self, cid: str) -> tuple[tuple[str, int], ...]:
         """The cells one legal step away with the cost to enter each, by column, then row."""
+        if cid not in self._steps:
+            self._steps[cid] = tuple(self._steps_from(cid))
+        return self._steps[cid]
+
+    def _steps_from(self, cid: str) -> list[tuple[str, int]]:
         col, row = parse_cell(cid)
         out: list[tuple[str, int]] = []
         for dc in (-1, 0, 1):
@@ -717,14 +847,21 @@ class GridTopology:
         return out
 
     def shortest_path(
-        self, a: str, b: str, *, avoid: Collection[str] = (), never_nearer_to: str | None = None
+        self,
+        a: str,
+        b: str,
+        *,
+        avoid: Collection[str] = (),
+        slow: Collection[str] = (),
+        never_nearer_to: str | None = None,
     ) -> list[str]:
         """The cheapest path from ``a`` to ``b`` over LEGAL steps, by the sum of
         ``edge_distance`` (difficult terrain costs double). Between paths of one
         price, the fewest cells win, then the path whose cells come first by
         ``(column, row)``; the tie-break is part of the seeded contract.
         ``avoid`` cells are never entered (occupied-by-enemy cells, SRD 5.2
-        §Moving Around Other Creatures); ``b`` in ``avoid`` ⇒ ``[]``. No step
+        §Moving Around Other Creatures), ``slow`` cells are Difficult Terrain (the
+        space of one it may pass); ``b`` in ``avoid`` ⇒ ``[]``. No step
         shortens the distance to ``never_nearer_to`` (a Frightened creature's
         source of fear)."""
         if not self._in_bounds(a) or not self._in_bounds(b):
@@ -754,6 +891,8 @@ class GridTopology:
                     < (self._chebyshev(here, never_nearer_to) or 0)
                 ):
                     continue
+                if nb in slow:
+                    step = 2 * self._cell_size_ft
                 onward = (cost + step, cells + 1, [*path, parse_cell(nb)])
                 if nb not in best or onward < best[nb]:
                     best[nb] = onward
@@ -761,7 +900,12 @@ class GridTopology:
         return []
 
     def reachable_cells(
-        self, start: str, budget_ft: int, *, avoid: Collection[str] = ()
+        self,
+        start: str,
+        budget_ft: int,
+        *,
+        avoid: Collection[str] = (),
+        slow: Collection[str] = (),
     ) -> dict[str, tuple[int, str | None]]:
         """Every cell a creature standing on ``start`` can walk to for at most
         ``budget_ft`` of movement, mapped to ``(cost_ft, previous_cell)``:
@@ -772,7 +916,8 @@ class GridTopology:
 
         Dijkstra over the same legal steps as ``shortest_path`` (walls, blocked
         cells, cut corners); ``avoid`` cells are never entered (an enemy's
-        space, SRD 5.2 §Moving Around Other Creatures). Ties keep the route
+        space, SRD 5.2 §Moving Around Other Creatures), ``slow`` cells are
+        Difficult Terrain. Ties keep the route
         found first, popping equal costs in ``(column, row)`` order, so the
         result is deterministic. Bounded by the budget: at most
         ``(2 * budget_ft // cell_size_ft + 1) ** 2`` cells, whatever the grid
@@ -789,6 +934,8 @@ class GridTopology:
             if cost > reached[cid][0]:
                 continue
             for nb, step in self._neighbors(cid):
+                if nb in slow:
+                    step = 2 * self._cell_size_ft
                 if nb in avoid_set or cost + step > budget_ft:
                     continue
                 known = reached.get(nb)
@@ -797,6 +944,22 @@ class GridTopology:
                     nb_col, nb_row = parse_cell(nb)
                     heapq.heappush(frontier, (cost + step, nb_col, nb_row, nb))
         return reached
+
+    def cells_from(self, start: str, *, avoid: Collection[str] = ()) -> Iterator[str]:
+        """Every cell a creature on ``start`` can walk to with movement enough, ``start``
+        first, then by the fewest steps: ``reachable_cells`` for a question that ends at
+        the first cell that answers it. ``avoid`` cells are never entered."""
+        if not self._in_bounds(start):
+            return
+        seen = {start, *avoid}
+        queue = deque([start])
+        while queue:
+            cell = queue.popleft()
+            yield cell
+            for onward, _ in self._neighbors(cell):
+                if onward not in seen:
+                    seen.add(onward)
+                    queue.append(onward)
 
 
 __all__ = [

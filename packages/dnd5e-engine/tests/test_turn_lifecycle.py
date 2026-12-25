@@ -309,7 +309,7 @@ def test_hooks_registered_by_the_engine_are_present_and_ordered():
 
     assert asyncio.run(_run()) == {
         "round_start": [],
-        "turn_start": ["engine:reaction-effect-expiry"],
+        "turn_start": ["engine:reaction-effect-expiry", "engine:turn-start-expiry"],
         "turn_end": [
             "engine:repeat-save",
             "engine:duration-tick",

@@ -90,6 +90,8 @@ class SaveRoll:
     legendary_resistance_remaining: int | None = None
     # Every d20 drawn, in draw order (``D20Result.dice``); empty when none was.
     dice: tuple[int, ...] = ()
+    # What gave the Advantage or Disadvantage, by name (``D20Result.causes``).
+    causes: tuple[str, ...] = ()
 
 
 def roll_save(
@@ -165,6 +167,7 @@ def roll_save(
             mode=roll.mode,
             sources=roll.sources,
             dice=roll.dice,
+            causes=roll.causes,
         ),
     )
 
@@ -205,6 +208,7 @@ def _convert_if_legendary_resistance_armed(
         sources=roll.sources,
         legendary_resistance_remaining=new_remaining,
         dice=roll.dice,
+        causes=roll.causes,
     )
 
 
@@ -267,17 +271,21 @@ def _roll_save_d20(
     # is set by every spell-cast path (cantrips included, level 0) and is
     # ``None`` for weapon attacks and features — the engine's "this save is
     # spell-sourced" signal. Adds a draw ONLY when the trait is present.
+    causes = [*ctx.save_mode_causes.get(target.entity_id, {}).get(ability_upper, ())]
     advantage: tuple[AdvantageSource, ...] = ("condition:target",) if has_adv else ()
     if (
         ctx.base_spell_level is not None
         and MonsterTraitMechanic.MAGIC_RESISTANCE in target.trait_mechanics
     ):
         advantage = (*advantage, "trait")
-    if not set(avoids).isdisjoint(ctx.save_adv_against.get(target.entity_id, ())):
+        causes.append("Magic Resistance")
+    if avoided := set(avoids).intersection(ctx.save_adv_against.get(target.entity_id, ())):
         advantage = (*advantage, "trait")
+        causes += [f"to avoid {condition.title()}" for condition in sorted(avoided)]
     sources = AdvantageSources(
         advantage=advantage,
         disadvantage=("condition:target",) if has_dis else (),
+        causes=tuple(causes),
     )
     return roll_d20_test(ctx.rng, modifier, sources, forced_natural=forced_natural)
 

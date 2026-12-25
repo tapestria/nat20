@@ -53,10 +53,10 @@ _LOCKED: dict[str, dict[str, Any]] = {
     "change_inventory": {"character": "Brom", "gold": 5},
     "find_items": {},
     "create_item": {"name": "Bell", "description": "It rings.", "kind": "gear", "rarity": "common"},
-    "remove_item": {"name": "Bell"},
+    "save_npc": {"name": "Vero", "stat_block": "guard"},
     "find_monsters": {},
     "create_monster": {"name": "Frost Wolf", "description": "White.", "based_on": "wolf"},
-    "remove_monster": {"name": "Frost Wolf"},
+    "remove_creation": {"kind": "monster", "name": "Frost Wolf"},
     "take_rest": {"kind": "long"},
     "start_fight": {"monsters": ["ogre"]},
     "fight_action": {"action": "end_turn"},
@@ -680,6 +680,19 @@ async def test_calls_are_counted_for_each_account(tmp_path: Path) -> None:
 
 
 async def test_the_words_fit_a_server_with_accounts(glitnir: Glitnir, player: Player) -> None:
+    finished: dict[str, Any] = {
+        "name": "Hild",
+        "species": "goliath",
+        "class_levels": {"barbarian": 1},
+        "background": "soldier",
+        "ability_scores": {"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
+        "score_method": "standard array",
+        "gold": 100,
+        "choices": [
+            *("background:strength+2,constitution+1", "skill:perception", "skill:survival"),
+            *("mastery:greataxe", "mastery:handaxe", "stones-endurance"),
+        ],
+    }
     async with glitnir.player("user_words") as signed_in:
         for app, with_accounts in ((signed_in, True), (player, False)):
             instructions = app.client.instructions or ""
@@ -690,6 +703,10 @@ async def test_the_words_fit_a_server_with_accounts(glitnir: Glitnir, player: Pl
             assert ("needs to keep it" in tools["start_campaign"].description) != with_accounts
             begun = await app.call("start_campaign", name="Words")
             assert ("anyone who has it can play" in begun) != with_accounts
+            code = code_in(begun)
+            done = await app.call("add_character", campaign=code, **finished)
+            assert "Next question" not in done
+            assert (f"\nThe campaign's code is {code}" in done) != with_accounts
         assert tools.keys().isdisjoint({"list_campaigns", "delete_campaign"})
 
 
@@ -712,7 +729,7 @@ async def test_the_log_names_no_account_token_or_code(tmp_path: Path) -> None:
         await glitnir.post("get_campaign", good, campaign=code, extra=code)
         whisper = _LOCKED["create_item"] | {"name": "Whisperbell", "campaign": code}
         await glitnir.post("create_item", good, **whisper)
-        await glitnir.post("remove_item", good, campaign=code, name="Whisperbells")
+        await glitnir.post("remove_creation", good, campaign=code, kind="item", name="Whisperbells")
         await glitnir.post("get_campaign", campaign=code)
         await glitnir.post("get_campaign", service.token("user_nosy"), campaign=code)
         await glitnir.post("start_campaign", good, name="Hush")

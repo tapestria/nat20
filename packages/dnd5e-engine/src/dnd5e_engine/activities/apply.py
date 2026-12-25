@@ -24,14 +24,14 @@ multi-type application).
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Final, cast, get_args
 
 from dnd5e_srd_data.schema.monster import MonsterTraitMechanic
 
 from dnd5e_engine.activities.actor_stats import save_modifier
 from dnd5e_engine.activities.d20 import AdvantageSources, roll_d20_test
-from dnd5e_engine.events import DamageApplied, DamageType, SaveRolled
+from dnd5e_engine.events import DamageAdjustment, DamageApplied, DamageType, SaveRolled
 
 if TYPE_CHECKING:
     from dnd5e_engine.activities.context import ActivityResolutionContext
@@ -172,6 +172,7 @@ def apply_damage(
                 hit_continues=part < len(dealt),
                 roll=roll.as_damage_roll() if roll is not None else None,
                 sneak_attack=srd_type == sneak_attack_type,
+                adjustments=_adjustments(srd_type, resistances, immunities, vulnerabilities),
             )
         )
     if held_on:
@@ -237,22 +238,38 @@ def _undead_fortitude_holds(
     return succeeded
 
 
-def _apply_modifiers(
-    amount: int,
+def _adjustments(
     damage_type: DamageType,
-    resistances: set[str],
-    immunities: set[str],
-    vulnerabilities: set[str],
-) -> int:
-    """Apply vuln (×2) → resist (//2 floor) → immune (⇒0), in that order.
+    resistances: Collection[str],
+    immunities: Collection[str],
+    vulnerabilities: Collection[str],
+) -> list[DamageAdjustment]:
+    """What of the target's applies to ``damage_type``, in the order it does.
 
     The ``"all"`` wildcard is
     honored in each list (SRD §Conditions/Petrified resistance-to-all).
     """
-    if damage_type in vulnerabilities or "all" in vulnerabilities:
+    lists: tuple[tuple[DamageAdjustment, Collection[str]], ...] = (
+        ("vulnerability", vulnerabilities),
+        ("resistance", resistances),
+        ("immunity", immunities),
+    )
+    return [kind for kind, types in lists if damage_type in types or "all" in types]
+
+
+def _apply_modifiers(
+    amount: int,
+    damage_type: DamageType,
+    resistances: Collection[str],
+    immunities: Collection[str],
+    vulnerabilities: Collection[str],
+) -> int:
+    """Apply vuln (×2) → resist (//2 floor) → immune (⇒0), in that order."""
+    applied = _adjustments(damage_type, resistances, immunities, vulnerabilities)
+    if "vulnerability" in applied:
         amount *= 2
-    if damage_type in resistances or "all" in resistances:
+    if "resistance" in applied:
         amount //= 2
-    if damage_type in immunities or "all" in immunities:
+    if "immunity" in applied:
         amount = 0
     return amount

@@ -106,6 +106,9 @@ class PartyMemberSpec(BaseModel):
     # default; populated from the character sheet projection when wired.
     damage_resistances: list[str] = Field(default_factory=list)
     damage_immunities: list[str] = Field(default_factory=list)
+    # See ``Combatant.physical_resistances_nonmagical_only``. False for a Resistance
+    # that magic weapons and spells don't get past, as every one of SRD 5.2.
+    physical_resistances_nonmagical_only: bool = True
     # SRD §Damage Vulnerability — per-PC type list ("applying twice the normal
     # damage"). Empty by default; threaded onto ``Combatant.damage_vulnerabilities``
     # → the damage sidecar. Symmetric with the monster path.
@@ -398,6 +401,7 @@ class GridScene(BaseModel):
     sight (SRD 5.2 §Areas of Effect); ``cover_cells`` grant half / three-
     quarters / total cover (SRD 5.2 §Cover); ``difficult_terrain_cells``
     double the movement cost of entering them (SRD 5.2 §Difficult Terrain).
+    ``elevation_ft`` puts ground at different heights, and ``stairs`` joins them.
     See ``docs/dev/spatial-geometry.md`` for the full geometry design note.
     """
 
@@ -420,6 +424,16 @@ class GridScene(BaseModel):
     # SRD 5.2 §Difficult Terrain — floor cells that cost double to enter.
     # Additive; empty preserves ``edge_distance``'s prior flat-cost behavior.
     difficult_terrain_cells: list[str] = Field(default_factory=list)
+    # How high the ground of a cell lies, in feet: a multiple of ``cell_size_ft``,
+    # below 0 when sunken, 0 for every cell left out. The edge between two
+    # heights is a ledge. Nobody walks over it and nobody is pushed over it, but
+    # it doesn't stop sight; higher ground hides what lies behind it. Distance
+    # counts the height.
+    elevation_ft: dict[str, int] = Field(default_factory=dict)
+    # Where one walks from one height to the next: pairs of cells side by side,
+    # one ``cell_size_ft`` apart in height. A way up 10 feet is two pairs in a
+    # row, over a cell at 5 feet.
+    stairs: list[tuple[str, str]] = Field(default_factory=list)
     # C16b — SRD 5.2 §Vision and Light. ``lighting`` tags cells whose light
     # level differs from ``default_lighting``; an empty map + the "bright"
     # default reproduces pre-0.6 behaviour (everything visible).
@@ -437,6 +451,39 @@ class GridScene(BaseModel):
     # one sunlight state; a per-cell field is a later additive extension.
     # ``False`` default reproduces pre-C18 behavior (no scene is ever sunlit).
     sunlight: bool = False
+
+    @model_validator(mode="after")
+    def _heights_fit_the_grid(self) -> GridScene:
+        for cell, feet in self.elevation_ft.items():
+            self._position(cell, "elevation_ft")
+            if feet % self.cell_size_ft:
+                raise ValueError(
+                    f"elevation_ft: {cell} lies at {feet} ft, not a multiple of the "
+                    f"cell size of {self.cell_size_ft} ft"
+                )
+        for a, b in self.stairs:
+            (ac, ar), (bc, br) = self._position(a, "stairs"), self._position(b, "stairs")
+            if abs(ac - bc) + abs(ar - br) != 1:
+                raise ValueError(f"stairs: {a} and {b} are not side by side")
+            rise = abs(self.elevation_ft.get(a, 0) - self.elevation_ft.get(b, 0))
+            if rise != self.cell_size_ft:
+                raise ValueError(
+                    f"stairs: {a} and {b} lie {rise} ft apart in height, and a step "
+                    f"leads {self.cell_size_ft} ft up"
+                )
+        return self
+
+    def _position(self, cell: str, field: str) -> tuple[int, int]:
+        """The column and row of a cell on this grid, written as ``cell_id`` does."""
+        col, _, row = cell.partition(",")
+        if (
+            not (col.isdecimal() and row.isdecimal())
+            or cell != f"{int(col)},{int(row)}"
+            or int(col) >= self.width
+            or int(row) >= self.height
+        ):
+            raise ValueError(f"{field}: {cell!r} is not a cell of this grid")
+        return int(col), int(row)
 
 
 class Adjudication(BaseModel):

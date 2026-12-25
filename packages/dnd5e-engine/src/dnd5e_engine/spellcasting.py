@@ -30,7 +30,8 @@ from __future__ import annotations
 
 import ast
 import math
-from collections.abc import Mapping
+import sys
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
@@ -169,10 +170,70 @@ def count_scales_with_cast_level(count_formula: str) -> bool:
     Hunter's Mark, Revivify, Wall of Fire's per-creature save, ...), is NOT an
     upcast mechanic: it must not engage the count-expansion machinery (target
     fan-out, damage dice-scaling suppression) at all. The single source of truth
-    both ``orchestrator._find_count_activity`` and ``activities/damage.py``'s
-    dice-scaling guard consult.
+    both ``counted_activity`` and ``activities/damage.py``'s dice-scaling guard
+    consult.
     """
     return bool(count_formula.strip()) and _ITEM_LEVEL_TOKEN in count_formula
+
+
+#: The spells that affect as many creatures in range as the caster names, by the
+#: kind of the activity that does. SRD 5.2 Beacon of Hope: "Choose any number of
+#: creatures within range"; Divine Word: "Each creature of your choice in range". The
+#: data leaves their count blank, as it does where a spell affects one.
+_ANY_NUMBER: Final = {
+    "animal-shapes": "utility",
+    "beacon-of-hope": "utility",
+    "compulsion": "save",
+    "divine-word": "save",
+    "enthrall": "save",
+    "mass-heal": "heal",
+    "pass-without-trace": "utility",
+    "seeming": "save",
+}
+#: Counts the data has as the cast's lowest level gives them. SRD 5.2 Jump: "You can
+#: target one additional creature for each spell slot level above 1."
+_COUNT_BY_LEVEL: Final = {"jump": _ITEM_LEVEL_TOKEN}
+#: How far from its first target a spell reaches the others it is on. SRD 5.2 Chain
+#: Lightning: "as many as three other targets of your choice, each of which must be
+#: within 30 feet of the first target".
+LEAPS_FT: Final[Mapping[str, int]] = {"chain-lightning": 30}
+_CREATURES = frozenset({"creature", "creatureOrObject", "willing"})
+#: Of a fixed count above 1, only what the cast itself does to each creature counts:
+#: Dimension Door's damage, "2 willing", is for arriving where somebody stands.
+_FIXED_COUNT_KINDS = frozenset({"heal", "save", "utility"})
+
+
+def counted_activity(spell: Spell, activities: Sequence[Activity]) -> Activity | None:
+    """The one of ``activities`` whose count says how many creatures a cast of
+    ``spell`` affects (``creatures_affected``); ``None`` for a spell on one
+    creature, or whose area says whom it affects."""
+    return next((a for a in activities if _counts_creatures(spell, a)), None)
+
+
+def _counts_creatures(spell: Spell, activity: Activity) -> bool:
+    if activity.kind == _ANY_NUMBER.get(spell.slug):
+        return True
+    affects = activity.target.affects
+    if affects.type not in _CREATURES or activity.target.template.type:
+        return False
+    count = _count_formula(spell, activity)
+    if count_scales_with_cast_level(count):
+        return True
+    return activity.kind in _FIXED_COUNT_KINDS and count.isdigit() and int(count) > 1
+
+
+def _count_formula(spell: Spell, activity: Activity) -> str:
+    return _COUNT_BY_LEVEL.get(spell.slug, activity.target.affects.count.strip())
+
+
+def creatures_affected(spell: Spell, activity: Activity, *, cast_level: int) -> int:
+    """How many creatures a cast of ``spell`` at ``cast_level`` affects by its
+    ``counted_activity``: SRD 5.2 Aid's three, Bless's three and "one additional
+    creature for each spell slot level above 1". ``sys.maxsize`` for any number."""
+    if spell.slug in _ANY_NUMBER:
+        return sys.maxsize
+    count = resolve_target_count(_count_formula(spell, activity), cast_level=cast_level)
+    return 1 if count is None else count
 
 
 #: The spells whose damage activity is dealt by the caster's later hits, not by
@@ -216,7 +277,8 @@ _HARMFUL_KINDS = frozenset({"attack", "damage", "save"})
 #: Incapacitated"; Heat Metal's Bonus Action "on each of your later turns";
 #: Call Lightning's fourth die "if you're outdoors in a storm"; Detect
 #: Thoughts' probe "on your next turn"; Meld into Stone's damage on expulsion;
-#: Shillelagh's and Freezing Sphere's other uses; Aura of Life's Hit Point "when an
+#: Shillelagh's and Freezing Sphere's other uses; Spike Growth's damage "when a
+#: creature moves into or within the area"; Aura of Life's Hit Point "when an
 #: ally with 0 Hit Points starts its turn in the aura"; Dimension Door's damage "if
 #: you, the other creature, or both would arrive in a space occupied by a creature".
 _LATER_ACTIVITIES: Final = {
@@ -229,7 +291,10 @@ _LATER_ACTIVITIES: Final = {
     "heat-metal": ("Reheat",),
     "meld-into-stone": ("damage",),
     "shillelagh": ("Spellcasting Attack",),
+    "spike-growth": ("damage",),
 }
+
+_SPARE_THE_DYING: Final = "spare-the-dying"
 
 #: The activities of which one cast does exactly one, by name, the first being
 #: what a cast that names none does. SRD 5.2 Wall of Fire: "a wall up to 60 feet
@@ -375,6 +440,14 @@ def _as_chosen(spell: Spell, activity: Activity, chosen: str | None) -> Activity
         return activity.model_copy(
             update={"damage": activity.damage.model_copy(update={"parts": []})}
         )
+    if spell.slug == _SPARE_THE_DYING:
+        # The engine makes the creature Stable; an effect named so would do nothing.
+        return activity.model_copy(update={"effects": []})
+    if follows_a_hit(spell) and activity.kind == "damage":
+        # "an extra ... damage from the attack": a Critical Hit doubles it.
+        critical = activity.damage.critical.model_copy(update={"allow": True})
+        damage = activity.damage.model_copy(update={"critical": critical})
+        return activity.model_copy(update={"damage": damage})
     if spell.slug == "call-lightning" and activity.kind == "save":
         bolt = activity.target.template.model_copy(update={"size": "5"})
         return activity.model_copy(
@@ -419,6 +492,30 @@ def _landed_effect_ids(activity: Activity) -> set[str]:
     """The ids of the effects ``activity`` lands (a ``cast`` activity has none
     of its own: the spell it casts lands them)."""
     return {effect.id for effect in getattr(activity, "effects", ())}
+
+
+def follows_a_hit(spell: Spell) -> Literal["melee", "any"] | None:
+    """With what kind of weapon a creature must just have been hit for ``spell`` to be
+    cast on it, an Unarmed Strike counting as Melee; ``None`` for a spell that needs no
+    hit. SRD 5.2 Divine Smite: "Immediately after hitting a target with a Melee weapon
+    or an Unarmed Strike"; Ensnaring Strike: "with a weapon"."""
+    condition = (spell.casting_time.condition or "").casefold()
+    if "after hitting" not in condition:
+        return None
+    return "melee" if "melee" in condition else "any"
+
+
+def only_on_its_caster(spell: Spell) -> bool:
+    """Whether a cast of ``spell`` can be on nobody but its caster: a Range of Self, no
+    harm, and no other creature in its text or its area (Mirror Image, False Life)."""
+    return (
+        spell.range.units == "self"
+        and all(
+            activity.kind not in _HARMFUL_KINDS and activity.target.affects.type in ("", "self")
+            for activity in cast_activities(spell)
+        )
+        and not any(a.kind == "heal" and a.target.template.type for a in spell.activities)
+    )
 
 
 def attack_count(spell: Spell, *, cast_level: int, caster_level: int) -> int | None:
@@ -558,6 +655,7 @@ def resolve_ritual_cast(spell: Spell, *, prepared: bool, ritual_adept: bool = Fa
 
 
 __all__ = [
+    "LEAPS_FT",
     "PACT_SLOT_TABLE",
     "SPELL_SLOT_TABLE",
     "CastOption",
@@ -567,12 +665,16 @@ __all__ = [
     "cast_activities",
     "cast_options",
     "count_scales_with_cast_level",
+    "counted_activity",
+    "creatures_affected",
     "derive_pact_slots",
     "derive_spell_slots",
     "effective_caster_level",
+    "follows_a_hit",
     "later_activities",
     "multiclass_caster_level",
     "on_hit_extra_damage",
+    "only_on_its_caster",
     "resolve_ritual_cast",
     "resolve_target_count",
     "slots_for_caster_level",

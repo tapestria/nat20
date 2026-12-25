@@ -199,6 +199,9 @@ class ActivityResolutionContext:
     # §Advantage and Disadvantage). Empty defaults keep the golden corpus identical.
     passive_save_adv: dict[str, list[str]] = field(default_factory=dict)
     passive_save_dis: dict[str, list[str]] = field(default_factory=dict)
+    # What put an ability on those two lists, by name ("Dodge", "Haste"), keyed
+    # entity_id -> ability -> list (``SaveRolled.causes``).
+    save_mode_causes: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     # Per-target auto-fail ability-code list (UPPER-case), keyed entity_id ->
     # list[ability]. SRD §Conditions: Paralyzed / Stunned / Petrified /
     # Unconscious creatures auto-fail STR + DEX saves; Restrained does not. When
@@ -675,6 +678,9 @@ class ActivityResolutionContext:
     # 5.2 Disciple of Life: "The additional Hit Points equal 2 plus the spell slot's
     # level." The orchestrator sets it for a spell cast with a slot, and only then.
     healing_bonus: int = 0
+    # Whether the targets share one roll of healing between them, each taking what it
+    # lacks in the order named (Mass Heal), instead of each regaining the whole.
+    healing_is_shared: bool = False
     # Asked when an attack roll hits ``target``, before it counts: ``(target,
     # attack total, its AC, whether the roll would hit another AC)`` to the bonus
     # to AC the target's Reaction gives it now, 0 for none. SRD 5.2 Shield: "a +5

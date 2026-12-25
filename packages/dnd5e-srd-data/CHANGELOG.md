@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0]
+
+Lockstep release with `dnd5e-engine` 0.11.0 and `nat20-bridge` 0.11.0. The data is the same as in
+0.10.0.
+
 ## [0.10.0]
 
 Lockstep release with `dnd5e-engine` 0.10.0 and `nat20-bridge` 0.10.0.

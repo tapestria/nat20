@@ -1,8 +1,9 @@
 """Items and monsters that players make up: kept in the campaign they were made for, and
 in the library of the account, for its other campaigns.
 
-A campaign plays copies of its own. It takes one from the library as soon as a hero has the
-item or the monster is in a fight, so nothing done to it in another campaign changes them."""
+A campaign plays copies of its own. It takes one from the library as soon as a hero or an NPC
+has the item, an NPC uses the stat block or the monster is in a fight, so nothing done to it in
+another campaign changes them."""
 
 from __future__ import annotations
 
@@ -40,17 +41,17 @@ def use(campaign: Campaign, library: Library) -> None:
 
 
 def take_in(campaign: Campaign, library: Library) -> list[str]:
-    """Copy into the campaign what its heroes and its fight use of the library, and return
-    the names."""
+    """Copy into the campaign what its heroes, its NPCs and its fight use of the library, and
+    return the names."""
     owned = {
         slug
         for hero in campaign.characters
         for slug in (*hero.build.equipment, *hero.build.attuned_items, *hero.stowed)
-    }
+    } | {slug for npc in campaign.npcs for slug in npc.belongings}
     foes = campaign.fight.foes if campaign.fight is not None else []
-    fighting = {foe.monster_template_slug for foe in foes}
+    used = {foe.monster_template_slug for foe in foes} | {npc.stat_block for npc in campaign.npcs}
     new_items = [item for item in library.items if item.slug in owned]
-    new_monsters = [one for one in library.monsters if one.slug in fighting]
+    new_monsters = [one for one in library.monsters if one.slug in used]
     campaign.items += new_items
     campaign.monsters += new_monsters
     if len(campaign.items) > MOST:
@@ -97,10 +98,12 @@ def remove_item(campaign: Campaign, library: Library, name: str) -> CustomItem:
     if item is None:
         entry = srd.lookup("items", srd.find("items", name, or_make=False))
         raise GameError(f"{srd.shown(entry.name)} is an SRD item. Only homebrew can be removed.")
-    for hero in campaign.characters:
-        if item.slug in (*hero.build.equipment, *hero.stowed):
+    owners = [(hero.name, (*hero.build.equipment, *hero.stowed)) for hero in campaign.characters]
+    owners += [(npc.name, tuple(npc.belongings)) for npc in campaign.npcs]
+    for owner, carried in owners:
+        if item.slug in carried:
             raise GameError(
-                f"{hero.name} has {item.name}. Take it from them with change_inventory first, if "
+                f"{owner} has {item.name}. Take it from them with change_inventory first, if "
                 "the player agrees."
             )
     campaign.items = [other for other in campaign.items if other.slug != item.slug]
@@ -114,8 +117,32 @@ def remove_monster(campaign: Campaign, library: Library, name: str) -> CustomMon
         entry = srd.lookup("monsters", srd.find("monsters", name, or_make=False))
         raise GameError(f"{entry.name} is an SRD monster. Only homebrew can be removed.")
     _refuse_in_fight(campaign, monster)
+    if user := next((npc for npc in campaign.npcs if npc.stat_block == monster.slug), None):
+        raise GameError(
+            f"{user.name} uses this stat block. Give them another with save_npc first, if the "
+            "player agrees."
+        )
     campaign.monsters = [other for other in campaign.monsters if other.slug != monster.slug]
     return monster
+
+
+def check_kind(
+    campaign: Campaign, library: Library, kind: Literal["item", "monster", "npc"], name: str
+) -> None:
+    """Refuse when what is called ``name`` is of another kind, and say of which."""
+    of_kind = {
+        "item": _called(name, [*campaign.items, *library.items]),
+        "monster": _called(name, [*campaign.monsters, *library.monsters]),
+        "npc": campaign.npc(name),
+    }
+    others = [(other, found.name) for other, found in of_kind.items() if found is not None]
+    if others and of_kind[kind] is None:
+        other, called = others[0]
+        said = {"item": "a homebrew item", "monster": "a homebrew monster", "npc": "an NPC"}
+        raise GameError(
+            f"{called} is {said[other]} and not {said[kind]}. Call remove_creation with kind "
+            f"{other}."
+        )
 
 
 def _called[Made: (CustomItem, CustomMonster)](name: str, made: Iterable[Made]) -> Made | None:
@@ -135,7 +162,7 @@ def _taken(kind: Kind, name: str, bring: str) -> GameError:
     return GameError(
         f"Nothing was made. The player already has a homebrew {kind} called {name}, from another "
         f"campaign: read it with find_{kind}s. To use it here, call {bring}. For a different "
-        f"{kind}, choose another name. To make this one anew, call remove_{kind} first, if the "
+        f"{kind}, choose another name. To make this one anew, call remove_creation first, if the "
         "player agrees."
     )
 
@@ -143,7 +170,7 @@ def _taken(kind: Kind, name: str, bring: str) -> GameError:
 def _full(kind: Kind) -> GameError:
     return GameError(
         f"Nothing was changed. A campaign holds {MOST} homebrew {kind}s. Ask the player which one "
-        f"to give up, then call remove_{kind}."
+        f"to give up, then call remove_creation."
     )
 
 
@@ -152,6 +179,7 @@ __all__ = [
     "Library",
     "add_item",
     "add_monster",
+    "check_kind",
     "remove_item",
     "remove_monster",
     "take_in",

@@ -14,8 +14,8 @@ from typing import Literal, get_args
 
 from dnd5e_engine.events import DamageType
 
-from glitnir_mcp import fights, srd
-from glitnir_mcp.campaign import MAX_LIVING, Campaign, Character, RulingNote
+from glitnir_mcp import fights, npcs, srd
+from glitnir_mcp.campaign import MAX_LIVING, Campaign, Character, Npc, RulingNote
 from glitnir_mcp.dice import roll
 from glitnir_mcp.errors import GameError
 
@@ -130,15 +130,18 @@ def _rolled(dice: str | None, rng: random.Random) -> tuple[int, str]:
 def _revive(campaign: Campaign, name: str, why: str) -> str:
     if campaign.fight is not None:
         raise GameError("A fight is running. The dead can come back once it is over.")
-    character = campaign.character(name)
+    character = campaign.someone(name)
     if not character.dead:
         raise GameError(f"{character.name} isn't dead.")
-    if len(campaign.living()) >= MAX_LIVING:
+    if isinstance(character, Npc):
+        npcs.revive(character)
+    elif len(campaign.living()) >= MAX_LIVING:
         raise GameError(
             f"A campaign holds {MAX_LIVING} living characters, and this one has that many, so "
             f"{character.name} can't come back."
         )
-    character.dead, character.hp = False, 1
+    else:
+        character.dead, character.hp = False, 1
     return (
         f"RULING on {character.name}, not from the rules engine: {why}\n"
         f"{character.name} is alive again with 1 HP."

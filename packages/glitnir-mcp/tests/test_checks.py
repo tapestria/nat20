@@ -806,3 +806,9 @@ async def test_polymorph_leaves_only_the_beasts_numbers(player: Player, dice: Di
     # A Wolf has Intelligence 3 and no Arcana, and Perception +5.
     assert rolled(await check(player, "Mira", "arcana"), "Mira")[2] == -4
     assert rolled(await check(player, "Mira", "perception"), "Mira")[2] == 5
+
+
+@pytest.mark.parametrize("dice", ["4d6kh3 4d6kh3", "1d6 1d6", "2d6\n3"])
+async def test_several_rolls_in_one_are_not_run_together(player: Player, dice: str) -> None:
+    text = await player.refused("roll_dice", dice=dice)
+    assert "is several rolls. Make one call for each." in text

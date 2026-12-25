@@ -196,13 +196,17 @@ def _srd(category: Literal["items", "monsters"]) -> Iterable[Any]:
 @lru_cache(maxsize=1024)
 def _own_item(item_json: str) -> Homebrew:
     item = CustomItem.model_validate_json(item_json)
+    base = srd.lookup("items", item.base) if item.base else None
+    kind = base.name if base else {"wondrous": "item"}.get(item.kind, item.kind)
+    says = [f"A magic {kind}."] if item.kind != "gear" else []
+    says += [handling("items", base.slug)] if base else []
     return Homebrew(
         category="items",
         slug=item.slug,
         name=item.name,
         kind=f"{item.kind}, {item.rarity.replace('_', ' ')}",
         text=srd.item_words(items.build(item)),
-        handling=handling("items", item.base) if item.base else "",
+        handling=" ".join(says),
     )
 
 
@@ -286,12 +290,32 @@ def _best(shelf: Shelf, wanted: str, meaning: Meaning | None) -> str:
     called = {entry.slug for entry in (*named, *partly)} if named else set()
     entries = {entry.slug: entry for entry in shelf.entries if entry.slug not in called}
     near = asked.nearest(shelf.category, entries.keys(), meaning)
+    # Homebrew that has every word of the query keeps a place among the hundreds of the SRD.
+    made = {entry.slug for entry in shelf.homebrew}
+    worded = [slug for slug in near.worded if slug in made]
+    alone = len(shelf.entries) == len(shelf.homebrew)
+    own = worded[: MAX_SHOWN if alone else _GUESSES]
     if named:
-        text = _with_names(shelf, [*named, *partly], [entries[slug] for slug in near.worded])
-        return "\n".join(filter(None, [read, text]))
-    slugs = dict.fromkeys([*near.slugs, *(entry.slug for entry in partly)])
-    found = [entries[slug] for slug in slugs][: max(_DESCRIBED, len(partly))]
-    return " ".join(filter(None, [asked.read, _described(shelf, found, near.guessed)]))
+        names = [*named, *partly]
+        most = max(min(_DESCRIBED, MAX_SHOWN - len(names)), len(own) if alone else 0)
+        mention = [entries[slug] for slug in dict.fromkeys([*own, *near.worded])][:most]
+        text = _with_names(shelf, names, mention)
+        return "\n".join(filter(None, [read, text, _left_out(worded, mention)]))
+    slugs = dict.fromkeys([*own, *near.slugs, *(entry.slug for entry in partly)])
+    found = [entries[slug] for slug in slugs][: max(_DESCRIBED, len(partly), len(own))]
+    text = " ".join(filter(None, [asked.read, _described(shelf, found, near.guessed)]))
+    return "\n".join(filter(None, [text, _left_out(worded, found)]))
+
+
+def _left_out(worded: list[str], shown: list[Any]) -> str:
+    """How much homebrew has every word of the query and isn't ``shown``."""
+    more = len({*worded} - {entry.slug for entry in shown})
+    if not more:
+        return ""
+    return (
+        f"{more} more of the homebrew {'has' if more == 1 else 'have'} these words too. With "
+        "source homebrew, or with other filters, the list has more room."
+    )
 
 
 def _described(shelf: Shelf, found: list[Any], guessed: bool) -> str:
@@ -372,12 +396,26 @@ def _in_full(shelf: Shelf, entry: Any, wanted: str) -> str:
     named, partly = _named(shelf, wanted)
     others = [shelf.name(each) for each in (*named, *partly) if each is not entry]
     also = f"\nAlso found: {', '.join(others[:MAX_SHOWN])}." if others else ""
-    return f"{shelf.whole(entry)}{also}"
+    return f"{shelf.whole(entry)}{also}{_own_in_words(shelf, wanted, [entry, *named, *partly])}"
 
 
-def _with_names(shelf: Shelf, named: list[Any], mention: list[Any]) -> str:
+def _own_in_words(shelf: Shelf, wanted: str, told: list[Any]) -> str:
+    """The campaign's own homebrew that the query describes: a player who asks for a longsword
+    may mean the one made for this story, whatever its name."""
+    own = {each.slug for each in shelf.homebrew} - shelf.elsewhere - {each.slug for each in told}
+    if not own:
+        return ""
+    worded = search.ask(wanted, shelf.homebrew).nearest(shelf.category, own, None).worded
+    entries = {entry.slug: entry for entry in shelf.entries}
+    shown = [entries[slug] for slug in worded[:_GUESSES]]
+    if not shown:
+        return ""
+    lines = [f"Homebrew with these words in its text: {', '.join(map(shelf.name, shown))}."]
+    return "\n" + "\n".join(filter(None, [*lines, _left_out(worded, shown)]))
+
+
+def _with_names(shelf: Shelf, named: list[Any], others: list[Any]) -> str:
     """The entries with the name, then some that have its words in their text."""
-    others = mention[: min(_DESCRIBED, MAX_SHOWN - len(named))]
     if len(named) == 1:
         also = f"\nIn the text of: {', '.join(map(shelf.name, others))}." if others else ""
         return f"{shelf.whole(named[0])}{also}"
@@ -391,7 +429,8 @@ def _list(shelf: Shelf, entries: list[Any]) -> str:
     shown, more = entries[:MAX_SHOWN], entries[MAX_SHOWN:]
     lines = [*map(shelf.line, shown)]
     if more:
-        lines.append(f"{len(more)} more fit. Narrow it down with a filter.")
+        fit = "fits" if len(more) == 1 else "fit"
+        lines.append(f"{len(more)} more {fit}. Narrow it down with a filter.")
     # They come last, so without this line nobody would know of them.
     if names := [entry.name for entry in more if entry.slug in shelf.elsewhere]:
         rest = len(names) - MAX_SHOWN

@@ -212,11 +212,23 @@ def index() -> tuple[tuple[Category, str, str], ...]:
     )
 
 
+# Longer than any name. A text that somebody makes up may be a hundred thousand times that,
+# and thousands of those would fill the memory.
+_LONGEST_KEPT = 80
+
+
 def key(text: str) -> str:
     """Letters of any script, digits and single spaces: "Mage's Armor" and
     "mages-armor" meet."""
+    return _kept_key(text) if len(text) <= _LONGEST_KEPT else _key(text)
+
+
+def _key(text: str) -> str:
     text = unicodedata.normalize("NFKC", re.sub(r"['\u2019]", "", text.casefold()))
     return " ".join(re.sub(r"[^\w ]|_", lambda m: m[0] if _is_mark(m[0]) else " ", text).split())
+
+
+_kept_key = lru_cache(maxsize=8_192)(_key)
 
 
 def without_marks(text: str) -> str:
@@ -229,6 +241,19 @@ def _is_mark(char: str) -> bool:
     return unicodedata.category(char).startswith("M")
 
 
+@lru_cache
+def _by_key(category: Category) -> tuple[dict[str, str], dict[str, str]]:
+    """The SRD's slugs of the category, by the ``key`` of the slug and by that of the name.
+    Of several entries with one name, the first."""
+    slugs: dict[str, str] = {}
+    titles: dict[str, str] = {}
+    for kind, slug, title in index():
+        if kind == category:
+            slugs.setdefault(key(slug), slug)
+            titles.setdefault(key(title), slug)
+    return slugs, titles
+
+
 def find(category: Category, name: str, *, or_make: bool = True) -> str:
     """The slug of the entry called ``name`` in ``category``, by slug or name. ``or_make``:
     where there is none, making one is another way to go on."""
@@ -236,14 +261,16 @@ def find(category: Category, name: str, *, or_make: bool = True) -> str:
     if category == "items":
         wanted = _ALSO_CALLED.get(wanted, wanted)
     own = [(entry.slug, entry.name) for entry in _own(category).values()]
-    entries = [(slug, title) for kind, slug, title in index() if kind == category]
     # Two entries can share a name: the Spell Scrolls do. A slug is exact.
-    for part in (0, 1):
-        for entry in (*own, *entries):
+    for part, known in enumerate(_by_key(category)):
+        for entry in own:
             if wanted == key(entry[part]):
                 return entry[0]
+        if wanted in known:
+            return known[wanted]
     if category == "items" and (item := _worded_in_a_kit(name, wanted)):
         return item
+    entries = [(slug, title) for kind, slug, title in index() if kind == category]
     if alike := _written_otherwise(category, name, wanted, [*own, *entries]):
         return alike
     close = [
@@ -344,7 +371,7 @@ def refuse_taken(category: Literal["items", "monsters"], name: str) -> None:
         # Made before the SRD entry was in the data. It still goes first in its campaign.
         raise GameError(
             f"The SRD has a {name} now, so homebrew can no longer be made or changed under that "
-            f"name. To use the SRD's, call remove_{kind} for the homebrew one, if the player "
+            f"name. To use the SRD's, call remove_creation for the homebrew one, if the player "
             "agrees. To change the homebrew one, make it anew under another name."
         )
     raise GameError(
@@ -562,12 +589,16 @@ def _sentence(text: str) -> str:
 
 
 def _weapon_line(weapon: Any) -> str:
-    damage = " plus ".join(f"{p.dice} {p.damage_type}" for p in weapon.damage_parts) or "none"
+    bonus = weapon.magical_bonus
+    extra = [f"+{bonus} to attack and damage rolls"] if bonus else []
+    if not weapon.damage_parts:
+        # The magic alone. Its data has a category and a range, which nothing in the SRD says.
+        return "; ".join([f"base weapon to choose: {_bases(weapon)}", *extra])
+    damage = " plus ".join(f"{p.dice} {p.damage_type}" for p in weapon.damage_parts)
     if weapon.versatile_damage is not None:
         damage += f" ({weapon.versatile_damage.dice} with two hands)"
-    parts = [str(weapon.weapon_category).replace("_", " ").capitalize(), f"damage {damage}"]
-    if weapon.magical_bonus:
-        parts.append(f"+{weapon.magical_bonus} to attack and damage rolls")
+    category = str(weapon.weapon_category).replace("_", " ").capitalize()
+    parts = [category, f"damage {damage}", *extra]
     if weapon.range is not None and weapon.range.value:
         far = f"/{weapon.range.long}" if weapon.range.long else ""
         parts.append(f"range {weapon.range.value}{far} ft")
@@ -576,6 +607,17 @@ def _weapon_line(weapon: Any) -> str:
     if weapon.mastery:
         parts.append(f"mastery: {weapon.mastery}")
     return "; ".join(parts)
+
+
+def _bases(weapon: Any) -> str:
+    """Which weapons the magic can be on: "Weapon (Longbow or Shortbow), Very Rare"."""
+    kinds = re.match(r"Weapon \((.+?)\)", _text(weapon))
+    if kinds is None:
+        return "Quarterstaff"  # SRD 5.2 Staffs: one can be used as a Quarterstaff
+    return {
+        "Any Melee Weapon": "any Melee weapon",
+        "Any Simple or Martial": "any Simple or Martial weapon",
+    }.get(kinds[1], kinds[1])
 
 
 def _armor_line(armor: Any) -> str:

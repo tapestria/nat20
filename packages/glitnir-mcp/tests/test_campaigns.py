@@ -95,13 +95,13 @@ async def test_a_sheet_carries_the_srd_numbers(player: Player) -> None:
     # SRD 5.2: a Fighter 5 has 10 + 4 x 6 HP and CON 15 (+2) for each level; Chain Mail is
     # AC 16, a Shield +2, the Defense feat +1.
     await player.begin()
-    sheet = await player.play("add_character", **BROM)
+    sheet = await player.sheet(**BROM)
     assert "44/44 HP, AC 19" in sheet
     assert "Strength 17 (+3)" in sheet
     assert "Proficiency Bonus: +3" in sheet
     assert "potion-of-healing x2" in sheet
     # A Wizard 5: four level 1 slots, three level 2, two level 3.
-    sheet = await player.play("add_character", **MIRA)
+    sheet = await player.sheet(**MIRA)
     assert "level 1: 4/4, level 2: 3/3, level 3: 2/2" in sheet
 
 
@@ -156,7 +156,8 @@ async def test_damage_and_healing_stay_within_the_rules(player: Player) -> None:
     await player.begin(dragonborn)
     full = await player.hp("Brom")
     # SRD 5.2 Resistance: half damage, rounded down.
-    await player.play("change_hp", character="Brom", kind="damage", amount="9", damage_type="fire")
+    # An assistant may send a number as one.
+    await player.play("change_hp", character="Brom", kind="damage", amount=9, damage_type="fire")
     assert await player.hp("Brom") == full - 4
     await player.play("change_hp", character="Brom", kind="healing", amount="100")
     assert await player.hp("Brom") == full
@@ -427,7 +428,7 @@ async def test_armor_in_the_pack_stays_there_through_a_repair(
     assert "In the pack, not worn: shield" in text
     assert "Leave `equipment` out, and they keep what they own" in text
     corrected = {key: value for key, value in BROM.items() if key != "equipment"}
-    sheet = await player.play("add_character", **corrected, replaces="Brom")
+    sheet = await player.sheet(**corrected, replaces="Brom")
     assert "Carries: chain-mail, longsword, javelin, potion-of-healing x2" in sheet
     assert "In the pack, not worn: shield" in sheet
 
@@ -525,8 +526,12 @@ async def test_homebrew_whose_base_the_srd_lost_does_not_block_the_campaign(
     assert "Ogre" in await player.play("find_monsters", query="ogre")
     await player.play("create_item", name="Ember Ring", **looks, kind="ring", resistances=["fire"])
 
-    assert "Removed Spark Wand" in await player.play("remove_item", name="spark wand")
-    assert "Brom has Winterbite" in await player.denied("remove_item", name="winterbite")
+    assert "Removed Spark Wand" in await player.play(
+        "remove_creation", kind="item", name="spark wand"
+    )
+    assert "Brom has Winterbite" in await player.denied(
+        "remove_creation", kind="item", name="winterbite"
+    )
 
     # Made anew, the owner has it as before.
     for name, made in _HOMEBREW.items():
@@ -555,6 +560,6 @@ async def test_the_scores_go_in_without_the_capstones(player: Player) -> None:
     assert "Primal Champion" in schema["description"]
     await player.begin()
     barbarian = BROM | {"class_levels": {"barbarian": 20}, "subclass": None, "background": None}
-    sheet = await player.play("add_character", **(barbarian | {"choices": []}))
+    sheet = await player.sheet(**(barbarian | {"choices": []}))
     assert "Strength 19 (+4)" in sheet
     assert "Constitution 18 (+4)" in sheet

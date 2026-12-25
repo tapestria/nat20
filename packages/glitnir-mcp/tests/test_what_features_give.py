@@ -9,6 +9,7 @@ import pytest
 
 from glitnir_mcp import srd
 from tests.conftest import MIRA, Player
+from tests.test_told_in_a_fight import turn_of
 
 Dice = Callable[[int], None]
 
@@ -45,7 +46,7 @@ def row(text: str, label: str) -> str:
 async def made(player: Player, who: dict[str, Any], **changes: Any) -> str:
     text = await player.call("start_campaign", name="The Sunken Keep")
     player.code = text.partition("code is ")[2].split()[0].strip(".,`")
-    return await player.play("add_character", **{**who, **changes})
+    return await player.sheet(**{**who, **changes})
 
 
 # ── what a build has room for ────────────────────────────────────────────────
@@ -58,8 +59,7 @@ async def test_the_chosen_land_brings_its_circle_spells(player: Player) -> None:
     assert "type of land" not in row(text, "Still to choose")
     assert {"blur", "burning-hands", "fire-bolt"} <= set(row(text, "Always prepared").split(", "))
     assert "blur" in await player.play("cast_or_use", character="Fern", spell="blur")
-    text = await player.play(
-        "add_character",
+    text = await player.sheet(
         **{**DRUID, "class_levels": {"druid": 5}},
         choices=["land:tropical"],
         replaces="Fern",
@@ -214,7 +214,7 @@ async def test_casts_without_a_slot_are_counted(player: Player, dice: Dice) -> N
     await player.play("start_fight", monsters=["ogre"], distance_ft=30)
     mark = {"action": "cast_spell", "spell": "hunters-mark", "targets": ["ogre"]}
     text = await player.play("fight_action", **mark)
-    assert "Tam casts Hunters Mark." in text
+    assert "Tam casts Hunter's Mark." in text
     assert "without a slot, 0 of 2 such casts left" in text
     await player.play("end_fight")
     text = await player.play("cast_or_use", character="Tam", spell="hunters-mark")
@@ -231,11 +231,17 @@ async def test_a_paladin_smites_once_for_free(player: Player, dice: Dice) -> Non
     }
     text = await made(player, WARLOCK, **paladin)
     assert "divine-smite 1/1 until a Long Rest" in row(text, "Cast without a slot")
-    dice(3)
-    await player.play("start_fight", monsters=["ogre"], distance_ft=5)
-    text = await player.play(
-        "fight_action", action="cast_spell", spell="divine-smite", targets=["ogre"]
-    )
+    for seed in range(1, 40):
+        dice(seed)
+        await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+        await turn_of(player, "Ana")
+        fist = {"action": "attack", "weapon": "unarmed-strike", "targets": ["ogre"]}
+        if ", hits." in (await player.play("fight_action", **fist)).partition("turn begins")[0]:
+            break
+        await player.play("end_fight")
+        await player.play("take_rest", kind="long")
+    smite = {"action": "cast_spell", "spell": "divine-smite", "targets": ["ogre"]}
+    text = await player.play("fight_action", **smite)
     assert "Divine Smite was cast without a slot, once until a Long Rest." in text
     assert "level 1: 2/2" in await player.play("end_fight")
 

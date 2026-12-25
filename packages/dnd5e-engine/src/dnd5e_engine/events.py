@@ -353,6 +353,10 @@ class AttackRolled(BaseModel):
     # unchanged for backward compatibility.
     advantage_sources: list[AdvantageSource] = Field(default_factory=list)
     disadvantage_sources: list[AdvantageSource] = Field(default_factory=list)
+    # What gave the Advantage or the Disadvantage, by name: "Dodge", "target Prone",
+    # "Pack Tactics". Several tokens of ``sources`` stand for more than one thing.
+    # Not empty with ``advantage`` "normal": the two cancelled each other out.
+    causes: list[str] = Field(default_factory=list)
 
 
 class SaveRolled(BaseModel):
@@ -391,6 +395,8 @@ class SaveRolled(BaseModel):
     dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
+    # As ``AttackRolled.causes``: "Dodge", "Magic Resistance".
+    causes: list[str] = Field(default_factory=list)
     source_entity_id: str | None = None
     source_id: str | None = None
     cause: SaveCause | None = None
@@ -412,6 +418,8 @@ class CheckRolled(BaseModel):
     dice: list[int] = Field(default_factory=list)
     modifier: int | None = None
     sources: list[AdvantageSource] = Field(default_factory=list)
+    # As ``AttackRolled.causes``: "Poisoned".
+    causes: list[str] = Field(default_factory=list)
 
 
 # ── damage / healing / temp HP ──────────────────────────────────────────────
@@ -460,6 +468,10 @@ class DamageRoll(BaseModel):
     total: int
 
 
+# What the target has against a damage type, or for it.
+DamageAdjustment = Literal["vulnerability", "resistance", "immunity"]
+
+
 class DamageApplied(BaseModel):
     type: Literal["damage_applied"] = "damage_applied"
     target_id: str
@@ -489,6 +501,9 @@ class DamageApplied(BaseModel):
     # SRD 5.2 Sneak Attack: whether its dice are among this damage's. The engine
     # adds them by itself, once a turn, to a hit that qualifies.
     sneak_attack: bool = False
+    # What of the target's own changed ``amount``, in the order it was applied: doubled
+    # by Vulnerability, halved by Resistance, nothing left by Immunity.
+    adjustments: list[DamageAdjustment] = Field(default_factory=list)
 
 
 class Adjudicated(BaseModel):

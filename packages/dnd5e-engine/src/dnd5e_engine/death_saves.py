@@ -85,8 +85,13 @@ class DeathSaveState:
         an Unconscious target is an automatic Critical Hit, so the meaning is
         unchanged; the positional shape is preserved.)
 
+        A Stable creature that takes damage is dying again. SRD 5.2: "The number of
+        both is reset to zero when you regain any Hit Points or become Stable."
+
         Returns "dead" if 3+ failures reached, else "ongoing".
         """
+        if self.is_stable:
+            self.reset()
         self.failures += 2 if is_critical else 1
         return self._check_outcome()
 
@@ -95,6 +100,11 @@ class DeathSaveState:
         self.successes = 0
         self.failures = 0
         self.is_stable = False
+
+    def stabilize(self) -> None:
+        """Someone else made the creature Stable: no more saves, and none counted."""
+        self.reset()
+        self.is_stable = True
 
     # ------------------------------------------------------------------
     # Serialization (plain dicts for host persistence)

@@ -32,18 +32,18 @@ from dnd5e_engine.rules.skills import (
     SKILL_DISPLAY_NAMES,
     skill_proficiency_bonus,
 )
-from dnd5e_engine.spatial import GridTopology
 from dnd5e_engine.types.combat import Combatant
 from dnd5e_engine.types.effects import ActiveEffect
 from dnd5e_srd_data.schema.monster import Monster, MonsterTraitMechanic
 from nat20_bridge.models import ABILITY_ALIASES, full_ability
 
-from glitnir_mcp import fights, gear, srd
-from glitnir_mcp.actions import distance_ft, stat_block_of
+from glitnir_mcp import fights, gear, npcs, srd
+from glitnir_mcp.actions import stat_block_of
 from glitnir_mcp.battle import Battle
-from glitnir_mcp.campaign import Campaign, Character
+from glitnir_mcp.campaign import Campaign, Character, Npc, meant
 from glitnir_mcp.dice import roll as dice_roll
 from glitnir_mcp.errors import GameError
+from glitnir_mcp.names import matching, several
 from glitnir_mcp.prose import Speaker, plain, signed
 from glitnir_mcp.roster import sheet_of
 from glitnir_mcp.sheets import spell_save_dcs
@@ -150,6 +150,9 @@ class Creature:
     charmed_by: str | None = None
     # Says of a homebrew stat block that it is one.
     origin: str = ""
+    # An NPC's stat block may be a secret, and their attitude counts.
+    npc: bool = False
+    attitude: str = ""
 
     def modifier(self, ability: str) -> int:
         return ability_modifier(self.scores[ability])
@@ -213,69 +216,97 @@ def _everyone(
     return named, cannot
 
 
-def _hero_called(name: str, campaign: Campaign) -> Character | None:
-    key = name.strip().casefold()
-    return next(
-        (c for c in campaign.characters if key in (c.id.casefold(), c.name.casefold())), None
-    )
-
-
 def _beside_the_fight(names: Iterable[str], campaign: Campaign) -> bool:
-    """Whether all of these are heroes with no part in the running fight."""
-    inside = {member.entity_id for member in campaign.fight.party} if campaign.fight else set()
-    heroes = [_hero_called(name, campaign) for name in names]
-    return all(hero is not None and hero.id not in inside for hero in heroes)
+    """Whether all of these are heroes and NPCs with no part in the running fight."""
+    fight = campaign.fight
+    inside = {hero.entity_id for hero in fight.party} if fight else set()
+    inside |= {foe.entity_id for foe in fight.foes} if fight else set()
+    try:
+        named = [_own(name, campaign) for name in names]
+    except GameError:
+        # It fits two, of whom one may be in the fight.
+        return False
+    return all(one is not None and one.id not in inside for one in named)
+
+
+def _own(name: str, campaign: Campaign) -> Character | Npc | None:
+    """The hero or NPC whom ``name`` means where it can also be a stat block, which comes
+    before a part of their name."""
+    exact = campaign.hero(name) or campaign.npc(name)
+    if exact is not None or campaign.has_monster(name):
+        return exact
+    everyone: list[Character | Npc] = [*campaign.characters, *campaign.npcs]
+    return meant(name, everyone)
 
 
 def _find(name: str, campaign: Campaign, battle: Battle | None) -> Creature:
-    hero = _hero_called(name, campaign)
-    if hero is not None and hero.dead:
-        raise _CannotError(f"{hero.name} is dead.")
-    if hero is not None:
-        return _as_now(hero, campaign, battle)
-    if battle is not None and (fighter := _in_the_fight(name, campaign, battle)):
-        return _fighter(fighter, None, campaign, battle)
+    who = campaign.hero(name) or campaign.npc(name)
+    if who is None:
+        if battle is not None and (fighter := _in_the_fight(name, campaign, battle)):
+            who = next((c for c in campaign.characters if c.id == fighter), None)
+            return _fighter(fighter, who, campaign, battle)
+        who = _own(name, campaign)
+    if isinstance(who, Character) and who.dead:
+        raise _CannotError(f"{who.name} is dead.")
+    if isinstance(who, Character):
+        return _as_now(who, campaign, battle)
+    if who is not None:
+        return _npc_now(who, campaign, battle)
     try:
         slug = srd.find("monsters", name)
     except GameError as exc:
         known = [c.name for c in campaign.characters]
         close = srd.close_names(srd.key(name), known)
         meant = f" Did you mean {close[0]}?" if close else ""
+        kept = f" NPCs: {campaign.npc_names()}." if campaign.npcs else ""
         raise GameError(
             f"No character {name[:80]!r} here.{meant} Characters: "
-            f"{', '.join(known) or 'none yet'}. {exc}"
+            f"{', '.join(known) or 'none yet'}.{kept} {exc}"
         ) from exc
     block = srd.lookup("monsters", slug)
     origin = ""
     if srd.is_own("monsters", slug):
-        elsewhere = "" if _is_known(slug, campaign) else ", from another of the player's campaigns"
+        elsewhere = (
+            "" if campaign.knows_monster(slug) else ", from another of the player's campaigns"
+        )
         origin = f"{block.name} is homebrew{elsewhere}."
     return replace(_monster(block), origin=origin)
+
+
+def _npc_now(npc: Npc, campaign: Campaign, battle: Battle | None) -> Creature:
+    if npc.dead:
+        raise _CannotError(f"{npc.name} is dead.")
+    if battle is not None and npc.id in battle.names:
+        return _fighter(npc.id, None, campaign, battle)
+    if (block := npcs.block_of(npc)) is None:
+        raise _CannotError(
+            f"{npc.name}'s stat block, {npc.stat_block}, is out of use. Give another with "
+            "save_npc and stat_block."
+        )
+    return replace(_as_npc(_monster(block), npc), entity_id=npc.id)
+
+
+def _as_npc(who: Creature, npc: Npc) -> Creature:
+    origin = (
+        f"{npc.name}'s stat block is homebrew." if srd.is_own("monsters", npc.stat_block) else ""
+    )
+    return replace(who, name=npc.name, npc=True, attitude=npc.attitude, origin=origin)
 
 
 def _in_the_fight(name: str, campaign: Campaign, battle: Battle) -> str:
     """The id of the fighter called so, or "" when there is none. "wolf" is the Wolf in
     the fight, else the Wolf of the SRD or the campaign, and only then does a part of a name
     do: "zombie"."""
-    wanted, view = srd.key(name), battle.view
-    titles = {c.entity_id: srd.key(battle.names[c.entity_id]) for c in view.initiative}
-    for entity_id, title in titles.items():
-        if wanted == title or name.strip() == entity_id:
-            return entity_id
-    close = [
-        i
-        for i, title in titles.items()
-        if wanted == re.sub(r" \d+$", "", title) and i not in view.dead_ids
-    ]
-    if not close:
-        if _is_monster(name, campaign):
-            return ""
-        close = [i for i, title in titles.items() if wanted and f" {wanted} " in f" {title} "]
+    view = battle.view
+    here = {c.entity_id: battle.names[c.entity_id] for c in view.initiative}
+    close = matching(name, here, part=False)
+    if all(i in view.dead_ids for i in close) and campaign.has_monster(name):
+        return ""
+    close = close or matching(name, here)
     out = view.dead_ids | view.knocked_out_ids
     standing = [i for i in close if i not in out] or close
     if len(standing) > 1:
-        which = ", ".join(battle.names[i] for i in standing)
-        raise GameError(f"More than one creature is called {name[:60]!r}. In this fight: {which}.")
+        raise several(name, [battle.names[i] for i in standing])
     return standing[0] if standing else ""
 
 
@@ -283,19 +314,6 @@ def _as_now(hero: Character, campaign: Campaign, battle: Battle | None) -> Creat
     if battle is not None and hero.id in battle.names:
         return _fighter(hero.id, hero, campaign, battle)
     return _hero(hero)
-
-
-def _is_monster(name: str, campaign: Campaign) -> bool:
-    try:
-        return _is_known(srd.find("monsters", name), campaign)
-    except GameError:
-        return False
-
-
-def _is_known(slug: str, campaign: Campaign) -> bool:
-    """Whether the monster is the SRD's or this campaign's own, and not of another story."""
-    own = any(monster.slug == slug for monster in campaign.monsters)
-    return own or not srd.is_own("monsters", slug)
 
 
 def _hero(character: Character) -> Creature:
@@ -418,6 +436,8 @@ def _fighter(
     items = _added(gear.roll_bonuses(hero.id, hero.build)) if hero else []
     own = [change for change in who.changes if change not in items]
     sources = view.condition_sources_by_entity.get(entity_id, {})
+    if (npc := campaign.npc(entity_id)) is not None:
+        who = _as_npc(who, npc)
     return replace(
         who,
         name=name,
@@ -426,7 +446,7 @@ def _fighter(
         changes=(*own, *_added(effects)),
         conditions=frozenset(conditions),
         combatant=next(c for c in view.initiative if c.entity_id == entity_id),
-        fears_unseen=_out_of_sight(entity_id, sources.get("frightened"), campaign, battle),
+        fears_unseen=_out_of_sight(entity_id, sources.get("frightened"), battle),
         charmed_by=sources.get("charmed"),
     )
 
@@ -470,13 +490,12 @@ def _in_its_form(
     )
 
 
-def _out_of_sight(entity_id: str, source: str | None, campaign: Campaign, battle: Battle) -> bool:
+def _out_of_sight(entity_id: str, source: str | None, battle: Battle) -> bool:
     """SRD 5.2 Frightened: "while the source of fear is within line of sight"."""
     zones = battle.view.actor_zone
-    if source not in zones or entity_id not in zones or campaign.fight is None:
+    if source not in zones or entity_id not in zones:
         return False
-    ground = GridTopology(campaign.fight.scene)
-    return not ground.has_line_of_sight(zones[entity_id], zones[source])
+    return not battle.ground.has_line_of_sight(zones[entity_id], zones[source])
 
 
 def _protected(
@@ -522,8 +541,8 @@ def _near(who: Creature, paladin: Creature, reach: int, battle: Battle) -> bool:
     return (
         me in zones
         and them in zones
-        and battle.controlled(battle.view, me)
-        and distance_ft(zones[me], zones[them]) <= reach
+        and battle.with_the_party(battle.view, me)
+        and battle.ground.within_range(zones[me], zones[them], reach)
     )
 
 
@@ -562,6 +581,13 @@ def _edges(
         better, worse = _on_a_check(who, asked, facing)
         if what == "escape" and who.has("powerful-build"):
             better.append("Powerful Build")
+    # SRD 5.2: "You have Advantage on an ability check to influence a Friendly creature",
+    # and Disadvantage with a Hostile one.
+    if what == "influence" and who.hero is not None and facing is not None:
+        if facing.attitude == "friendly":
+            better.append(f"{facing.name} being Friendly")
+        elif facing.attitude == "hostile":
+            worse.append(f"{facing.name} being Hostile")
     if conditions_block_actions(sorted(who.conditions)):
         # SRD 5.2 Danger Sense: "unless you have the Incapacitated condition".
         good = [source for source in good if source != "Danger Sense"]
@@ -822,11 +848,17 @@ def _rival(
         score = who.scores["int"]
         number = max(INFLUENCE_DC, score)
         working = f"the higher of {INFLUENCE_DC} and its Intelligence score of {score}"
-        attitude = "A Friendly monster gives Advantage on the check, a Hostile one Disadvantage."
+        attitude = (
+            f"{who.name} is {who.attitude.title()}."
+            if who.attitude
+            else "A Friendly monster gives Advantage on the check, a Hostile one Disadvantage."
+        )
         return Rival(who, number, f"{who.name}, DC to influence: {number} ({working}). {attitude}")
     if what == "escape" and who.grabs_with:
         modifier = _modifier(who, Asked("skill", "str", "athletics"))
-        working = f"10 {signed(modifier)} Strength (Athletics), for its {who.grabs_with}"
+        working = f"10 {signed(modifier)} Strength (Athletics)"
+        if not who.npc:  # the name of an attack can give the stat block away
+            working += f", for its {who.grabs_with}"
         return Rival(who, 10 + modifier, f"{who.name}, escape DC: {10 + modifier} ({working}).")
     if what in ("grapple", "escape"):
         better_dex = who.modifier("dex") > who.modifier("str")
@@ -1109,7 +1141,15 @@ def _one_by_one(
     """What is between two creatures, and so not counted when one side is several."""
     notes = []
     if len(rivals) > 1:
-        notes = [
+        if what == "influence" and any(who.hero for who in actors):
+            edge = {"friendly": "Advantage", "hostile": "Disadvantage"}
+            notes = [
+                f"Not counted: {other.name} is {other.attitude.title()}, which gives "
+                f"{edge[other.attitude]}. Roll against that one alone."
+                for other in rivals
+                if other.attitude in edge
+            ]
+        notes += [
             f"Not counted: {who.name} has Advantage against {other.name}, whom they Charmed. Roll "
             "against that one alone."
             for who in actors
@@ -1170,7 +1210,14 @@ def _uncounted(who: Creature, asked: Asked, what: str | Asked | None) -> list[st
             continue
         for sentence in re.split(r"(?<=\.)\s+|\n+", plain(text, Speaker(name=who.name))):
             if gives.search(sentence) and _is_about(sentence, asked):
-                notes.append(f"Not counted, as it depends: {who.name}'s {name}. {sentence}")
+                # A trait's name can give an NPC away: a "Vampire Weakness".
+                what_of = (
+                    f"(for the game master): a trait of {who.name}'s."
+                    if who.npc
+                    else f": {who.name}'s {name}."
+                )
+                gap = " " if who.npc else ""
+                notes.append(f"Not counted, as it depends{gap}{what_of} {sentence}")
     return notes
 
 

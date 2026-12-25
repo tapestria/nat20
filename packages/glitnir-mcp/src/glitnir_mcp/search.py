@@ -220,6 +220,8 @@ def _nearest(word: str, index: _Index) -> str:
     """The word of a name that ``word`` most likely misspells, or nothing."""
     names = sorted(written for written, stem in index.written.items() if stem in index.in_names)
     near = difflib.get_close_matches(word, names, cutoff=0.75)
+    # "bleeding" is a word of its own, and no "being".
+    near = [name for name in near if len(word) - len(name) <= 2]
     # Of two as close, the one with the same letters: "gahst" is Ghast, not Ghost.
     return max(near, key=lambda name: sorted(name) == sorted(word), default="")
 
@@ -402,10 +404,11 @@ def _described(
     index = _index()
     having = {n for word in words for stem in word.stems for n in index.weights[stem]}
     rest = len(scores.keys() - found[:MAX_RESULTS])
+    match = "matches" if rest == 1 else "match"
     return (
         " ".join(filter(None, [doubts, _GUESSED if guessed else ""])),
         found,
-        f"{rest} more match. Add a word or a filter to narrow it down." if rest else "",
+        f"{rest} more {match}. Add a word or a filter to narrow it down." if rest else "",
         set() if guessed else set(found) - having,
     )
 

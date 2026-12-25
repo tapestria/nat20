@@ -63,6 +63,7 @@ def resolve_heal(activity: HealActivity, ctx: ActivityResolutionContext) -> None
 
     is_temp_hp = _TEMP_HP_TYPE in healing.types
     cast_level = ctx.slot_level or ctx.base_spell_level or 0
+    left: int | None = None
     for target in ctx.targets:
         # C18 §Monster action economy — SRD 5.2 stat-block trait "Swarm":
         # "The swarm can't regain Hit Points or gain Temporary Hit Points"
@@ -73,15 +74,21 @@ def resolve_heal(activity: HealActivity, ctx: ActivityResolutionContext) -> None
         if MonsterTraitMechanic.SWARM in target.trait_mechanics:
             _LOGGER.info("swarm_no_hp_gain target_id=%s", target.entity_id)
             continue
-        amount = max(
-            roll_damage_part(
-                healing,
-                ctx.rng,
-                slot_level=ctx.slot_level,
-                base_level=ctx.base_spell_level,
-            ),
-            ctx.healing_minimums.get(activity.id, 0),
-        )
+        if left is not None:
+            amount = left
+        else:
+            amount = max(
+                roll_damage_part(
+                    healing,
+                    ctx.rng,
+                    slot_level=ctx.slot_level,
+                    base_level=ctx.base_spell_level,
+                ),
+                ctx.healing_minimums.get(activity.id, 0),
+            )
+        if ctx.healing_is_shared:
+            pool, amount = amount, min(amount, max(0, target.hp_max - target.hp_current))
+            left = pool - amount
         if is_temp_hp:
             ctx.event_emitter(TempHpApplied(target_id=target.entity_id, amount=amount))
         else:

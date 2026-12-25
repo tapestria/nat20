@@ -122,11 +122,13 @@ class ActiveEffect(BaseModel):
     `bridge_conditions` derivation). `flags` is a free-form dict for
     extensibility; uses {"concentration": bool,
     "applicable_action_types": list[str]} until those fields warrant
-    promotion. One flag is a duration, not a modifier:
+    promotion. Two flags are durations, not modifiers:
     ``{"until_end_of_next_turn_of": "<entity_id>"}`` expresses SRD's "until
     the end of your next turn" — the engine expires the effect at that
     actor's next turn end, granting a one-turn grace when the effect was
     applied during that actor's own turn.
+    ``{"until_start_of_next_turn_of": "<entity_id>"}`` expresses "until the
+    start of your next turn" and expires it as that actor's next turn starts.
 
     `source` names the spell, item or feature the effect comes from. The
     engine sets it on every effect a spell, item or feature applies during

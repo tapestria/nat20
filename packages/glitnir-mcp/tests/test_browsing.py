@@ -204,6 +204,10 @@ async def test_many_names_are_cut_short(player: Player) -> None:
     text = await player.play("find_items", query="a potion")
     assert len(listed(text)) == 25
     assert re.search(r"^\d+ more fit\. Narrow it down with a filter\.$", text, re.M)
+    text = await player.play("find_monsters", creature_type="beast", max_cr=0)
+    assert "\n1 more fits. Narrow it down with a filter." in text
+    text = await player.call("search_srd", query="clothes")
+    assert "\n1 more matches. Add a word or a filter to narrow it down." in text
 
 
 async def test_the_only_one_that_fits_the_filters_is_shown_in_full(player: Player) -> None:
@@ -300,6 +304,94 @@ async def test_a_homebrew_weapon_handles_like_its_base(player: Player) -> None:
     )
     text = await player.play("find_items", query="light weapon for a rogue", rarity="uncommon")
     assert listed(text)[0] == "Whisper", text
+
+
+EMBERFANG = {
+    "name": "Emberfang",
+    "description": "It glows in the dark.",
+    "kind": "weapon",
+    "rarity": "rare",
+    "base": "longsword",
+    "extra_damage": "1d6 fire",
+}
+
+
+async def test_the_campaigns_own_magic_sword_is_among_the_magic_swords(player: Player) -> None:
+    await player.begin()
+    await player.play("create_item", **EMBERFANG)
+    band = {"name": "Band of Dusk", "description": "Very dark.", "kind": "ring"}
+    await player.play("create_item", **band, rarity="rare", ac_bonus=1)
+    for query, own in (
+        ("magic sword", "Emberfang"),
+        ("magic longsword", "Emberfang"),
+        ("magic ring", "Band of Dusk"),
+    ):
+        names = listed(await player.play("find_items", query=query))
+        assert own in names, query
+        assert len(names) == 10
+        assert own in await player.play("find_items", query=query, source="homebrew")
+    # What it isn't doesn't lead to it.
+    assert "Emberfang" not in await player.play("find_items", query="magic axe")
+    # Its entry says what it is, as the SRD's do.
+    assert "Weapon (Longsword)" in await player.play("find_items", query="Emberfang")
+
+
+async def test_the_srds_own_name_leaves_the_homebrew_in_sight(player: Player) -> None:
+    await player.begin()
+    await player.play("create_item", **EMBERFANG)
+    text = await player.play("find_items", query="longsword")
+    assert "Homebrew with these words in its text: Emberfang (homebrew)." in text
+    assert "with these words" not in await player.play("find_items", query="greataxe")
+    assert "with these words" not in await player.play("find_items", query="emberfang")
+
+
+async def test_homebrew_that_is_left_out_is_counted(player: Player) -> None:
+    await player.begin()
+    for number in range(12):
+        await player.play("create_item", **EMBERFANG | {"name": f"Ember {number}"})
+    for query in ("magic longsword", "longsword"):
+        text = await player.play("find_items", query=query)
+        shown = text.count("Ember ")
+        assert 5 <= shown <= 10
+        assert f"{12 - shown} more of the homebrew have these words too." in text
+        # The way it names shows them all.
+        text = await player.play("find_items", query=query, source="homebrew")
+        assert all(f"Ember {number}" in text for number in range(12))
+        assert "more of the homebrew" not in text
+
+
+@pytest.mark.parametrize(
+    ("name", "filters", "bases"),
+    [
+        (
+            "Vorpal Sword",
+            {"rarity": "legendary"},
+            "Glaive, Greatsword, Longsword, or Scimitar",
+        ),
+        (
+            "Holy Avenger",
+            {"rarity": "legendary"},
+            "any Simple or Martial weapon; +3 to attack and damage rolls",
+        ),
+        ("Flame Tongue", {"rarity": "rare"}, "any Melee weapon"),
+        ("Oathbow", {"rarity": "very_rare"}, "Longbow or Shortbow"),
+        ("Staff of the Python", {"kind": "staff"}, "Quarterstaff"),
+    ],
+)
+async def test_a_list_says_that_a_magic_weapon_needs_a_base(
+    player: Player, name: str, filters: dict[str, str], bases: str
+) -> None:
+    await player.begin()
+    text = await player.play("find_items", **{"kind": "weapon", **filters})
+    [line] = [line for line in text.splitlines() if line.startswith(f"- {name}: ")]
+    assert line.endswith(f"; base weapon to choose: {bases}"), line
+    assert "damage none" not in text
+    # The entry in full says the same, and what to do.
+    entry = await player.play("find_items", query=name)
+    assert f"; base weapon to choose: {bases}" in entry
+    assert "make it with create_item on that `base`" in entry
+    assert "damage none" not in entry
+    assert "Simple melee" not in entry
 
 
 # ── by meaning ───────────────────────────────────────────────────────────────
@@ -463,6 +555,14 @@ async def test_homebrew_neither_always_wins_nor_always_loses(seeker: Player) -> 
         assert "Gloam Stag" not in listed(await seeker.play("find_monsters", query=query))
 
 
+async def test_the_campaigns_own_magic_sword_is_among_those_the_model_finds(
+    seeker: Player,
+) -> None:
+    await seeker.play("create_item", **EMBERFANG)
+    assert "Emberfang" in listed(await seeker.play("find_items", query="magic sword"))
+    assert "Emberfang" in listed(await seeker.play("find_items", query="a sword of fire"))
+
+
 async def test_a_long_description_is_read_too(seeker: Player) -> None:
     await seeker.play("create_item", **CONCH | {"description": "霜の剣 " * 240})
     assert listed(await seeker.play("find_items", query="something made of frost"))
@@ -475,3 +575,8 @@ def test_the_words_for_the_search_say_what_the_data_says() -> None:
     # The data calls this one light armor, and it is plate.
     assert srd.lookup("items", "dwarven-plate").armor_category == "light"
     assert handling("items", "dwarven-plate") == ""
+
+
+async def test_a_word_of_its_own_is_not_read_as_another(player: Player) -> None:
+    await player.begin()
+    assert "'being'" not in await player.play("find_items", query="stops the bleeding")

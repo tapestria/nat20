@@ -6,8 +6,8 @@ It is built on [Doomring](https://doomring.tapestria.quest/), the 5e rules engin
 The assistant tells the story. This server rolls the dice, does the arithmetic, runs the
 fights and remembers the characters between chats.
 
-Today it holds rules lookup, dice, characters, campaigns, items, monsters and fights. More
-tools are planned.
+Today it holds rules lookup, dice, characters, campaigns, items, monsters, NPCs, battle maps and
+fights. More tools are planned.
 
 Glitnir is a hosted service, so there is nothing to install. The
 [Play page](https://glitnir.tapestria.quest/play/) shows how to connect Claude and start a game.
@@ -23,26 +23,41 @@ Notes on working on the code are under [Development](#development).
 |------|--------------|
 | `start_campaign` | Begins a campaign and returns its code |
 | `list_campaigns` | Lists the campaigns of the player's account, the last played first |
-| `get_campaign` | Shows the characters and any fight in progress |
+| `get_campaign` | Shows the characters, the [NPCs](#npcs) and any fight in progress |
 | `delete_campaign` | Deletes a campaign for good, after its exact name is given as a check |
-| `add_character` | Builds a character from species, class, scores and choices, or replaces one to correct or finish it: see [Making a character](#making-a-character) |
+| `add_character` | Builds a character in one call or question by question, and corrects or finishes one: see [Making a character](#making-a-character) |
 | `level_up` | Gives a character its next level: see [Gaining a level](#gaining-a-level) |
 | `search_srd` | Finds SRD entries by name or by what they are, rules such as cover, falling or grappling among them, and monsters by type and Challenge Rating |
 | `get_srd_entry` | Reads an SRD entry in full |
 | `roll_dice` | Rolls any dice |
-| `make_check` | Rolls a skill check, an ability check or a saving throw for heroes and monsters, against a DC or another creature: see [Checks](#checks) |
-| `change_hp` | Damages or heals a character outside a fight |
+| `make_check` | Rolls a skill check, an ability check or a saving throw for heroes, NPCs and monsters, against a DC or another creature: see [Checks](#checks) |
+| `change_hp` | Damages or heals a character or an NPC outside a fight |
 | `cast_or_use` | Spends a spell slot, a charge or a potion outside a fight, and gives the rules text to apply |
-| `change_inventory` | Adds and removes items and gold, puts on armor, attunes to magic items |
+| `change_inventory` | Adds and removes items and gold of characters and NPCs, puts on armor, attunes to magic items |
 | `find_items` | Finds the SRD's items and [homebrew](#homebrew) by name or by what they do, and lists them by kind, rarity and price |
-| `create_item`, `remove_item` | Makes a new item, or takes it away |
+| `create_item` | Makes a new item |
 | `find_monsters` | Finds the SRD's monsters and homebrew by name or by what they are, and lists them by type and Challenge Rating |
-| `create_monster`, `remove_monster` | Makes a new monster from an SRD stat block, or takes it away |
-| `take_rest` | Gives a Short or Long Rest |
-| `start_fight` | Starts a fight against SRD monsters and homebrew, on a map from the library |
+| `create_monster` | Makes a new monster from an SRD stat block |
+| `save_npc` | Keeps or changes an [NPC](#npcs): a stat block with a name, an attitude and secrets |
+| `remove_creation` | Removes a homebrew item, a homebrew monster or an NPC |
+| `take_rest` | Gives a Short Rest or a Long Rest. NPCs take Long Rests only |
+| `start_fight` | Starts a fight against SRD monsters, homebrew and NPCs, with allies at the party's side if there are any, on a [map](#maps) from the library or from `make_map` |
 | `fight_action` | Takes one action for the character whose turn it is, on a creature or a place on the map: see [Places in a fight](#places-in-a-fight) |
 | `end_fight` | Closes a fight that the foes flee or give up |
 | `make_ruling` | Changes a creature by the assistant's own decision. A last resort: see [Rulings](#rulings) |
+
+Six more are for battle maps. The hosted service doesn't offer them yet:
+
+| Tool | What it does |
+|------|--------------|
+| `make_map` | Draws a battle map from a setting or from your description, with a picture, a code and a link |
+| `change_map` | Changes a map and gives it a new code. The old map stays |
+| `get_map` | Shows a map again |
+| `save_map` | Keeps a map in your library under a name |
+| `find_maps` | Lists the maps in your library |
+| `delete_map` | Deletes a map for good, with its link |
+
+Anyone with a map's link can look at it.
 
 The server plays the monsters, their Legendary Actions and death saves. It asks for an
 action only when a player has something to choose.
@@ -83,12 +98,17 @@ that is worth more just then. It breathes when that catches enough, shoots at wh
 is near, and uses an action for its condition while the target lacks it. Few actions are never used;
 what only heals, protects or moves is one kind of them.
 
+Of the heroes it can harm this turn, a monster goes for the one with the fewest Hit Points, and only
+when it can harm nobody does it walk towards one farther off. So whoever stands in the only door or
+in a corridor is fought. A monster that can throw or shoot may still aim past them at somebody weaker,
+with Disadvantage. A grappled monster that can harm nobody tries to escape.
+
 No monster changes its form in a fight. A lycanthrope such as the Werewolf fights as its hybrid, which
 can use all its actions, at the size and the Speed of its stat block; the faster Speed of its beast form
 is for the assistant to tell. Others, such as the Imp or the Vampire, keep their true form.
 
-Conditions aren't kept outside a fight. When one ends, the reply names those a character still has, and
-what becomes of someone Petrified is the story's.
+Conditions aren't kept outside a fight. When one ends, the reply names those a character or an NPC
+still has, and what becomes of someone Petrified is the story's.
 
 The rest of such a text stays the assistant's, and the reply quotes it when the hit lands: a charge
 ("if the boar moved 20+ feet straight toward it"), a push, being swallowed, a web, a curse. The
@@ -107,7 +127,7 @@ The DC is a number the assistant chooses, or comes from another creature with `a
 | `against_with` | The DC | For |
 |---|---|---|
 | `passive perception` | 10 plus the Perception modifier, and 5 more or less for Advantage or Disadvantage | Stealth. Hiding also takes a total of 15 or more. A watcher whose score is equal to the total or higher finds the one who hides. A Cloak of Elvenkind counts for both sides |
-| `influence` | 15, or the monster's Intelligence score if that is higher | Deception, Intimidation, Performance, Persuasion and Animal Handling. A Friendly monster gives Advantage, a Hostile one Disadvantage: the assistant says so |
+| `influence` | 15, or the monster's Intelligence score if that is higher | Deception, Intimidation, Performance, Persuasion and Animal Handling. A Friendly monster gives Advantage, a Hostile one Disadvantage: the assistant says so, and for an [NPC](#npcs) it is counted |
 | `grapple` | 8 plus the Strength modifier and Proficiency Bonus. For a check to escape a monster whose attack grapples, the escape DC of that attack | A saving throw against a grapple or shove, or a check to escape |
 | `spell` | The spell save DC | A saving throw against a spell |
 | A skill or an ability | What the other side rolls | A contest, or a search for someone who hides now. Someone who hid before has a DC already: the total of their Stealth check, given as `dc` |
@@ -168,8 +188,36 @@ making a new item or monster.
 
 Walls block movement and sight. Low things such as tables give half cover, and rough ground costs
 double movement. Monsters find their way round. Every reply in a fight draws the map, with a
-capital letter for each hero and a small one for each foe. The list below the map says who stands on
-rough ground, because the letter hides it.
+capital letter for each hero and ally and a small one for each foe. The list below the map says who
+stands on rough ground, because the letter hides it.
+
+`start_fight` also takes the code or link of a map from `make_map`. Then:
+
+- Walls and solid things such as pillars and trees block movement and sight. So do the thin walls
+  between two rooms, which the reply draws as `|` and `-`.
+- Doors, gates and arches stand open.
+- Low furniture such as tables and beds gives half cover and can be crossed. Where it stands in water
+  the reply draws it as `%`.
+- Water, rubble, bushes, webs, lava and campfires cost double movement. Their harm isn't played.
+- Light and traps aren't played either. `make_ruling` covers those.
+
+A map can have ground at different heights, such as a tower, a gallery or a canal:
+
+- The drawing counts steps of 5 ft up from the lowest ground, which is `.`, then `1`, `2` and so on.
+  `^`, `v`, `<` and `>` are steps and point up. A line below it gives the heights in feet, and the
+  lines of the creatures say who stands how high.
+- Everyone goes up and down by the steps only. When an edge is in the way, the reply names the steps
+  and how far it is by them. A push stops at the edge.
+- Height counts as distance: someone 10 ft up right beside you is 10 ft away. Higher ground hides
+  what lies behind it, and gives no bonus, as in the SRD.
+- Climbing, jumping down, falling and flying aren't played. `make_ruling` can deal the damage of a
+  fall.
+
+A map can have 2,500 squares, and 60 on a side. One of more than 1,600 is drawn whole when the fight
+starts and in `get_campaign`, and otherwise only around the creatures.
+
+Everyone starts where the map's picture shows their letter. A fight keeps its map even when the map is
+deleted later.
 
 ## Places in a fight
 
@@ -208,11 +256,38 @@ for it.
 
 ## Making a character
 
-`add_character` takes the choices the player has made so far. The sheet that comes back lists what is
-still to choose, with the options or where to find them: skills and from which list, the background
-and its ability score increases, the subclass, feats, Fighting Styles, Weapon Mastery, spells,
-starting equipment or gold. The assistant asks the player and calls again with every choice. `level_up`
-can fill most of the gaps too. An unfinished character can play.
+`add_character` takes everything in one call, or what the player has decided so far. Until the class,
+the species, the ability scores and their method, and a name are known, the reply is the next
+question with its options, and nothing is saved. The questions start with the class, the background,
+the species and the scores. Then the character is saved and can play, and each reply asks one more
+question: the subclass, starting equipment or gold, skills, spells, feats, Weapon Mastery. A
+finished character's reply is the whole sheet. `get_campaign` shows the sheet at any time, with
+everything that is still to choose. `level_up` can fill most of those gaps too.
+
+Where the server has a suggestion, the reply names it: "The SRD recommends" for the SRD's own, and
+"Suggested" for the server's, such as which scores go where and which skills. None is applied unless
+the player wants it. For "you pick the rest", the reply has one call with every suggestion, and says
+what has none. Above level 1 the equipment question adds what the SRD's table lets a game master give.
+
+To correct or finish a character, `replaces` names them and only what changes is given:
+
+- What isn't named stays: earlier choices and spells, belongings, money, the house rule. Wounds and
+  spent slots and uses stay too, unless the class levels change. An item's spent charges and its
+  attunement stay with the item. The dead stay dead: only `make_ruling` with `revive` brings
+  somebody back (see [Rulings](#rulings)).
+- `new_name` renames them, after a typo for example, and everything else stays.
+- New choices and spells are added. `drop` takes some off. A Wizard's prepared spell stays in the
+  book, and `spellbook:<name>` takes it out of there too.
+- A pick that no longer fits, after another class or background, is taken off and named. So is one
+  that a new pick replaces, when it was the only one that could make room. When several could, the
+  server asks which one goes. A spell, skill or feat that the character now has without choosing it
+  uses no place, and the reply says so.
+- The reply names the ability scores that fell, and the skills and feats that went with a background.
+
+To put a new hero in the place of another, give `replaces` with another `name`. That is another
+person: every choice is made anew, with full Hit Points and spell slots, and attunements end. The
+belongings and the money of the one before stay with them unless `equipment` or `gold` is given.
+Armor they aren't trained with goes in the pack.
 
 Starting equipment can be written as the SRD prints it: `8 javelins`, `great sword`, `20 arrows`. When
 several names are wrong, the refusal lists them all.
@@ -246,6 +321,7 @@ for them, as `lineage-ability:wisdom`.
 
 A table can want what the rules refuse. The assistant then says the table's rule in `house_rule`. The
 sheet shows it, and it stays on the campaign among the [rulings](#rulings), with what it allowed. It
+stays through corrections as long as the class levels, subclass, species and background do. It
 opens what the server counts, not what the rules engine can't play, such as a score raised above 20.
 
 Hit Points above level 1 are the fixed values, or dice that the server rolls. The sheet lists the
@@ -337,6 +413,33 @@ are.
 A character can't take the form of one with Wild Shape or Polymorph, because the rules
 choose forms by Challenge Rating.
 
+## NPCs
+
+`save_npc` keeps somebody the players don't play: a guard, a merchant, a companion, a villain. An
+NPC has a name, a stat block from the SRD or homebrew, an attitude, a description, secrets, Hit
+Points, belongings and money. A campaign keeps 30, the dead included.
+
+- A fight has two sides, and an NPC stands on either. The server plays them, also as an ally. Six
+  fight on the party's side at most, heroes and allies together. SRD monsters and homebrew can be
+  allies too, and nothing of those is kept.
+- Allies choose their actions as foes do, but never place a harmful breath or spell where it affects a
+  hero. They can catch another ally when that is worth it.
+- Nobody changes sides during a fight. Close it with `end_fight` and start it again: wounds stay.
+- The party loses when nobody on its side stands. Allies use no Legendary Actions and no Legendary
+  Resistance.
+- Wounds stay after the fight. At 0 Hit Points an NPC dies, as monsters do. A melee attack can
+  knock them out instead, and `make_ruling` with `revive` brings one back with 1 Hit Point.
+- The attitude counts in checks to influence them: Advantage with a Friendly one, Disadvantage with
+  a Hostile one.
+- What they carry doesn't change their stat block. A potion on their list is not drunk in a fight.
+- Spells of a stat block are cast in fights only. Outside one, the assistant tells the story and
+  calls `change_hp`.
+- When an NPC joins the party, `add_character` with `replaces` makes them a hero with a class. Their
+  wounds, belongings and money come along.
+
+The secrets are for the assistant as game master. `get_campaign` leaves them out unless it is asked
+for that NPC. They are not locked: whoever opens the tool calls in the chat app can read them.
+
 ## Homebrew
 
 Items and monsters that the assistant makes are homebrew. Lists, sheets and fights mark them, and
@@ -345,17 +448,17 @@ with `source`. A name that the SRD uses can't be taken. `search_srd` and `get_sr
 SRD.
 
 Making one again under the same name corrects it. An item can't change during a fight, and a monster
-not while it is in one. `remove_item` and `remove_monster` take one away, but not an item that a
-character has, nor a monster in the running fight.
+not while it is in one. `remove_creation` takes one away, but not an item that a character or an NPC
+has, nor a monster that an NPC uses or that is in the running fight.
 
 Homebrew is kept on the account of the player who made it:
 
 - All campaigns of the account can find it and use it, and nobody else sees it. It comes last in the
   lists and has the mark "another campaign", so that the assistant doesn't mix two stories unasked. A
   search by description ends with up to three of them, and they take no SRD entry's place.
-- A campaign gets a copy of its own as soon as a character has the item or a fight begins with the
-  monster, and the reply says so. So a change or a removal in one campaign never touches a character
-  or a fight in another one that has it already.
+- A campaign gets a copy of its own as soon as a character or an NPC has the item, an NPC uses the
+  stat block or a fight begins with the monster, and the reply says so. So a change or a removal in
+  one campaign never touches a character, an NPC or a fight in another one that has it already.
 - Two campaigns can come to have different versions under one name. The account keeps one of them, and
   a change or a removal in the campaign with the other one leaves it alone. The reply says so.
 - An assistant that makes something new under a name from another campaign is refused, and can use what
@@ -375,7 +478,7 @@ a condition. It is a last resort, and it always shows:
   engine", the end of the fight lists it, and it stays on the campaign.
 - A fight takes 5. Ending a condition doesn't count.
 - The creature's Resistances and Immunities still apply.
-- Outside a fight, rulings can only bring back a dead character, with 1 Hit Point.
+- Outside a fight, rulings can only bring back a dead character or NPC, with 1 Hit Point.
 
 The [house rules](#making-a-character) of characters are listed with them.
 
@@ -405,14 +508,28 @@ once it is made anew.
 
 ## What isn't covered
 
+- Steady Aim, Reckless Attack, Frenzy, Brutal Strike, Sacred Weapon, Quickened Spell, Patient Defense,
+  Step of the Wind and Stunning Strike. A fight refuses them before anything is spent.
+- Moving or using a Bonus Action after the action, when that is a cast, a Dodge, a Help or a character's
+  only attack: it ends the turn. The SRD sets no such order. The turn goes on after an Attack action
+  with several attacks, and after a hit that a spell such as Divine Smite can follow.
+- The action that Hide takes. Only a Rogue's Cunning Action pays for it, with the Bonus Action.
+- How big a creature is that someone grapples, shoves or pushes with a weapon's Push, and the free hand
+  that a Grapple needs. The SRD's limit is one size larger than the attacker, and Large for Push.
+- How far Etherealness and Pass without Trace reach, and at what level Etherealness takes others along.
+  Holy Aura is played for one creature.
+- The Boon of Irresistible Offense, whose damage ignores Resistance.
+- How many arrows or thrown weapons are left. A javelin on the sheet can be thrown again and again.
+- Care for oneself among allies that the server plays: a Commoner with 1 Hit Point left still attacks.
+- All rays of a spell are aimed at once: those left over when their target falls are lost.
 - Ready actions, moving a Hunter's Mark, and Reactions other than [Shield and
   Counterspell](#reactions): Feather Fall, Uncanny Dodge, the Reactions of monsters. A cast that would
   only waste its slot is refused.
 - What a monster does besides damage where its text isn't a plain condition. The reply [quotes
   it](#what-a-hit-does-besides-damage). Traits that act by themselves, such as the Ghast's Stench,
   aren't quoted: `find_monsters` shows them.
-- What a spell does on later turns, such as Call Lightning's next bolts or a wall's damage to who
-  enters it, and the explosion of an Ice Knife. The reply says so when the spell is cast. A Spiritual
+- What a spell does on later turns, such as Call Lightning's next bolts, a Moonbeam that moves on or a
+  wall's damage to who enters it, and the explosion of an Ice Knife. The reply says so when the spell is cast. A Spiritual
   Weapon does attack again.
 - True Strike, Sorcerous Burst, Delayed Blast Fireball and Phantasmal Killer. A fight refuses them
   before a slot is spent.
@@ -424,13 +541,10 @@ once it is made anew.
 - Damage in a fight that no creature deals, such as a falling tree, other than by
   [rulings](#rulings).
 - Temporary Hit Points and lasting effects don't carry from one fight to the next.
-- Changing prepared spells, weapon masteries or Wild Shape forms after a Long Rest, other than by
-  adding the character again with `replaces`.
+- Changing prepared spells, weapon masteries or Wild Shape forms after a Long Rest, other than with
+  `add_character`, `replaces` and `drop`.
 - Experience points, and homebrew spells and classes.
-- People who aren't in the party. An SRD stat block can stand in for one in a fight, but the server
-  keeps nothing about them afterwards.
-- Fights use the maps listed above. An assistant can't draw its own, and height, light and doors
-  that open or close aren't part of them.
+- Light, doors that open or close, climbing, falling and flying aren't part of fights, on any map.
 - About 65 spell effects, such as Vicious Mockery's Disadvantage, some of what others change, such
   as Haste's additional action, and the spells and items the engine doesn't resolve. They are
   accepted, and the reply gives their text for the assistant to apply. The
@@ -480,7 +594,7 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
 - A fight is saved as its starting point, a dice seed and the actions taken, and each call plays it
   back. It survives a restart, but not an update of the server, the engine or the dataset.
 - An older version opens campaigns that a newer one saved, but its first save of a campaign drops
-  what it doesn't know, such as homebrew monsters. One from before homebrew was kept on accounts
+  what it doesn't know, such as NPCs. One from before homebrew was kept on accounts
   shows each campaign only its own, and its `--export-account` and `--delete-account` leave out what
   is on the account: run them again with the newer version. Homebrew that a player removes while the
   older version runs is still on the account when the newer one is back. So copy the data folder
@@ -499,6 +613,9 @@ uv run --package glitnir-mcp --extra meaning glitnir-mcp
   for any other name is refused.
 - The limits on calls and new campaigns are counted in memory by one process. `--calls-per-minute`
   doesn't count `search_srd`, `get_srd_entry` and `roll_dice`.
+- Each fight call plays its fight again, one after the other for all players, while dice and checks
+  outside fights go on. So an account has 5 such calls under way at most, and further ones are refused
+  until a reply has come.
 - The log has one line for each call, with the tool, the outcome, the time and part of the
   campaign's hash. It never has the code or what was said. A call with arguments that the tool
   doesn't take, such as a name that is too long, is turned away before that: it isn't counted or

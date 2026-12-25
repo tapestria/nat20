@@ -53,6 +53,8 @@ _Term = tuple[str, int, int | None, str, int, int]
 
 
 def _parse(expression: str) -> list[_Term]:
+    if re.search(r"\d\s+\d", expression):  # Run together they would read as another number.
+        raise GameError(f"{expression[:60]!r} is several rolls. Make one call for each.")
     text = re.sub(r"\s+", "", expression.lower())
     terms: list[_Term] = []
     position = 0

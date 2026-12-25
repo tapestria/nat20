@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import re
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -50,6 +51,13 @@ def _spec(build: BuildRequest) -> CharacterBuildSpec:
         raise BuildRefusedError(str(exc)) from exc
 
 
+def why(refused: BaseException | None) -> str:
+    """The engine's refusal in the words of the tools: what it calls a token of
+    `selected_choices` is one of the player's `choices`."""
+    said = re.sub(r"selected_choices (?:token|pick) '([^']*)'", r"`\1`", str(refused))
+    return said.replace("selected_choices", "`choices`").removesuffix(" slug")
+
+
 def derive(build: BuildRequest) -> DerivedSheet:
     """The numbers the rules derive from a build and its gear."""
     return gear.dressed(derive_sheet(_spec(build), loader=srd.library()), build)
@@ -86,11 +94,11 @@ def _explained(character: Character) -> Iterator[None]:
         yield
     except BuildRefusedError as exc:
         raise GameError(
-            f"The rules don't accept {character.name} as saved: {exc}. To repair the character, "
-            "call add_character with everything get_campaign shows for them, corrected, and "
-            f"`replaces`: {character.name!r}. Leave `equipment` out, and they keep what they own. "
-            "Give it only to correct what they carry or are attuned to, and then without what is "
-            "in the pack."
+            f"The rules don't accept {character.name} as saved: {why(exc)}. To repair the "
+            f"character, call add_character with `replaces`: {character.name!r} and what corrects "
+            "it, as get_campaign shows it. What isn't named stays, and `drop` takes a choice or a "
+            "spell off. Leave `equipment` out, and they keep what they own. Give it only to "
+            "correct what they carry or are attuned to, and then without what is in the pack."
         ) from exc
 
 
@@ -272,6 +280,13 @@ def counted(slugs: Iterable[str]) -> str:
 # ── Hit Points ───────────────────────────────────────────────────────────────
 
 
+def check_damage_type(damage_type: str | None) -> None:
+    if damage_type is not None and damage_type not in get_args(DamageType):
+        raise GameError(
+            f"No damage type {damage_type[:40]!r}. Types: {', '.join(get_args(DamageType))}."
+        )
+
+
 def change_hp(
     character: Character,
     *,
@@ -285,10 +300,7 @@ def change_hp(
             f"{character.name} is dead. Healing doesn't bring back the dead. If "
             "magic in the story does, use make_ruling with kind revive."
         )
-    if damage_type is not None and damage_type not in get_args(DamageType):
-        raise GameError(
-            f"No damage type {damage_type[:40]!r}. Types: {', '.join(get_args(DamageType))}."
-        )
+    check_damage_type(damage_type)
     rolled = roll(amount, rng)
     total = max(0, rolled.total)
     top = sheet_of(character).hp_max
@@ -567,6 +579,7 @@ __all__ = [
     "cast",
     "castable",
     "change_hp",
+    "check_damage_type",
     "counted",
     "derive",
     "discard_used_up",

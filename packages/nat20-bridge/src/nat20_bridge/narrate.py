@@ -10,10 +10,12 @@ contribute no line at all.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import re
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 from dnd5e_engine.events import CombatEvent
+from dnd5e_engine.lib_loader import get_lib_loader
 
 # Dispatch table keyed by the event's discriminator (`type`). Formatters are
 # typed loosely (`Any`) on purpose: each closes over one concrete event
@@ -40,8 +42,35 @@ def _label(slug: str) -> str:
     return slug.rsplit(":", 1)[-1].replace("_", " ").replace("-", " ")
 
 
-def _title(slug: str) -> str:
-    return _label(slug).title()
+_SMALL_WORDS = re.compile(
+    r"(?<= )(A|Against|An|And|At|By|For|From|In|Into|Of|On|Or|The|To|Via|With|Without)(?= |$)"
+)
+
+
+def act_names(stat_blocks: Iterable[str]) -> dict[str, str]:
+    """What the actions of these monsters are called, by slug, for the ``names`` of
+    ``narrate``: "Captain's Charm" can't be told from its slug. Without what stands in
+    brackets after a name, such as "Bite (Wolf or Hybrid Form Only)"."""
+    content = get_lib_loader()
+    blocks = [content.get_monster(slug) for slug in dict.fromkeys(stat_blocks)]
+    return {
+        act.slug: act.name.partition("(")[0].strip()
+        for block in blocks
+        if block is not None
+        for act in (*block.actions, *block.legendary_actions)
+    }
+
+
+def _title(slug: str, names: dict[str, str]) -> str:
+    """The name of what has this slug: "Shield of Faith", "Hunter's Mark". What neither the
+    loaded content nor ``names`` has is written as a title."""
+    bare, content = slug.rsplit(":", 1)[-1], get_lib_loader()
+    entry = content.get_spell(bare) or content.get_feature(bare) or content.get_item(bare)
+    if entry is not None:
+        return str(entry.name)
+    if bare in names:
+        return names[bare]
+    return _SMALL_WORDS.sub(lambda word: word[0].lower(), _label(slug).title())
 
 
 @_register("round_started")
@@ -85,6 +114,20 @@ def _fmt_intent_submitted(e: Any, names: dict[str, str]) -> str:
     return f"{who} {said}." if said else f"{who} attempts {_label(e.intent_type)}."
 
 
+def _mode(e: Any) -> list[str]:
+    """What gave a roll Advantage or Disadvantage, as a list of one or none."""
+    causes = ", ".join(getattr(e, "causes", ()))
+    if e.advantage == "normal":
+        # Named although neither counts: each cancelled the other out.
+        return [f"Advantage and Disadvantage cancel out: {causes}"] if causes else []
+    mode = e.advantage.capitalize()
+    return [f"{mode}: {causes}" if causes else mode]
+
+
+def _aside(notes: Sequence[str]) -> str:
+    return f" ({'; '.join(notes)})" if notes else ""
+
+
 # SRD 5.2 Cover, for an attack that it may have made a miss.
 _COVER = {"half": "half cover, +2 to AC", "three_quarters": "three-quarters cover, +5 to AC"}
 
@@ -93,13 +136,16 @@ _COVER = {"half": "half cover, +2 to AC", "three_quarters": "three-quarters cove
 def _fmt_attack_rolled(e: Any, names: dict[str, str]) -> str:
     attacker = _who(e.attacker_id, names)
     target = _who(e.target_id, names)
+    notes = _mode(e)
     if e.is_crit:
         outcome = "CRITS"
     elif e.is_hit:
         outcome = "hits"
     else:
+        outcome = "misses"
         cover = _COVER.get(getattr(e, "target_cover", "none"))
-        outcome = f"misses ({cover})" if cover else "misses"
+        notes += [cover] if cover else []
+    outcome += _aside(notes)
     if e.is_opportunity_attack:
         weapon = f" ({_label(e.weapon_id)})" if e.weapon_id else ""
         what = f"{attacker}'s Opportunity Attack on {target}{weapon}"
@@ -111,10 +157,11 @@ def _fmt_attack_rolled(e: Any, names: dict[str, str]) -> str:
 def _fmt_save_rolled(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
     outcome = "succeeds" if e.succeeded else "fails"
-    against = f" ({_title(e.source_id)})" if e.source_id else ""
+    against = f" ({_title(e.source_id, names)})" if e.source_id else ""
     if not e.succeeded and e.roll_total == 0 and e.natural is None and e.modifier == 0:
         return f"{who} fails the {e.ability} save without rolling{against}."
-    return f"{who} rolls a {e.ability} save: {e.roll_total} vs DC {e.dc}{against}, {outcome}."
+    roll = f"{e.roll_total} vs DC {e.dc}{against}"
+    return f"{who} rolls a {e.ability} save: {roll}, {outcome}{_aside(_mode(e))}."
 
 
 @_register("concentration_check")
@@ -132,15 +179,16 @@ def _fmt_check_rolled(e: Any, names: dict[str, str]) -> str:
         outcome = f"rolls {e.roll_total}"
     else:
         outcome = f"rolls {e.roll_total}, {'succeeds' if e.succeeded else 'fails'}"
-    return f"{who} makes a {e.ability}{skill} check: {outcome}."
+    return f"{who} makes a {e.ability}{skill} check: {outcome}{_aside(_mode(e))}."
 
 
 @_register("damage_applied")
 def _fmt_damage_applied(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
-    overkill = " (overkill)" if e.is_overkill else ""
+    notes = [kind.capitalize() for kind in getattr(e, "adjustments", ())]
+    notes += ["overkill"] if e.is_overkill else []
     sneak = ", Sneak Attack included" if getattr(e, "sneak_attack", False) else ""
-    return f"{who} takes {e.amount} {e.damage_type} damage{sneak}{overkill}."
+    return f"{who} takes {e.amount} {e.damage_type} damage{sneak}{_aside(notes)}."
 
 
 @_register("adjudicated")
@@ -160,7 +208,7 @@ def _fmt_healing_applied(e: Any, names: dict[str, str]) -> str:
 
 @_register("action_outcome_text")
 def _fmt_action_outcome_text(e: Any, names: dict[str, str]) -> str:
-    action = f"{_who(e.actor_id, names)}'s {_title(e.action_slug)}"
+    action = f"{_who(e.actor_id, names)}'s {_title(e.action_slug, names)}"
     targets = ", ".join(_who(i, names) for i in e.target_ids)
     return f"{action} also says, for {targets}: {' '.join(e.text)}"
 
@@ -184,7 +232,7 @@ def _fmt_area_targeted(e: Any, names: dict[str, str]) -> str:
     spared = ", ".join(_who(i, names) for i in e.excluded_ids)
     tail = f"; spares {spared}" if spared else ""
     area = f"a {e.size_ft}-ft {e.shape} at {e.origin}"
-    return f"{who}'s {_title(e.source_id)} fills {area}: catches {caught}{tail}."
+    return f"{who}'s {_title(e.source_id, names)} fills {area}: catches {caught}{tail}."
 
 
 def _why(reason: str) -> str:
@@ -198,10 +246,10 @@ def _fmt_cast_failed(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
     refused = e.action_slug or e.item_id or e.feature_id
     if refused and not e.spell_id:
-        return f"{who} can't use {_title(refused)} ({_why(e.reason)})."
+        return f"{who} can't use {_title(refused, names)} ({_why(e.reason)})."
     if not e.spell_id:
         return f"{who} can't do that ({_why(e.reason)})."
-    return f"{who} fails to cast {_title(e.spell_id)} ({_why(e.reason)})."
+    return f"{who} fails to cast {_title(e.spell_id, names)} ({_why(e.reason)})."
 
 
 @_register("attack_failed")
@@ -244,23 +292,23 @@ def _fmt_combatant_left(e: Any, names: dict[str, str]) -> str:
 @_register("spell_cast")
 def _fmt_spell_cast(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    spell = _title(e.spell_id)
+    spell = _title(e.spell_id, names)
     if e.slot_level is None:
         return f"{who} casts {spell}."
     return f"{who} casts {spell} with a level {e.slot_level} slot."
 
 
-def _effect_label(e: Any, effect_id: str) -> str:
+def _effect_label(e: Any, effect_id: str, names: dict[str, str]) -> str:
     """The effect's display name, or its id made readable when the event has
     none (an effect the engine never held, or an engine without the field)."""
-    return getattr(e, "name", None) or _title(effect_id)
+    return getattr(e, "name", None) or _title(effect_id, names)
 
 
-def _concentration_label(e: Any) -> str:
+def _concentration_label(e: Any, names: dict[str, str]) -> str:
     """What a creature concentrates on is the spell ("Bless"), not the effect
     it leaves ("Blessed"), whenever the event names it."""
     source = getattr(e, "source", None)
-    return source.name if source is not None else _effect_label(e, e.effect_name)
+    return source.name if source is not None else _effect_label(e, e.effect_name, names)
 
 
 @_register("effect_applied")
@@ -274,13 +322,13 @@ def _fmt_effect_applied(e: Any, names: dict[str, str]) -> str:
 
 @_register("effect_expired")
 def _fmt_effect_expired(e: Any, names: dict[str, str]) -> str:
-    label = _effect_label(e, e.effect_id)
+    label = _effect_label(e, e.effect_id, names)
     return f"{label} on {_who(e.target_id, names)} ends ({_label(e.reason)})."
 
 
 @_register("concentration_dropped")
 def _fmt_concentration_dropped(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.target_id, names)} loses concentration on {_concentration_label(e)}."
+    return f"{_who(e.target_id, names)} loses concentration on {_concentration_label(e, names)}."
 
 
 @_register("actor_moved")
@@ -322,7 +370,10 @@ def _fmt_death_save_started(e: Any, names: dict[str, str]) -> str:
 def _fmt_death_save_rolled(e: Any, names: dict[str, str]) -> str:
     who = _who(e.target_id, names)
     # A natural 1 counts as two failures, and the third is the last.
-    tally = f"{min(3, e.running_successes)} successes, {min(3, e.running_failures)} failures"
+    made, failed = min(3, e.running_successes), min(3, e.running_failures)
+    tally = (
+        f"{made} success{'es' if made != 1 else ''}, {failed} failure{'s' if failed != 1 else ''}"
+    )
     return f"{who} rolls a death save: {e.roll_total} ({_label(e.outcome)}; {tally})."
 
 
@@ -338,20 +389,20 @@ def _fmt_temphp_applied(e: Any, names: dict[str, str]) -> str:
 
 @_register("reaction_triggered")
 def _fmt_reaction_triggered(e: Any, names: dict[str, str]) -> str:
-    return f"{_who(e.actor_id, names)} reacts: {_title(e.reaction_name)}."
+    return f"{_who(e.actor_id, names)} reacts: {_title(e.reaction_name, names)}."
 
 
 @_register("recharge_rolled")
 def _fmt_recharge_rolled(e: Any, names: dict[str, str]) -> str:
     result = "recharges" if e.succeeded else "does not recharge"
-    action = f"{_who(e.monster_id, names)}'s {_title(e.action_slug)}"
+    action = f"{_who(e.monster_id, names)}'s {_title(e.action_slug, names)}"
     return f"{action} {result} (rolled {e.roll}, needs {e.threshold})."
 
 
 @_register("legendary_action_used")
 def _fmt_legendary_action_used(e: Any, names: dict[str, str]) -> str:
     who = _who(e.actor_id, names)
-    return f"{who} uses legendary action {_title(e.action_slug)} ({e.uses_remaining} left)."
+    return f"{who} uses legendary action {_title(e.action_slug, names)} ({e.uses_remaining} left)."
 
 
 @_register("legendary_resistance_used")
@@ -399,10 +450,11 @@ def narrate(events: Sequence[CombatEvent], names: dict[str, str]) -> str:
     """Render ``events`` as one narration line per event, joined by newlines.
 
     ``names`` maps entity id -> display name; ids missing from the map are
-    rendered as-is. Event types without a dedicated formatter — including any
-    type added to the ``CombatEvent`` union after this module was written —
-    render via a generic ``[type] key=value ...`` fallback, except the purely
-    structural types in ``_SKIPPED_EVENT_TYPES`` and the intent of a Dash, which
+    rendered as-is. It may hold the ``act_names`` of the fight's monsters too.
+    Event types without a dedicated formatter, including any type added to the
+    ``CombatEvent`` union after this module was written, render via a generic
+    ``[type] key=value ...`` fallback, except the purely structural types in
+    ``_SKIPPED_EVENT_TYPES`` and the intent of a Dash, which
     contribute no line at all. This function never raises.
     """
     return "\n".join(_render_one(event, names) for event in events if not _says_nothing(event))

@@ -70,6 +70,8 @@ def build_party_member(
         chosen_features=sheet.chosen_features,
         chosen_traits=sheet.chosen_traits,
         damage_resistances=list(sheet.damage_resistances),
+        # SRD 5.2: a magic weapon or a spell gets past no Resistance.
+        physical_resistances_nonmagical_only=False,
         damage_immunities=list(sheet.damage_immunities),
         condition_immunities=list(sheet.condition_immunities),
         senses=sheet.senses,

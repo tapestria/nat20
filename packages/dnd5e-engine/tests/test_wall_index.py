@@ -49,9 +49,10 @@ def _ref_line_of_sight(scene: GridScene, a: str, b: str) -> bool:
     ac, ar = parse_cell(a)
     bc, br = parse_cell(b)
     blocked = set(scene.blocked_cells)
-    for cid in spatial._bresenham_cells(ac, ar, bc, br):
-        if cid != a and cid != b and cid in blocked:
-            return False
+    there = spatial._bresenham_cells(ac, ar, bc, br)[1:-1]
+    back = spatial._bresenham_cells(bc, br, ac, ar)[1:-1]
+    if not blocked.isdisjoint(there) and not blocked.isdisjoint(back):
+        return False
     p1 = (ac + 0.5, ar + 0.5)
     p2 = (bc + 0.5, br + 0.5)
     return not any(

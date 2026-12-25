@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict
 
 from nat20_bridge.encounter import monster_member, sanitize_name
 from nat20_bridge.models import PartyValidateRequest, resolve_seed, slugify
-from nat20_bridge.narrate import narrate
+from nat20_bridge.narrate import act_names, narrate
 from nat20_bridge.sheet import derive_sheet
 from nat20_bridge.state import BridgeState, CombatSession
 
@@ -209,7 +209,12 @@ async def _start_route(state: BridgeState, req: _CombatStartRequest) -> dict[str
         column=0,
         first_row=len(party_specs),
     )
-    names = {**party_names, **monster_names, **ally_names}
+    names = {
+        **act_names([*req.monsters, *req.allies]),
+        **party_names,
+        **monster_names,
+        **ally_names,
+    }
 
     # Monotonic counter, not `len(state.sessions) + 1` — the latter
     # collides once any combat has ended and left `sessions` (see

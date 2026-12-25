@@ -305,11 +305,20 @@ def conditions_grant_disadvantage_on_ability_checks(
     numeric ``-2 x level`` penalty on every D20 Test — see ``d20_test_penalty``.
     (Behavioural change in 0.6.0; see docs/migration/v0.5-to-v0.6.md.)
     """
+    return bool(conditions_hindering_checks(conditions, fear_source_in_sight=fear_source_in_sight))
+
+
+def conditions_hindering_checks(
+    conditions: list[str], *, fear_source_in_sight: bool = True
+) -> list[str]:
+    """Which conditions impose that Disadvantage
+    (``conditions_grant_disadvantage_on_ability_checks``)."""
     active = {c.lower() for c in conditions}
     active -= granted_condition_immunities(active)
-    if Condition.POISONED.value in active:
-        return True
-    return Condition.FRIGHTENED.value in active and fear_source_in_sight
+    hindering = [Condition.POISONED.value]
+    if fear_source_in_sight:
+        hindering.append(Condition.FRIGHTENED.value)
+    return [condition for condition in hindering if condition in active]
 
 
 def conditions_grant_advantage_on_attack(
@@ -602,6 +611,7 @@ __all__ = [
     "conditions_block_actions",
     "conditions_grant_advantage_on_attack",
     "conditions_grant_disadvantage_on_ability_checks",
+    "conditions_hindering_checks",
     "d20_test_penalty",
     "exhaustion_level_of",
     "get_condition_effects",

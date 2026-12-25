@@ -798,8 +798,16 @@ _PROBES: dict[str, tuple[Any, str]] = {
         lambda: "def has_line_of_sight(" in _src("spatial.py"),
         "✅",
     ),
-    "Elevation / flying altitude": (
-        lambda: not re.search("elevation|altitude", _src("spatial.py"), re.IGNORECASE),
+    # Partial because nobody climbs, jumps or falls: a push stops at the edge.
+    "Ground at different heights": (
+        lambda: (
+            "def _crosses_ledge(" in _src("spatial.py")
+            and "def _ground_hides(" in _src("spatial.py")
+        ),
+        "⚠️ Partial",
+    ),
+    "Flying altitude": (
+        lambda: not re.search("altitude", _src("spatial.py"), re.IGNORECASE),
         "❌",
     ),
     # A footprint needs a creature size, which the combatant model lacks.

@@ -11,7 +11,9 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import CallToolResult, InputRequiredResult
 from pydantic import BaseModel, BeforeValidator, ValidationError
 
 _MOST = 5
@@ -30,11 +32,15 @@ def only_known(model: type[BaseModel]) -> BeforeValidator:
     return BeforeValidator(check)
 
 
-class CheckedServer(MCPServer):
+class CheckedServer(MCPServer[Any]):
     """A server that says which arguments of a call are wrong, and what they can be."""
 
-    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
-        tool = next((tool for tool in await self.list_tools() if tool.name == name), None)
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Context[Any, Any] | None = None
+    ) -> CallToolResult | InputRequiredResult:
+        # Its own tools alone: those of a server beside it may be slow to list, and that server
+        # checks their arguments.
+        tool = next((tool for tool in await super().list_tools() if tool.name == name), None)
         known = arguments if tool is None else tool.input_schema.get("properties", {})
         if unknown := [each for each in arguments if each not in known]:
             raise ToolError(f"{_unknown(name, unknown, known)} Nothing was done.")

@@ -5,6 +5,120 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0]
+
+Lockstep release with `dnd5e-srd-data` 0.11.0 and `nat20-bridge` 0.11.0. The floors
+between the three rise to `>=0.11.0`: upgrade them together.
+`docs/migration/v0.10-to-v0.11.md` has a checklist.
+
+Monsters fight whoever they can get at, so a held door or corridor is harder than before. Grids
+can have ground at different heights. Events say why a roll or an amount is what it is, and an
+effect of one round ends when its text says so. A stored seed can replay differently: whom a
+monster goes for, what an ally does with an area, when an effect of one round ends, and whom some
+spells reach have changed.
+
+### Added
+
+- Ground at different heights. `GridScene.elevation_ft` gives cells a height in feet and
+  `GridScene.stairs` lists the pairs of neighbouring cells between which one walks up or
+  down. Reach, range and every other distance count the height, the edge between two
+  heights stops steps and pushes but not sight, higher ground hides what lies behind it,
+  and monsters find the stairs. A creature far below the line of an attack gives no cover
+  against it.
+  Counting the height as a third direction, looking over an edge along the line between
+  the tops of two spaces, and stairs as ordinary ground are the engine's reading: the SRD
+  is silent on them. Higher ground gives no bonus, as in the SRD.
+- Not modelled with it: climbing, jumping and falling (a push stops at the edge), altitude
+  for creatures that fly, cover from an edge, the height of walls and of things that give
+  cover, and the slope of a Cone, a Cube or a Line. `docs/capabilities.md` has the list.
+- `GridTopology.elevation_ft(cell)` and `GridTopology.has_heights`.
+- `GridTopology.cells_from(start, avoid=...)` yields every cell one can walk to, and
+  `edge_distance`, `shortest_path` and `reachable_cells` take `slow`: cells that are
+  Difficult Terrain for this mover.
+- `AttackRolled.causes`, `SaveRolled.causes` and `CheckRolled.causes` name what gave a roll Advantage
+  or Disadvantage: "Dodge", "target Prone", "Pack Tactics". Both are named when they cancel out.
+- `DamageApplied.adjustments` says whether the target's Vulnerability, Resistance or Immunity
+  changed the amount. No roll and no result is different. The text of `nat20-bridge` tells both.
+- The dying can be stabilized: Spare the Dying and a Healer's Kit do so (`Stabilized`), and Help on a
+  dying creature within 5 feet makes the DC 10 Wisdom (Medicine) check for it. Each is refused for
+  anybody who isn't dying.
+- `PartyMemberSpec.physical_resistances_nonmagical_only`, as `EncounterMemberSpec` has it. Pass
+  `False` for SRD 5.2, where a Resistance holds against magic weapons and spells too. `build_party_member`
+  does. The default is still `True`, the rule of 2014.
+- `nat20_bridge.narrate.act_names` gives the names of what monsters do, by slug. `narrate` takes them
+  with its `names`, and the bridge's own fights do: "Captain's Charm", not "Captains Charm".
+
+### Changed
+
+- Divine Smite, Searing Smite, Shining Smite and Ensnaring Strike need the hit they go with: the
+  caster's last attack of the turn, on the creature named, with a Melee weapon or an Unarmed Strike
+  (Ensnaring Strike: with any weapon). When that attack Cleaves, either creature hit will do. Anything
+  else is refused with `target_invalid`, and nothing is spent. A hit that such a spell can follow leaves the turn open. After a Critical Hit their dice are
+  rolled twice.
+- Grapple and Shove take one attack of the Attack action, as SRD 5.2 has it for Unarmed Strikes. They
+  used to take the whole Action and end the turn.
+- The ranged attacks of spells and of stat blocks have Disadvantage within 5 feet of an enemy, as those
+  with a weapon have (`ranged_in_melee`). A stat block's "Melee or Ranged" attack has it beyond its reach.
+- A monster that throws or shoots beside an enemy who sees it no longer walks on afterwards with the
+  movement it has left.
+- A spell on its caster alone, such as Mirror Image or Blink, is refused with `target_invalid` when
+  somebody else is named. Some landed on them, and some ignored the name.
+- `nat20_bridge.encounter.monster_member` makes a stat block's Resistances hold against magic.
+- Monsters' turns take about half the time, most of all on big grids. No result is
+  different. `GridTopology` remembers which cells see each other, and `forget()` drops that; the
+  engine does so when a combat ends.
+- An ally that the engine plays (`EncounterMemberSpec.side="party"`) no longer places a
+  harmful area where it affects a character, down or not. It aims at other foes or does
+  something else. It used to weigh enemies against allies alone: a Mage put a Fireball on
+  three foes and the Fighter among them. `areas.best_aim` takes the creatures to spare
+  as `never`.
+
+### Fixed
+
+- A spell on several creatures reaches everyone in `target_ids`, up to the number its text and its slot
+  allow. Aid, Mass Healing Word, Fly, Heroism, Water Breathing, Water Walk, Freedom of Movement, Mass
+  Suggestion and others affected only the first one named, and Mass Heal, Beacon of Hope, Seeming and
+  Jump with a higher slot were refused. Everyone named must be in range, for a spell with an area only
+  the first one, who is its point of origin. Chain Lightning leaps to
+  three more, up to 30 feet from the first. Mass Heal's 700 Hit Points are shared out in the order
+  named.
+- A spell with a Range of Self reaches as far as its text says: Spirit Guardians 15 feet, Vampiric
+  Touch 5. Monsters and allies keep to it as well. They reached any distance.
+- Vampiric Touch heals its caster by half of what it deals. Spike Growth hurts nobody as it is cast.
+- Two creatures see each other or neither does. Past the corner of a wall, one could see and shoot
+  the other and not be seen. Total Cover follows the same line.
+- Damage to a Stable creature starts its count of failed Death Saving Throws anew.
+- A monster no longer passes its turn beside an enemy it could harm. It went for the enemy
+  with the fewest Hit Points alone, also when that one stood behind somebody in the only
+  door, or out of reach of a monster whose Speed is 0. Now it goes for the one with the
+  fewest among those it can harm this turn, and only when it can harm nobody for one it
+  has to walk to. So it also stops Dashing past the enemy beside it after a weaker one far
+  away. With `advance_monster_turn(target_id=...)` it keeps to the enemy you name.
+- An area counts against the enemies it catches. A monster could breathe on the hero beside
+  it, name a weaker one far away as the target of its turn, and then walk off after that one
+  past the hero's weapon. It now fights whom the area catches, and weighs the area against
+  its other attacks on them. A legendary action is weighed the same way.
+- A creature with the `RANGED` profile no longer repeats an area that does its enemies nothing
+  new, or catches as many friends as enemies, when it can walk to where it does harm.
+- A legendary action and a monster's Bonus Action go to an enemy in their reach. Both were
+  lost when the one with the fewest Hit Points, or the turn's target, was out of it: with
+  one hero beside it and a weaker one far off, 21 of the 30 creatures with legendary
+  actions had none to take.
+- A grappled monster that can harm nobody from where it is held tries to escape, and so
+  does one that wants to flee. Its movement comes back with its freedom.
+- A fleeing monster that can get no farther from an enemy beside it fights. It used to
+  stand there and pass.
+- A monster whose walk an opportunity attack stopped attacks whoever it reaches from there.
+- A creature may pass through the space of an Incapacitated enemy, at the cost of Difficult
+  Terrain, and may not stop there (SRD 5.2, "Moving Around Other Creatures"). That holds
+  for characters and monsters. A body in the only door used to bar it. A monster too slow
+  to step over it, or through a bog, in one move Dashes, or goes round the body.
+- An effect that lasts one round ends at the moment its text names: the start or the end of the
+  caster's or the target's next turn. Ray of Frost, Sunbeam's Blinded, Heat Metal and others lasted
+  until the end of the caster's turn, or with their concentration, and what a Staff of Thunder and
+  Lightning, a Hammer of Thunderbolts or a Mace of Disruption does ended with the target's turn.
+  `ActiveEffect.flags["until_start_of_next_turn_of"]` is new beside `until_end_of_next_turn_of`.
+
 ## [0.10.0]
 
 Lockstep release with `dnd5e-srd-data` 0.10.0 and `nat20-bridge` 0.10.0. The floors

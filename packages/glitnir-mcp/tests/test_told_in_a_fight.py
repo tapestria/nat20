@@ -3,6 +3,7 @@ one needs instead."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -230,11 +231,78 @@ async def test_an_evoker_spares_a_friend(player: Player, dice: Dice) -> None:
     assert not any(line.startswith("Brom takes") and "fire" in line for line in text.splitlines())
 
 
+async def test_a_spell_has_its_name_from_the_rules(player: Player, dice: Dice) -> None:
+    dice(4)
+    spells = ["cone of cold", "ray of frost", "arcanist's magic aura"]
+    await player.begin({**MIRA, "class_levels": {"wizard": 9}, "spells": spells})
+    await player.play("start_fight", monsters=["ogre"], distance_ft=20)
+    await turn_of(player, "Mira")
+    text = await cast(player, "cone of cold", "Ogre")
+    assert "Mira casts Cone of Cold with a level 5 slot." in text
+    assert "Mira's Cone of Cold fills" in text
+    await turn_of(player, "Mira")
+    assert "Mira casts Ray of Frost." in await cast(player, "ray of frost", "Ogre")
+
+
 async def test_someone_else_can_spare_nobody(player: Player) -> None:
     await player.begin(caster("fireball", class_levels={"wizard": 5}))
     await player.play("start_fight", monsters=["ogre"], distance_ft=10)
     text = await no_cast(player, "fireball", "Ogre", spare=["Mira"])
     assert "`spare` is for a spell that lets its caster choose" in text
+
+
+async def test_an_evoker_spares_nobody_before_sculpt_spells(player: Player, dice: Dice) -> None:
+    """SRD 5.2 Evoker, "Level 6: Sculpt Spells"."""
+    dice(4)
+    await player.begin(MIRA, BROM)
+    assert "sculpt-spells" not in await player.play("get_campaign")
+    await player.play("start_fight", monsters=["ogre"], distance_ft=10)
+    await turn_of(player, "Mira")
+    missing = "Mira doesn't have Sculpt Spells: an Evoker gets it at Wizard level 6."
+    assert missing in await no_cast(player, "fireball", "Ogre", spare=["Brom"])
+    assert missing in await no_cast(player, "fireball", "Ogre", spare=["Brom"], preview=True)
+
+
+async def test_a_spell_of_another_school_is_named_before_what_the_caster_lacks(
+    player: Player, dice: Dice
+) -> None:
+    """At any level Sculpt Spells would not help with it."""
+    dice(4)
+    await player.begin({**MIRA, "spells": ["sleet storm"]}, BROM)
+    await player.play("start_fight", monsters=["ogre"], distance_ft=10)
+    await turn_of(player, "Mira")
+    refused = await no_cast(player, "sleet storm", "Ogre", spare=["Brom"])
+    assert "Sleet Storm is no Evocation spell." in refused
+    assert "doesn't have" not in refused
+
+
+@pytest.mark.parametrize("homebrew", [False, True])
+async def test_a_monsters_act_has_its_name_from_the_stat_block(
+    player: Player, dice: Dice, homebrew: bool
+) -> None:
+    dice(1)
+    await player.begin(BROM)
+    foe = "Pirate Captain"
+    if homebrew:
+        foe = "Red Anna"
+        await player.play("create_monster", name=foe, based_on="pirate captain", description="Sly.")
+    text = await player.play("start_fight", monsters=[foe], distance_ft=5)
+    assert "vs DC 14 (Captain's Charm)" in text
+
+
+async def test_sculpt_spells_comes_at_level_six(player: Player, dice: Dice) -> None:
+    dice(4)
+    spells = ["fireball", "sleet storm"]
+    await player.begin({**MIRA, "class_levels": {"wizard": 6}, "spells": spells}, BROM)
+    assert "sculpt-spells" in await player.play("get_campaign")
+    await player.play("start_fight", monsters=["ogre"], distance_ft=10)
+    await turn_of(player, "Mira")
+    # Only Evocation spells, which this one is not.
+    refused = await no_cast(player, "sleet storm", "Ogre", spare=["Brom"])
+    assert "Sleet Storm is no Evocation spell." in refused
+    assert "doesn't have" not in refused
+    text = await cast(player, "fireball", "Brom", spare=["Brom"])
+    assert "spares Brom" in text
 
 
 async def test_a_friend_can_choose_to_fail_the_save(player: Player, dice: Dice) -> None:
@@ -534,9 +602,8 @@ async def test_a_hero_goes_by_the_first_name(player: Player) -> None:
     reason = await player.denied("change_hp", character="Bram", kind="damage", amount="1")
     assert reason.endswith("Characters: Brom Oakhand, Mira Vale.")
     await player.play("add_character", **{**MIRA, "name": "Mira Stone"})
-    assert "No character 'Mira'" in await player.denied(
-        "change_hp", character="Mira", kind="damage", amount="1"
-    )
+    reason = await player.denied("change_hp", character="Mira", kind="damage", amount="1")
+    assert "More than one creature is called 'Mira': Mira Vale, Mira Stone." in reason
 
 
 async def test_nobody_strikes_the_dead(player: Player, dice: Dice) -> None:
@@ -568,3 +635,70 @@ async def test_nobody_strikes_the_dead(player: Player, dice: Dice) -> None:
         preview=True,
     )
     assert "would catch" in text
+
+
+# ── why a number is what it is ───────────────────────────────────────────────
+
+
+async def test_dodge_is_told_where_it_hinders_an_attack(player: Player, dice: Dice) -> None:
+    dice(4)
+    await player.begin(BROM)
+    await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+    await turn_of(player, "Brom")
+    text = await player.play("fight_action", action="dodge")
+    assert re.search(r"Ogre 1 attacks Brom: rolls \d+, \w+ \(Disadvantage: Dodge\)\.", text), text
+    after = await player.play("fight_action", action="end_turn")
+    assert "Disadvantage" not in after  # The Dodge is over.
+
+
+async def test_a_dodging_friend_saves_with_advantage(player: Player, dice: Dice) -> None:
+    dice(4)
+    await player.begin(BROM, caster("fireball", spellbook=[]))
+    await player.play("start_fight", monsters=["ogre"], distance_ft=60, surprised="foes")
+    await turn_of(player, "Brom")
+    await player.play("fight_action", action="dodge")
+    await turn_of(player, "Mira")
+    text = await cast(player, "fireball", "Brom")
+    assert re.search(r"Brom rolls a dex save: .*\(Fireball\), \w+ \(Advantage: Dodge\)\.", text), (
+        text
+    )
+
+
+@pytest.mark.parametrize(
+    ("foe", "spell", "told"),
+    [
+        ("fire elemental", "fireball", "takes 0 fire damage (Immunity)"),
+        ("mummy", "fireball", "fire damage (Vulnerability"),
+        ("quasit", "fireball", "fire damage (Resistance"),
+        ("ogre", "fireball", None),
+    ],
+)
+async def test_damage_tells_what_the_target_has_against_it(
+    player: Player, dice: Dice, foe: str, spell: str, told: str | None
+) -> None:
+    dice(3)
+    await player.begin(caster(spell))
+    await player.play("start_fight", monsters=[foe], distance_ft=60)
+    await turn_of(player, "Mira")
+    text = await cast(player, spell, foe)
+    line = next(line for line in text.splitlines() if "fire damage" in line)
+    if told:
+        assert told in line
+    else:
+        assert not re.search("Immunity|Resistance|Vulnerability", line)
+
+
+async def test_a_heros_own_resistance_is_told(player: Player, dice: Dice) -> None:
+    dice(3)
+    rager = {**BROM, "class_levels": {"barbarian": 5}, "subclass": None, "choices": []}
+    await player.begin(rager)
+    await player.play("start_fight", monsters=["ogre"], distance_ft=5)
+    await turn_of(player, "Brom")
+    await player.play("fight_action", action="use_feature", feature="rage")
+    for _ in range(6):
+        await player.play("fight_action", action="attack", weapon="longsword", targets=["ogre"])
+        text = await player.play("fight_action", action="end_turn")
+        if found := re.search(r"Brom takes \d+ bludgeoning damage[^.]*", text):
+            assert found[0].endswith("(Resistance)")
+            return
+    pytest.fail("the Ogre never hit")

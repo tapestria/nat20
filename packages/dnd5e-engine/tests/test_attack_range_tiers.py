@@ -427,3 +427,34 @@ def test_heavy_ranged_weapon_normal_at_dex_13():
     rolled = next(e for e in events_of(live, AttackRolled) if e.target_id == "mon:far")
     assert rolled.advantage == "normal"
     assert "trait" not in rolled.sources
+
+
+# (e) A spell and a stat block's attack: "with a weapon, a spell, or some other means".
+
+
+def test_a_ranged_spell_attack_is_disadvantaged_by_an_adjacent_hostile():
+    near = _named_foe("mon:near", 1)
+    hero = _hero().model_copy(
+        update={"class_slug": "wizard", "spells_known": ["fire-bolt", "shocking-grasp"]}
+    )
+    sources = {}
+    for spell in ("fire-bolt", "shocking-grasp"):
+
+        async def cast(spell: str = spell):
+            start = await start_combat(
+                session_id=f"close-{spell}",
+                party=[hero],
+                encounter=[near],
+                grid_scene=GridScene(width=20, height=10),
+                rng_seed=1,
+            )
+            await submit_player_intent(
+                start.handle,
+                actor_id="char:hero",
+                intent=PlayerIntent(intent_type="cast_spell", spell_id=spell, target_id="mon:near"),
+            )
+            return _get_live(start.handle)
+
+        [rolled] = events_of(run_async(cast()), AttackRolled)
+        sources[spell] = "ranged_in_melee" in rolled.sources
+    assert sources == {"fire-bolt": True, "shocking-grasp": False}

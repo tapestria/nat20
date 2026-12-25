@@ -9,7 +9,7 @@ and their allegiance in.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
@@ -175,13 +175,18 @@ def area_cells(
     template: AreaTemplate,
     origin: str,
     direction: tuple[int, int] | None,
+    *,
+    among: Collection[str] | None = None,
 ) -> frozenset[str]:
     """The cells in the area: the template's cells with line of effect from
     its point of origin, the origin itself dropped where the shape excludes it.
-    ``direction`` is required for a directional template."""
-    cells = topology.cells_in_template(
+    ``direction`` is required for a directional template. ``among`` asks for
+    those of its cells alone, which is quicker: an area can have thousands."""
+    cells: Collection[str] = topology.cells_in_template(
         origin, template.grid_shape, template.size_ft, direction=direction
     )
+    if among is not None:
+        cells = set(among).intersection(cells)
     area = {c for c in cells if has_line_of_effect(topology, origin, c)}
     if not template.includes_origin:
         area.discard(origin)
@@ -252,7 +257,7 @@ def aim_through(
         return along * abs(along) * (1 if step_col and step_row else 2)
 
     nearest = sorted(AIM_DIRECTIONS, key=nearness, reverse=True)
-    covering = (d for d in nearest if cell in area_cells(topology, template, origin, d))
+    covering = (d for d in nearest if area_cells(topology, template, origin, d, among=(cell,)))
     return next(covering, nearest[0])
 
 
@@ -267,11 +272,12 @@ def best_aim(
     creatures: Sequence[tuple[str, str]],
     is_enemy: Callable[[str], bool],
     is_ally: Callable[[str], bool],
+    never: Collection[str] = (),
 ) -> AreaAim | None:
     """Where a creature that aims for itself places ``activity``'s area: the
     aim whose affected creatures hold the most enemies minus allies, never the
-    creature itself and at least one enemy; ``None`` when no aim qualifies.
-    Draws no dice.
+    creature itself or one of ``never``, and at least one enemy; ``None`` when no
+    aim qualifies. Draws no dice.
 
     The candidates, tried in a fixed order: an Emanation from ``actor_cell``;
     a Cone, Cube or Line from ``actor_cell`` in each of ``AIM_DIRECTIONS``; a
@@ -296,7 +302,7 @@ def best_aim(
     best: AreaAim | None = None
     best_score: tuple[int, int, int] | None = None
     for origin, direction in candidates:
-        cells = area_cells(topology, template, origin, direction)
+        cells = area_cells(topology, template, origin, direction, among=cell_of.values())
         selection = select_affected(
             [i for i, cell in creatures if cell in cells],
             affects_type=activity.target.affects.type,
@@ -310,7 +316,7 @@ def best_aim(
         affected = selection.affected_ids
         enemies = [i for i in affected if is_enemy(i)]
         allies = sum(1 for i in affected if is_ally(i))
-        if actor_id in affected or not enemies:
+        if actor_id in affected or not enemies or not set(never).isdisjoint(affected):
             continue
         spread = sum(_off_centre(origin, cell_of[i], direction) for i in enemies)
         score = (len(enemies) - allies, -allies, -spread)

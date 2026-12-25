@@ -38,7 +38,7 @@ async def no_cast(player: Player, spell: str, *targets: str, **rest: Any) -> str
 @pytest.mark.parametrize(
     ("spell", "targets", "option", "left_to_do"),
     [
-        ("mirror-image", [], None, "Duplicate A and Duplicate B and Duplicate C does"),
+        ("mirror-image", [], None, "Duplicate A, Duplicate B and Duplicate C do"),
         ("aid", ["Mira"], None, "does to the Hit Point maximum"),
         ("darkvision", ["Mira"], None, "what Darkvision does to the senses"),
         ("hex", ["Ogre"], "Strength", "what Hexed Strength does to ability checks"),
@@ -225,3 +225,18 @@ async def test_a_spell_that_heals_its_caster_needs_no_target(player: Player, dic
     await mira_casts(player, "false-life")
     assert "on themself only" in await no_cast(player, "false-life", "Ogre")
     assert "Mira gains" in await cast(player, "false-life")
+
+
+async def test_until_the_start_of_your_next_turn_is_over_when_that_turn_starts(
+    player: Player, dice: Dice
+) -> None:
+    """Ray of Frost: "its Speed is reduced by 10 feet until the start of your next turn"."""
+    dice(3)
+    await player.begin({**MIRA, "spells": ["ray-of-frost"]})
+    await player.play("start_fight", monsters=["ogre"], distance_ft=30)
+    text = await cast(player, "ray-of-frost", "Ogre")
+    before, foes_turn, rest = text.partition("Ogre 1's turn begins.")
+    assert foes_turn
+    assert "Reduced Movement takes effect on Ogre 1" in before
+    after = rest.partition("Mira's turn begins.")[2]
+    assert "Reduced Movement on Ogre 1 ends" in after
