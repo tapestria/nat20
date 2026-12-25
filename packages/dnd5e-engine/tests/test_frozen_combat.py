@@ -20,11 +20,13 @@ from dnd5e_engine import (
     submit_player_intent,
     thaw_combat,
 )
+from dnd5e_engine.lib_loader import get_lib_loader
+from dnd5e_engine.spatial import cell_id
 from dnd5e_engine.testing import registry, reset_registry
 from scripts.fight_check import FIGHTS, play, takes_reaction
-from tests.c21_support import foe, monster_turn, pc, start, wizard
+from tests.c21_support import act, foe, monster_turn, pc, start, wizard
 
-HERO, FOE = "char:hero", "mon:foe"
+HERO, FOE, WIZ = "char:hero", "mon:foe", "char:wiz"
 
 
 def _thawed_anew(handle: CombatHandle) -> CombatHandle:
@@ -57,6 +59,53 @@ def test_a_fight_frozen_after_every_act_plays_the_same() -> None:
             if event.get("type") == "spell_cast":
                 left.discard(event["spell_id"])
     assert not left
+
+
+def _held_by(spell: str, *, frozen: bool) -> list[str]:
+    """A wizard's spell holds the hero, and the foe too where it is an area. Each does what
+    the spell's text lets it do, for six rounds."""
+    entry = get_lib_loader().get_spell(spell)
+    assert entry is not None
+    caster = wizard(
+        WIZ,
+        character_level=17,
+        spells_known=[spell],
+        spell_slots={entry.level: 1},
+        ac=40,
+    )
+    hero = pc(HERO, initiative=10, zone_id=cell_id(1, 1), ac=40)
+    handle, _ = start([caster, hero], seed=2, encounter=[foe(ac=11)])
+    act(
+        handle,
+        WIZ,
+        intent_type="cast_spell",
+        spell_id=spell,
+        slot_level=entry.level,
+        target_id=HERO,
+    )
+    told = []
+    for _ in range(18):
+        told += [event.model_dump_json() for event in drain_pending_events(handle)]
+        handle = _thawed_anew(handle) if frozen else handle
+        view = get_live(handle)
+        who = view.initiative[view.current_turn_index].entity_id
+        ways = view.ways_out_by_entity.get(who, [])
+        if who == FOE:
+            monster_turn(handle)
+        else:
+            escapes = any(way.by_itself for way in ways)
+            act(handle, who, intent_type="escape_grapple" if escapes else "pass")
+    return told
+
+
+@pytest.mark.parametrize(
+    "spell", ["contagion", "flesh-to-stone", "irresistible-dance", "maze", "sleep", "web"]
+)
+def test_a_spell_holds_on_and_lets_go_the_same_when_frozen(spell: str) -> None:
+    """The saves counted so far, and the way out, go along."""
+    told = _held_by(spell, frozen=False)
+    assert any('"repeat"' in event or '"escape_grapple"' in event for event in told)
+    assert _held_by(spell, frozen=True) == told
 
 
 def test_the_same_bytes_thaw_any_number_of_times() -> None:
